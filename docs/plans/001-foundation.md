@@ -19,6 +19,20 @@ Task branches: `feat/<issue>-<slug>`, each started from `feat/001-foundation`
   `seed.sql`, the demo login code and the README. This is acceptable because
   all data is fictional.
 
+## Tech lead decisions during delivery
+
+- **L1 (T1):** `cacheComponents` and `partialPrefetching` stay on (Next.js 16.5
+  default). Code that reads the session must follow
+  `node_modules/next/dist/docs/app/guides/authentication-with-cache-components.md`
+  (request-time reads inside `<Suspense>` or after `await connection()`). T13 adds
+  ADR `0004-cache-components.md`.
+- **L2 (T1):** `db:reset`, `db:test`, `db:types` and `test:e2e` are plain root
+  scripts, not Turbo tasks. Turbo adds nothing to Supabase CLI or Playwright calls.
+  The other five scripts go through Turbo (spec AC 2, accepted deviation).
+- **L3 (T1):** Supabase CLI 3.7 writes `supabase/config.jsonc`, not `config.toml`.
+- **L4 (local env):** port 3000 on the product owner's machine is used by an
+  unrelated Docker container. Local e2e uses `E2E_PORT=3111`; CI uses 3000.
+
 ## Dependency graph
 
 ```
@@ -45,7 +59,7 @@ Spec AC 1, 2, 4 (and AC 3 once T3 lands).
   build/typecheck wired.
 - Vitest in `apps/web` and `packages/shared` (one sample test each). Playwright
   config in `e2e/` with `baseURL` `http://localhost:3000` and `webServer` starting the app.
-- `supabase init` (config.toml only, no migrations).
+- `supabase init` (`config.jsonc` with CLI 3.7, no migrations).
 - Root scripts work through Turbo: `dev build lint typecheck test test:e2e db:reset db:test db:types`.
   `db:types` writes `packages/shared/src/db.types.ts`.
 - `.env.example` with a comment on every variable: `NEXT_PUBLIC_SUPABASE_URL`,
@@ -232,7 +246,7 @@ need to pass once T7-PO is merged.
 ### T13 — README + ADRs · `docs-writer`
 Spec AC 25, 26. README skeleton per `docs-writer.md`, with demo accounts and
 "coming in phase N" placeholders. ADRs `0001-nextjs-only-with-supabase.md`,
-`0002-tenant-resolution.md`, `0003-rls-multi-tenancy.md`.
+`0002-tenant-resolution.md`, `0003-rls-multi-tenancy.md`, plus `0004-cache-components.md` (L1).
 **In scope:** `README.md`, `docs/adr/**`. **Depends on:** everything else merged into the integration branch.
 
 ### T14 — Branch protection · tech lead

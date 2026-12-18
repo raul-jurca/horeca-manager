@@ -2,6 +2,7 @@ import "server-only";
 import { cookies } from "next/headers";
 import { createServerClient } from "@supabase/ssr";
 import type { Database } from "@repo/shared";
+import { authCookieOptions } from "./cookie-options";
 import { supabaseEnv } from "./env";
 
 /**
@@ -18,7 +19,7 @@ export async function createClient() {
       setAll(cookiesToSet) {
         try {
           for (const { name, value, options } of cookiesToSet) {
-            cookieStore.set(name, value, options);
+            cookieStore.set(name, value, authCookieOptions(options));
           }
         } catch {
           // Called from a Server Component, where cookies are read-only.

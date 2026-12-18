@@ -16,17 +16,23 @@ function rootDomain(): string {
 }
 
 /**
- * Tenant routing for a request. proxy.ts wraps this with the Supabase session
- * refresh (it builds the response here, then attaches refreshed cookies).
+ * Tenant routing for a request. proxy.ts refreshes the Supabase session first
+ * and passes the resulting `requestHeaders` here, so the downstream render
+ * sees the refreshed cookies (for `next` and `rewrite` alike). Defaults to the
+ * incoming request headers.
  *
  * - `/api/*` is never rewritten: route handlers are platform-level and derive
  *   the tenant themselves; the client's host is never trusted for that.
  * - 404s rewrite to NOT_FOUND_PATH (matches no route), so the root not-found
  *   page renders with status 404.
  */
-export function routeRequest(request: NextRequest): NextResponse {
+export function routeRequest(
+  request: NextRequest,
+  requestHeaders: Headers = request.headers,
+): NextResponse {
+  const init = { request: { headers: requestHeaders } };
   const { pathname } = request.nextUrl;
-  if (pathname === "/api" || pathname.startsWith("/api/")) return NextResponse.next();
+  if (pathname === "/api" || pathname.startsWith("/api/")) return NextResponse.next(init);
 
   const decision = decideRoute({
     host: request.headers.get("host"),
@@ -38,14 +44,14 @@ export function routeRequest(request: NextRequest): NextResponse {
     case "rewrite": {
       const url = request.nextUrl.clone();
       url.pathname = decision.pathname;
-      return NextResponse.rewrite(url);
+      return NextResponse.rewrite(url, init);
     }
     case "notFound": {
       const url = request.nextUrl.clone();
       url.pathname = NOT_FOUND_PATH;
-      return NextResponse.rewrite(url);
+      return NextResponse.rewrite(url, init);
     }
     default:
-      return NextResponse.next();
+      return NextResponse.next(init);
   }
 }

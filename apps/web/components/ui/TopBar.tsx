@@ -1,0 +1,66 @@
+import Link from "next/link";
+import type { ReactNode } from "react";
+import { cn } from "./cn";
+
+export type StaffNavItem = { href: string; label: string; icon?: ReactNode };
+
+/**
+ * Pill navigation for staff screens. Server Component: the caller passes the
+ * current item's `href` as `current` (no client-side pathname hook).
+ */
+export function StaffNav({
+  items,
+  current,
+  label = "Staff",
+}: {
+  items: StaffNavItem[];
+  current?: string;
+  label?: string;
+}) {
+  return (
+    <nav aria-label={label} className="rounded-pill border border-line bg-surface p-1.5">
+      <ul className="flex items-center gap-1">
+        {items.map((item) => {
+          const active = item.href === current;
+          return (
+            <li key={item.href}>
+              <Link
+                href={item.href}
+                aria-current={active ? "page" : undefined}
+                className={cn(
+                  "inline-flex min-h-11 items-center gap-2 rounded-pill px-4 text-body font-medium",
+                  "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-ink",
+                  active
+                    ? "bg-ink font-semibold text-canvas"
+                    : "text-ink-muted hover:bg-surface-sunken",
+                )}
+              >
+                {item.icon}
+                {item.label}
+              </Link>
+            </li>
+          );
+        })}
+      </ul>
+    </nav>
+  );
+}
+
+/** Staff header shell: restaurant name (serif), nav slot, actions slot. */
+export function TopBar({
+  title,
+  nav,
+  actions,
+}: {
+  title: string;
+  nav?: ReactNode;
+  actions?: ReactNode;
+}) {
+  return (
+    <header className="flex flex-wrap items-center gap-x-6 gap-y-3 border-b border-line bg-canvas px-6 py-4">
+      <p className="flex-1 font-serif text-3xl leading-10 text-ink">{title}</p>
+      {nav}
+      <div className="flex flex-1 items-center justify-end gap-3">{actions}</div>
+    </header>
+  );
+}

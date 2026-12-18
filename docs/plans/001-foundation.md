@@ -42,6 +42,23 @@ Task branches: `feat/<issue>-<slug>`, each started from `feat/001-foundation`
   rewritten: route handlers are platform-level and derive the tenant
   server-side. Per-tenant `robots.txt`/`sitemap.xml` are deferred to spec 002.
   Supabase and manage cookies are host-only (no `Domain=` attribute).
+  Paths are canonicalised before the `/r` guard. 404s rewrite to
+  `/_not-found-tenant`, so the root not-found page renders with status 404.
+
+## Follow-ups from reviews
+
+- **T2:** the DB slug check must match `TENANT_SLUG_PATTERN` (no leading or
+  trailing hyphen) and reject `xn--` punycode slugs.
+- **T5:** `/r/[tenant]` layout re-validates `params.tenant` and calls `notFound()`.
+  In production, a missing `ROOT_DOMAIN` must disable subdomain resolution
+  instead of falling back to `localhost:3000`.
+- **T13 (ADR 0002):** Route Handlers, Server Actions and auth emails never take
+  the tenant or an absolute URL from `Host`/`X-Forwarded-Host`.
+- **Spec 002:** on a tenant subdomain, static-looking paths (`/menu.json`,
+  `/qr.png`) are not rewritten. Per-tenant files need `/r/<slug>/...` or a
+  matcher change. Per-tenant `robots.txt`/`sitemap.xml` too.
+- **Product owner, later:** more reserved names (`mail`, `static`, `cdn`,
+  `status`, `auth`) before tenant sign-up is self-service.
 
 ## Dependency graph
 

@@ -468,9 +468,12 @@ skipped (the `/pos` fixmes) in dev and in a production build.
 - **Hook bug:** `bash-guard.mjs` blocks `git rm -r <relative path>` inside the
   repo as "recursive rm outside the repo root" (relative paths not resolved
   against the cwd). Small `backend` fix + test.
-- **PR to `main`:** after #10, #15 and the design decision. Then #16 branch
-  protection (require the `ci` check, PR, no force push) via `gh api` as
-  `raul-jurca`.
+- **#16 branch protection: applied 2026-12-18.** On `main`: PR required (0
+  approvals), required check `ci` (strict: branch must be up to date), enforced
+  for admins, no force pushes, no deletion. Verified with `gh api`. Close #16
+  with the phase PR.
+- **PR to `main`:** after #10. The phase PR needs a green `ci` before the owner
+  can merge (squash recommended).
 
 **Working notes:** port 3000 is used by an unrelated container (use 3111+);
 push with an explicit branch name (`git push origin <branch>`); `gh` write

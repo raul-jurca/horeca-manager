@@ -9,7 +9,19 @@ export default defineConfig({
   retries: process.env.CI ? 2 : 0,
   reporter: process.env.CI ? "github" : "list",
   use: { baseURL: BASE_URL, trace: "on-first-retry" },
-  projects: [{ name: "chromium", use: { ...devices["Desktop Chrome"] } }],
+  projects: [
+    { name: "desktop", use: { ...devices["Desktop Chrome"] } },
+    // 10" tablet (1280x800), touch. Chromium only: CI installs just Chromium.
+    {
+      name: "tablet",
+      use: {
+        ...devices["Desktop Chrome"],
+        viewport: { width: 1280, height: 800 },
+        hasTouch: true,
+        isMobile: false,
+      },
+    },
+  ],
   webServer: {
     command: process.env.CI
       ? `pnpm --filter web exec next build && pnpm --filter web exec next start --port ${PORT}`
@@ -17,6 +29,9 @@ export default defineConfig({
     url: BASE_URL,
     reuseExistingServer: !process.env.CI,
     cwd: "..",
+    // Tenant subdomains (bistro.localhost:<port>) only resolve when ROOT_DOMAIN
+    // matches the port the server really listens on.
+    env: { ROOT_DOMAIN: `localhost:${PORT}`, DEMO_MODE: "true" },
     timeout: process.env.CI ? 300_000 : 120_000,
   },
 });

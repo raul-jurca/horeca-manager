@@ -115,6 +115,9 @@ A GitHub Actions cron runs the reset, which also keeps the Supabase project acti
 - Agents open pull requests. The **tech lead merges** a PR into `main` once all
   CI checks are green and the reviews required by the definition of done have
   passed (product owner decision, 2026-12-18); the product owner may also merge.
+  Merge with `gh pr merge <n> -R raul-jurca/horeca-manager --squash` (the guard
+  hook allows only this shape). When a pipeline fails, the tech lead fixes it,
+  directly or through an implementer, until it is green.
   Never push to `main`.
 - A pull request changes **at most 50 files**. A larger PR is allowed only when
   splitting it would leave `main` broken; the PR description must say why.

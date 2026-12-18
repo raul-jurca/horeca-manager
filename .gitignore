@@ -1,21 +1,62 @@
+# dependencies
 node_modules
+.pnpm-store/
+
+# build outputs
 .next
 .turbo
 out
 build
+dist/
 coverage
 *.tsbuildinfo
 next-env.d.ts
-.DS_Store
 .vercel
-*.pem
-npm-debug.log*
+
+# env files (keep the example)
 .env*
 !.env.example
-# playwright
+
+# claude code local files
+.claude/settings.local.json
+CLAUDE.local.md
+
+# editors / OS
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/*
+!.vscode/settings.json
+!.vscode/extensions.json
+*.swp
+*~
+
+# logs
+*.log
+npm-debug.log*
+pnpm-debug.log*
+yarn-error.log*
+
+# tool caches
+.eslintcache
+.prettiercache
+.cache/
+node_modules/.vite
+
+# playwright (no leading slash: also matches inside e2e/)
 playwright-report
 test-results
 blob-report
+playwright/.cache/
+e2e/.auth/
+
 # supabase
 supabase/.temp
 supabase/.branches
+supabase/.env
+supabase/.env.*
+
+# certificates / keys
+*.pem
+*.key
+*.crt

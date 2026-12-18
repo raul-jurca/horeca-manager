@@ -112,7 +112,15 @@ A GitHub Actions cron runs the reset, which also keeps the Supabase project acti
   `git worktree add ../wt-<issue> -b feat/<issue>-<slug> <base-branch>`,
   where `<base-branch>` is the branch named by the tech lead.
 - Conventional Commits (`feat:`, `fix:`, `test:`, `docs:`, `chore:`).
-- Agents open pull requests; **only the product owner merges**. Never push to `main`.
+- Agents open pull requests. The **tech lead merges** a PR into `main` once all
+  CI checks are green and the reviews required by the definition of done have
+  passed (product owner decision, 2026-12-18); the product owner may also merge.
+  Merge with `gh pr merge <n> -R raul-jurca/horeca-manager --squash` (the guard
+  hook allows only this shape). When a pipeline fails, the tech lead fixes it,
+  directly or through an implementer, until it is green.
+  Never push to `main`.
+- A pull request changes **at most 50 files**. A larger PR is allowed only when
+  splitting it would leave `main` broken; the PR description must say why.
 
 ## Definition of done
 
@@ -129,7 +137,7 @@ The product owner writes these areas by hand to learn Next.js. Agents **must not
 write implementation code here**; they may only review, write tests, and leave
 `// TODO(owner):` notes:
 
-- `apps/web/app/r/[tenant]/pos/`
+- (none at the moment; `/pos` was handed back to the agents on 2026-12-18)
 
 The product owner edits this list as the project goes on.
 

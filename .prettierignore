@@ -1,0 +1,9 @@
+node_modules
+.next
+.turbo
+pnpm-lock.yaml
+packages/shared/src/db.types.ts
+supabase
+docs
+.claude
+CLAUDE.md

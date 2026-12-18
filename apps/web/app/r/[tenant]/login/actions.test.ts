@@ -1,0 +1,210 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+const m = vi.hoisted(() => ({
+  getTenantBySlug: vi.fn(),
+  getMembership: vi.fn(),
+  signInWithPassword: vi.fn(),
+  signOut: vi.fn(),
+  tenantHref: vi.fn(),
+  redirect: vi.fn((url: string) => {
+    throw new Error(`REDIRECT:${url}`);
+  }),
+}));
+
+vi.mock("server-only", () => ({}));
+vi.mock("next/navigation", () => ({ redirect: m.redirect }));
+vi.mock("@/lib/tenant/get-tenant", () => ({ getTenantBySlug: m.getTenantBySlug }));
+vi.mock("@/lib/tenant/get-membership", () => ({ getMembership: m.getMembership }));
+vi.mock("@/lib/routing/tenant-path.server", () => ({ tenantHref: m.tenantHref }));
+vi.mock("@/lib/supabase/server", () => ({
+  createClient: async () => ({
+    auth: { signInWithPassword: m.signInWithPassword, signOut: m.signOut },
+  }),
+}));
+
+import { demoSignIn, signIn, signOut } from "./actions";
+
+const tenant = {
+  id: "11111111-1111-4111-8111-111111111111",
+  slug: "bistro",
+  name: "Bistro",
+  timezone: "Europe/Bucharest",
+};
+const user = { id: "55555555-5555-4555-8555-555555555555", email: "w@bistro.demo" };
+
+const form = (o: Record<string, string>) => {
+  const f = new FormData();
+  for (const [k, v] of Object.entries(o)) f.set(k, v);
+  return f;
+};
+const creds = { email: "w@bistro.demo", password: "pw", tenant: "bistro" };
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  vi.stubEnv("DEMO_MODE", "true");
+  m.getTenantBySlug.mockResolvedValue(tenant);
+  m.signInWithPassword.mockResolvedValue({ data: {}, error: null });
+  m.getMembership.mockResolvedValue({ user, role: "waiter" });
+  m.tenantHref.mockImplementation(async (slug: string, path: string) => `/r/${slug}${path}`);
+});
+afterEach(() => vi.unstubAllEnvs());
+
+describe("signIn", () => {
+  it.each([
+    ["bad email", { ...creds, email: "x" }],
+    ["empty password", { ...creds, password: "" }],
+    ["missing tenant", { email: creds.email, password: "pw" }],
+    ["reserved tenant", { ...creds, tenant: "www" }],
+  ])("rejects %s without calling Supabase", async (_n, input) => {
+    await expect(signIn(null, form(input))).resolves.toEqual({ ok: false, error: "invalid_input" });
+    expect(m.signInWithPassword).not.toHaveBeenCalled();
+  });
+
+  it("404s an unknown tenant", async () => {
+    m.getTenantBySlug.mockRejectedValue(new Error("NEXT_NOT_FOUND"));
+    await expect(signIn(null, form(creds))).rejects.toThrow("NEXT_NOT_FOUND");
+    expect(m.signInWithPassword).not.toHaveBeenCalled();
+  });
+
+  it("returns invalid_credentials on a wrong password", async () => {
+    m.signInWithPassword.mockResolvedValue({ data: {}, error: { status: 400, message: "bad" } });
+    await expect(signIn(null, form(creds))).resolves.toEqual({
+      ok: false,
+      error: "invalid_credentials",
+    });
+    expect(m.redirect).not.toHaveBeenCalled();
+  });
+
+  it("returns unavailable on a backend 5xx", async () => {
+    m.signInWithPassword.mockResolvedValue({ data: {}, error: { status: 503, message: "down" } });
+    await expect(signIn(null, form(creds))).resolves.toEqual({ ok: false, error: "unavailable" });
+  });
+
+  it("signs out and returns not_a_member for a non-member", async () => {
+    m.getMembership.mockResolvedValue(null);
+    await expect(signIn(null, form(creds))).resolves.toEqual({ ok: false, error: "not_a_member" });
+    expect(m.signOut).toHaveBeenCalledWith({ scope: "local" });
+  });
+
+  it("signs out and returns unavailable when getMembership throws", async () => {
+    m.getMembership.mockRejectedValue(new Error("db down"));
+    await expect(signIn(null, form(creds))).resolves.toEqual({ ok: false, error: "unavailable" });
+    expect(m.signOut).toHaveBeenCalledWith({ scope: "local" });
+    expect(m.redirect).not.toHaveBeenCalled();
+  });
+
+  it("maps a 429 to unavailable", async () => {
+    m.signInWithPassword.mockResolvedValue({ data: {}, error: { status: 429, message: "rl" } });
+    await expect(signIn(null, form(creds))).resolves.toEqual({ ok: false, error: "unavailable" });
+  });
+
+  it("sends a waiter to /pos and a host to /pos", async () => {
+    await expect(signIn(null, form(creds))).rejects.toThrow("REDIRECT:/r/bistro/pos");
+    m.getMembership.mockResolvedValue({ user, role: "host" });
+    await expect(signIn(null, form(creds))).rejects.toThrow("REDIRECT:/r/bistro/pos");
+  });
+
+  it("sends a manager and an owner to /manage", async () => {
+    m.getMembership.mockResolvedValue({ user, role: "manager" });
+    await expect(signIn(null, form(creds))).rejects.toThrow("REDIRECT:/r/bistro/manage");
+    m.getMembership.mockResolvedValue({ user, role: "owner" });
+    await expect(signIn(null, form(creds))).rejects.toThrow("REDIRECT:/r/bistro/manage");
+  });
+
+  it("honours a safe next", async () => {
+    await expect(signIn(null, form({ ...creds, next: "/pos/tables" }))).rejects.toThrow(
+      "REDIRECT:/r/bistro/pos/tables",
+    );
+  });
+
+  it.each(["//evil.com", "https://evil.com", "/\\evil.com", "/%2Fevil.com"])(
+    "ignores unsafe next %s",
+    async (next) => {
+      await expect(signIn(null, form({ ...creds, next }))).rejects.toThrow(
+        "REDIRECT:/r/bistro/pos",
+      );
+    },
+  );
+});
+
+describe("demoSignIn", () => {
+  it("returns demo_disabled unless DEMO_MODE is exactly 'true'", async () => {
+    for (const v of ["", "false", "1", "TRUE"]) {
+      vi.stubEnv("DEMO_MODE", v);
+      await expect(demoSignIn(form({ tenant: "bistro", role: "waiter" }))).resolves.toEqual({
+        ok: false,
+        error: "demo_disabled",
+      });
+    }
+    expect(m.signInWithPassword).not.toHaveBeenCalled();
+  });
+
+  it.each([[undefined], [null], ["x"], [{ tenant: "bistro", role: "waiter" }]])(
+    "rejects a non-FormData argument %j",
+    async (arg) => {
+      await expect(demoSignIn(arg as never)).resolves.toEqual({
+        ok: false,
+        error: "invalid_input",
+      });
+      await expect(demoSignIn(arg, arg as never)).resolves.toEqual({
+        ok: false,
+        error: "invalid_input",
+      });
+      expect(m.signInWithPassword).not.toHaveBeenCalled();
+    },
+  );
+
+  it("rejects bad role", async () => {
+    await expect(demoSignIn(form({ tenant: "bistro", role: "owner" }))).resolves.toEqual({
+      ok: false,
+      error: "invalid_input",
+    });
+  });
+
+  it("maps tenant and role to the seeded user and ignores client credentials", async () => {
+    await expect(
+      demoSignIn(form({ tenant: "bistro", role: "waiter", email: "x@y.z", password: "hack" })),
+    ).rejects.toThrow("REDIRECT:/r/bistro/pos");
+    expect(m.signInWithPassword).toHaveBeenCalledWith({
+      email: "waiter@bistro.demo",
+      password: "Password@123!",
+    });
+  });
+
+  it("sends the demo manager to /manage and works with useActionState args", async () => {
+    m.getMembership.mockResolvedValue({ user, role: "manager" });
+    await expect(demoSignIn(null, form({ tenant: "bistro", role: "manager" }))).rejects.toThrow(
+      "REDIRECT:/r/bistro/manage",
+    );
+  });
+
+  it("refuses a tenant outside the demo allowlist", async () => {
+    m.getTenantBySlug.mockResolvedValue({ ...tenant, slug: "other" });
+    await expect(demoSignIn(form({ tenant: "other", role: "waiter" }))).resolves.toEqual({
+      ok: false,
+      error: "demo_unavailable",
+    });
+    expect(m.signInWithPassword).not.toHaveBeenCalled();
+  });
+
+  it("404s an unknown tenant", async () => {
+    m.getTenantBySlug.mockRejectedValue(new Error("NEXT_NOT_FOUND"));
+    await expect(demoSignIn(form({ tenant: "nope", role: "waiter" }))).rejects.toThrow(
+      "NEXT_NOT_FOUND",
+    );
+  });
+});
+
+describe("signOut", () => {
+  it("signs out and redirects to the tenant's public page", async () => {
+    await expect(signOut(form({ tenant: "bistro" }))).rejects.toThrow("REDIRECT:/r/bistro/");
+    expect(m.signOut).toHaveBeenCalledWith({ scope: "local" });
+  });
+
+  it("404s on a missing or invalid tenant without signing out", async () => {
+    m.getTenantBySlug.mockRejectedValue(new Error("NEXT_NOT_FOUND"));
+    await expect(signOut(form({}))).rejects.toThrow("NEXT_NOT_FOUND");
+    expect(m.getTenantBySlug).toHaveBeenCalledWith("");
+    expect(m.signOut).not.toHaveBeenCalled();
+  });
+});

@@ -1,0 +1,108 @@
+"use server";
+
+import { redirect } from "next/navigation";
+import { demoSignInSchema, signInSchema, tenantSlugSchema, type TenantPublic } from "@repo/shared";
+import { demoCredentials, isDemoMode } from "@/lib/auth/demo";
+import { homePathForRole } from "@/lib/auth/roles";
+import { safeNext } from "@/lib/auth/safe-next";
+import type { SignInResult } from "@/lib/auth/types";
+import { tenantHref } from "@/lib/routing/tenant-path.server";
+import { createClient } from "@/lib/supabase/server";
+import { getMembership } from "@/lib/tenant/get-membership";
+import { getTenantBySlug } from "@/lib/tenant/get-tenant";
+
+/** Empty or missing form field -> undefined. */
+function field(formData: FormData, name: string): string | undefined {
+  const v = formData.get(name);
+  return typeof v === "string" && v !== "" ? v : undefined;
+}
+
+/**
+ * Shared tail of both sign-in paths. Signs in with the cookie-bound client,
+ * then requires membership of THIS tenant: a valid account that is not staff
+ * here is signed out again (decision: no half-signed-in state on a tenant
+ * where the user is nobody, and the form can say why). On success redirects
+ * (never returns).
+ */
+async function signInAndRedirect(
+  tenant: TenantPublic,
+  credentials: { email: string; password: string },
+  next: string | undefined,
+): Promise<SignInResult> {
+  const supabase = await createClient();
+  const { error } = await supabase.auth.signInWithPassword(credentials);
+  if (error) {
+    // 4xx = bad credentials / unconfirmed; do not reveal which. 5xx = backend trouble.
+    const status = error.status ?? 400;
+    return { ok: false, error: status >= 500 ? "unavailable" : "invalid_credentials" };
+  }
+
+  const membership = await getMembership(tenant.id);
+  if (!membership) {
+    await supabase.auth.signOut();
+    return { ok: false, error: "not_a_member" };
+  }
+
+  const target = safeNext(next) ?? homePathForRole(membership.role);
+  redirect(await tenantHref(tenant.slug, target));
+}
+
+/**
+ * Email + password sign-in. Use with useActionState. `tenant` in the form is
+ * the slug of the page (a slug, never an id); it is re-resolved and
+ * membership is verified server-side.
+ */
+export async function signIn(
+  _prev: SignInResult | null,
+  formData: FormData,
+): Promise<SignInResult> {
+  const parsed = signInSchema.safeParse({
+    email: field(formData, "email"),
+    password: field(formData, "password"),
+    tenant: field(formData, "tenant"),
+    next: field(formData, "next"),
+  });
+  if (!parsed.success) return { ok: false, error: "invalid_input" };
+
+  const tenant = await getTenantBySlug(parsed.data.tenant); // notFound() when unknown
+  return signInAndRedirect(
+    tenant,
+    { email: parsed.data.email, password: parsed.data.password },
+    parsed.data.next,
+  );
+}
+
+/**
+ * One-click demo login. Accepts `(formData)` or `(prevState, formData)` so it
+ * works as a plain form action wrapper and with useActionState. Only a tenant
+ * slug and a role come from the client; email and password are server-side.
+ */
+export async function demoSignIn(formData: FormData): Promise<SignInResult>;
+export async function demoSignIn(prev: unknown, formData: FormData): Promise<SignInResult>;
+export async function demoSignIn(a: unknown, b?: FormData): Promise<SignInResult> {
+  const formData = (b ?? a) as FormData;
+  if (!isDemoMode()) return { ok: false, error: "demo_disabled" };
+
+  const parsed = demoSignInSchema.safeParse({
+    tenant: field(formData, "tenant"),
+    role: field(formData, "role"),
+  });
+  if (!parsed.success) return { ok: false, error: "invalid_input" };
+
+  const tenant = await getTenantBySlug(parsed.data.tenant);
+  const credentials = demoCredentials(parsed.data);
+  if (!credentials) return { ok: false, error: "demo_unavailable" };
+  return signInAndRedirect(tenant, credentials, undefined);
+}
+
+/**
+ * Sign out and go to the tenant's public page. Returns void so it can be a
+ * `<form action>`; an invalid or unknown tenant 404s via getTenantBySlug.
+ */
+export async function signOut(formData: FormData): Promise<void> {
+  const slug = tenantSlugSchema.safeParse(field(formData, "tenant"));
+  const tenant = await getTenantBySlug(slug.success ? slug.data : "");
+  const supabase = await createClient();
+  await supabase.auth.signOut();
+  redirect(await tenantHref(tenant.slug, "/"));
+}

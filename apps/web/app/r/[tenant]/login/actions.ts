@@ -34,12 +34,15 @@ async function signInAndRedirect(
   if (error) {
     // 4xx = bad credentials / unconfirmed; do not reveal which. 5xx = backend trouble.
     const status = error.status ?? 400;
-    return { ok: false, error: status >= 500 ? "unavailable" : "invalid_credentials" };
+    return {
+      ok: false,
+      error: status >= 500 || status === 429 ? "unavailable" : "invalid_credentials",
+    };
   }
 
   const membership = await getMembership(tenant.id);
   if (!membership) {
-    await supabase.auth.signOut();
+    await supabase.auth.signOut({ scope: "local" });
     return { ok: false, error: "not_a_member" };
   }
 
@@ -103,6 +106,6 @@ export async function signOut(formData: FormData): Promise<void> {
   const slug = tenantSlugSchema.safeParse(field(formData, "tenant"));
   const tenant = await getTenantBySlug(slug.success ? slug.data : "");
   const supabase = await createClient();
-  await supabase.auth.signOut();
+  await supabase.auth.signOut({ scope: "local" });
   redirect(await tenantHref(tenant.slug, "/"));
 }

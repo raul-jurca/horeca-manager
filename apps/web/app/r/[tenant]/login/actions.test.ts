@@ -83,7 +83,12 @@ describe("signIn", () => {
   it("signs out and returns not_a_member for a non-member", async () => {
     m.getMembership.mockResolvedValue(null);
     await expect(signIn(null, form(creds))).resolves.toEqual({ ok: false, error: "not_a_member" });
-    expect(m.signOut).toHaveBeenCalled();
+    expect(m.signOut).toHaveBeenCalledWith({ scope: "local" });
+  });
+
+  it("maps a 429 to unavailable", async () => {
+    m.signInWithPassword.mockResolvedValue({ data: {}, error: { status: 429, message: "rl" } });
+    await expect(signIn(null, form(creds))).resolves.toEqual({ ok: false, error: "unavailable" });
   });
 
   it("sends a waiter to /pos and a host to /pos", async () => {
@@ -171,7 +176,7 @@ describe("demoSignIn", () => {
 describe("signOut", () => {
   it("signs out and redirects to the tenant's public page", async () => {
     await expect(signOut(form({ tenant: "bistro" }))).rejects.toThrow("REDIRECT:/r/bistro/");
-    expect(m.signOut).toHaveBeenCalled();
+    expect(m.signOut).toHaveBeenCalledWith({ scope: "local" });
   });
 
   it("404s on a missing or invalid tenant without signing out", async () => {

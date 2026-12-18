@@ -34,6 +34,10 @@ export function safeNext(value: unknown): string | null {
     current = decoded;
   }
 
+  // Dot-segments could climb out of the tenant (/r/<slug>/../<other>).
+  const pathOnly = current.split(/[?#]/)[0] ?? "";
+  if (pathOnly.split("/").some((seg) => seg === "." || seg === "..")) return null;
+
   // Final check: it must still resolve to this origin.
   try {
     const base = "http://placeholder.invalid";

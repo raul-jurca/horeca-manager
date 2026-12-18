@@ -366,3 +366,98 @@ test("L2: GIT_CONFIG_* and xargs on a push", () => {
   allowed("echo x | xargs git status");
   allowed("git push origin feat/x");
 });
+
+// --- rework round 2 (security review) ------------------------------------
+
+test("R2-1: cd hidden behind reserved words, assignments, CDPATH, eval", () => {
+  for (const c of [
+    "if cd ~/Documents; then rm -rf old; fi",
+    "{ cd ~/Documents; rm -rf old; }",
+    "for d in x; do cd ~/Documents; rm -rf old; done",
+    "true && ! cd ~/Documents || rm -rf old",
+    "time cd ~/Documents; rm -rf old",
+    "CDPATH=/home cd Documents && rm -rf old",
+    "export CDPATH=/home; cd Documents && rm -rf old",
+    "eval cd ~/Documents; rm -rf old",
+    "eval 'cd ~/Documents'; rm -rf old",
+  ])
+    blocked(c);
+  allowed("if cd apps; then rm -rf .next; fi");
+  allowed("FOO=1 cd apps && rm -rf .next");
+});
+
+test("R2-2: << in arithmetic or ${} is not a heredoc", () => {
+  blocked("echo $((1<<2))\ngit push origin main\n2");
+  blocked("(( x = 1<<2 ))\nrm -rf /tmp/x\n2");
+  blocked("echo ${x:-<<E}\ngit push origin main\nE");
+  blocked("echo $(( $(git push origin main) + 1 ))");
+  blocked("echo ${x:-$(rm -rf /tmp/x)}");
+  allowed("echo $((1<<2)) && git status");
+});
+
+test("R2-3: process substitution does not hide the command", () => {
+  blocked("cat <(git push origin main)");
+  blocked("diff <(rm -rf /tmp/x) y");
+  blocked("tee >(git push -f) < f");
+  allowed("diff <(ls) <(ls -a)");
+});
+
+test("R2-4: inline git config", () => {
+  for (const c of [
+    "git -c Remote.origin.Push=refs/heads/feat:refs/heads/main push origin",
+    "git -c PUSH.default=matching push origin",
+    "X=feat:refs/heads/main git --config-env=remote.origin.push=X push origin",
+    "git --config-env remote.origin.push=X push origin",
+    "git -c alias.p=push p origin main",
+    "git -c 'alias.p=!git push origin main' p",
+    "git -c include.path=/tmp/evil.cfg push origin",
+    "git -c includeIf.gitdir:/.path=/tmp/e push",
+  ])
+    blocked(c);
+  allowed("git -c core.editor=true commit");
+});
+
+test("R2-5: ANSI-C and locale quoting", () => {
+  blocked("$'git' push origin main");
+  blocked("$\"rm\" -rf /tmp/x");
+  blocked("$'\\x67it' push origin main");
+  blocked("$'\\147it' push origin main");
+  blocked("git push origin $'ma\\x69n'");
+  allowed("echo $'a\\nb'");
+});
+
+test("R2-6: supabase --linked=true and other remote subcommands", () => {
+  for (const c of [
+    "supabase db reset --linked=true",
+    "supabase migration up --linked=true",
+    "supabase migration down --linked",
+    "supabase migration repair 1 --status applied --linked",
+    "supabase db -p x reset --linked",
+  ])
+    blocked(c);
+  allowed("supabase db diff --linked");
+  allowed("supabase db dump --linked");
+  allowed("supabase migration list --linked");
+  allowed("supabase db reset --linked=false");
+  allowed("supabase migration down");
+});
+
+test("R2-7: find --", () => {
+  blocked("find -- /tmp -delete");
+  blocked("find -- ~/Documents -delete");
+  allowed("find -- apps -name x -delete");
+});
+
+test("R2 residuals: send-pack, subtree push, gh pr merge, other shells, --recur", () => {
+  for (const c of [
+    "git send-pack origin feat:refs/heads/main",
+    "git subtree push --prefix=x origin main",
+    "gh pr merge 5 --squash",
+    "ksh -c 'git push origin main'",
+    "tcsh -c 'rm -rf /tmp/x'",
+    "rm --recur /tmp/x",
+  ])
+    blocked(c);
+  allowed("gh pr create --title t --body b");
+  allowed("gh pr view 5");
+});

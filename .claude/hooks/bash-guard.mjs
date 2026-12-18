@@ -13,6 +13,8 @@
 // worktrees (`../wt-<n>`). Allowed roots are every worktree of that repository; a path
 // strictly inside any root is allowed, a root itself is not (use `git worktree remove`).
 //
+// Roots come from `git worktree list`, so a worktree added deliberately elsewhere widens them.
+//
 // Fail-open note: the hooks run from the launch checkout's .claude/hooks. If that script is
 // missing, or stdin cannot be parsed, Claude Code sees a non-2 exit and treats it as
 // non-blocking. That is acceptable for a cooperative guardrail.
@@ -75,6 +77,57 @@ function skipBodies(input, pos, pend) {
   return { end: pos, bodies };
 }
 
+/** Index of the `)` closing the group opened at input[i] === "(" (plain depth count). */
+function skipParenGroup(input, i) {
+  let depth = 0;
+  for (; i < input.length; i++) {
+    if (input[i] === "(") depth++;
+    else if (input[i] === ")" && --depth === 0) return i;
+  }
+  return input.length;
+}
+
+/** Index of the `}` closing the `${` at input[i]. */
+function skipBraceGroup(input, i) {
+  let depth = 0;
+  for (i += 1; i < input.length; i++) {
+    if (input[i] === "{") depth++;
+    else if (input[i] === "}" && depth-- === 0) return i;
+  }
+  return input.length;
+}
+
+// Arithmetic `$(( ))` and parameter `${ }` can contain `<<` that is not a heredoc.
+const isArith = (input, i) => input[i] === "$" && input[i + 1] === "(" && input[i + 2] === "(";
+const isParam = (input, i) => input[i] === "$" && input[i + 1] === "{";
+const ANSI_SIMPLE = { n: "\n", t: "\t", r: "\r", a: "\x07", b: "\b", e: "\x1b", E: "\x1b", f: "\f", v: "\v" };
+
+/** Decode an ANSI-C `$'...'` string starting at input[i] === "$". end = closing quote index. */
+function decodeAnsiC(input, i) {
+  let out = "";
+  let j = i + 2;
+  for (; j < input.length && input[j] !== "'"; j++) {
+    if (input[j] !== "\\") {
+      out += input[j];
+      continue;
+    }
+    const n = input[++j] ?? "";
+    let m;
+    if (n in ANSI_SIMPLE) out += ANSI_SIMPLE[n];
+    else if (n === "x" && (m = /^[0-9a-fA-F]{1,2}/.exec(input.slice(j + 1)))) {
+      out += String.fromCharCode(parseInt(m[0], 16));
+      j += m[0].length;
+    } else if ((m = /^[0-7]{1,3}/.exec(input.slice(j)))) {
+      out += String.fromCharCode(parseInt(m[0], 8));
+      j += m[0].length - 1;
+    } else if ((n === "u" || n === "U") && (m = /^[0-9a-fA-F]{1,8}/.exec(input.slice(j + 1)))) {
+      out += String.fromCodePoint(Math.min(parseInt(m[0], 16), 0x10ffff));
+      j += m[0].length;
+    } else out += n;
+  }
+  return { text: out, end: j };
+}
+
 /** Index of the `)` matching a `$(` whose content starts at `start` (input.length if none). */
 function matchParen(input, start) {
   let depth = 1;
@@ -82,6 +135,9 @@ function matchParen(input, start) {
   for (let i = start; i < input.length; i++) {
     const c = input[i];
     if (c === "\\") i++;
+    else if (isArith(input, i)) i = skipParenGroup(input, i + 1);
+    else if (isParam(input, i)) i = skipBraceGroup(input, i + 1);
+    else if (c === "$" && input[i + 1] === "'") i = decodeAnsiC(input, i).end;
     else if (c === "'") {
       const e = input.indexOf("'", i + 1);
       if (e === -1) return input.length;
@@ -126,12 +182,28 @@ export function tokenize(input) {
   };
   const pushSeg = () => {
     pushTok();
+    skipNext = false; // a redirection target never spans a command separator
     if (tokens.length) segments.push(tokens);
     tokens = [];
   };
   for (let i = 0; i < input.length; i++) {
     const c = input[i];
-    if (c === "\\") {
+    if (isArith(input, i) || isParam(input, i)) {
+      // Kept raw; any command substitution inside is found by substitutions().
+      const e = isArith(input, i) ? skipParenGroup(input, i + 1) : skipBraceGroup(input, i + 1);
+      cur += input.slice(i, e + 1);
+      has = true;
+      i = e;
+    } else if (c === "(" && input[i + 1] === "(" && !has && tokens.length === 0) {
+      i = skipParenGroup(input, i); // `(( expr ))` command
+    } else if (c === "$" && input[i + 1] === "'") {
+      const d = decodeAnsiC(input, i);
+      cur += d.text;
+      has = true;
+      i = d.end;
+    } else if (c === "$" && input[i + 1] === '"') {
+      // locale quoting: drop the `$`, the string is then handled as a normal double quote
+    } else if (c === "\\") {
       if (input[i + 1] === "\n") {
         i++;
         continue;
@@ -165,6 +237,8 @@ export function tokenize(input) {
       pushTok();
       pend.push(h);
       i = h.next - 1;
+    } else if ((c === ">" || c === "<") && input[i + 1] === "(") {
+      pushTok(); // process substitution: the `(` that follows opens a command segment
     } else if (c === ">" || c === "<") {
       if (has && /^\d+$/.test(cur)) {
         cur = "";
@@ -212,7 +286,16 @@ function substitutions(input, literalQuotes = false) {
   for (let i = 0; i < input.length; i++) {
     const c = input[i];
     if (c === "\\") i++;
-    else if (c === "'" && !literalQuotes) {
+    else if (isArith(input, i) || isParam(input, i)) {
+      const e = isArith(input, i) ? skipParenGroup(input, i + 1) : skipBraceGroup(input, i + 1);
+      out.push(...substitutions(input.slice(i + 2, e), literalQuotes));
+      i = e;
+    } else if (c === "$" && input[i + 1] === "'" && !literalQuotes) i = decodeAnsiC(input, i).end;
+    else if ((c === "<" || c === ">") && input[i + 1] === "(") {
+      const e = matchParen(input, i + 2);
+      out.push(input.slice(i + 2, e));
+      i = e;
+    } else if (c === "'" && !literalQuotes) {
       const e = input.indexOf("'", i + 1);
       if (e === -1) break;
       i = e;
@@ -243,7 +326,7 @@ function substitutions(input, literalQuotes = false) {
   return out;
 }
 
-const SHELLS = new Set(["bash", "sh", "zsh", "dash"]);
+const SHELLS = new Set(["bash", "sh", "zsh", "dash", "ksh", "tcsh", "csh", "fish"]);
 const base = (t) => path.basename(t);
 
 function deny(reason) {
@@ -255,7 +338,8 @@ const ALLOW = { block: false };
 const isMainRef = (ref) => ref.replace(/^\+/, "").replace(/^refs\//, "").replace(/^heads\//, "") === "main";
 
 const GIT_VALUE_OPTS = new Set(["-C", "-c", "--config-env", "--git-dir", "--work-tree", "--namespace", "--exec-path"]);
-const PUSH_CONFIG = /^(remote\..+\.(push|mirror)|push\.default)[=]/;
+// git config keys are case-insensitive; aliases and includes can smuggle in a push.
+const RISKY_CONFIG = /^(alias\.|include\.|includeif\.|remote\..*\.(push|mirror)$|push\.default$)/i;
 const FORCE_OPTS = ["--force", "--force-with-lease", "--force-if-includes"];
 const WIDE_OPTS = ["--all", "--mirror", "--branches"];
 const PUSH_VALUE_OPTS = new Set(["--repo", "-o", "--push-option", "--receive-pack", "--exec"]);
@@ -265,11 +349,19 @@ function checkGitPush(args, ctx, viaXargs) {
   let i = 0;
   let dir = ctx.cwd; // null when unknown (after an unresolvable cd)
   while (i < args.length && args[i].startsWith("-")) {
-    if ((args[i] === "-c" || args[i] === "--config-env") && PUSH_CONFIG.test(args[i + 1] ?? ""))
-      return deny("Overriding the push destination through git config is blocked.");
+    const cfg =
+      args[i] === "-c" || args[i] === "--config-env"
+        ? (args[i + 1] ?? "")
+        : args[i].startsWith("--config-env=")
+          ? args[i].slice("--config-env=".length)
+          : null;
+    if (cfg !== null && RISKY_CONFIG.test(cfg.split("=")[0]))
+      return deny("Overriding push behaviour, aliases or includes through git config is blocked.");
     if (args[i] === "-C" && args[i + 1]) dir = dir && !/\$/.test(args[i + 1]) ? path.resolve(dir, args[i + 1]) : null;
     i += GIT_VALUE_OPTS.has(args[i]) ? 2 : 1;
   }
+  if (args[i] === "send-pack" || (args[i] === "subtree" && args.slice(i + 1).includes("push")))
+    return deny("git send-pack / git subtree push bypass the push checks and are blocked.");
   if (args[i] !== "push") return ALLOW;
   if (viaXargs) return deny("git push fed by xargs has unknown arguments and is blocked.");
   if (ctx.gitCfg) return deny("git push with GIT_CONFIG_* in the environment is blocked (it can rewrite the destination).");
@@ -321,15 +413,17 @@ function checkGitPush(args, ctx, viaXargs) {
 
 function checkSupabase(args) {
   const pos = args.filter((a) => !a.startsWith("-"));
-  const remote = args.some((a) => a === "--linked" || a === "--db-url" || a.startsWith("--db-url="));
+  const remote = args.some(
+    (a) => (a === "--linked" || a.startsWith("--linked=") ? a !== "--linked=false" : false) || a === "--db-url" || a.startsWith("--db-url="),
+  );
   const db = pos.indexOf("db");
   if (db !== -1 && pos.slice(db + 1).includes("push"))
     return deny("`supabase db push` is blocked. Schema changes go through migrations and `pnpm db:reset`.");
-  if (db !== -1 && remote && pos.slice(db + 1).includes("reset"))
-    return deny("`supabase db reset` against a remote database is blocked. Use the local `pnpm db:reset`.");
+  if (db !== -1 && remote && !pos.slice(db + 1).some((a) => ["dump", "diff", "lint"].includes(a)))
+    return deny("`supabase db` changes against a remote database are blocked. Use the local `pnpm db:reset`.");
   const mig = pos.indexOf("migration");
-  if (mig !== -1 && remote && pos.slice(mig + 1).includes("up"))
-    return deny("`supabase migration up` against a remote database is blocked.");
+  if (mig !== -1 && remote && !pos.slice(mig + 1).includes("list"))
+    return deny("`supabase migration` changes against a remote database are blocked.");
   return ALLOW;
 }
 
@@ -357,7 +451,7 @@ function checkRm(args, ctx, viaXargs) {
   for (const a of args) {
     if (!end && a === "--") end = true;
     else if (!end && a.startsWith("--")) {
-      if (a === "--recursive") recursive = true;
+      if (a.length >= 5 && "--recursive".startsWith(a)) recursive = true;
     } else if (!end && a.startsWith("-") && a.length > 1) {
       if (/[rR]/.test(a)) recursive = true;
     } else paths.push(a);
@@ -378,7 +472,8 @@ function checkFind(args, ctx) {
   let follow = false;
   for (let i = 0; i < args.length; ) {
     const a = args[i];
-    if (FIND_FLAGS.has(a)) {
+    if (a === "--") i++;
+    else if (FIND_FLAGS.has(a)) {
       if (a === "-L" || a === "-follow") follow = true;
       i++;
     } else if (a === "-f" && args[i + 1] !== undefined) {
@@ -427,12 +522,20 @@ function applyCd(tokens, ctx) {
   ctx.cwd = path.resolve(ctx.cwd ?? ctx.root, t);
 }
 
+const LEADING = new Set(["if", "then", "elif", "else", "do", "while", "until", "!", "{", "time", "builtin", "command"]);
+
 function checkSegment(tokens, ctx, depth) {
   if (tokens.some((t) => /^GIT_CONFIG(_[A-Z0-9_]*)?=/.test(t))) ctx.gitCfg = true;
-  const cmd0 = base(tokens[0] ?? "");
-  if (cmd0 === "cd" || cmd0 === "pushd") applyCd(tokens, ctx);
-  else if ((cmd0 === "builtin" || cmd0 === "command") && ["cd", "pushd"].includes(base(tokens[1] ?? "")))
-    applyCd(tokens.slice(1), ctx);
+  // Skip reserved words, `NAME=value` assignments and builtin/command to find the real command.
+  let s0 = 0;
+  while (s0 < tokens.length && (LEADING.has(tokens[s0]) || /^[A-Za-z_][A-Za-z0-9_]*=/.test(tokens[s0]))) {
+    if (/^CDPATH=/.test(tokens[s0])) ctx.cwd = null; // CDPATH changes where `cd` lands
+    s0++;
+  }
+  const cmd0 = base(tokens[s0] ?? "");
+  if (cmd0 === "cd" || cmd0 === "pushd") applyCd(tokens.slice(s0), ctx);
+  else if (["export", "declare", "typeset", "readonly"].includes(cmd0) && tokens.some((t) => /^CDPATH\b/.test(t)))
+    ctx.cwd = null;
   // The command word may hide behind wrappers with option values (timeout 5, nice -n 5,
   // env -u X, sudo -u root, xargs -I{}), so inspect every token position.
   for (let i = 0; i < tokens.length; i++) {
@@ -442,9 +545,11 @@ function checkSegment(tokens, ctx, depth) {
     const viaXargs = tokens.slice(0, i).some((t) => base(t) === "xargs");
     if (name === "git") r = checkGitPush(args, ctx, viaXargs);
     else if (/^supabase(@.*)?$/.test(name)) r = checkSupabase(args);
+    else if (name === "gh" && args.includes("pr") && args.includes("merge"))
+      r = deny("Merging pull requests is the product owner's job; `gh pr merge` is blocked.");
     else if (name === "rm") r = checkRm(args, ctx, viaXargs);
     else if (name === "find") r = checkFind(args, ctx);
-    else if (depth < 5 && name === "eval") r = decide(args.join(" "), ctx, depth + 1);
+    else if (depth < 5 && name === "eval") r = decide(args.join(" "), ctx, depth + 1, true);
     else if (depth < 5 && (tokens[i] === "-S" || tokens[i] === "--split-string") && args[0])
       r = decide(args[0], ctx, depth + 1); // env -S 'cmd ...'
     else if (depth < 5 && SHELLS.has(name)) {
@@ -456,8 +561,8 @@ function checkSegment(tokens, ctx, depth) {
   return ALLOW;
 }
 
-function decide(command, ctx, depth) {
-  const local = { ...ctx }; // cd tracking must not leak out of nested evaluations
+function decide(command, ctx, depth, share = false) {
+  const local = share ? ctx : { ...ctx }; // eval runs in the current shell, so cd persists // cd tracking must not leak out of nested evaluations
   for (const seg of tokenize(command)) {
     const r = checkSegment(seg, local, depth);
     if (r.block) return r;

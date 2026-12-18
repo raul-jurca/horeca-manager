@@ -1,0 +1,21 @@
+node_modules
+.next
+.turbo
+out
+build
+coverage
+*.tsbuildinfo
+next-env.d.ts
+.DS_Store
+.vercel
+*.pem
+npm-debug.log*
+.env*
+!.env.example
+# playwright
+playwright-report
+test-results
+blob-report
+# supabase
+supabase/.temp
+supabase/.branches

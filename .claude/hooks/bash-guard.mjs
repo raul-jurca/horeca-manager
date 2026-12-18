@@ -19,6 +19,9 @@
 // as `=cmd`, `cd +N` and `cd old new` is modelled conservatively.
 // Roots come from `git worktree list`, so a worktree added deliberately elsewhere widens them.
 //
+// Not closed either: `curl` with a token from `gh auth token`, and `gh extension`; GitHub's
+// server-side branch protection remains the real control for merges.
+//
 // Fail-open note: the hooks run from the launch checkout's .claude/hooks. If that script is
 // missing, or stdin cannot be parsed, Claude Code sees a non-2 exit and treats it as
 // non-blocking. That is acceptable for a cooperative guardrail.
@@ -459,7 +462,7 @@ function checkGhMerge(args, repo, ctx, viaXargs) {
       if (seen.has(key)) return no(`repeated flag ${a}`);
       seen.add(key);
       if (key === "--repo") repo = val;
-      if (a === "--body-file" && !resolveInside(val, ctx))
+      if (a === "--body-file" && (val === "-" || !resolveInside(val, ctx)))
         return no("--body-file must be a file inside the repo (it would be published)");
     } else if (/^[1-9][0-9]{0,8}$/.test(a) && val === undefined) {
       if (number) return no("exactly one PR number is allowed");

@@ -496,6 +496,8 @@ test("gh pr merge: everything else stays blocked", () => {
     "GITHUB_TOKEN=x gh pr merge 5 --squash -R raul-jurca/horeca-manager",
     "gh pr merge 5 --squash -R raul-jurca/horeca-manager --body-file ~/.ssh/id_ed25519",
     "gh pr merge 5 --squash -R raul-jurca/horeca-manager --body-file /etc/passwd",
+    "gh pr merge 5 --squash -R raul-jurca/horeca-manager --body-file -",
+    "gh pr merge 5 --squash -R raul-jurca/horeca-manager --body-file=-",
     "gh pr merge --squash",
     "gh pr merge 5",
     "gh pr merge 5 --rebase",

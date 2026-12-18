@@ -17,6 +17,7 @@
     "@repo/shared": "workspace:*"
   },
   "devDependencies": {
+    "eslint-config-prettier": "^10.1.8",
     "@tailwindcss/turbopack": "4.3.3",
     "@types/node": "^22",
     "@types/react": "^19",

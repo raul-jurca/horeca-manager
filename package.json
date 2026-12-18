@@ -13,12 +13,14 @@
     "test": "turbo run test",
     "test:e2e": "playwright test --config e2e/playwright.config.ts",
     "format": "prettier --write .",
+    "format:check": "prettier --check .",
     "db:reset": "supabase db reset",
     "db:test": "supabase test db",
     "db:types": "supabase gen types typescript --local > packages/shared/src/db.types.ts"
   },
   "devDependencies": {
     "@playwright/test": "^1.66.0",
+    "eslint-config-prettier": "^10.1.8",
     "prettier": "^3.10.3",
     "turbo": "^2.11.17"
   }

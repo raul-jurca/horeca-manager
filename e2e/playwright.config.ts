@@ -11,10 +11,12 @@ export default defineConfig({
   use: { baseURL: BASE_URL, trace: "on-first-retry" },
   projects: [{ name: "chromium", use: { ...devices["Desktop Chrome"] } }],
   webServer: {
-    command: `pnpm --filter web exec next dev --port ${PORT}`,
+    command: process.env.CI
+      ? `pnpm --filter web exec next build && pnpm --filter web exec next start --port ${PORT}`
+      : `pnpm --filter web exec next dev --port ${PORT}`,
     url: BASE_URL,
     reuseExistingServer: !process.env.CI,
     cwd: "..",
-    timeout: 120_000,
+    timeout: process.env.CI ? 300_000 : 120_000,
   },
 });

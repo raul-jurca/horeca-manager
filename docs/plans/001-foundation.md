@@ -445,3 +445,33 @@ File: `apps/web/app/r/[tenant]/pos/loading.tsx`
 ### Step 5: hand back
 `pnpm typecheck && pnpm lint && pnpm test`, push, and tell me the branch name.
 I review and merge it into `feat/001-foundation`, and QA's `/pos` e2e cases must pass.
+
+---
+
+## Status / handover (2026-12-18)
+
+**Merged into `feat/001-foundation`:** #1, #2, #3, #4, #5, #6, #7 (+ review
+follow-ups), #8, #9, #11, #12, #13, #14, #18. Verified on the integration
+branch: typecheck, lint, 267 unit tests, 84 pgTAP tests, e2e 66 passed / 6
+skipped (the `/pos` fixmes) in dev and in a production build.
+
+**Open:**
+- **#15 README + ADRs 0001–0004** (`docs-writer`): in progress in worktree
+  `../wt-15`, branch `feat/15-readme-adrs`. Tech lead commits (docs-writer has
+  no shell), checks every documented command exists in `package.json`, then merges.
+- **#10 `/pos` placeholder** (product owner): ready, guide in Appendix A. On
+  merge: un-skip the `/pos` e2e `test.fixme` cases in `e2e/pos.spec.ts` (qa).
+- **Design (D5, pending):** the product owner wants the UI to follow a Figma
+  Community file (now "DineDesk — Modern Restaurant POS & Management System").
+  The Figma MCP is signed in as the work account and cannot read Community
+  links (`could not access the requested file`). Waiting for the URL of a
+  duplicated copy (new file key) and a licence check. Then: extract tokens,
+  add a frontend task "design tokens + restyle existing screens", and reference
+  Figma frames in every later `/pos` guide.
+- **PR to `main`:** after #10, #15 and the design decision. Then #16 branch
+  protection (require the `ci` check, PR, no force push) via `gh api` as
+  `raul-jurca`.
+
+**Working notes:** port 3000 is used by an unrelated container (use 3111+);
+push with an explicit branch name (`git push origin <branch>`); `gh` write
+actions as `raul-jurca`, then switch back to `rauljurca`.

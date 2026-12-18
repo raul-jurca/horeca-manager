@@ -375,7 +375,11 @@ File: `apps/web/app/r/[tenant]/pos/layout.tsx`
 6. Return `<StaffHeader tenantName={tenant.name} tenantSlug={tenant.slug} userEmail={user.email} role={role} />`
    (from `@/components/staff/StaffHeader`; `userEmail` may be `null`) followed by
    `<main className="flex-1 p-4">{children}</main>`, wrapped in a fragment.
-7. Check: remove `.skip` from the layout test → `pnpm test` is green.
+7. Check: in `pos/layout.test.tsx` change `describe.skip("PosLayout"` to
+   `describe("PosLayout"` and delete the `// TODO(owner)` line, then run
+   `pnpm --filter web exec vitest run "app/r/[tenant]/pos"` → 12 tests green.
+   (Optional: replace the dynamic import at the top with
+   `import PosLayout, { instant } from "./layout"`.)
 8. Commit: `feat: guard /pos with tenant membership`.
 
 *Why in the layout:* every future page under `/pos` (tables, orders, KDS) is
@@ -389,7 +393,8 @@ File: `apps/web/app/r/[tenant]/pos/page.tsx`
 3. Add `export const metadata = { title: 'POS' }` and check the browser tab title.
 4. Check: as a signed-in waiter (demo button) you see the header and the page
    at both `localhost:3000/r/bistro/pos` and `bistro.localhost:3000/pos`.
-5. Commit: `feat: add /pos placeholder page`.
+5. Turn the three `it.todo` entries for page.tsx in `layout.test.tsx` into real
+   tests (or a new `page.test.tsx`), then commit: `feat: add /pos placeholder page`.
 
 ### Step 3: loading state
 File: `apps/web/app/r/[tenant]/pos/loading.tsx`

@@ -461,3 +461,22 @@ test("R2 residuals: send-pack, subtree push, gh pr merge, other shells, --recur"
   allowed("gh pr create --title t --body b");
   allowed("gh pr view 5");
 });
+
+// --- rework round 3 (zsh and ${HOME...}) ----------------------------------
+
+test("R3: ${HOME...} forms, =cmd, popd/cd +N/cd old new, noglob, functions", () => {
+  blocked("rm -rf ${HOME/projects/wt-12/x}/Library", inWt);
+  blocked("cd ${HOME/projects/wt-12/x} && rm -rf Library", inWt);
+  allowed("rm -rf $HOME/../../work/repo/x");
+  allowed("rm -rf ${HOME}/../../work/repo/x");
+  blocked("rm -rf $HOMEX/x");
+  blocked("=git push origin main");
+  blocked("=rm -rf /tmp/x");
+  blocked("pushd /tmp; pushd /work/wt-1; popd; rm -rf x", inWt);
+  blocked("pushd /tmp; pushd /work/wt-1; cd +1; rm -rf x", inWt);
+  blocked("cd projects/wt-1 Library && rm -rf Caches/x", inWt);
+  blocked("noglob cd / && rm -rf tmp/x", inWt);
+  blocked("f() { cd /; }; cd /work/wt-1; f; rm -rf tmp/x", inWt);
+  blocked("function f { cd /; }; f; rm -rf tmp/x", inWt);
+  allowed("cd apps && rm -rf .next", inWt);
+});

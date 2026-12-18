@@ -13,6 +13,8 @@
 // worktrees (`../wt-<n>`). Allowed roots are every worktree of that repository; a path
 // strictly inside any root is allowed, a root itself is not (use `git worktree remove`).
 //
+// The Bash tool runs commands in the user's login shell (zsh on macOS): zsh-only syntax such
+// as `=cmd`, `cd +N` and `cd old new` is modelled conservatively.
 // Roots come from `git worktree list`, so a worktree added deliberately elsewhere widens them.
 //
 // Fail-open note: the hooks run from the launch checkout's .claude/hooks. If that script is
@@ -327,7 +329,10 @@ function substitutions(input, literalQuotes = false) {
 }
 
 const SHELLS = new Set(["bash", "sh", "zsh", "dash", "ksh", "tcsh", "csh", "fish"]);
-const base = (t) => path.basename(t);
+// zsh expands a leading `=cmd` to the command path, so `=git` is git.
+const base = (t) => path.basename(t.replace(/^=/, ""));
+// Only plain $HOME / ${HOME} are understood; `${HOME/x/y}` and friends are unknown.
+const expandHome = (p, home) => p.replace(/\$\{HOME\}|\$HOME(?![A-Za-z0-9_])/g, home);
 
 function deny(reason) {
   return { block: true, reason };
@@ -428,8 +433,8 @@ function checkSupabase(args) {
 }
 
 function resolveInside(p, ctx, allowRoot = false) {
-  if (/\$(?!\{?HOME\b)|`|\{[^}]*,/.test(p)) return false; // unknown variable / brace expansion
-  let q = p.replace(/\$\{?HOME\}?/g, ctx.home);
+  let q = expandHome(p, ctx.home);
+  if (/\$|`|\{[^}]*,/.test(q)) return false; // unknown variable / brace expansion
   if (q === "~" || q.startsWith("~/")) q = ctx.home + q.slice(1);
   else if (q.startsWith("~")) return false; // ~user
   if (!ctx.cwd && !path.isAbsolute(q)) return false; // cwd unknown after an unresolvable cd
@@ -512,17 +517,18 @@ function applyCd(tokens, ctx) {
     return;
   }
   const target = tokens[k];
-  if (!target || target === "-" || /\$(?!\{?HOME\b)|`/.test(target) || /^~[^/]/.test(target)) {
+  let t = target === undefined ? "" : expandHome(target, ctx.home);
+  // unknown: no operand, `cd -`, `cd +N` (zsh dir stack), zsh `cd old new`, unknown variables
+  if (!target || target === "-" || /^\+\d+$/.test(target) || tokens.length > k + 1 || /\$|`/.test(t) || /^~[^/]/.test(t)) {
     ctx.cwd = null;
     return;
   }
-  let t = target.replace(/\$\{?HOME\}?/g, ctx.home);
   if (t === "~" || t.startsWith("~/")) t = ctx.home + t.slice(1);
   if (!ctx.cwd && !path.isAbsolute(t)) return;
   ctx.cwd = path.resolve(ctx.cwd ?? ctx.root, t);
 }
 
-const LEADING = new Set(["if", "then", "elif", "else", "do", "while", "until", "!", "{", "time", "builtin", "command"]);
+const LEADING = new Set(["if", "then", "elif", "else", "do", "while", "until", "!", "{", "time", "builtin", "command", "noglob", "nocorrect", "-"]);
 
 function checkSegment(tokens, ctx, depth) {
   if (tokens.some((t) => /^GIT_CONFIG(_[A-Z0-9_]*)?=/.test(t))) ctx.gitCfg = true;
@@ -533,9 +539,11 @@ function checkSegment(tokens, ctx, depth) {
     s0++;
   }
   const cmd0 = base(tokens[s0] ?? "");
-  if (cmd0 === "cd" || cmd0 === "pushd") applyCd(tokens.slice(s0), ctx);
+  if (cmd0 === "popd") ctx.cwd = null;
+  else if (cmd0 === "cd" || cmd0 === "pushd") applyCd(tokens.slice(s0), ctx);
   else if (["export", "declare", "typeset", "readonly"].includes(cmd0) && tokens.some((t) => /^CDPATH\b/.test(t)))
     ctx.cwd = null;
+  if (ctx.fnSeen) ctx.cwd = null; // a function may have changed directory
   // The command word may hide behind wrappers with option values (timeout 5, nice -n 5,
   // env -u X, sudo -u root, xargs -I{}), so inspect every token position.
   for (let i = 0; i < tokens.length; i++) {
@@ -562,7 +570,12 @@ function checkSegment(tokens, ctx, depth) {
 }
 
 function decide(command, ctx, depth, share = false) {
-  const local = share ? ctx : { ...ctx }; // eval runs in the current shell, so cd persists // cd tracking must not leak out of nested evaluations
+  const local = share ? ctx : { ...ctx }; // eval runs in the current shell, so cd persists
+  // A function body may `cd` later, out of sight: treat the directory as unknown.
+  if (/(^|[;&|\s])function\s|[\w-]\s*\(\s*\)/.test(command)) {
+    local.fnSeen = true;
+    local.cwd = null;
+  } // cd tracking must not leak out of nested evaluations
   for (const seg of tokenize(command)) {
     const r = checkSegment(seg, local, depth);
     if (r.block) return r;

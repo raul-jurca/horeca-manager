@@ -1,0 +1,157 @@
+import { describe, expect, it } from "vitest";
+import {
+  areaSchema,
+  diningTableSchema,
+  menuCategorySchema,
+  menuItemInputSchema,
+  menuItemSchema,
+  tenantMemberSchema,
+  tenantPublicSchema,
+  tenantRoleSchema,
+  tenantSlugSchema,
+  timezoneSchema,
+} from "./index";
+
+const id = "10000000-0000-0000-0000-000000000001";
+const ts = "2026-01-01T10:00:00.123456+00:00";
+const base = { id, tenant_id: id, created_at: ts, updated_at: ts };
+
+describe("tenantSlugSchema (parity with DB checks)", () => {
+  it.each(["ab", "bistro", "barul-vechi", "a1", "a-b--c", "x".repeat(63), "123"])(
+    "accepts %s",
+    (s) => {
+      expect(tenantSlugSchema.safeParse(s).success).toBe(true);
+    },
+  );
+  it.each([
+    ["a", "too short"],
+    ["x".repeat(64), "too long"],
+    ["-ab", "leading hyphen"],
+    ["ab-", "trailing hyphen"],
+    ["Bad", "uppercase"],
+    ["a_b", "underscore"],
+    ["a.b", "dot"],
+    ["ab cd", "space"],
+    ["", "empty"],
+    ["xn--abc", "punycode"],
+    ["ab--cd", "double hyphen at 3-4"],
+    ["www", "reserved"],
+    ["dashboard", "reserved"],
+    ["api", "reserved"],
+    ["admin", "reserved"],
+    ["app", "reserved"],
+    ["bistro\n", "trailing newline"],
+  ])("rejects %j (%s)", (s) => {
+    expect(tenantSlugSchema.safeParse(s).success).toBe(false);
+  });
+});
+
+describe("timezoneSchema", () => {
+  it("accepts IANA zones", () => {
+    expect(timezoneSchema.safeParse("Europe/Bucharest").success).toBe(true);
+    expect(timezoneSchema.safeParse("UTC").success).toBe(true);
+  });
+  it("rejects unknown zones", () => {
+    expect(timezoneSchema.safeParse("Mars/Olympus").success).toBe(false);
+    expect(timezoneSchema.safeParse("").success).toBe(false);
+  });
+});
+
+describe("tenant schemas", () => {
+  it("parses public tenant fields", () => {
+    expect(
+      tenantPublicSchema.safeParse({
+        id,
+        slug: "bistro",
+        name: "Bistro Central",
+        timezone: "Europe/Bucharest",
+      }).success,
+    ).toBe(true);
+  });
+  it("rejects a bad slug in a tenant", () => {
+    expect(
+      tenantPublicSchema.safeParse({ id, slug: "www", name: "x", timezone: "UTC" }).success,
+    ).toBe(false);
+  });
+  it("validates roles", () => {
+    for (const r of ["owner", "manager", "waiter", "host"])
+      expect(tenantRoleSchema.safeParse(r).success).toBe(true);
+    expect(tenantRoleSchema.safeParse("admin").success).toBe(false);
+  });
+  it("parses a member and rejects an unknown role", () => {
+    expect(tenantMemberSchema.safeParse({ ...base, user_id: id, role: "waiter" }).success).toBe(
+      true,
+    );
+    expect(tenantMemberSchema.safeParse({ ...base, user_id: id, role: "root" }).success).toBe(
+      false,
+    );
+  });
+});
+
+describe("floor schemas", () => {
+  it("area: valid, blank name, 121-char name", () => {
+    const ok = { ...base, name: "Salon", sort_order: 1 };
+    expect(areaSchema.safeParse(ok).success).toBe(true);
+    expect(areaSchema.safeParse({ ...ok, name: "   " }).success).toBe(false);
+    expect(areaSchema.safeParse({ ...ok, name: "x".repeat(121) }).success).toBe(false);
+    expect(areaSchema.safeParse({ ...ok, name: "x".repeat(120) }).success).toBe(true);
+  });
+  it("dining table: seats, label, positions", () => {
+    const ok = { ...base, area_id: id, label: "S1", seats: 4, pos_x: 0, pos_y: 0 };
+    expect(diningTableSchema.safeParse(ok).success).toBe(true);
+    expect(diningTableSchema.safeParse({ ...ok, seats: 0 }).success).toBe(false);
+    expect(diningTableSchema.safeParse({ ...ok, seats: 2.5 }).success).toBe(false);
+    expect(diningTableSchema.safeParse({ ...ok, label: "x".repeat(41) }).success).toBe(false);
+    expect(diningTableSchema.safeParse({ ...ok, label: "x".repeat(40) }).success).toBe(true);
+    expect(diningTableSchema.safeParse({ ...ok, pos_x: 1.5 }).success).toBe(false);
+  });
+});
+
+describe("menu schemas", () => {
+  it("category", () => {
+    expect(menuCategorySchema.safeParse({ ...base, name: "Ciorbe", sort_order: 1 }).success).toBe(
+      true,
+    );
+    expect(menuCategorySchema.safeParse({ ...base, name: "", sort_order: 1 }).success).toBe(false);
+  });
+  const item = {
+    ...base,
+    category_id: id,
+    name: "Ciorbă de burtă",
+    description: null,
+    price_minor: 2800,
+    currency: "RON",
+    available: true,
+    sort_order: 1,
+  };
+  it("item: valid and each rejection", () => {
+    expect(menuItemSchema.safeParse(item).success).toBe(true);
+    expect(menuItemSchema.safeParse({ ...item, description: "d".repeat(1000) }).success).toBe(true);
+    expect(menuItemSchema.safeParse({ ...item, description: "d".repeat(1001) }).success).toBe(
+      false,
+    );
+    expect(menuItemSchema.safeParse({ ...item, price_minor: -1 }).success).toBe(false);
+    expect(menuItemSchema.safeParse({ ...item, price_minor: 0 }).success).toBe(true);
+    expect(menuItemSchema.safeParse({ ...item, price_minor: 10.5 }).success).toBe(false);
+    expect(menuItemSchema.safeParse({ ...item, currency: "ron" }).success).toBe(false);
+    expect(menuItemSchema.safeParse({ ...item, currency: "RONN" }).success).toBe(false);
+    expect(menuItemSchema.safeParse({ ...item, name: "x".repeat(121) }).success).toBe(false);
+  });
+  it("item input applies DB defaults and strips tenant_id", () => {
+    const r = menuItemInputSchema.parse({
+      category_id: id,
+      name: "Apă",
+      price_minor: 600,
+      tenant_id: id,
+    });
+    expect(r).toEqual({
+      category_id: id,
+      name: "Apă",
+      description: null,
+      price_minor: 600,
+      currency: "RON",
+      available: true,
+      sort_order: 0,
+    });
+  });
+});

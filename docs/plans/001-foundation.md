@@ -57,6 +57,13 @@ Task branches: `feat/<issue>-<slug>`, each started from `feat/001-foundation`
 - **Spec 002:** on a tenant subdomain, static-looking paths (`/menu.json`,
   `/qr.png`) are not rewritten. Per-tenant files need `/r/<slug>/...` or a
   matcher change. Per-tenant `robots.txt`/`sitemap.xml` too.
+- **T5:** switch `apps/web/lib/domain/tenant-host.ts` to `tenantSlugSchema`
+  from `@repo/shared` (the app pattern still accepts `xn--`/`ab--` slugs).
+  Tenant queries must name columns (`id,slug,name,timezone`); `select *` is denied.
+- **Phase 7 (demo reset):** a demo visitor can change a demo account's password
+  (`secure_password_change` is off). The nightly reset must restore demo passwords
+  (the seed uses `on conflict do nothing`) and refuse to run unless `DEMO_MODE=true`.
+  Consider column-level INSERT grants so clients can't set `id`/`created_at`.
 - **Product owner, later:** more reserved names (`mail`, `static`, `cdn`,
   `status`, `auth`) before tenant sign-up is self-service.
 

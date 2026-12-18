@@ -5,36 +5,53 @@ import { NOT_FOUND_PATH, decideRoute } from "@/lib/domain/tenant-host";
 const DEFAULT_ROOT_DOMAIN = "localhost:3000";
 
 /**
- * Tenant routing for a request. T5 wraps this with the Supabase session
- * refresh (build the response here, then attach refreshed cookies).
+ * Root domain for subdomain resolution. Outside production it falls back to
+ * localhost:3000. In production an unset ROOT_DOMAIN yields "" which disables
+ * subdomain resolution (the path form `/r/<slug>` still works).
+ */
+function rootDomain(): string {
+  const configured = process.env.ROOT_DOMAIN;
+  if (configured) return configured;
+  return process.env.NODE_ENV === "production" ? "" : DEFAULT_ROOT_DOMAIN;
+}
+
+/**
+ * Tenant routing for a request. proxy.ts refreshes the Supabase session first
+ * and passes the resulting `requestHeaders` here, so the downstream render
+ * sees the refreshed cookies (for `next` and `rewrite` alike). Defaults to the
+ * incoming request headers.
  *
  * - `/api/*` is never rewritten: route handlers are platform-level and derive
  *   the tenant themselves; the client's host is never trusted for that.
  * - 404s rewrite to NOT_FOUND_PATH (matches no route), so the root not-found
  *   page renders with status 404.
  */
-export function routeRequest(request: NextRequest): NextResponse {
+export function routeRequest(
+  request: NextRequest,
+  requestHeaders: Headers = request.headers,
+): NextResponse {
+  const init = { request: { headers: requestHeaders } };
   const { pathname } = request.nextUrl;
-  if (pathname === "/api" || pathname.startsWith("/api/")) return NextResponse.next();
+  if (pathname === "/api" || pathname.startsWith("/api/")) return NextResponse.next(init);
 
   const decision = decideRoute({
     host: request.headers.get("host"),
     pathname,
-    rootDomain: process.env.ROOT_DOMAIN || DEFAULT_ROOT_DOMAIN,
+    rootDomain: rootDomain(),
   });
 
   switch (decision.action) {
     case "rewrite": {
       const url = request.nextUrl.clone();
       url.pathname = decision.pathname;
-      return NextResponse.rewrite(url);
+      return NextResponse.rewrite(url, init);
     }
     case "notFound": {
       const url = request.nextUrl.clone();
       url.pathname = NOT_FOUND_PATH;
-      return NextResponse.rewrite(url);
+      return NextResponse.rewrite(url, init);
     }
     default:
-      return NextResponse.next();
+      return NextResponse.next(init);
   }
 }

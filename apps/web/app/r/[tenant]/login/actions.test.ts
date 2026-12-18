@@ -86,6 +86,13 @@ describe("signIn", () => {
     expect(m.signOut).toHaveBeenCalledWith({ scope: "local" });
   });
 
+  it("signs out and returns unavailable when getMembership throws", async () => {
+    m.getMembership.mockRejectedValue(new Error("db down"));
+    await expect(signIn(null, form(creds))).resolves.toEqual({ ok: false, error: "unavailable" });
+    expect(m.signOut).toHaveBeenCalledWith({ scope: "local" });
+    expect(m.redirect).not.toHaveBeenCalled();
+  });
+
   it("maps a 429 to unavailable", async () => {
     m.signInWithPassword.mockResolvedValue({ data: {}, error: { status: 429, message: "rl" } });
     await expect(signIn(null, form(creds))).resolves.toEqual({ ok: false, error: "unavailable" });
@@ -131,6 +138,21 @@ describe("demoSignIn", () => {
     }
     expect(m.signInWithPassword).not.toHaveBeenCalled();
   });
+
+  it.each([[undefined], [null], ["x"], [{ tenant: "bistro", role: "waiter" }]])(
+    "rejects a non-FormData argument %j",
+    async (arg) => {
+      await expect(demoSignIn(arg as never)).resolves.toEqual({
+        ok: false,
+        error: "invalid_input",
+      });
+      await expect(demoSignIn(arg, arg as never)).resolves.toEqual({
+        ok: false,
+        error: "invalid_input",
+      });
+      expect(m.signInWithPassword).not.toHaveBeenCalled();
+    },
+  );
 
   it("rejects bad role", async () => {
     await expect(demoSignIn(form({ tenant: "bistro", role: "owner" }))).resolves.toEqual({

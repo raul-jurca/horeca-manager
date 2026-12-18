@@ -347,13 +347,20 @@ showing the shared staff header and a placeholder. About 40 lines of code across
 `params` as a Promise (Next.js 16), server-side access checks, `loading.tsx`.
 
 ### Before you start
-1. `git fetch && git worktree add ../wt-pos -b feat/<issue>-pos-placeholder origin/feat/001-foundation`
-2. `cd ../wt-pos && pnpm install && pnpm db:reset && pnpm dev`
-3. Read these (2 min each): `apps/web/lib/auth/require-member.ts` (what it
+1. `git fetch && git worktree add ../wt-pos -b feat/10-pos-placeholder origin/feat/001-foundation`
+2. `cd ../wt-pos && pnpm install && supabase start && pnpm db:reset`
+3. Create `apps/web/.env.local` (git-ignored) with the values from
+   `supabase status -o env`: `NEXT_PUBLIC_SUPABASE_URL=http://127.0.0.1:54321`,
+   `NEXT_PUBLIC_SUPABASE_ANON_KEY=<ANON_KEY>`, `DEMO_MODE=true`,
+   `ROOT_DOMAIN=localhost:3000`. If port 3000 is busy on your machine, use another
+   port and set `ROOT_DOMAIN` to match, e.g. `pnpm --filter web exec next dev --port 3111`
+   with `ROOT_DOMAIN=localhost:3111`.
+4. `pnpm dev`
+5. Read these (2 min each): `apps/web/lib/auth/require-member.ts` (what it
    returns, and when it calls `notFound()`, `redirect()` or `forbidden()`), `apps/web/components/staff/StaffHeader.tsx`
    (its props), `apps/web/app/r/[tenant]/manage/layout.tsx` (the same pattern
    for `/manage`; use it as a reference, but don't copy it).
-4. Open `apps/web/app/r/[tenant]/pos/layout.test.tsx` (from T7-T) and read what
+6. Open `apps/web/app/r/[tenant]/pos/layout.test.tsx` (from T7-T) and read what
    it expects.
 
 ### Step 1: the layout guards the whole `/pos` section

@@ -1,8 +1,9 @@
 import type { Metadata } from "next";
 import { LoginForm } from "@/components/auth/LoginForm";
+import { normalizeNext } from "@/lib/auth/safe-next";
 import { getTenantBySlug } from "@/lib/tenant/get-tenant";
 
-// searchParams is runtime data and the parent layout is already blocking.
+// searchParams is runtime data, so this page cannot be instantly validated.
 export const instant = false;
 
 export async function generateMetadata({
@@ -17,7 +18,7 @@ export default async function LoginPage({ params, searchParams }: PageProps<"/r/
   const { tenant: slug } = await params;
   const sp = await searchParams;
   const tenant = await getTenantBySlug(slug);
-  const next = typeof sp.next === "string" ? sp.next : undefined;
+  const next = normalizeNext(sp.next) ?? undefined;
 
   return (
     <main className="mx-auto flex w-full max-w-md flex-1 flex-col justify-center gap-6 p-4 sm:p-6">

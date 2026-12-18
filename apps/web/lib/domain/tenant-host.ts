@@ -101,7 +101,7 @@ export type RouteDecision =
  * Collapse repeated slashes and percent-decode (once) so `//r/x`, `/%72/x`
  * and `/r%2Fx` cannot slip past the `/r` guard. Undecodable input is kept.
  */
-function canonicalPath(pathname: string): string {
+export function canonicalPath(pathname: string): string {
   let p = pathname;
   try {
     p = decodeURIComponent(pathname);

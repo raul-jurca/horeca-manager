@@ -1,12 +1,5 @@
 import { expect, test } from "@playwright/test";
-import {
-  demoLogin,
-  emailLogin,
-  expectStatus,
-  root,
-  subdomain,
-  knownProdStatusDefect,
-} from "./helpers";
+import { demoLogin, emailLogin, expectStatus, root, subdomain } from "./helpers";
 
 // Every test logs in on its own: Playwright gives each test a fresh browser
 // context, so no cookie or state is shared between tests.
@@ -21,6 +14,37 @@ test.describe("login redirect (signed out)", () => {
   test("on the subdomain the redirect stays on the subdomain", async ({ page }) => {
     await page.goto(`${subdomain("bistro")}/manage`);
     await expect(page).toHaveURL(`${subdomain("bistro")}/login?next=%2Fmanage`);
+  });
+});
+
+test.describe("protected content is never sent to unauthorized requests (issue #18)", () => {
+  const PAGE_TEXT = "coming in phase 6";
+
+  test("signed out: /manage answers 307 to login and the body has no page content", async ({
+    request,
+  }) => {
+    const res = await request.get("/r/bistro/manage", { maxRedirects: 0 });
+    expect(res.status()).toBe(307);
+    expect(res.headers()["location"]).toMatch(/\/r\/bistro\/login\?next=%2Fmanage$/);
+    expect(await res.text()).not.toContain(PAGE_TEXT);
+
+    const follow = await request.get("/r/bistro/manage");
+    expect(follow.url()).toMatch(/login\?next=%2Fmanage$/);
+    expect(await follow.text()).not.toContain(PAGE_TEXT);
+  });
+
+  test("a waiter gets 403 and the body has no /manage content", async ({ page }) => {
+    await demoLogin(page, "bistro", "waiter");
+    const res = await page.request.get("/r/bistro/manage");
+    expect(res.status()).toBe(403);
+    expect(await res.text()).not.toContain(PAGE_TEXT);
+  });
+
+  test("encoded path variants of /manage do not bypass the gate", async ({ request }) => {
+    for (const path of ["/r/bistro/%6Danage", "/r/bistro/manage/x", "/r/bistro/pos"]) {
+      const res = await request.get(path, { maxRedirects: 0 });
+      expect(res.status(), path).toBe(307);
+    }
   });
 });
 
@@ -73,10 +97,6 @@ test.describe("demo login", () => {
   });
 
   test("email login after the signed-out /manage redirect lands on /manage", async ({ page }) => {
-    // KNOWN DEFECT (production build only): the redirect is streamed client-side and
-    // the `next` param ends up double-encoded (login?next=%252Fmanage), so the form
-    // flow is intermittently broken. Skipped in CI (production build) to stay deterministic.
-    test.skip(!!process.env.CI, "defect: prod build double-encodes ?next= after redirect");
     await page.goto("/r/bistro/manage");
     await expect(page).toHaveURL(/login\?next=%2Fmanage$/);
     await page.getByLabel("Email").fill("manager@bistro.demo");
@@ -101,7 +121,6 @@ test.describe("cross-tenant access", () => {
   test("barul-vechi manager with a session at barul-vechi gets 403 on bistro /manage (path)", async ({
     page,
   }) => {
-    knownProdStatusDefect();
     await demoLogin(page, "barul-vechi", "manager");
     await expect(page).toHaveURL(/\/r\/barul-vechi\/manage$/);
     // Same host, so the session cookie is sent: signed in but not a member here.
@@ -131,7 +150,6 @@ test.describe("cross-tenant access", () => {
   });
 
   test("path-form bistro manager gets 403 on barul-vechi /manage", async ({ page }) => {
-    knownProdStatusDefect();
     await demoLogin(page, "bistro", "manager");
     await expect(page).toHaveURL(/\/r\/bistro\/manage$/);
     await expectStatus(page, "/r/barul-vechi/manage", 403);
@@ -140,7 +158,6 @@ test.describe("cross-tenant access", () => {
 
 test.describe("role gating", () => {
   test("waiter is blocked from /manage with 403 and the access-denied page", async ({ page }) => {
-    knownProdStatusDefect();
     await demoLogin(page, "bistro", "waiter");
     await expect(page).toHaveURL(/\/r\/bistro\/pos$/);
     await expectStatus(page, "/r/bistro/manage", 403);
@@ -151,7 +168,6 @@ test.describe("role gating", () => {
   });
 
   test("waiter is blocked from /manage on the subdomain too", async ({ page }) => {
-    knownProdStatusDefect();
     await demoLogin(page, "bistro", "waiter", "subdomain");
     await expectStatus(page, `${subdomain("bistro")}/manage`, 403);
     await expect(

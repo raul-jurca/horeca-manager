@@ -4,7 +4,7 @@ import { redirect } from "next/navigation";
 import { demoSignInSchema, signInSchema, tenantSlugSchema, type TenantPublic } from "@repo/shared";
 import { demoCredentials, isDemoMode } from "@/lib/auth/demo";
 import { homePathForRole } from "@/lib/auth/roles";
-import { safeNext } from "@/lib/auth/safe-next";
+import { normalizeNext } from "@/lib/auth/safe-next";
 import type { SignInResult } from "@/lib/auth/types";
 import { tenantHref } from "@/lib/routing/tenant-path.server";
 import { createClient } from "@/lib/supabase/server";
@@ -55,7 +55,7 @@ async function signInAndRedirect(
     return { ok: false, error: "not_a_member" };
   }
 
-  const target = safeNext(next) ?? homePathForRole(membership.role);
+  const target = normalizeNext(next) ?? homePathForRole(membership.role);
   redirect(await tenantHref(tenant.slug, target));
 }
 

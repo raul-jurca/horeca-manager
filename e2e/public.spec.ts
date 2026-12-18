@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { expectStatus, subdomain, knownProdStatusDefect } from "./helpers";
+import { expectStatus, subdomain } from "./helpers";
 
 test.describe("landing page (AC: platform landing)", () => {
   test("renders the title and links to both demo restaurants", async ({ page }) => {
@@ -57,7 +57,6 @@ test.describe("tenant by subdomain", () => {
 
 test.describe("unknown tenants and routing guards", () => {
   test("unknown tenant -> 404 and the not-found page", async ({ page }) => {
-    knownProdStatusDefect();
     await expectStatus(page, "/r/does-not-exist", 404);
     await expect(page.getByRole("heading", { name: "Page not found" })).toBeVisible();
   });
@@ -73,7 +72,6 @@ test.describe("unknown tenants and routing guards", () => {
   });
 
   test("unknown subdomain does not serve a restaurant", async ({ page }) => {
-    knownProdStatusDefect();
     const response = await page.goto(`${subdomain("does-not-exist")}/`);
     expect(response?.status()).toBe(404);
   });

@@ -466,8 +466,11 @@ skipped (the `/pos` fixmes) in dev and in a production build.
 - **#19 guard hook (`git rm -C` path resolution):** merged.
 - **#16 branch protection: applied 2026-12-18.** On `main`: PR required (0
   approvals), required check `ci` (strict: branch must be up to date), enforced
-  for admins, no force pushes, no deletion. Verified with `gh api`. Close #16
-  with the phase PR.
+  for admins, no force pushes, no deletion. Verified with `gh api`. Plus
+  ruleset 29911212: 1 approval required on PRs to `main`; repository admins
+  (the owner) may bypass it only when merging a PR. The `ci` check still binds
+  the owner. Agent PRs are opened as `raul-jurca`, so they count as the
+  owner's. Close #16 with the phase PR.
 - **PR to `main`:** after #10. The phase PR needs a green `ci` before the owner
   can merge (squash recommended).
 

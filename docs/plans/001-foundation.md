@@ -37,6 +37,11 @@ Task branches: `feat/<issue>-<slug>`, each started from `feat/001-foundation`
   dependency. CI runs them in the `checks` job.
 - **L6 (T1):** `.gitignore` extended at the product owner's request (local Claude
   files, editor/OS files, logs, tool caches, Playwright auth state, keys).
+- **L7 (T4):** the tenant comes from a valid tenant subdomain, otherwise from
+  `/r/<slug>`. A tenant subdomain never serves `/r/...` (404). `/api/*` is never
+  rewritten: route handlers are platform-level and derive the tenant
+  server-side. Per-tenant `robots.txt`/`sitemap.xml` are deferred to spec 002.
+  Supabase and manage cookies are host-only (no `Domain=` attribute).
 
 ## Dependency graph
 

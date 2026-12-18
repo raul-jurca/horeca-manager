@@ -21,17 +21,51 @@ export default async function LoginPage({ params, searchParams }: PageProps<"/r/
   const next = normalizeNext(sp.next) ?? undefined;
 
   return (
-    <main className="mx-auto flex w-full max-w-md flex-1 flex-col justify-center gap-6 p-4 sm:p-6">
-      <header className="space-y-1">
-        <p className="text-sm font-medium text-neutral-700">{tenant.name}</p>
-        <h1 className="text-3xl font-semibold tracking-tight">Staff login</h1>
-      </header>
-      <LoginForm
-        tenantSlug={tenant.slug}
-        tenantName={tenant.name}
-        next={next}
-        demo={process.env.DEMO_MODE === "true"}
-      />
-    </main>
+    <div className="flex flex-1 flex-col lg:flex-row">
+      <aside className="relative flex flex-col justify-between gap-10 overflow-hidden bg-brand px-6 py-8 text-on-brand lg:w-[40%] lg:flex-none lg:p-12">
+        <svg
+          aria-hidden="true"
+          viewBox="0 0 200 200"
+          className="pointer-events-none absolute -top-16 -right-16 size-72 lg:size-96"
+          fill="none"
+          stroke="currentColor"
+        >
+          <circle cx="100" cy="100" r="88" strokeOpacity=".2" strokeWidth="2" />
+          <circle
+            cx="100"
+            cy="100"
+            r="88"
+            strokeOpacity=".75"
+            strokeWidth="8"
+            strokeLinecap="round"
+            strokeDasharray="190 553"
+            transform="rotate(-90 100 100)"
+          />
+        </svg>
+        <p className="relative font-semibold">Horeca Manager</p>
+        <div className="relative">
+          <p className="font-serif text-5xl leading-[1] tracking-tight lg:text-[88px] lg:leading-[88px]">
+            {tenant.name}
+          </p>
+          <p className="mt-3 text-heading">Staff area</p>
+        </div>
+      </aside>
+      <main className="flex flex-1 items-center justify-center px-5 py-10 sm:px-8">
+        <div className="w-full max-w-md space-y-6">
+          <header className="space-y-1.5">
+            <p className="text-body font-medium text-ink-muted">{tenant.name}</p>
+            <h1 className="font-serif text-5xl leading-[1.06] tracking-tight text-ink">
+              Staff login
+            </h1>
+          </header>
+          <LoginForm
+            tenantSlug={tenant.slug}
+            tenantName={tenant.name}
+            next={next}
+            demo={process.env.DEMO_MODE === "true"}
+          />
+        </div>
+      </main>
+    </div>
   );
 }

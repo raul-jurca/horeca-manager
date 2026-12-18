@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { getTenantBySlug } from "@/lib/tenant/get-tenant";
 import { getMenu } from "@/lib/tenant/get-menu";
+import { Card } from "@/components/ui";
 import { MenuSection } from "@/components/public/MenuSection";
 
 // The tenant layout calls notFound() for unknown slugs, so there is no page
@@ -24,12 +25,14 @@ export default async function TenantPage({ params }: PageProps<"/r/[tenant]">) {
   const categories = menu.filter((c) => c.items.length > 0);
 
   return (
-    <main className="mx-auto w-full max-w-2xl flex-1 space-y-6 p-4 sm:p-6">
-      <h1 className="text-3xl font-semibold tracking-tight">{tenant.name}</h1>
+    <main className="mx-auto w-full max-w-3xl flex-1 space-y-8 px-5 pt-4 pb-12 sm:px-8">
+      <h1 className="font-serif text-[54px] leading-[0.98] tracking-tight text-ink">
+        {tenant.name}
+      </h1>
       {categories.length === 0 ? (
-        <p className="rounded-lg border border-dashed border-neutral-300 p-6 text-center text-neutral-700">
+        <Card className="border-dashed text-center text-ink-muted">
           The menu is not available yet. Please check back soon.
-        </p>
+        </Card>
       ) : (
         categories.map((c) => <MenuSection key={c.id} category={c} />)
       )}

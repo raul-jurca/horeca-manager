@@ -1,0 +1,111 @@
+import type { ReactNode, SVGProps } from "react";
+
+export type IconProps = Omit<SVGProps<SVGSVGElement>, "children"> & { size?: number };
+
+/** 24x24 stroke icon. Decorative unless `aria-label` / `title` is given. */
+function Icon({ size = 20, children, ...rest }: IconProps & { children: ReactNode }) {
+  const labelled = Boolean(rest["aria-label"]);
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={1.75}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden={labelled ? undefined : true}
+      role={labelled ? "img" : undefined}
+      focusable="false"
+      {...rest}
+    >
+      {children}
+    </svg>
+  );
+}
+
+export const CheckIcon = (p: IconProps) => (
+  <Icon {...p}>
+    <path d="m5 12.5 4.5 4.5L19 7.5" />
+  </Icon>
+);
+export const CloseIcon = (p: IconProps) => (
+  <Icon {...p}>
+    <path d="M6 6l12 12M18 6 6 18" />
+  </Icon>
+);
+export const AlertIcon = (p: IconProps) => (
+  <Icon {...p}>
+    <path d="M12 4 3 19.5h18z" />
+    <path d="M12 10v4.5M12 17.2v.1" />
+  </Icon>
+);
+export const ClockIcon = (p: IconProps) => (
+  <Icon {...p}>
+    <circle cx="12" cy="12" r="8.5" />
+    <path d="M12 7.5V12l3 2" />
+  </Icon>
+);
+export const UserIcon = (p: IconProps) => (
+  <Icon {...p}>
+    <circle cx="12" cy="8.5" r="3.5" />
+    <path d="M5 20c.8-3.6 3.6-5.5 7-5.5s6.200 1.900 7 5.500" />
+  </Icon>
+);
+export const ReceiptIcon = (p: IconProps) => (
+  <Icon {...p}>
+    <path d="M6 3.500h12V21l-3-2-3 2-3-2-3 2z" />
+    <path d="M9 8.500h6M9 12.500h6" />
+  </Icon>
+);
+export const GridIcon = (p: IconProps) => (
+  <Icon {...p}>
+    <rect x="4" y="4" width="6.500" height="6.500" rx="1.500" />
+    <rect x="13.500" y="4" width="6.500" height="6.500" rx="1.500" />
+    <rect x="4" y="13.500" width="6.500" height="6.500" rx="1.500" />
+    <rect x="13.500" y="13.500" width="6.500" height="6.500" rx="1.500" />
+  </Icon>
+);
+export const ListIcon = (p: IconProps) => (
+  <Icon {...p}>
+    <path d="M9 6.500h11M9 12h11M9 17.500h11M4 6.500h.1M4 12h.1M4 17.500h.1" />
+  </Icon>
+);
+export const ChefIcon = (p: IconProps) => (
+  <Icon {...p}>
+    <path d="M7 14.500a4 4 0 1 1 1.500-7.700 4.500 4.500 0 0 1 7 0A4 4 0 1 1 17 14.500V19H7z" />
+    <path d="M7 17h10" />
+  </Icon>
+);
+export const CalendarIcon = (p: IconProps) => (
+  <Icon {...p}>
+    <rect x="4" y="5.500" width="16" height="14.500" rx="2.500" />
+    <path d="M4 10h16M8.500 3.500v4M15.500 3.500v4" />
+  </Icon>
+);
+export const QueueIcon = (p: IconProps) => (
+  <Icon {...p}>
+    <circle cx="9" cy="8.500" r="3" />
+    <path d="M3.500 19c.6-3 2.700-4.500 5.500-4.500s4.900 1.500 5.500 4.500M16 6a3 3 0 0 1 0 5.500M17.500 14.800c1.700.6 2.700 2 3 4.200" />
+  </Icon>
+);
+export const LockIcon = (p: IconProps) => (
+  <Icon {...p}>
+    <rect x="5" y="10.500" width="14" height="9.500" rx="2.500" />
+    <path d="M8 10.500V8a4 4 0 0 1 8 0v2.500" />
+  </Icon>
+);
+export const SearchIcon = (p: IconProps) => (
+  <Icon {...p}>
+    <circle cx="11" cy="11" r="6.500" />
+    <path d="m16 16 4 4" />
+  </Icon>
+);
+
+/** Spinner for loading states; rotation is disabled for reduced-motion users. */
+export const SpinnerIcon = ({ className, ...p }: IconProps) => (
+  <Icon className={`animate-spin motion-reduce:animate-none ${className ?? ""}`} {...p}>
+    <path d="M12 3.500a8.500 8.500 0 1 0 8.500 8.500" />
+  </Icon>
+);

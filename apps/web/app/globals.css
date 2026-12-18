@@ -1,26 +1,175 @@
 @import "tailwindcss";
 
+/*
+ * Design tokens (HorecaManager design system).
+ * Role-based colour names; use `bg-canvas`, `text-ink`, `border-line`, etc.
+ * Dark values are applied with `data-theme="dark"` on <html> (opt-in; not wired to the OS yet).
+ */
 :root {
   --background: #ffffff;
   --foreground: #171717;
+
+  --hm-canvas: #f7f5f2;
+  --hm-surface: #ffffff;
+  --hm-surface-raised: #ffffff;
+  --hm-surface-sunken: #efece7;
+  --hm-line: #e6e1da;
+  --hm-line-strong: #8c847a;
+  --hm-ink: #1c1917;
+  --hm-ink-muted: #5a544d;
+  --hm-ink-subtle: #6f6860;
+  --hm-brand: #8a1f3d;
+  --hm-brand-hover: #721832;
+  --hm-brand-soft: #f7e8ec;
+  --hm-on-brand: #ffffff;
+  --hm-brand-ink: #8a1f3d;
+  --hm-accent: #ad7f32;
+  --hm-accent-soft: #f6eedf;
+  --hm-on-accent: #1c1917;
+  --hm-accent-ink: #85611f;
+  --hm-success: #2e7a58;
+  --hm-success-soft: #e4f1ea;
+  --hm-success-ink: #1f6647;
+  --hm-on-success: #ffffff;
+  --hm-warning: #a86200;
+  --hm-warning-soft: #fbf0dc;
+  --hm-warning-ink: #8a5200;
+  --hm-on-warning: #ffffff;
+  --hm-danger: #bf3a2c;
+  --hm-danger-soft: #fbe7e4;
+  --hm-danger-ink: #a42a1e;
+  --hm-on-danger: #ffffff;
+  --hm-info: #2f62b5;
+  --hm-info-soft: #e5ecf8;
+  --hm-info-ink: #24519c;
+  --hm-on-info: #ffffff;
+  --hm-scrim: rgba(28, 25, 23, 0.48);
+}
+
+[data-theme="dark"] {
+  --hm-canvas: #0e0d0c;
+  --hm-surface: #171513;
+  --hm-surface-raised: #201d1a;
+  --hm-surface-sunken: #0a0908;
+  --hm-line: #2a2622;
+  --hm-line-strong: #6e665e;
+  --hm-ink: #f4f1ec;
+  --hm-ink-muted: #aba399;
+  --hm-ink-subtle: #8e867d;
+  --hm-brand: #be6577;
+  --hm-brand-hover: #cc7b8b;
+  --hm-brand-soft: #341a20;
+  --hm-on-brand: #1a0a10;
+  --hm-brand-ink: #de97a6;
+  --hm-accent: #d2ac66;
+  --hm-accent-soft: #33291a;
+  --hm-accent-ink: #ddbb7c;
+  --hm-success: #4fb487;
+  --hm-success-soft: #132a1f;
+  --hm-success-ink: #74cca2;
+  --hm-on-success: #0b1a13;
+  --hm-warning: #e8a443;
+  --hm-warning-soft: #33250f;
+  --hm-warning-ink: #f0ba67;
+  --hm-on-warning: #1f1404;
+  --hm-danger: #ee6b5c;
+  --hm-danger-soft: #3a1714;
+  --hm-danger-ink: #f38e81;
+  --hm-on-danger: #200907;
+  --hm-info: #6f9ce8;
+  --hm-info-soft: #16223a;
+  --hm-info-ink: #92b3ef;
+  --hm-on-info: #0a1222;
+  --hm-scrim: rgba(0, 0, 0, 0.64);
 }
 
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
-}
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+  --color-canvas: var(--hm-canvas);
+  --color-surface: var(--hm-surface);
+  --color-surface-raised: var(--hm-surface-raised);
+  --color-surface-sunken: var(--hm-surface-sunken);
+  --color-line: var(--hm-line);
+  --color-line-strong: var(--hm-line-strong);
+  --color-ink: var(--hm-ink);
+  --color-ink-muted: var(--hm-ink-muted);
+  --color-ink-subtle: var(--hm-ink-subtle);
+  --color-brand: var(--hm-brand);
+  --color-brand-hover: var(--hm-brand-hover);
+  --color-brand-soft: var(--hm-brand-soft);
+  --color-on-brand: var(--hm-on-brand);
+  --color-brand-ink: var(--hm-brand-ink);
+  --color-accent: var(--hm-accent);
+  --color-accent-soft: var(--hm-accent-soft);
+  --color-on-accent: var(--hm-on-accent);
+  --color-accent-ink: var(--hm-accent-ink);
+  --color-success: var(--hm-success);
+  --color-success-soft: var(--hm-success-soft);
+  --color-success-ink: var(--hm-success-ink);
+  --color-on-success: var(--hm-on-success);
+  --color-warning: var(--hm-warning);
+  --color-warning-soft: var(--hm-warning-soft);
+  --color-warning-ink: var(--hm-warning-ink);
+  --color-on-warning: var(--hm-on-warning);
+  --color-danger: var(--hm-danger);
+  --color-danger-soft: var(--hm-danger-soft);
+  --color-danger-ink: var(--hm-danger-ink);
+  --color-on-danger: var(--hm-on-danger);
+  --color-info: var(--hm-info);
+  --color-info-soft: var(--hm-info-soft);
+  --color-info-ink: var(--hm-info-ink);
+  --color-on-info: var(--hm-on-info);
+  --color-scrim: var(--hm-scrim);
+
+  --font-sans: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
+  --font-serif: var(--font-instrument-serif), ui-serif, Georgia, serif;
+  --font-mono: var(--font-geist-mono), ui-monospace, SFMono-Regular, monospace;
+
+  /* Type scale (size / line height) */
+  --text-display-xl: 56px;
+  --text-display-xl--line-height: 60px;
+  --text-display-lg: 40px;
+  --text-display-lg--line-height: 44px;
+  --text-title: 22px;
+  --text-title--line-height: 28px;
+  --text-heading: 17px;
+  --text-heading--line-height: 24px;
+  --text-body: 15px;
+  --text-body--line-height: 22px;
+  --text-body-sm: 13px;
+  --text-body-sm--line-height: 18px;
+  --text-label: 13px;
+  --text-label--line-height: 16px;
+  --text-price: 15px;
+  --text-price--line-height: 20px;
+  --text-ticket: 28px;
+  --text-ticket--line-height: 32px;
+
+  /* Radii: tokens plus the larger/pill radii the screens actually use */
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 16px;
+  --radius-field: 14px;
+  --radius-ticket: 20px;
+  --radius-card: 24px;
+  --radius-dock: 28px;
+  --radius-pill: 9999px;
+
+  /* Shadows */
+  --shadow-sm: 0 1px 2px rgba(28, 25, 23, 0.06), 0 1px 1px rgba(28, 25, 23, 0.04);
+  --shadow-lg: 0 12px 32px rgba(28, 25, 23, 0.14), 0 2px 6px rgba(28, 25, 23, 0.06);
+  --shadow-selected: 0 0 0 4px var(--hm-canvas), 0 0 0 7px var(--hm-brand);
 }
 
 body {
   background: var(--background);
   color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  font-family: var(--font-sans);
+}
+
+/* Tabular figures for prices, counts, timers. */
+.tn {
+  font-variant-numeric: tabular-nums;
 }

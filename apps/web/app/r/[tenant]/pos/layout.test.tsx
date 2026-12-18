@@ -2,6 +2,7 @@
 //
 // The layout is loaded with a dynamic import through a variable.
 import type { ReactElement, ReactNode } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const m = vi.hoisted(() => ({
@@ -131,19 +132,14 @@ import PosPage, { metadata as pageMetadata } from "./page";
 import PosLoading from "./loading";
 
 describe("/pos page.tsx", () => {
-  const [h1, p] = (PosPage() as ReactElement<{ children: ReactElement[] }>).props.children as [
-    ReactElement<{ children: string }>,
-    ReactElement<{ children: string }>,
-  ];
+  const html = renderToStaticMarkup(PosPage());
 
   it("renders an <h1> with the text 'POS'", () => {
-    expect(h1.type).toBe("h1");
-    expect(h1.props.children).toBe("POS");
+    expect(html).toMatch(/<h1[^>]*>POS<\/h1>/);
   });
 
   it("renders the placeholder paragraph", () => {
-    expect(p.type).toBe("p");
-    expect(p.props.children).toBe("Table map, orders and bills arrive in phase 3.");
+    expect(html).toMatch(/<p[^>]*>Table map, orders and bills arrive in phase 3\.<\/p>/);
   });
 
   it("exports noindex metadata with title 'POS'", () => {

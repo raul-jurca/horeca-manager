@@ -131,7 +131,7 @@ describe("staff areas, signed out -> 307 to login", () => {
   it("answers 503, not a redirect, when Supabase Auth is down", async () => {
     const s = session({ user: null, authError: { status: 503 } });
     expect((await gateTenantRequest(req("/r/bistro/manage"), s))!.status).toBe(503);
-    const net = session({ user: null, authError: {} });
+    const net = session({ user: null, authError: { status: 0 } });
     expect((await gateTenantRequest(req("/r/bistro/pos"), net))!.status).toBe(503);
   });
 

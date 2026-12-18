@@ -49,7 +49,9 @@ export function staffAreaOf(relPath: string): StaffAreaName | null {
   }
   for (const candidate of candidates) {
     const segment = firstSegment(candidate);
-    if (Object.hasOwn(STAFF_AREAS, segment)) return segment as StaffAreaName;
+    // Fail closed: also `manage.segments`, `pos.rsc`, `manage;x` (prefetch/RSC variants).
+    const name = /^[^.;]*/.exec(segment)?.[0] ?? "";
+    if (Object.hasOwn(STAFF_AREAS, name)) return name as StaffAreaName;
   }
   return null;
 }

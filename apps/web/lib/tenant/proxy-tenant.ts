@@ -33,7 +33,10 @@ export async function lookupTenantId(slug: string): Promise<string | null> {
   const rows = (await res.json()) as { id: string }[];
   const id = rows[0]?.id ?? null;
 
-  if (cache.size >= MAX_ENTRIES) cache.clear();
+  if (cache.size >= MAX_ENTRIES) {
+    const oldest = cache.keys().next().value;
+    if (oldest !== undefined) cache.delete(oldest);
+  }
   cache.set(slug, { id, expires: now + (id ? HIT_TTL_MS : MISS_TTL_MS) });
   return id;
 }

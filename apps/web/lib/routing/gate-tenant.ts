@@ -28,7 +28,9 @@ export const ACCESS_DENIED_SEGMENT = "access-denied";
  *
  * Returns null when the request needs no intervention (platform pages, /api,
  * invalid slugs, which `routeRequest` already 404s). Layouts and pages still
- * call `requireMember`, which stays the server-side authority; this gate only
+ * call `requireMember` (the server-side authority for data access; a layout guard
+ * alone does not protect a page's own static output, so staff pages must not
+ * prerender private content); this gate only
  * moves the same decision before streaming starts.
  */
 export async function gateTenantRequest(
@@ -71,7 +73,7 @@ export async function gateTenantRequest(
     // accept a revoked session until expiry).
     const { data, error } = await supabase.auth.getUser();
     if (data.user) userId = data.user.id;
-    else if (error && (error.status === undefined || error.status >= 500)) return unavailable();
+    else if (error && (!error.status || error.status >= 500)) return unavailable();
   }
 
   if (!userId || !supabase) {

@@ -13,6 +13,9 @@ describe("staffAreaOf", () => {
     ["/%6Danage", "manage"],
     ["/%2570os", "pos"],
     ["/pos%2Ftables", "pos"],
+    ["/manage.segments/__PAGE__.segment", "manage"],
+    ["/pos.rsc", "pos"],
+    ["/manage;x", "manage"],
   ])("%s -> %s", (path, area) => expect(staffAreaOf(path)).toBe(area));
 
   it.each(["/", "/login", "/menu", "/managed", "/posts", "/Manage", "/x/manage", "/__proto__"])(

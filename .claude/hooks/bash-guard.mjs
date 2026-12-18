@@ -1,6 +1,8 @@
 #!/usr/bin/env node
 // PreToolUse(Bash) guardrail. Blocks: git push to main, force pushes,
-// `supabase db push`, and recursive rm outside the repo root.
+// `supabase db push`, recursive rm outside the repo root, and every `gh pr merge` except the
+// one shape the tech lead may use (see checkGhMerge), plus `gh api` calls that merge PRs, write
+// refs or edit branch protection / rulesets.
 // Pure decision logic is exported (decideBash) so it can be tested with node:test.
 // Best effort: this is a guardrail against agent mistakes, not a sandbox.
 // Known limitations (not closed): symlinks created within the same command, shells fed
@@ -16,6 +18,9 @@
 // The Bash tool runs commands in the user's login shell (zsh on macOS): zsh-only syntax such
 // as `=cmd`, `cd +N` and `cd old new` is modelled conservatively.
 // Roots come from `git worktree list`, so a worktree added deliberately elsewhere widens them.
+//
+// Not closed either: `curl` with a token from `gh auth token`, and `gh extension`; GitHub's
+// server-side branch protection remains the real control for merges.
 //
 // Fail-open note: the hooks run from the launch checkout's .claude/hooks. If that script is
 // missing, or stdin cannot be parsed, Claude Code sees a non-2 exit and treats it as
@@ -416,6 +421,136 @@ function checkGitPush(args, ctx, viaXargs) {
   return ALLOW;
 }
 
+const MERGE_REPO = "raul-jurca/horeca-manager";
+const MERGE_HINT =
+  "Allowed: `gh pr merge <number> (--squash|--merge) -R raul-jurca/horeca-manager [--delete-branch] [--auto] [--admin] [--subject|--body|--body-file <v>]`, after all CI checks are green.";
+const MERGE_BOOL = new Set(["--squash", "--merge", "--delete-branch", "--auto", "--admin"]);
+const MERGE_VALUE = new Set(["--subject", "--body", "--body-file", "--repo", "-R"]);
+
+/**
+ * `gh pr merge` is allowed only as: explicit numeric PR, exactly one of --squash/--merge, optional
+ * --delete-branch/--auto/--admin, optional repo flag naming this repository, optional
+ * --subject/--body/--body-file. `args` are the tokens after `merge`; `repo` is a -R/--repo given
+ * before the subcommand. Anything else (rebase, unknown flags, URL/branch targets, `--`,
+ * short/combined flags, repeated flags) is denied.
+ */
+function checkGhMerge(args, repo, ctx, viaXargs) {
+  const no = (why) => deny(`gh pr merge blocked: ${why}. ${MERGE_HINT}`);
+  if (viaXargs) return no("arguments fed by xargs cannot be checked");
+  if (ctx.ghEnv) return no("GH_REPO/GH_HOST/GH_TOKEN-style environment overrides can redirect the merge");
+  const seen = new Set(repo !== null ? ["--repo"] : []);
+  let number = null;
+  let strategy = null;
+  for (let i = 0; i < args.length; i++) {
+    let a = args[i];
+    let val;
+    if (a.startsWith("--") && a.includes("=")) {
+      val = a.slice(a.indexOf("=") + 1);
+      a = a.slice(0, a.indexOf("="));
+    }
+    if (MERGE_BOOL.has(a) && val === undefined) {
+      if (seen.has(a)) return no(`repeated flag ${a}`);
+      seen.add(a);
+      if (a === "--squash" || a === "--merge") {
+        if (strategy) return no("exactly one of --squash/--merge is allowed");
+        strategy = a;
+      }
+    } else if (MERGE_VALUE.has(a)) {
+      if (val === undefined) val = args[++i];
+      if (val === undefined) return no(`${a} needs a value`);
+      const key = a === "-R" ? "--repo" : a;
+      if (seen.has(key)) return no(`repeated flag ${a}`);
+      seen.add(key);
+      if (key === "--repo") repo = val;
+      if (a === "--body-file" && (val === "-" || !resolveInside(val, ctx)))
+        return no("--body-file must be a file inside the repo (it would be published)");
+    } else if (/^[1-9][0-9]{0,8}$/.test(a) && val === undefined) {
+      if (number) return no("exactly one PR number is allowed");
+      number = a;
+    } else return no(`unsupported argument ${args[i]}`);
+  }
+  if (!number) return no("an explicit numeric PR number is required");
+  if (!strategy) return no("--squash or --merge is required");
+  if (repo === null) return no(`an explicit -R ${MERGE_REPO} is required (the folder, git remotes and gh defaults are not trusted)`);
+  if (repo.toLowerCase() !== MERGE_REPO)
+    return no(`only ${MERGE_REPO} may be targeted`);
+  return ALLOW;
+}
+
+const API_FORBIDDEN = /merge|protection|ruleset|git\/refs|enablePullRequestAutoMerge/i;
+const API_FIELD_FLAGS = new Set(["-f", "-F", "--field", "--raw-field"]);
+const API_VALUE_FLAGS = new Set(["-H", "--header", "-q", "--jq", "-t", "--template", "--hostname", "--cache", "-p", "--preview"]);
+const API_BOOL_FLAGS = new Set(["-i", "--include", "--paginate", "--slurp", "--silent", "--verbose"]);
+
+/** `gh api`: no PR merges, ref writes, branch protection / ruleset edits; reads only (graphql: literal, mutation-free queries). */
+function checkGhApi(args) {
+  const no = (why) =>
+    deny(`gh api blocked: ${why}. Merge PRs with \`gh pr merge\`; protection and rulesets are the product owner's.`);
+  let method = null;
+  let endpoint = null;
+  const fieldValues = [];
+  for (let i = 0; i < args.length; i++) {
+    const a = args[i];
+    if (API_FORBIDDEN.test(a)) return no("merge, ref, branch-protection and ruleset endpoints are off limits");
+    if (a === "--input" || a.startsWith("--input=")) return no("--input bodies cannot be checked");
+    if (a === "-X" || a === "--method") method = args[++i] ?? "?";
+    else if (a.startsWith("--method=")) method = a.slice(9);
+    else if (a.startsWith("-X")) method = a.slice(2);
+    else if (API_FIELD_FLAGS.has(a)) fieldValues.push(args[++i] ?? "");
+    else if (/^--(field|raw-field)=/.test(a)) fieldValues.push(a.slice(a.indexOf("=") + 1));
+    else if (API_VALUE_FLAGS.has(a)) i++;
+    else if (API_BOOL_FLAGS.has(a) || (a.startsWith("--") && a.includes("="))) continue;
+    else if (a.startsWith("-")) return no(`flag ${a} is not on the read-only allowlist (combined short flags are not parsed)`);
+    else if (endpoint === null) endpoint = a;
+    else return no("unexpected extra argument");
+  }
+  if (endpoint === null) return no("an endpoint is required");
+  if (/[%$`]/.test(endpoint)) return no("endpoints with encoding or expansions cannot be checked");
+  const graphql = endpoint === "graphql";
+  if (method !== null && method.toUpperCase() !== "GET" && !graphql) return no(`method ${method} is not allowed (reads only)`);
+  if (fieldValues.length && method === null && !graphql)
+    return no("fields make gh api send a POST; pass -X GET or use a dedicated gh command");
+  for (const v of fieldValues) {
+    if (API_FORBIDDEN.test(v) || /mutation/i.test(v)) return no("GraphQL mutations and merge/protection operations are off limits");
+    if (graphql && (/[$`]/.test(v) || /(^|=)@/.test(v)))
+      return no("GraphQL fields must be literal (no expansions or @file)");
+  }
+  return ALLOW;
+}
+
+function checkGh(args, ctx, viaXargs) {
+  let i = 0;
+  let repo = null;
+  let unknownLead = false;
+  for (; i < args.length && args[i].startsWith("-"); ) {
+    const a = args[i];
+    if (a === "-R" || a === "--repo") {
+      repo = args[i + 1] ?? "";
+      i += 2;
+    } else if (a.startsWith("--repo=")) {
+      repo = a.slice(7);
+      i++;
+    } else {
+      unknownLead = true;
+      i++;
+    }
+  }
+  const sub = args[i];
+  if (sub === "alias") return deny("`gh alias` could rewrite `gh pr merge` and is blocked.");
+  if (unknownLead && args.includes("api"))
+    return deny("gh api with unrecognised leading flags cannot be checked and is blocked.");
+  if (sub === "api") return checkGhApi(args.slice(i + 1));
+  const rest = args.slice(i + 1);
+  if (sub === "pr" && rest.includes("merge")) {
+    if (unknownLead || rest[0] !== "merge")
+      return deny(`gh pr merge blocked: put only -R/--repo before \`pr merge\`. ${MERGE_HINT}`);
+    return checkGhMerge(rest.slice(1), repo, ctx, viaXargs);
+  }
+  if (unknownLead && args.includes("pr") && args.includes("merge"))
+    return deny("gh pr merge with unrecognised leading flags cannot be checked and is blocked.");
+  return ALLOW;
+}
+
 function checkSupabase(args) {
   const pos = args.filter((a) => !a.startsWith("-"));
   const remote = args.some(
@@ -567,6 +702,14 @@ const LEADING = new Set(["if", "then", "elif", "else", "do", "while", "until", "
 
 function checkSegment(tokens, ctx, depth) {
   if (tokens.some((t) => /^GIT_CONFIG(_[A-Z0-9_]*)?=/.test(t))) ctx.gitCfg = true;
+  // Any gh env override that can retarget the repo/host/credentials (sticky, like gitCfg).
+  if (
+    tokens.some(
+      (t) =>
+        /^(GH_(HOST|TOKEN|ENTERPRISE_TOKEN|CONFIG_DIR|REPO)|GITHUB_(TOKEN|ENTERPRISE_TOKEN))=/.test(t),
+    )
+  )
+    ctx.ghEnv = true;
   // Skip reserved words, `NAME=value` assignments and builtin/command to find the real command.
   let s0 = 0;
   while (s0 < tokens.length && (LEADING.has(tokens[s0]) || /^[A-Za-z_][A-Za-z0-9_]*=/.test(tokens[s0]))) {
@@ -600,8 +743,7 @@ function checkSegment(tokens, ctx, depth) {
       }
     }
     else if (/^supabase(@.*)?$/.test(name)) r = checkSupabase(args);
-    else if (name === "gh" && args.includes("pr") && args.includes("merge"))
-      r = deny("Merging pull requests is the product owner's job; `gh pr merge` is blocked.");
+    else if (name === "gh") r = checkGh(args, ctx, viaXargs);
     else if (name === "rm") r = checkRm(args, ctx, viaXargs);
     else if (name === "find") r = checkFind(args, ctx);
     else if (depth < 5 && name === "eval") r = decide(args.join(" "), ctx, depth + 1, true);

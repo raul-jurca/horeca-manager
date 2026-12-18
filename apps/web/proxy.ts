@@ -12,9 +12,7 @@ export function proxy(request: NextRequest) {
 }
 
 export const config = {
-  // Skip Next internals, the favicon and known static asset types only.
-  // Do NOT skip every dotted path: that would bypass the /r/ guard on subdomains.
-  matcher: [
-    "/((?!_next/|favicon\\.ico$|.*\\.(?:svg|png|jpe?g|gif|webp|avif|ico|css|js|map|txt|xml|woff2?|webmanifest)$).*)",
-  ],
+  // Skip only Next internals and the favicon. Static-looking paths still go
+  // through routeRequest so `/r/<other>/x.png` cannot bypass the /r guard.
+  matcher: ["/((?!_next/|favicon\.ico$).*)"],
 };

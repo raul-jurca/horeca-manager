@@ -86,7 +86,7 @@ export function resolveTenantRoute({ host, pathname, rootDomain }: TenantRouteIn
     return { kind: "tenant", slug: label, source: "subdomain" };
   }
 
-  const slug = pathSlug(pathname);
+  const slug = pathSlug(canonicalPath(pathname));
   if (slug !== null) {
     if (isReserved(slug)) return { kind: "reserved", subdomain: slug };
     if (isValidTenantSlug(slug)) return { kind: "tenant", slug, source: "path" };
@@ -110,8 +110,21 @@ function canonicalPath(pathname: string): string {
   } catch {
     // keep raw
   }
-  return p.replace(/\/{2,}/g, "/");
+  p = p.replace(/\\/g, "/").replace(/\/{2,}/g, "/");
+  const out: string[] = [];
+  for (const seg of p.split("/")) {
+    if (seg === ".") continue;
+    if (seg === "..") {
+      if (out.length > 1) out.pop();
+      continue;
+    }
+    out.push(seg);
+  }
+  return out.join("/") || "/";
 }
+
+/** Public-folder style files: served as-is, never rewritten under /r/<slug>. */
+const STATIC_FILE = /\.(?:svg|png|jpe?g|gif|webp|avif|ico|css|js|map|txt|xml|woff2?|webmanifest)$/;
 
 /**
  * What the proxy should do.
@@ -129,10 +142,19 @@ export function decideRoute(input: TenantRouteInput): RouteDecision {
   if (route.kind === "tenant" && route.source === "subdomain") {
     const canonical = canonicalPath(input.pathname);
     if (canonical === "/r" || canonical.startsWith("/r/")) return { action: "notFound" };
+    if (STATIC_FILE.test(canonical)) return { action: "next" };
     const rest = input.pathname === "/" ? "" : input.pathname;
     return { action: "rewrite", pathname: `/r/${route.slug}${rest}` };
   }
 
-  if (pathSlug(input.pathname) !== null && route.kind !== "tenant") return { action: "notFound" };
+  // Path form must already be canonical: encoded, doubled-slash or dotted
+  // variants of /r/<slug> are rejected rather than normalised.
+  const canonicalSlug = pathSlug(canonicalPath(input.pathname));
+  if (
+    canonicalSlug !== null &&
+    (route.kind !== "tenant" || pathSlug(input.pathname) !== canonicalSlug)
+  ) {
+    return { action: "notFound" };
+  }
   return { action: "next" };
 }

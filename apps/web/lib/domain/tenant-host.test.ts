@@ -171,6 +171,19 @@ describe("decideRoute", () => {
       pathname: "/r/bistro/%ZZ",
     });
   });
+  it("applies the same canonicalisation on non-tenant hosts", () => {
+    expect(d("localhost:3000", "//r/www")).toEqual({ action: "notFound" });
+    expect(d("localhost:3000", "/%72/www")).toEqual({ action: "notFound" });
+    expect(d("www.localhost:3000", "/r%2Fapi")).toEqual({ action: "notFound" });
+  });
+  it("resolves dot segments before the /r guard", () => {
+    expect(d("bistro.localhost:3000", "/x/%2e%2e/r/other")).toEqual({ action: "notFound" });
+    expect(d("bistro.localhost:3000", "/x/../r/other")).toEqual({ action: "notFound" });
+  });
+  it("404s static-looking paths under /r on a subdomain, passes other static files", () => {
+    expect(d("bistro.localhost:3000", "/r/other/icon.png")).toEqual({ action: "notFound" });
+    expect(d("bistro.localhost:3000", "/logo.png")).toEqual({ action: "next" });
+  });
   it("does not decode path-form slugs: encoded slug is invalid -> 404", () => {
     expect(d("localhost:3000", "/r/%62istro")).toEqual({ action: "notFound" });
   });

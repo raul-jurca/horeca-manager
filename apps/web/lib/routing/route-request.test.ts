@@ -52,4 +52,21 @@ describe("routeRequest", () => {
     const res = routeRequest(req("https://bistro.example.com/pos", "bistro.example.com"));
     expect(new URL(rewriteTarget(res)!).pathname).toBe("/r/bistro/pos");
   });
+
+  it("disables subdomain resolution in production when ROOT_DOMAIN is unset", () => {
+    vi.stubEnv("NODE_ENV", "production");
+    vi.stubEnv("ROOT_DOMAIN", "");
+    const sub = routeRequest(req("http://bistro.localhost:3000/menu", "bistro.localhost:3000"));
+    expect(rewriteTarget(sub)).toBeNull();
+    const path = routeRequest(req("http://anything.test/r/bistro/menu", "anything.test"));
+    expect(rewriteTarget(path)).toBeNull();
+    expect(path.headers.get("x-middleware-next")).toBe("1");
+  });
+
+  it("still falls back to localhost:3000 outside production", () => {
+    vi.stubEnv("NODE_ENV", "development");
+    vi.stubEnv("ROOT_DOMAIN", "");
+    const res = routeRequest(req("http://bistro.localhost:3000/menu", "bistro.localhost:3000"));
+    expect(new URL(rewriteTarget(res)!).pathname).toBe("/r/bistro/menu");
+  });
 });

@@ -115,6 +115,20 @@ describe("isValidTenantSlug", () => {
     expect(isValidTenantSlug("a.b")).toBe(false);
     expect(isValidTenantSlug("a b")).toBe(false);
   });
+  it("uses tenantSlugSchema: no IDNA prefix, no reserved names", () => {
+    expect(isValidTenantSlug("xn--abc")).toBe(false);
+    expect(isValidTenantSlug("ab--cd")).toBe(false);
+    expect(isValidTenantSlug("a-b--c")).toBe(true);
+    expect(isValidTenantSlug("www")).toBe(false);
+  });
+  it("does not resolve xn--abc or ab--cd as tenants", () => {
+    expect(r("xn--abc.localhost:3000", "/")).toEqual({ kind: "platform" });
+    expect(r("localhost:3000", "/r/xn--abc")).toEqual({ kind: "platform" });
+    expect(r("localhost:3000", "/r/ab--cd/pos")).toEqual({ kind: "platform" });
+    expect(decideRoute({ host: "localhost:3000", pathname: "/r/ab--cd", rootDomain: dev })).toEqual(
+      { action: "notFound" },
+    );
+  });
 });
 
 describe("decideRoute", () => {

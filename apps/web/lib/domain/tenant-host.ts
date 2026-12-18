@@ -1,14 +1,12 @@
-import { RESERVED_SUBDOMAINS } from "@repo/shared";
+import { RESERVED_SUBDOMAINS, tenantSlugSchema } from "@repo/shared";
 
 /**
  * Tenant resolution from host + path. Pure: no Next.js imports.
  *
- * Slug rule (keep in sync with the DB check on tenants.slug): lowercase
- * letters, digits and hyphens, 2-63 chars, no leading/trailing hyphen
- * (a slug must be a valid DNS label because it becomes a subdomain).
- * TODO: move to packages/shared once T2 fixes the DB rule.
+ * Slug validity comes from `tenantSlugSchema` in @repo/shared, which mirrors
+ * the DB checks on tenants.slug (format, length, reserved names, no IDNA
+ * `xx--` prefix).
  */
-export const TENANT_SLUG_PATTERN = /^[a-z0-9][a-z0-9-]{0,61}[a-z0-9]$/;
 
 export type TenantRoute =
   | { kind: "platform" }
@@ -22,7 +20,7 @@ export type TenantRouteInput = {
 };
 
 export function isValidTenantSlug(value: string): boolean {
-  return TENANT_SLUG_PATTERN.test(value);
+  return tenantSlugSchema.safeParse(value).success;
 }
 
 function isReserved(name: string): boolean {

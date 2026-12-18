@@ -5,8 +5,19 @@ import { NOT_FOUND_PATH, decideRoute } from "@/lib/domain/tenant-host";
 const DEFAULT_ROOT_DOMAIN = "localhost:3000";
 
 /**
- * Tenant routing for a request. T5 wraps this with the Supabase session
- * refresh (build the response here, then attach refreshed cookies).
+ * Root domain for subdomain resolution. Outside production it falls back to
+ * localhost:3000. In production an unset ROOT_DOMAIN yields "" which disables
+ * subdomain resolution (the path form `/r/<slug>` still works).
+ */
+function rootDomain(): string {
+  const configured = process.env.ROOT_DOMAIN;
+  if (configured) return configured;
+  return process.env.NODE_ENV === "production" ? "" : DEFAULT_ROOT_DOMAIN;
+}
+
+/**
+ * Tenant routing for a request. proxy.ts wraps this with the Supabase session
+ * refresh (it builds the response here, then attaches refreshed cookies).
  *
  * - `/api/*` is never rewritten: route handlers are platform-level and derive
  *   the tenant themselves; the client's host is never trusted for that.
@@ -20,7 +31,7 @@ export function routeRequest(request: NextRequest): NextResponse {
   const decision = decideRoute({
     host: request.headers.get("host"),
     pathname,
-    rootDomain: process.env.ROOT_DOMAIN || DEFAULT_ROOT_DOMAIN,
+    rootDomain: rootDomain(),
   });
 
   switch (decision.action) {

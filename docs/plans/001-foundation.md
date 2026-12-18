@@ -339,6 +339,10 @@ T5, T8, T10. The `code-reviewer` agent is not available in this session, so
 
 ## Appendix A — `/pos` placeholder: step-by-step guide for the product owner
 
+> **On hold until #18 is merged.** QA found that in a production build the
+> layout-only guard streams a 200 with the page content before the redirect/403.
+> The guard pattern in Step 1 will change; this guide will be updated then.
+
 Goal: a protected `/r/<tenant>/pos` page that any member of the tenant can open,
 showing the shared staff header and a placeholder. About 40 lines of code across
 3 files. Each step is small enough to do, check and commit on its own.

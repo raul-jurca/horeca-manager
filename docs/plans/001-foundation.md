@@ -32,6 +32,11 @@ Task branches: `feat/<issue>-<slug>`, each started from `feat/001-foundation`
 - **L3 (T1):** Supabase CLI 3.7 writes `supabase/config.jsonc`, not `config.toml`.
 - **L4 (local env):** port 3000 on the product owner's machine is used by an
   unrelated Docker container. Local e2e uses `E2E_PORT=3111`; CI uses 3000.
+- **L5 (T10):** hook tests use Node's built-in test runner (`pnpm test:hooks`)
+  instead of Vitest, so `.claude/hooks/` needs no workspace package or new
+  dependency. CI runs them in the `checks` job.
+- **L6 (T1):** `.gitignore` extended at the product owner's request (local Claude
+  files, editor/OS files, logs, tool caches, Playwright auth state, keys).
 
 ## Dependency graph
 
@@ -221,7 +226,7 @@ Spec AC 23. Read the current Claude Code hooks documentation first.
   `--fix` + Prettier on the edited `*.ts`/`*.tsx` file. A `PreToolUse` hook on `Bash`
   that blocks `git push` to `main`, `git push --force`/`-f`/`--force-with-lease`,
   `supabase db push`, and `rm -rf` on paths outside the repo.
-- Hook scripts in `.claude/hooks/` with Vitest tests on the block/allow decision for sample commands.
+- Hook scripts in `.claude/hooks/` with `node:test` tests on the block/allow decision for sample commands (L5).
 
 **In scope:** `.claude/settings.json`, `.claude/hooks/**`.
 **Out of scope:** `.claude/agents/**`.

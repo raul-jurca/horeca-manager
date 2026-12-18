@@ -35,6 +35,10 @@ Task branches: `feat/<issue>-<slug>`, each started from `feat/001-foundation`
 - **L5 (T10):** hook tests use Node's built-in test runner (`pnpm test:hooks`)
   instead of Vitest, so `.claude/hooks/` needs no workspace package or new
   dependency. CI runs them in the `checks` job.
+- **L9 (T6):** with `cacheComponents`, a layout that gates on request data
+  (tenant lookup, auth) exports `instant = false` (documented Next.js 16 pattern
+  for "tenant or auth gating in a layout"), so `notFound()`/`redirect()` still
+  produce real 404/redirect statuses instead of a streamed 200.
 - **L8 (T10):** the Bash guard is a guardrail for cooperative agents, not a
   sandbox. After three security passes, bypasses that need deliberate
   obfuscation (interpreters, stdin-fed shells, variable command words, git
@@ -66,6 +70,12 @@ Task branches: `feat/<issue>-<slug>`, each started from `feat/001-foundation`
 - **T5:** switch `apps/web/lib/domain/tenant-host.ts` to `tenantSlugSchema`
   from `@repo/shared` (the app pattern still accepts `xn--`/`ab--` slugs).
   Tenant queries must name columns (`id,slug,name,timezone`); `select *` is denied.
+- **Spec 002:** `get-menu.ts` selects `*` from menu tables; list columns (or
+  narrow the anon grant) before any private menu column is added.
+- **T8 / phase 6:** the proxy does no authorization. `/pos` and `/manage` call
+  `getMembership(tenant.id)` themselves; `/api/*` handlers take the tenant from a
+  validated param plus membership, never from `Host`. The `/manage` re-auth
+  token is a separate httpOnly cookie.
 - **Phase 7 (demo reset):** a demo visitor can change a demo account's password
   (`secure_password_change` is off). The nightly reset must restore demo passwords
   (the seed uses `on conflict do nothing`) and refuse to run unless `DEMO_MODE=true`.

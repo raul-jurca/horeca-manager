@@ -456,18 +456,14 @@ branch: typecheck, lint, 267 unit tests, 84 pgTAP tests, e2e 66 passed / 6
 skipped (the `/pos` fixmes) in dev and in a production build.
 
 **Open:**
-- **#15 README + ADRs 0001–0004** (`docs-writer`): in progress in worktree
-  `../wt-15`, branch `feat/15-readme-adrs`. Tech lead commits (docs-writer has
-  no shell), checks every documented command exists in `package.json`, then merges.
+- **#15 README + ADRs 0001–0004:** merged.
 - **#10 `/pos` placeholder** (product owner): ready, guide in Appendix A. On
   merge: un-skip the `/pos` e2e `test.fixme` cases in `e2e/pos.spec.ts` (qa).
 - **Design (D5, dropped):** the product owner has no licence for the Figma
   Community designs considered (DineDesk, iPad table management), so they are
   not used. Notes and screenshots were removed (commit after a464a98). Keep the
   current plain Tailwind styling; a design system can be chosen in a later spec.
-- **Hook bug:** `bash-guard.mjs` blocks `git rm -r <relative path>` inside the
-  repo as "recursive rm outside the repo root" (relative paths not resolved
-  against the cwd). Small `backend` fix + test.
+- **#19 guard hook (`git rm -C` path resolution):** merged.
 - **#16 branch protection: applied 2026-12-18.** On `main`: PR required (0
   approvals), required check `ci` (strict: branch must be up to date), enforced
   for admins, no force pushes, no deletion. Verified with `gh api`. Close #16

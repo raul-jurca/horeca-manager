@@ -350,7 +350,7 @@ showing the shared staff header and a placeholder. About 40 lines of code across
 1. `git fetch && git worktree add ../wt-pos -b feat/<issue>-pos-placeholder origin/feat/001-foundation`
 2. `cd ../wt-pos && pnpm install && pnpm db:reset && pnpm dev`
 3. Read these (2 min each): `apps/web/lib/auth/require-member.ts` (what it
-   returns and when it redirects or throws 403), `apps/web/components/staff/StaffHeader.tsx`
+   returns, and when it calls `notFound()`, `redirect()` or `forbidden()`), `apps/web/components/staff/StaffHeader.tsx`
    (its props), `apps/web/app/r/[tenant]/manage/layout.tsx` (the same pattern
    for `/manage`; use it as a reference, but don't copy it).
 4. Open `apps/web/app/r/[tenant]/pos/layout.test.tsx` (from T7-T) and read what
@@ -358,16 +358,21 @@ showing the shared staff header and a placeholder. About 40 lines of code across
 
 ### Step 1: the layout guards the whole `/pos` section
 File: `apps/web/app/r/[tenant]/pos/layout.tsx`
-1. Export a default `async function PosLayout({ children, params })`.
-   Type `params` as `Promise<{ tenant: string }>`.
-2. `const { tenant: slug } = await params;`
-3. `const { tenant, user, role } = await requireMember(slug);` with no role list,
-   because every member may use the POS.
-4. Return a wrapper `<div className="min-h-dvh flex flex-col">` holding
-   `<StaffHeader tenantName={tenant.name} userEmail={user.email} role={role} tenantSlug={slug} />`
-   and `<main className="flex-1 p-4">{children}</main>`.
-5. Check: remove `.skip` from the layout test → `pnpm test` is green.
-6. Commit: `feat: guard /pos with tenant membership`.
+1. At the top, `export const instant = false;` with a one-line comment. With
+   `cacheComponents` on, a layout that reads the session must block, so that a
+   signed-out user gets a real redirect and a stranger a real 403 (plan L9).
+2. Export a default `async function PosLayout({ children, params }: LayoutProps<"/r/[tenant]/pos">)`.
+   `LayoutProps` is a global type that Next generates; `params` is a Promise.
+3. `const { tenant: slug } = await params;`
+4. `const { tenant, user, role } = await requireMember(slug, undefined, { next: "/pos" });`
+   from `@/lib/auth/require-member`. No role list, because every member may use
+   the POS. `next` is the tenant-relative path to come back to after login; a
+   layout cannot read its own URL, so you pass it.
+5. Return a wrapper `<div className="min-h-dvh flex flex-col">` holding
+   `<StaffHeader ... />` (check its props in `components/staff/StaffHeader.tsx`;
+   `user.email` can be `null`) and `<main className="flex-1 p-4">{children}</main>`.
+6. Check: remove `.skip` from the layout test → `pnpm test` is green.
+7. Commit: `feat: guard /pos with tenant membership`.
 
 *Why in the layout:* every future page under `/pos` (tables, orders, KDS) is
 protected automatically. *Agent pair hint:* ask it to explain why the check
@@ -388,7 +393,8 @@ File: `apps/web/app/r/[tenant]/pos/loading.tsx`
 2. Commit: `feat: add /pos loading state`.
 
 ### Step 4: check the negative cases by hand
-- Signed out → `/r/bistro/pos` redirects to `/r/bistro/login?next=/r/bistro/pos`.
+- Signed out → `/r/bistro/pos` redirects to `/r/bistro/login?next=%2Fpos`
+  (on `bistro.localhost:3000/pos` it redirects to `/login?next=%2Fpos`).
 - Signed in as `staff@barul-vechi.demo` → `/r/bistro/pos` shows 403.
 - Signed in as `waiter@bistro.demo` → `/pos` works, `/manage` shows 403.
 - On a 10" tablet viewport (DevTools, 1280×800), the sign-out button is easy to tap.

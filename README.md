@@ -14,13 +14,13 @@ Coming in phase 7. There is no public URL yet.
 
 Demo accounts. The password for every account is `Password@123!`.
 
-| Email | Restaurant (tenant slug) | Role | One-click button |
-| --- | --- | --- | --- |
-| `manager@bistro.demo` | Bistro Central (`bistro`) | manager | Log in as manager |
-| `waiter@bistro.demo` | Bistro Central (`bistro`) | waiter | Log in as waiter |
+| Email                      | Restaurant (tenant slug)    | Role    | One-click button  |
+| -------------------------- | --------------------------- | ------- | ----------------- |
+| `manager@bistro.demo`      | Bistro Central (`bistro`)   | manager | Log in as manager |
+| `waiter@bistro.demo`       | Bistro Central (`bistro`)   | waiter  | Log in as waiter  |
 | `manager@barul-vechi.demo` | Barul Vechi (`barul-vechi`) | manager | Log in as manager |
-| `waiter@barul-vechi.demo` | Barul Vechi (`barul-vechi`) | waiter | Log in as waiter |
-| `staff@barul-vechi.demo` | Barul Vechi (`barul-vechi`) | host | none |
+| `waiter@barul-vechi.demo`  | Barul Vechi (`barul-vechi`) | waiter  | Log in as waiter  |
+| `staff@barul-vechi.demo`   | Barul Vechi (`barul-vechi`) | host    | none              |
 
 With `DEMO_MODE=true`, the login page at `/r/<tenant>/login` (for example
 `/r/bistro/login`) shows the one-click buttons. The `staff@barul-vechi.demo` account
@@ -188,21 +188,21 @@ If port 3000 is busy, run `pnpm --filter web exec next dev --port 3111` and set
 
 All scripts are in the root `package.json`.
 
-| Command | What it does |
-| --- | --- |
-| `pnpm install` | Installs all workspace dependencies |
-| `pnpm dev` | Runs every app in dev mode (through Turborepo) |
-| `pnpm build` | Builds every package and app |
-| `pnpm lint` | Runs ESLint in every package |
-| `pnpm typecheck` | Runs TypeScript in every package |
-| `pnpm test` | Runs the Vitest unit tests |
-| `pnpm test:hooks` | Runs the tests for the `.claude/hooks` guard scripts |
-| `pnpm test:e2e` | Runs the Playwright end-to-end tests |
-| `pnpm format` | Formats the repository with Prettier |
-| `pnpm format:check` | Checks formatting without changing files |
-| `pnpm db:reset` | Resets the local database: runs migrations, then the seed |
-| `pnpm db:test` | Runs the pgTAP tests for the RLS policies |
-| `pnpm db:types` | Regenerates `packages/shared/src/db.types.ts` from the local database |
+| Command             | What it does                                                          |
+| ------------------- | --------------------------------------------------------------------- |
+| `pnpm install`      | Installs all workspace dependencies                                   |
+| `pnpm dev`          | Runs every app in dev mode (through Turborepo)                        |
+| `pnpm build`        | Builds every package and app                                          |
+| `pnpm lint`         | Runs ESLint in every package                                          |
+| `pnpm typecheck`    | Runs TypeScript in every package                                      |
+| `pnpm test`         | Runs the Vitest unit tests                                            |
+| `pnpm test:hooks`   | Runs the tests for the `.claude/hooks` guard scripts                  |
+| `pnpm test:e2e`     | Runs the Playwright end-to-end tests                                  |
+| `pnpm format`       | Formats the repository with Prettier                                  |
+| `pnpm format:check` | Checks formatting without changing files                              |
+| `pnpm db:reset`     | Resets the local database: runs migrations, then the seed             |
+| `pnpm db:test`      | Runs the pgTAP tests for the RLS policies                             |
+| `pnpm db:types`     | Regenerates `packages/shared/src/db.types.ts` from the local database |
 
 ### Tests
 
@@ -221,14 +221,14 @@ Copy `.env.example` to `apps/web/.env.local` for local work. Variables that star
 `NEXT_PUBLIC_` are written into the browser bundle. Every other variable is read on the
 server only.
 
-| Variable | Public | Required | Purpose |
-| --- | --- | --- | --- |
-| `NEXT_PUBLIC_SUPABASE_URL` | yes | yes | Supabase API URL. Local: `http://127.0.0.1:54321` |
-| `NEXT_PUBLIC_SUPABASE_ANON_KEY` | yes | yes | Supabase anon key. Safe in the browser, because RLS limits what it can read |
-| `SUPABASE_SERVICE_ROLE_KEY` | no, server only | no | Bypasses RLS. The app does not read it in any request path today. It is reserved for seed and reset jobs. Never add a `NEXT_PUBLIC_` prefix |
-| `DEMO_MODE` | no | no, default `false` | `true` turns on one-click demo logins and the demo banner. Rate limiting and the nightly reset come in phase 7 |
-| `ROOT_DOMAIN` | no | for subdomains | Root domain for tenant subdomains, for example `localhost:3000` or `example.com`. When it is unset in production, subdomains are off and the `/r/<slug>` form still works |
-| `E2E_PORT` | no | no, tests only | Port for Playwright and its dev server. Default `3000` |
+| Variable                        | Public          | Required            | Purpose                                                                                                                                                                   |
+| ------------------------------- | --------------- | ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `NEXT_PUBLIC_SUPABASE_URL`      | yes             | yes                 | Supabase API URL. Local: `http://127.0.0.1:54321`                                                                                                                         |
+| `NEXT_PUBLIC_SUPABASE_ANON_KEY` | yes             | yes                 | Supabase anon key. Safe in the browser, because RLS limits what it can read                                                                                               |
+| `SUPABASE_SERVICE_ROLE_KEY`     | no, server only | no                  | Bypasses RLS. The app does not read it in any request path today. It is reserved for seed and reset jobs. Never add a `NEXT_PUBLIC_` prefix                               |
+| `DEMO_MODE`                     | no              | no, default `false` | `true` turns on one-click demo logins and the demo banner. Rate limiting and the nightly reset come in phase 7                                                            |
+| `ROOT_DOMAIN`                   | no              | for subdomains      | Root domain for tenant subdomains, for example `localhost:3000` or `example.com`. When it is unset in production, subdomains are off and the `/r/<slug>` form still works |
+| `E2E_PORT`                      | no              | no, tests only      | Port for Playwright and its dev server. Default `3000`                                                                                                                    |
 
 ## Production architecture (not built)
 

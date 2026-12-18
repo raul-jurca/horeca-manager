@@ -1,0 +1,150 @@
+# Restaurant Platform — portfolio demo
+
+Multi-tenant management platform for restaurants and bars: POS, kitchen display,
+online reservations and a combined online + walk-in queue. Each restaurant is a
+tenant with its own public page, QR menu, POS (`/pos`) and admin area (`/manage`).
+
+This is a **public portfolio project** and a learning project for Next.js and
+agent-driven development. Code quality, tests and documentation matter as much as
+features.
+
+## Stack
+
+- **Next.js 16** (App Router, TypeScript strict), React Server Components by default
+- **Server Actions** and **Route Handlers** for all business logic (no separate backend)
+- **Supabase**: Postgres with Row-Level Security, Auth, Realtime
+- **Zod** for every input crossing a boundary (forms, actions, route handlers)
+- **Tailwind CSS** for styling
+- **Vitest** (unit), **Playwright** (end-to-end), **pgTAP** via `supabase test db` (RLS)
+- **pnpm workspaces + Turborepo**, deployed on **Vercel** (Hobby) + **Supabase** (Free)
+
+## Repository layout
+
+```
+apps/web/
+  proxy.ts                 # tenant resolution (subdomain -> /r/[tenant])
+  app/(platform)/          # platform landing page
+  app/r/[tenant]/          # public page, QR menu, reservations, queue (no login)
+  app/r/[tenant]/pos/      # POS, table map, kitchen display (login)
+  app/r/[tenant]/manage/   # admin area (login + password re-auth)
+  lib/                     # server-only helpers, Supabase clients, domain logic
+  components/
+packages/shared/           # Zod schemas, generated DB types, shared constants
+supabase/migrations/       # SQL migrations (the only way to change the schema)
+supabase/tests/            # pgTAP tests for RLS policies
+supabase/seed.sql          # demo data
+e2e/                       # Playwright tests
+docs/specs/                # feature specs written by the product owner (input)
+docs/plans/                # implementation plans written by the tech lead
+docs/adr/                  # architecture decision records
+.claude/agents/            # agent definitions (see "Agent hierarchy")
+```
+
+## Commands
+
+```
+pnpm install
+pnpm dev                 # all apps in dev mode
+pnpm build
+pnpm lint
+pnpm typecheck
+pnpm test                # Vitest
+pnpm test:e2e            # Playwright
+pnpm db:reset            # supabase db reset (migrations + seed)
+pnpm db:test             # supabase test db (pgTAP / RLS)
+pnpm db:types            # regenerate packages/shared/src/db.types.ts
+```
+
+Run `pnpm typecheck && pnpm lint && pnpm test` before reporting any task as done.
+
+## Domain scope
+
+In scope: tenants and staff roles, public page and QR menu, POS (tables, orders,
+bills, split and close), kitchen/bar display (KDS), online reservations with
+time-slot availability, a queue that mixes online and walk-in guests, a public
+queue screen, Web Push notifications, basic stats, PWA with offline order queue.
+
+**Out of scope — do not build:** fiscal receipts or fiscal devices, Verifactu,
+receipt/kitchen printers, SMS/WhatsApp (Twilio), real payments (Stripe). They
+are described in the README as the production architecture only.
+
+## Multi-tenancy rules (non-negotiable)
+
+- A tenant is resolved from the subdomain (`bistro.example.com`) **or** the path
+  (`/r/bistro`). `proxy.ts` rewrites subdomains to `/r/[tenant]`, so pages only
+  ever read `params.tenant`. Reserved subdomains: `www`, `dashboard`, `api`,
+  `admin`, `app`.
+- Every tenant-owned table has `tenant_id uuid not null references tenants(id)`,
+  RLS enabled, and policies that restrict rows to members of that tenant.
+  Public-read tables (menu, opening hours) get an explicit read-only public policy.
+- Never trust a `tenant_id` sent by the client. Derive it from the route and
+  check membership on the server.
+- The Supabase **service role key** is used only in files that import
+  `server-only`, and only for jobs that truly need it (seed, nightly reset).
+- Every new table ships with a pgTAP test proving tenant A cannot read or write
+  tenant B's rows.
+
+## Coding conventions
+
+- Server Components by default; add `"use client"` only for interactivity.
+- Every Server Action: parse input with a Zod schema from `packages/shared`,
+  check the session and role, then do the work. Return
+  `{ ok: true, data } | { ok: false, error }`; do not throw for expected errors.
+- Domain logic (slot availability, queue ETA, bill splitting) lives in pure
+  functions in `apps/web/lib/domain/` with Vitest tests, not inside components.
+- Realtime channels are named `tenant:<tenantId>:<topic>`.
+- `/manage` access: password re-auth issues a short-lived manage token
+  (httpOnly cookie, 10 min idle timeout), revoked when leaving `/manage`. The
+  blurred sidebar is UI only; every `/manage` action re-checks on the server.
+- Mobile/tablet first. POS screens must work on a 10" tablet with touch.
+- No new dependency without a one-line reason in the PR description.
+
+## Demo mode
+
+`DEMO_MODE=true` enables one-click logins (waiter, manager, guest) on fictional
+data, IP rate limiting on public forms, and a banner saying data resets nightly.
+A GitHub Actions cron runs the reset, which also keeps the Supabase project active.
+
+## Git workflow
+
+- One GitHub issue per task. Branch: `feat/<issue>-<slug>` (or `fix/`, `chore/`).
+- Implementers work in their own worktree:
+  `git worktree add ../wt-<issue> -b feat/<issue>-<slug> <base-branch>`,
+  where `<base-branch>` is the branch named by the tech lead.
+- Conventional Commits (`feat:`, `fix:`, `test:`, `docs:`, `chore:`).
+- Agents open pull requests; **only the product owner merges**. Never push to `main`.
+
+## Definition of done
+
+1. Acceptance criteria from the spec are met.
+2. `pnpm typecheck`, `pnpm lint`, `pnpm test` pass; `pnpm db:test` passes if SQL changed.
+3. User-facing flows have a Playwright test.
+4. `code-reviewer` found no blocking issues; `security-reviewer` too if the task
+   touches SQL, auth, `/manage`, or tenant resolution.
+5. Docs updated (README, ADR for any architectural choice).
+
+## Human-owned code (learning mode)
+
+The product owner writes these areas by hand to learn Next.js. Agents **must not
+write implementation code here**; they may only review, write tests, and leave
+`// TODO(owner):` notes:
+
+- `apps/web/app/r/[tenant]/pos/`
+
+The product owner edits this list as the project goes on.
+
+## Agent hierarchy
+
+```
+Product owner (human)        specs, approvals, merges
+└── tech-lead                plans, issues, delegation, integration, PRs
+    ├── db-architect         schema, migrations, RLS, seed, shared types
+    ├── backend              Server Actions, domain logic, Realtime
+    ├── frontend             pages, components, PWA
+    └── qa                   end-to-end tests, tenant isolation checks
+        └── (any of the above can call)
+            code-reviewer · security-reviewer · test-writer · docs-writer
+```
+
+Level-3 agents never delegate further. If an agent is blocked or a spec is
+ambiguous, it stops and reports to its caller instead of guessing.

@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
   areaSchema,
+  demoSignInSchema,
+  signInSchema,
   diningTableSchema,
   menuCategorySchema,
   menuItemInputSchema,
@@ -153,5 +155,41 @@ describe("menu schemas", () => {
       available: true,
       sort_order: 0,
     });
+  });
+});
+
+describe("auth schemas", () => {
+  const ok = { email: "w@bistro.demo", password: "x", tenant: "bistro" };
+
+  it("accepts a valid sign-in, with or without next", () => {
+    expect(signInSchema.safeParse(ok).success).toBe(true);
+    expect(signInSchema.safeParse({ ...ok, next: "/pos" }).success).toBe(true);
+  });
+
+  it.each([
+    ["bad email", { ...ok, email: "nope" }],
+    ["empty password", { ...ok, password: "" }],
+    ["long password", { ...ok, password: "x".repeat(201) }],
+    ["reserved tenant", { ...ok, tenant: "www" }],
+    ["invalid tenant", { ...ok, tenant: "Bad Slug" }],
+    ["missing tenant", { email: ok.email, password: ok.password }],
+  ])("rejects sign-in with %s", (_n, input) => {
+    expect(signInSchema.safeParse(input).success).toBe(false);
+  });
+
+  it("accepts a 200-char password", () => {
+    expect(signInSchema.safeParse({ ...ok, password: "x".repeat(200) }).success).toBe(true);
+  });
+
+  it("validates demo sign-in", () => {
+    expect(demoSignInSchema.safeParse({ tenant: "bistro", role: "waiter" }).success).toBe(true);
+    expect(demoSignInSchema.safeParse({ tenant: "bistro", role: "owner" }).success).toBe(false);
+    expect(demoSignInSchema.safeParse({ tenant: "bistro", role: "host" }).success).toBe(false);
+    expect(demoSignInSchema.safeParse({ tenant: "x", role: "waiter" }).success).toBe(false);
+  });
+
+  it("strips unknown keys such as an email on demo sign-in", () => {
+    const r = demoSignInSchema.parse({ tenant: "bistro", role: "waiter", email: "a@b.c" });
+    expect(r).toEqual({ tenant: "bistro", role: "waiter" });
   });
 });

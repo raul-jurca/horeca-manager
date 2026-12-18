@@ -112,7 +112,12 @@ A GitHub Actions cron runs the reset, which also keeps the Supabase project acti
   `git worktree add ../wt-<issue> -b feat/<issue>-<slug> <base-branch>`,
   where `<base-branch>` is the branch named by the tech lead.
 - Conventional Commits (`feat:`, `fix:`, `test:`, `docs:`, `chore:`).
-- Agents open pull requests; **only the product owner merges**. Never push to `main`.
+- Agents open pull requests. The **tech lead merges** a PR into `main` once all
+  CI checks are green and the reviews required by the definition of done have
+  passed (product owner decision, 2026-12-18); the product owner may also merge.
+  Never push to `main`.
+- A pull request changes **at most 50 files**. A larger PR is allowed only when
+  splitting it would leave `main` broken; the PR description must say why.
 
 ## Definition of done
 

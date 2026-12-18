@@ -40,7 +40,16 @@ async function signInAndRedirect(
     };
   }
 
-  const membership = await getMembership(tenant.id);
+  // getMembership is React-cache()d per request: calling it before sign-in in
+  // the same request would return a stale null.
+  let membership: Awaited<ReturnType<typeof getMembership>>;
+  try {
+    membership = await getMembership(tenant.id);
+  } catch {
+    // Do not leave a signed-in session behind when the membership check fails.
+    await supabase.auth.signOut({ scope: "local" });
+    return { ok: false, error: "unavailable" };
+  }
   if (!membership) {
     await supabase.auth.signOut({ scope: "local" });
     return { ok: false, error: "not_a_member" };
@@ -83,7 +92,8 @@ export async function signIn(
 export async function demoSignIn(formData: FormData): Promise<SignInResult>;
 export async function demoSignIn(prev: unknown, formData: FormData): Promise<SignInResult>;
 export async function demoSignIn(a: unknown, b?: FormData): Promise<SignInResult> {
-  const formData = (b ?? a) as FormData;
+  const formData = b ?? a;
+  if (!(formData instanceof FormData)) return { ok: false, error: "invalid_input" };
   if (!isDemoMode()) return { ok: false, error: "demo_disabled" };
 
   const parsed = demoSignInSchema.safeParse({

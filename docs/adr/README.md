@@ -1,0 +1,12 @@
+# Architecture decision records
+
+Each record explains one architectural choice: the context, the decision, the
+alternatives and the consequences. Records are numbered in the order they were made
+and are not rewritten. A new decision that replaces an old one gets a new number.
+
+| No. | Title | Status |
+| --- | --- | --- |
+| [0001](0001-nextjs-only-with-supabase.md) | Next.js and Supabase only, no separate backend | Accepted |
+| [0002](0002-tenant-resolution.md) | Tenant resolution by subdomain or path | Accepted |
+| [0003](0003-rls-multi-tenancy.md) | Row-Level Security for multi-tenancy, with checks in the app | Accepted |
+| [0004](0004-cache-components.md) | Keep cacheComponents on | Accepted |

@@ -1,4 +1,5 @@
 import { createServerClient } from "@supabase/ssr";
+import type { SupabaseClient } from "@supabase/supabase-js";
 import type { NextRequest, NextResponse } from "next/server";
 import type { Database } from "@repo/shared";
 import { authCookieOptions } from "./cookie-options";
@@ -12,6 +13,12 @@ export function skipsSessionRefresh(pathname: string): boolean {
 }
 
 export type SessionRefresh = {
+  /**
+   * Supabase client acting as the visitor, or null when there is no auth cookie
+   * (or no Supabase env). Used by the staff gate for the verified user and the
+   * membership lookup; RLS applies.
+   */
+  supabase: SupabaseClient<Database> | null;
   /** Request headers to forward to the rest of this request (carry refreshed cookies). */
   requestHeaders: Headers;
   /** Copy refreshed cookies and cache headers onto the response for the browser. */
@@ -34,6 +41,7 @@ export async function refreshSession(request: NextRequest): Promise<SessionRefre
   const cacheHeaders: Record<string, string> = {};
 
   const result: SessionRefresh = {
+    supabase: null,
     requestHeaders: request.headers,
     apply(response) {
       for (const { name, value, options } of refreshedCookies) {
@@ -64,6 +72,7 @@ export async function refreshSession(request: NextRequest): Promise<SessionRefre
     },
   });
 
+  result.supabase = supabase;
   try {
     await supabase.auth.getClaims();
   } catch {

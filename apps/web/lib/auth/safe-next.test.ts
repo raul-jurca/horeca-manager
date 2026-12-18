@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { safeNext } from "./safe-next";
+import { normalizeNext, safeNext } from "./safe-next";
 
 describe("safeNext", () => {
   it.each(["/pos", "/manage", "/pos/tables/3?x=1#a", "/", "/a%20b", "/pos?next=%2Fmanage"])(
@@ -42,4 +42,24 @@ describe("safeNext", () => {
   it.each([null, undefined, 5, {}, ["/pos"]])("rejects non-string %j", (v) =>
     expect(safeNext(v)).toBeNull(),
   );
+});
+
+describe("normalizeNext", () => {
+  it("passes safe values through unchanged", () => {
+    expect(normalizeNext("/manage")).toBe("/manage");
+    expect(normalizeNext("/pos?t=1")).toBe("/pos?t=1");
+  });
+
+  it("repairs a double-encoded next (login?next=%252Fmanage arrives as %2Fmanage)", () => {
+    expect(normalizeNext("%2Fmanage")).toBe("/manage");
+    expect(normalizeNext("%2fmanage%2Fx%3Fy%3D1")).toBe("/manage/x?y=1");
+  });
+
+  it("still rejects unsafe values, repaired or not", () => {
+    for (const v of ["%2F%2Fevil.com", "%2F%5Cevil.com", "%2Fa%2F..%2F..", "%2F%", "https://x.y"]) {
+      expect(normalizeNext(v)).toBeNull();
+    }
+    expect(normalizeNext(undefined)).toBeNull();
+    expect(normalizeNext(["/pos"])).toBeNull();
+  });
 });

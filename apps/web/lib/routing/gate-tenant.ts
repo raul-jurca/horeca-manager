@@ -1,0 +1,151 @@
+import { NextResponse } from "next/server";
+import type { NextRequest } from "next/server";
+import { tenantRoleSchema } from "@repo/shared";
+import { safeNext } from "@/lib/auth/safe-next";
+import { loginNextFor, roleMayOpen, staffAreaOf } from "@/lib/domain/staff-areas";
+import { NOT_FOUND_PATH, decideRoute, resolveTenantRoute } from "@/lib/domain/tenant-host";
+import type { SessionRefresh } from "@/lib/supabase/proxy";
+import { lookupTenantId } from "@/lib/tenant/proxy-tenant";
+import { rootDomain } from "./route-request";
+import { buildTenantHref } from "./tenant-path";
+
+/** Tenant-relative route handler that answers 403 with the access-denied document. */
+export const ACCESS_DENIED_SEGMENT = "access-denied";
+
+/**
+ * Pre-render gate for tenant requests (issue #18).
+ *
+ * With `cacheComponents` the prerendered shell is sent with status 200 before
+ * any request-time check in a layout or page runs, so `notFound()`,
+ * `redirect()` and `forbidden()` there cannot set a real status and the page
+ * segment is streamed to unauthorized visitors. The only place that runs
+ * before the response starts is the proxy, so it answers:
+ *
+ * - unknown tenant            -> 404 (rewrite to the not-found page)
+ * - staff area, signed out    -> 307 to the tenant login, `?next=<path>`
+ * - staff area, wrong role or
+ *   not a member              -> 403 (rewrite to the access-denied route handler)
+ *
+ * Returns null when the request needs no intervention (platform pages, /api,
+ * invalid slugs, which `routeRequest` already 404s). Layouts and pages still
+ * call `requireMember`, which stays the server-side authority; this gate only
+ * moves the same decision before streaming starts.
+ */
+export async function gateTenantRequest(
+  request: NextRequest,
+  session: Pick<SessionRefresh, "supabase" | "requestHeaders">,
+): Promise<NextResponse | null> {
+  const { pathname } = request.nextUrl;
+  if (pathname === "/api" || pathname.startsWith("/api/")) return null;
+
+  const host = request.headers.get("host");
+  const root = rootDomain();
+  const route = resolveTenantRoute({ host, pathname, rootDomain: root });
+  if (route.kind !== "tenant") return null;
+  if (decideRoute({ host, pathname, rootDomain: root }).action === "notFound") return null;
+
+  const { slug } = route;
+  const init = { request: { headers: session.requestHeaders } };
+  const relPath =
+    route.source === "subdomain" ? pathname : pathname.slice(`/r/${slug}`.length) || "/";
+  const area = staffAreaOf(relPath);
+
+  let tenantId: string | null;
+  try {
+    tenantId = await lookupTenantId(slug);
+  } catch {
+    // Public pages decide for themselves; a staff area must not guess.
+    return area ? unavailable() : null;
+  }
+  if (!tenantId) {
+    const url = request.nextUrl.clone();
+    url.pathname = NOT_FOUND_PATH;
+    return NextResponse.rewrite(url, init);
+  }
+  if (!area) return null;
+
+  const supabase = session.supabase;
+  let userId: string | null = null;
+  if (supabase) {
+    // getUser() validates the token with Supabase Auth (getClaims() alone would
+    // accept a revoked session until expiry).
+    const { data, error } = await supabase.auth.getUser();
+    if (data.user) userId = data.user.id;
+    else if (error && (error.status === undefined || error.status >= 500)) return unavailable();
+  }
+
+  if (!userId || !supabase) {
+    return redirectToLogin({
+      request,
+      slug,
+      host,
+      root,
+      next: safeNext(loginNextFor(relPath, request.nextUrl.search)),
+    });
+  }
+
+  const { data, error } = await supabase
+    .from("tenant_members")
+    .select("role")
+    .eq("tenant_id", tenantId)
+    .eq("user_id", userId)
+    .maybeSingle();
+  if (error) return unavailable();
+  const role = tenantRoleSchema.safeParse(data?.role);
+  if (!role.success || !roleMayOpen(area, role.data)) {
+    const url = request.nextUrl.clone();
+    url.pathname = `/r/${slug}/${ACCESS_DENIED_SEGMENT}`;
+    url.search = "";
+    return NextResponse.rewrite(url, init);
+  }
+  return null;
+}
+
+/**
+ * Origin the visitor used. The proxy's `nextUrl.host` is the server's own
+ * listen host, not the tenant subdomain, and a redirect must stay on the host
+ * the visitor used (cookies are host-only). The Host header is only echoed back
+ * into a `no-store` redirect Location, never used to pick the tenant; values
+ * that are not a plain host[:port] fall back to `nextUrl`.
+ */
+function requestOrigin(request: NextRequest): string {
+  const host = request.headers.get("host");
+  const forwarded = request.headers.get("x-forwarded-proto")?.split(",")[0]?.trim();
+  const protocol = forwarded === "https" || forwarded === "http" ? forwarded : undefined;
+  const scheme = protocol ?? request.nextUrl.protocol.replace(/:$/, "");
+  if (host && /^[a-z0-9.-]+(?::\d{1,5})?$/i.test(host)) return `${scheme}://${host}`;
+  return request.nextUrl.origin;
+}
+
+/**
+ * 307 to the tenant login, on the same host the visitor used (subdomain or path
+ * form). Proxy responses need an absolute Location (a relative one makes Next
+ * throw ERR_INVALID_URL).
+ */
+export function redirectToLogin(opts: {
+  request: NextRequest;
+  slug: string;
+  host: string | null;
+  root: string;
+  next: string | null;
+}): NextResponse {
+  const path = buildTenantHref({
+    slug: opts.slug,
+    path: "/login",
+    host: opts.host,
+    rootDomain: opts.root,
+  });
+  const url = new URL(path, requestOrigin(opts.request));
+  // URLSearchParams encodes exactly once: "/manage" -> "next=%2Fmanage".
+  if (opts.next) url.searchParams.set("next", opts.next);
+  const response = NextResponse.redirect(url, 307);
+  response.headers.set("cache-control", "no-store");
+  return response;
+}
+
+function unavailable(): NextResponse {
+  return new NextResponse("Service temporarily unavailable", {
+    status: 503,
+    headers: { "cache-control": "no-store", "retry-after": "5" },
+  });
+}

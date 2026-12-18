@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, type Page } from "@playwright/test";
 
 export const PORT = process.env.E2E_PORT ?? "3000";
 export const PASSWORD = "Password@123!";
@@ -41,15 +41,4 @@ export async function emailLogin(
 export async function expectStatus(page: Page, url: string, status: number) {
   const response = await page.goto(url);
   expect(response?.status()).toBe(status);
-}
-
-/**
- * KNOWN DEFECT (production build only): with `next build && next start` the
- * blocking layouts still stream, so unknown tenants and forbidden() answer
- * HTTP 200 instead of 404/403 (the rendered page is correct). Dev server is
- * fine. CI runs the production build, so tests asserting these statuses are
- * marked `test.fail` there. Remove this call once the defect is fixed.
- */
-export function knownProdStatusDefect() {
-  test.fail(!!process.env.CI, "defect: production build returns 200 for 404/403 pages (plan L9)");
 }

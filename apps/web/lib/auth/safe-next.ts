@@ -53,3 +53,23 @@ export function safeNext(value: unknown): string | null {
     return null;
   }
 }
+
+/**
+ * `safeNext` plus repair of a double-encoded value. A redirect that encodes
+ * `next` twice yields `login?next=%252Fmanage`, which the framework decodes
+ * once into the literal string `%2Fmanage`. That never starts with "/", so
+ * `safeNext` rejects it and login would not return to the page. The proxy now
+ * redirects signed-out staff requests with a single-encoded `next`, but this
+ * keeps a stale or foreign link working. Decodes exactly once, then applies
+ * the same checks as `safeNext`.
+ */
+export function normalizeNext(value: unknown): string | null {
+  if (typeof value === "string" && /^%2f/i.test(value)) {
+    try {
+      return safeNext(decodeURIComponent(value));
+    } catch {
+      return null;
+    }
+  }
+  return safeNext(value);
+}

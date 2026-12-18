@@ -9,7 +9,7 @@ const DEFAULT_ROOT_DOMAIN = "localhost:3000";
  * localhost:3000. In production an unset ROOT_DOMAIN yields "" which disables
  * subdomain resolution (the path form `/r/<slug>` still works).
  */
-function rootDomain(): string {
+export function rootDomain(): string {
   const configured = process.env.ROOT_DOMAIN;
   if (configured) return configured;
   return process.env.NODE_ENV === "production" ? "" : DEFAULT_ROOT_DOMAIN;

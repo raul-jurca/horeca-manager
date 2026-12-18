@@ -1,8 +1,5 @@
 import { getTenantBySlug } from "@/lib/tenant/get-tenant";
 
-// Same reason as the parent layout: blocking so unknown tenants get a real 404.
-export const instant = false;
-
 export default async function PublicLayout({ children, params }: LayoutProps<"/r/[tenant]">) {
   const { tenant: slug } = await params;
   const tenant = await getTenantBySlug(slug);

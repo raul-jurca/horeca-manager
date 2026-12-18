@@ -1,4 +1,5 @@
 import type { NextRequest } from "next/server";
+import { gateTenantRequest } from "@/lib/routing/gate-tenant";
 import { routeRequest } from "@/lib/routing/route-request";
 import { refreshSession } from "@/lib/supabase/proxy";
 
@@ -11,7 +12,11 @@ export async function proxy(request: NextRequest) {
   }
   // Refresh first so the same request's render sees the new cookies, then route.
   const session = await refreshSession(request);
-  return session.apply(routeRequest(request, session.requestHeaders));
+  const routed = routeRequest(request, session.requestHeaders);
+  // 404 / 307 / 403 must be decided here: with cacheComponents a layout or page
+  // can no longer change the status once the static shell is streaming (issue #18).
+  const gated = await gateTenantRequest(request, session);
+  return session.apply(gated ?? routed);
 }
 
 export const config = {

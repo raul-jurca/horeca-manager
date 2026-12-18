@@ -461,13 +461,13 @@ skipped (the `/pos` fixmes) in dev and in a production build.
   no shell), checks every documented command exists in `package.json`, then merges.
 - **#10 `/pos` placeholder** (product owner): ready, guide in Appendix A. On
   merge: un-skip the `/pos` e2e `test.fixme` cases in `e2e/pos.spec.ts` (qa).
-- **Design (D5, pending):** the product owner wants the UI to follow a Figma
-  Community file (now "DineDesk — Modern Restaurant POS & Management System").
-  The Figma MCP is signed in as the work account and cannot read Community
-  links (`could not access the requested file`). Waiting for the URL of a
-  duplicated copy (new file key) and a licence check. Then: extract tokens,
-  add a frontend task "design tokens + restyle existing screens", and reference
-  Figma frames in every later `/pos` guide.
+- **Design (D5, dropped):** the product owner has no licence for the Figma
+  Community designs considered (DineDesk, iPad table management), so they are
+  not used. Notes and screenshots were removed (commit after a464a98). Keep the
+  current plain Tailwind styling; a design system can be chosen in a later spec.
+- **Hook bug:** `bash-guard.mjs` blocks `git rm -r <relative path>` inside the
+  repo as "recursive rm outside the repo root" (relative paths not resolved
+  against the cwd). Small `backend` fix + test.
 - **PR to `main`:** after #10, #15 and the design decision. Then #16 branch
   protection (require the `ci` check, PR, no force push) via `gh api` as
   `raul-jurca`.

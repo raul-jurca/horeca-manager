@@ -470,6 +470,41 @@ function checkRm(args, ctx, viaXargs) {
   return ALLOW;
 }
 
+/**
+ * `git rm -r <pathspec>`: pathspecs resolve against the directory git runs in, which `-C <dir>`
+ * (repeatable, relative ones chain) moves. `--git-dir`, `--work-tree`, GIT_DIR and GIT_WORK_TREE
+ * make it unknown (fail closed). Returns null when `args` is not a `rm` subcommand.
+ * @returns {{subIdx: number, result: {block: boolean, reason?: string}} | null}
+ */
+function checkGitRm(args, ctx, viaXargs, envOverride) {
+  let unknown = !!envOverride || !!ctx.gitCfg; // sticky: -C must not clear it
+  let dir = ctx.cwd;
+  let i = 0;
+  for (; i < args.length && args[i].startsWith("-"); i++) {
+    const a = args[i];
+    if (a === "-C") {
+      const v = args[++i];
+      if (v === undefined) return null;
+      const t = expandHome(v, ctx.home);
+      if (/\$|`/.test(t) || /^~/.test(t)) dir = null;
+      else if (path.isAbsolute(t)) dir = path.resolve(t);
+      else dir = dir === null ? null : path.resolve(dir, t);
+    } else if (a === "--git-dir" || a === "--work-tree" || a.startsWith("--git-dir=") || a.startsWith("--work-tree=")) {
+      unknown = true;
+      if (a === "--git-dir" || a === "--work-tree") i++;
+    } else if (GIT_VALUE_OPTS.has(a)) {
+      if (/core\.worktree/i.test(args[i + 1] ?? "")) unknown = true;
+      i++;
+    }
+  }
+  if (args[i] !== "rm") return null;
+  const rest = args.slice(i + 1);
+  const result = rest.some((a) => a.startsWith(":"))
+    ? deny("git rm with pathspec magic (:...) cannot be analysed and is blocked.")
+    : checkRm(rest, { ...ctx, cwd: unknown ? null : dir }, viaXargs);
+  return { subIdx: i, result };
+}
+
 const FIND_FLAGS = new Set(["-H", "-L", "-P", "-E", "-X", "-d", "-s", "-x", "-follow"]);
 
 function checkFind(args, ctx) {
@@ -546,12 +581,24 @@ function checkSegment(tokens, ctx, depth) {
   if (ctx.fnSeen) ctx.cwd = null; // a function may have changed directory
   // The command word may hide behind wrappers with option values (timeout 5, nice -n 5,
   // env -u X, sudo -u root, xargs -I{}), so inspect every token position.
+  const gitEnv = tokens.some((t) => /^GIT_(DIR|WORK_TREE)=/.test(t));
+  let skipRm = -1;
   for (let i = 0; i < tokens.length; i++) {
     const name = base(tokens[i]);
     const args = tokens.slice(i + 1);
     let r = ALLOW;
+    if (i === skipRm) continue; // already checked as `git [-C dir] rm`
     const viaXargs = tokens.slice(0, i).some((t) => base(t) === "xargs");
-    if (name === "git") r = checkGitPush(args, ctx, viaXargs);
+    if (name === "git") {
+      r = checkGitPush(args, ctx, viaXargs);
+      if (!r.block) {
+        const g = checkGitRm(args, ctx, viaXargs, gitEnv);
+        if (g) {
+          skipRm = i + 1 + g.subIdx;
+          r = g.result;
+        }
+      }
+    }
     else if (/^supabase(@.*)?$/.test(name)) r = checkSupabase(args);
     else if (name === "gh" && args.includes("pr") && args.includes("merge"))
       r = deny("Merging pull requests is the product owner's job; `gh pr merge` is blocked.");
@@ -611,7 +658,7 @@ export function decideBash(command, opts) {
   const ctx = {
     root: opts.root,
     roots: opts.roots?.length ? opts.roots : [opts.root],
-    cwd: opts.cwd ?? opts.root,
+    cwd: opts.cwd === null ? null : (opts.cwd ?? opts.root), // null = unknown, fail closed
     home: opts.home ?? os.homedir(),
     getBranch: opts.getBranch ?? gitBranch,
     realpath: opts.realpath ?? defaultRealpath,
@@ -645,7 +692,7 @@ function main() {
     process.env.CLAUDE_PROJECT_DIR || path.resolve(path.dirname(new URL(import.meta.url).pathname), "../..");
   let result;
   try {
-    result = decideBash(command, { root, roots: listRoots(root), cwd: input.cwd || root });
+    result = decideBash(command, { root, roots: listRoots(root), cwd: typeof input.cwd === "string" && path.isAbsolute(input.cwd) ? input.cwd : null });
   } catch (e) {
     result = { block: true, reason: `guard failed to analyse the command (${e?.message}); failing closed.` };
   }

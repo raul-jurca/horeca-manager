@@ -218,3 +218,151 @@ test("symlinks are resolved via realpath", () => {
   blocked("rm -rf link", o);
   blocked("rm -rf link/sub", { ...o, realpath: (p) => p.replace("/work/repo/link", "/etc") });
 });
+
+// --- rework round 1 ---------------------------------------------------------
+
+const TWO = { ...mk(), roots: [ROOT, "/work/wt-1"] };
+const inWt = { ...TWO, cwd: "/work/wt-1" };
+
+test("H1: sibling worktrees are allowed roots, roots themselves are not", () => {
+  allowed("rm -rf node_modules", inWt);
+  allowed("rm -rf .next", inWt);
+  allowed("rm -rf node_modules apps/web/node_modules && pnpm install", inWt);
+  allowed("rm -rf node_modules apps/web/node_modules && pnpm install", TWO);
+  allowed("rm -rf /work/wt-1/node_modules", TWO);
+  allowed("cd ../wt-1 && rm -rf node_modules", TWO);
+  allowed("find . -name x -delete", inWt);
+  blocked("rm -rf ../wt-2", inWt); // not a worktree
+  blocked("rm -rf ../repo", inWt); // a root itself
+  blocked("rm -rf ..", inWt);
+  blocked("rm -rf .", inWt);
+  blocked("rm -rf /work/wt-1", TWO);
+  blocked("cd .. && rm -rf wt-1", inWt);
+  blocked("cd .. && rm -rf wt-13", inWt);
+  blocked("rm -rf /work/wt-1-evil/x", TWO);
+  blocked("rm -rf node_modules", { ...TWO, cwd: "/work" });
+  allowed("git worktree remove ../wt-1", inWt);
+  allowed("cd wt-1 && git push -u origin HEAD", { ...TWO, cwd: "/work" });
+  allowed("git commit -m 'fix: x' && git push -u origin feat/12-x", inWt);
+  allowed("git push -u origin feat/12-x", inWt);
+  // single-root fallback keeps working
+  blocked("rm -rf ../wt-1", mk());
+});
+
+test("M1: pushes that reach main without naming it", () => {
+  for (const c of [
+    "git push origin feat/x:heads/main",
+    "git push origin feat/x:refs/heads/main",
+    "git push origin heads/main",
+    "git push origin refs/heads/main",
+    "git push origin 'refs/heads/*:refs/heads/*'",
+    "git push origin refs/heads/*",
+    "git push origin :",
+    "git push origin *:*",
+    "git push origin feat/x:ma*",
+  ])
+    blocked(c);
+  allowed("git push origin feat/x:heads/feat/y");
+  allowed("git push origin feat/heads/main");
+});
+
+test("M2: find with leading global options", () => {
+  for (const c of [
+    "find -H /tmp -delete",
+    "find -L / -name x -delete",
+    "find -P /tmp -exec rm -rf {} ;",
+    "find -E /tmp -delete",
+    "find -X /tmp -delete",
+    "find -d /tmp -delete",
+    "find -s /tmp -delete",
+    "find -x /tmp -delete",
+    "find -f /tmp -delete",
+    "find -D rates /tmp -delete",
+    "find -O3 /tmp -delete",
+    "find -H -L -f /tmp -name x -delete",
+    "find -L . -delete",
+    "find -L . -exec rm -rf {} ;",
+    "find . -follow -delete",
+  ])
+    blocked(c);
+  allowed("find -H . -name x -delete");
+  allowed("find -P -f . -name x -delete");
+  allowed("find -D rates -O2 apps -name x -delete");
+  allowed("find -L . -name x");
+});
+
+test("M3: cd option handling and builtin/command prefixes", () => {
+  allowed("cd -L apps && rm -rf .next");
+  allowed("cd -P -- apps && rm -rf .next");
+  allowed("cd -e -@ apps && rm -rf .next");
+  allowed("cd -- apps/web && rm -rf .next");
+  allowed("builtin cd apps && rm -rf .next");
+  allowed("command cd apps && rm -rf .next");
+  blocked("builtin cd .. && rm -rf other");
+  blocked("command cd .. && rm -rf other");
+  blocked("cd -L .. && rm -rf other");
+  blocked("cd -Z apps && rm -rf .next"); // unknown option: cwd unknown
+  blocked("cd --weird apps && rm -rf .next");
+  blocked("builtin cd -Z apps && rm -rf .next");
+  allowed("cd -Z apps && rm file");
+  blocked("cd -- /work/main-checkout && git push", mk("main"));
+});
+
+test("M4: heredocs are skipped by the tokenizer", () => {
+  allowed(
+    "git commit -m \"$(cat <<'EOF'\nfeat: x\n\nMentions git push origin main and rm -rf /tmp in prose.\nEOF\n)\"",
+  );
+  allowed(
+    "gh pr create --title t --body \"$(cat <<'EOF'\n## Summary\n- never git push origin main\n- rm -rf /tmp (do not)\nEOF\n)\"",
+  );
+  allowed("cat <<EOF\ngit push --force origin main\nEOF");
+  allowed("cat <<-'EOF'\n\tgit push origin main\n\tEOF\necho done");
+  allowed("cat <<\"EOF\" > f.txt\nrm -rf /\nEOF");
+  allowed("git commit -m \"$(cat <<'EOF'\nit's a \"quote\" (parens)\nEOF\n)\" && git push -u origin feat/x");
+  // commands around and after a heredoc are still inspected
+  blocked("cat <<'EOF'\nhello\nEOF\ngit push origin main");
+  blocked("cat <<'EOF' && git push origin main\nhello\nEOF");
+  blocked("git commit -m \"$(cat <<'EOF'\nx\nEOF\n)\" && git push origin main");
+  blocked("echo \"$(cat <<'EOF'\nx\nEOF\n; git push origin main)\"");
+  blocked("echo \"$(git push origin main)\"");
+  blocked("echo \"$(rm -rf /tmp/x)\"");
+  // an unquoted heredoc body still runs command substitution
+  blocked("cat <<EOF\n$(rm -rf /tmp/x)\nEOF");
+  allowed("cat <<'EOF'\n$(rm -rf /tmp/x)\nEOF");
+  // here-strings are not heredocs
+  blocked("cat <<< hi; git push origin main");
+});
+
+test("L1: supabase remote database changes", () => {
+  for (const c of [
+    "supabase db -p x push",
+    "supabase db --password x push",
+    "supabase db --linked push",
+    "supabase db reset --linked",
+    "supabase db reset --db-url postgres://x",
+    "supabase db reset --db-url=postgres://x",
+    "supabase migration up --linked",
+    "supabase migration up --db-url postgres://x",
+    "npx supabase db reset --linked",
+  ])
+    blocked(c);
+  allowed("supabase migration up");
+  allowed("supabase migration list");
+  allowed("supabase db reset");
+});
+
+test("L2: GIT_CONFIG_* and xargs on a push", () => {
+  for (const c of [
+    "GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=remote.origin.push GIT_CONFIG_VALUE_0=x git push origin feat/x",
+    "env GIT_CONFIG_COUNT=1 git push origin feat/x",
+    "export GIT_CONFIG_COUNT=1; git push origin feat/x",
+    "GIT_CONFIG_PARAMETERS=x git push",
+    "echo feat/x | xargs git push origin",
+    "xargs -n1 git push origin < list",
+    "echo x | xargs -I{} git push origin {}",
+  ])
+    blocked(c);
+  allowed("GIT_CONFIG_COUNT=1 git status");
+  allowed("echo x | xargs git status");
+  allowed("git push origin feat/x");
+});

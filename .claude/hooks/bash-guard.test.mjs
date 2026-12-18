@@ -480,3 +480,63 @@ test("R3: ${HOME...} forms, =cmd, popd/cd +N/cd old new, noglob, functions", () 
   blocked("function f { cd /; }; f; rm -rf tmp/x", inWt);
   allowed("cd apps && rm -rf .next", inWt);
 });
+
+test("relative rm / git rm paths resolve against the hook cwd (issue #19)", () => {
+  const sub = { ...mk(), cwd: "/work/repo/apps/web" };
+  const wt = { ...mk(), roots: [ROOT, "/work/wt-19"] };
+  for (const c of [
+    "git rm -r docs/design",
+    "git rm -rf docs/design",
+    "git rm -r ./docs/design/",
+    "git rm -r --cached docs/design",
+    "rm -r docs/design",
+    "cd docs && git rm -r design",
+    "cd apps/web && rm -r .next",
+    "git -C docs rm -r design",
+    "git -C /work/repo rm -r docs/design",
+    "git -C /work/wt-19 rm -r docs/design",
+    "cd /work/wt-19 && git rm -r docs/design",
+  ])
+    allowed(c, wt);
+  allowed("git rm -r src", sub);
+  allowed("git rm -r ../../docs/design", sub);
+  allowed("cd .. && git rm -r web/src", sub);
+  allowed("git rm file.txt");
+});
+
+test("escaping or unresolvable git rm / rm paths stay blocked (issue #19)", () => {
+  const sub = { ...mk(), cwd: "/work/repo/apps/web" };
+  for (const c of [
+    "git rm -r ../outside",
+    "git rm -r sub/../../x",
+    "git rm -r ~",
+    "git rm -r $HOME/..",
+    "git rm -r /tmp/x",
+    "git rm -r .",
+    "git rm -r /work/repo",
+    "git -C /tmp/x rm -r foo",
+    "git -C .. rm -r repo2",
+    "git -C /work rm -r repo",
+    "git -C $D rm -r foo",
+    "git --git-dir=/tmp/g rm -r foo",
+    "git --work-tree /tmp/w rm -r foo",
+    "GIT_WORK_TREE=/tmp git rm -r foo",
+    "GIT_WORK_TREE=/tmp git -C /work/repo rm -r foo",
+    "git --work-tree=/tmp -C /work/repo rm -r foo",
+    "git -c core.worktree=/tmp rm -r foo",
+    "git rm -r :/",
+    "cd .. && git rm -r other",
+    "cd $X && git rm -r foo",
+    "cd - && git rm -r foo",
+    "xargs git rm -r < list",
+    "rm -r ../outside",
+    "rm -r sub/../../x",
+    "rm -r ~",
+    "rm -r $HOME/..",
+  ])
+    blocked(c);
+  blocked("git rm -r ../../../x", sub);
+  blocked("git rm -r docs/design", { ...mk(), cwd: "/work" });
+  blocked("git rm -r docs/design", { ...mk(), cwd: null });
+  blocked("git rm -r docs/design", { ...mk(), cwd: "/tmp" });
+});

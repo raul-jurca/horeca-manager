@@ -476,7 +476,7 @@ test("gh pr merge: only the tech-lead shape is allowed", () => {
     "gh pr merge 5 --squash --subject='t' --body-file notes.md -R raul-jurca/horeca-manager",
     "gh pr merge 5 --squash --body \"$(cat <<'EOF'\nnever git push origin main\nEOF\n)\" -R raul-jurca/horeca-manager",
     "cd /work/repo && gh pr checks 5 && gh pr merge 5 --squash -R raul-jurca/horeca-manager --admin | cat",
-    "gh pr merge 5 --squash; gh pr view 5 -R raul-jurca/horeca-manager",
+    "gh pr merge 5 --squash -R raul-jurca/horeca-manager; gh pr view 5",
     "gh api repos/raul-jurca/horeca-manager/pulls/5",
     "gh api repos/o/r/pulls/5 --jq .mergeable",
     "read -r GH_REPO <<< other/repo; export GH_REPO; gh pr merge 5 --squash -R raul-jurca/horeca-manager",

@@ -3,6 +3,12 @@ import { getTenantBySlug } from "@/lib/tenant/get-tenant";
 import { getMenu } from "@/lib/tenant/get-menu";
 import { MenuSection } from "@/components/public/MenuSection";
 
+// The tenant layout calls notFound() for unknown slugs, so there is no page
+// to validate for those requests and instant validation reports "target
+// segment was prevented from rendering" (dev only). Opt this one segment out
+// instead of disabling validation app-wide; the layout is already `false`.
+export const instant = false;
+
 export async function generateMetadata({ params }: PageProps<"/r/[tenant]">): Promise<Metadata> {
   const { tenant: slug } = await params;
   const tenant = await getTenantBySlug(slug);

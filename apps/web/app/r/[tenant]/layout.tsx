@@ -10,7 +10,9 @@ export default async function TenantLayout({ children, params }: LayoutProps<"/r
   return (
     <>
       <header className="border-b border-neutral-200 px-4 py-3">
-        <p className="mx-auto w-full max-w-2xl text-lg font-semibold">{tenant.name}</p>
+        <p className="mx-auto w-full max-w-2xl text-sm font-medium text-neutral-700">
+          {tenant.name}
+        </p>
       </header>
       {children}
     </>

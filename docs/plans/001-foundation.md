@@ -363,16 +363,20 @@ File: `apps/web/app/r/[tenant]/pos/layout.tsx`
    signed-out user gets a real redirect and a stranger a real 403 (plan L9).
 2. Export a default `async function PosLayout({ children, params }: LayoutProps<"/r/[tenant]/pos">)`.
    `LayoutProps` is a global type that Next generates; `params` is a Promise.
-3. `const { tenant: slug } = await params;`
-4. `const { tenant, user, role } = await requireMember(slug, undefined, { next: "/pos" });`
+3. First line of the function: `await connection();` (from `next/server`).
+   Supabase's session check reads the clock, which Next's prerender check
+   rejects unless the layout first waits for a real request. `/manage` does
+   the same; compare with `app/r/[tenant]/manage/layout.tsx`.
+4. `const { tenant: slug } = await params;`
+5. `const { tenant, user, role } = await requireMember(slug, undefined, { next: "/pos" });`
    from `@/lib/auth/require-member`. No role list, because every member may use
    the POS. `next` is the tenant-relative path to come back to after login; a
    layout cannot read its own URL, so you pass it.
-5. Return a wrapper `<div className="min-h-dvh flex flex-col">` holding
-   `<StaffHeader ... />` (check its props in `components/staff/StaffHeader.tsx`;
-   `user.email` can be `null`) and `<main className="flex-1 p-4">{children}</main>`.
-6. Check: remove `.skip` from the layout test → `pnpm test` is green.
-7. Commit: `feat: guard /pos with tenant membership`.
+6. Return `<StaffHeader tenantName={tenant.name} tenantSlug={tenant.slug} userEmail={user.email} role={role} />`
+   (from `@/components/staff/StaffHeader`; `userEmail` may be `null`) followed by
+   `<main className="flex-1 p-4">{children}</main>`, wrapped in a fragment.
+7. Check: remove `.skip` from the layout test → `pnpm test` is green.
+8. Commit: `feat: guard /pos with tenant membership`.
 
 *Why in the layout:* every future page under `/pos` (tables, orders, KDS) is
 protected automatically. *Agent pair hint:* ask it to explain why the check

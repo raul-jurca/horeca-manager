@@ -147,13 +147,32 @@ describe("decideRoute", () => {
     expect(d("localhost:3000", "/r/www")).toEqual({ action: "notFound" });
     expect(d("localhost:3000", "/r/Bistro")).toEqual({ action: "notFound" });
     expect(d("localhost:3000", "/r/a_b/x")).toEqual({ action: "notFound" });
-    expect(d("www.localhost:3000", "/r/bistro")).toEqual({ action: "notFound" });
+    expect(d("api.localhost:3000", "/r/www")).toEqual({ action: "notFound" });
+    expect(d("api.localhost", "/r/www", dev)).toEqual({ action: "notFound" });
   });
-  it("blocks a doubled slash prefix on a subdomain", () => {
-    expect(d("bistro.localhost:3000", "//r/other")).toEqual({
+  it("resolves the path form independent of a non-tenant host", () => {
+    expect(d("www.example.com", "/r/bistro", prod)).toEqual({ action: "next" });
+    expect(d("www.localhost:3000", "/r/bistro")).toEqual({ action: "next" });
+    expect(d("a.b.example.com", "/r/bistro", prod)).toEqual({ action: "next" });
+    expect(d("bis_tro.example.com", "/r/bistro", prod)).toEqual({ action: "next" });
+    expect(d("foreign.com", "/r/bistro", prod)).toEqual({ action: "next" });
+    expect(d("a.b.example.com", "/r/www", prod)).toEqual({ action: "notFound" });
+    expect(d("www.example.com", "/r/Bad_Slug", prod)).toEqual({ action: "notFound" });
+  });
+  it("404s a doubled-slash /r prefix on a tenant subdomain", () => {
+    expect(d("bistro.localhost:3000", "//r/other")).toEqual({ action: "notFound" });
+    expect(d("bistro.localhost:3000", "///r")).toEqual({ action: "notFound" });
+  });
+  it("does not let encoded /r bypass the guard on a subdomain", () => {
+    expect(d("bistro.localhost:3000", "/%72/x")).toEqual({ action: "notFound" });
+    expect(d("bistro.localhost:3000", "/r%2Fx")).toEqual({ action: "notFound" });
+    expect(d("bistro.localhost:3000", "/%ZZ")).toEqual({
       action: "rewrite",
-      pathname: "/r/bistro//r/other",
+      pathname: "/r/bistro/%ZZ",
     });
+  });
+  it("does not decode path-form slugs: encoded slug is invalid -> 404", () => {
+    expect(d("localhost:3000", "/r/%62istro")).toEqual({ action: "notFound" });
   });
   it("passes through apex, reserved, nested, unknown hosts and path form", () => {
     expect(d("localhost:3000", "/")).toEqual({ action: "next" });

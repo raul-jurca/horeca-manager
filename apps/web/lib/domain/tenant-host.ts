@@ -60,53 +60,79 @@ function pathSlug(pathname: string): string | null {
 }
 
 /**
+ * Internal path the proxy rewrites to for a 404. It matches no route, so the
+ * App Router renders the root not-found page with status 404.
+ */
+export const NOT_FOUND_PATH = "/_not-found-tenant";
+
+/**
  * Decisions:
- * - Host outside the root domain (preview URLs, IPs, missing host) is treated
- *   as the platform: only the path form can resolve a tenant there.
- * - Nested subdomains (a.b.example.com) are NOT tenants -> platform, because a
- *   slug is a single DNS label. They are never rewritten.
- * - An invalid label (bad chars, 1 char, >63 chars) -> platform.
- * - A reserved label (www, api, ...) -> reserved, on host or in `/r/<name>`.
+ * - Only a valid single-label subdomain of the root domain is a subdomain
+ *   tenant. Every other host (apex, reserved subdomain such as www, nested
+ *   a.b.example.com, invalid label, foreign host/IP, missing host) is
+ *   "platform-like" and resolves a tenant through the path form `/r/<slug>`
+ *   only, independent of the host.
+ * - Path form: valid slug -> tenant; reserved slug -> reserved; invalid slug
+ *   -> platform (callers 404 it, see decideRoute).
+ * - A reserved host without a `/r/` path is `reserved` (never rewritten).
  * - A tenant subdomain wins over the path: `bistro.example.com/r/other` is
- *   still tenant `bistro` (see decideRoute for how the proxy treats it).
- * - Path slugs are case-sensitive (must already be lowercase); hosts are not.
+ *   still tenant `bistro` (decideRoute 404s it).
+ * - Path slugs are case-sensitive (must be lowercase); hosts are not.
  */
 export function resolveTenantRoute({ host, pathname, rootDomain }: TenantRouteInput): TenantRoute {
   const label = subdomainOf(normalizeHost(host), normalizeHost(rootDomain));
 
-  if (label !== null) {
-    if (isReserved(label)) return { kind: "reserved", subdomain: label };
-    if (isValidTenantSlug(label)) return { kind: "tenant", slug: label, source: "subdomain" };
-    return { kind: "platform" };
+  if (label !== null && !isReserved(label) && isValidTenantSlug(label)) {
+    return { kind: "tenant", slug: label, source: "subdomain" };
   }
 
   const slug = pathSlug(pathname);
   if (slug !== null) {
     if (isReserved(slug)) return { kind: "reserved", subdomain: slug };
     if (isValidTenantSlug(slug)) return { kind: "tenant", slug, source: "path" };
+    return { kind: "platform" };
   }
+  if (label !== null && isReserved(label)) return { kind: "reserved", subdomain: label };
   return { kind: "platform" };
 }
 
 export type RouteDecision =
-  | { action: "next" }
-  | { action: "rewrite"; pathname: string }
-  | { action: "notFound" };
+  { action: "next" } | { action: "rewrite"; pathname: string } | { action: "notFound" };
 
 /**
- * What the proxy should do. Only subdomain tenants are rewritten:
- * `bistro.example.com/pos` -> `/r/bistro/pos`.
- * `/r/<reserved|invalid>` is a 404 on any host.
- * A subdomain request that already starts with `/r/` is a 404 (no
- * double-prefix, and `bistro.example.com/r/other` must never reach tenant
- * `other`). Reserved subdomains and everything else pass through untouched.
+ * Collapse repeated slashes and percent-decode (once) so `//r/x`, `/%72/x`
+ * and `/r%2Fx` cannot slip past the `/r` guard. Undecodable input is kept.
+ */
+function canonicalPath(pathname: string): string {
+  let p = pathname;
+  try {
+    p = decodeURIComponent(pathname);
+  } catch {
+    // keep raw
+  }
+  return p.replace(/\/{2,}/g, "/");
+}
+
+/**
+ * What the proxy should do.
+ * - Valid tenant subdomain: `bistro.example.com/pos` -> rewrite to
+ *   `/r/bistro/pos`. A request already under `/r` (after canonicalisation:
+ *   `//r/x`, `/%72/x`) is a 404, so `bistro.example.com/r/other` never reaches
+ *   tenant `other` and there is no double prefix.
+ * - Any other host: `/r/<valid>` passes through (path form); `/r/<reserved or
+ *   invalid>` is a 404; everything else passes through untouched.
+ * Path-form slugs are NOT decoded: `/r/%62istro` is an invalid slug -> 404.
  */
 export function decideRoute(input: TenantRouteInput): RouteDecision {
   const route = resolveTenantRoute(input);
-  // Path form: reserved or invalid slugs never reach a page.
+
+  if (route.kind === "tenant" && route.source === "subdomain") {
+    const canonical = canonicalPath(input.pathname);
+    if (canonical === "/r" || canonical.startsWith("/r/")) return { action: "notFound" };
+    const rest = input.pathname === "/" ? "" : input.pathname;
+    return { action: "rewrite", pathname: `/r/${route.slug}${rest}` };
+  }
+
   if (pathSlug(input.pathname) !== null && route.kind !== "tenant") return { action: "notFound" };
-  if (route.kind !== "tenant" || route.source !== "subdomain") return { action: "next" };
-  if (input.pathname === "/r" || input.pathname.startsWith("/r/")) return { action: "notFound" };
-  const rest = input.pathname === "/" ? "" : input.pathname;
-  return { action: "rewrite", pathname: `/r/${route.slug}${rest}` };
+  return { action: "next" };
 }

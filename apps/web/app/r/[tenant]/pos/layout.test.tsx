@@ -1,10 +1,6 @@
-// Test-first for the product owner (issue #10). Remove `.skip` once layout.tsx exists.
-// See Appendix A of docs/plans/001-foundation.md.
+// Tests for the /pos section (issue #10). See Appendix A of docs/plans/001-foundation.md.
 //
-// The layout is loaded with a dynamic import through a variable so that this file
-// type-checks and runs while `./layout` does not exist yet. Once layout.tsx is in
-// place you may keep it as is, or switch to a static `import PosLayout, { instant }
-// from "./layout"`.
+// The layout is loaded with a dynamic import through a variable.
 import type { ReactElement, ReactNode } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -50,8 +46,7 @@ function parts(tree: ReactElement<{ children: ReactElement[] }>) {
   return { header, main };
 }
 
-// TODO(owner): remove `.skip` once layout.tsx exists.
-describe.skip("PosLayout", () => {
+describe("PosLayout", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     m.calls.length = 0;
@@ -132,13 +127,34 @@ describe.skip("PosLayout", () => {
   });
 });
 
-// Test-first todos for the other /pos files (T7-PO steps 2 and 3).
+import PosPage, { metadata as pageMetadata } from "./page";
+import PosLoading from "./loading";
+
 describe("/pos page.tsx", () => {
-  it.todo("renders an <h1> with the text 'POS'");
-  it.todo("renders the placeholder paragraph 'Table map, orders and bills arrive in phase 3.'");
-  it.todo("exports metadata with title 'POS'");
+  const [h1, p] = (PosPage() as ReactElement<{ children: ReactElement[] }>).props.children as [
+    ReactElement<{ children: string }>,
+    ReactElement<{ children: string }>,
+  ];
+
+  it("renders an <h1> with the text 'POS'", () => {
+    expect(h1.type).toBe("h1");
+    expect(h1.props.children).toBe("POS");
+  });
+
+  it("renders the placeholder paragraph", () => {
+    expect(p.type).toBe("p");
+    expect(p.props.children).toBe("Table map, orders and bills arrive in phase 3.");
+  });
+
+  it("exports noindex metadata with title 'POS'", () => {
+    expect(pageMetadata).toMatchObject({ title: "POS", robots: { index: false } });
+  });
 });
 
 describe("/pos loading.tsx", () => {
-  it.todo("renders a loading indicator with aria-busy='true'");
+  it("renders a loading indicator with aria-busy='true'", () => {
+    const el = PosLoading() as ReactElement<{ "aria-busy": string; role: string }>;
+    expect(el.props["aria-busy"]).toBe("true");
+    expect(el.props.role).toBe("status");
+  });
 });

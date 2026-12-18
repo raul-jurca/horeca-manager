@@ -14,6 +14,7 @@
     "test:e2e": "playwright test --config e2e/playwright.config.ts",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
+    "test:hooks": "node --test \".claude/hooks/*.test.mjs\"",
     "db:reset": "supabase db reset",
     "db:test": "supabase test db",
     "db:types": "supabase gen types typescript --local > packages/shared/src/db.types.ts"

@@ -1,0 +1,659 @@
+#!/usr/bin/env node
+// PreToolUse(Bash) guardrail. Blocks: git push to main, force pushes,
+// `supabase db push`, and recursive rm outside the repo root.
+// Pure decision logic is exported (decideBash) so it can be tested with node:test.
+// Best effort: this is a guardrail against agent mistakes, not a sandbox.
+// Known limitations (not closed): symlinks created within the same command, shells fed
+// via stdin (`echo ... | bash`), indirection through variables used as the command word
+// (`X=rm; $X -rf ...`), interpreters (`node -e`, `python -c`), persistent git config
+// or aliases that rewrite a push, `cd` inside subshells (treated as persisting), and
+// `GIT_CONFIG_*` set in a way the tokenizer cannot see.
+//
+// Roots: Claude is launched in one checkout (CLAUDE_PROJECT_DIR) but agents work in sibling
+// worktrees (`../wt-<n>`). Allowed roots are every worktree of that repository; a path
+// strictly inside any root is allowed, a root itself is not (use `git worktree remove`).
+//
+// The Bash tool runs commands in the user's login shell (zsh on macOS): zsh-only syntax such
+// as `=cmd`, `cd +N` and `cd old new` is modelled conservatively.
+// Roots come from `git worktree list`, so a worktree added deliberately elsewhere widens them.
+//
+// Fail-open note: the hooks run from the launch checkout's .claude/hooks. If that script is
+// missing, or stdin cannot be parsed, Claude Code sees a non-2 exit and treats it as
+// non-blocking. That is acceptable for a cooperative guardrail.
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { execFileSync } from "node:child_process";
+import { pathToFileURL } from "node:url";
+import { listRoots } from "./roots.mjs";
+
+const SEPARATORS = new Set(["&&", "||", ";", "|", "|&", "&", "\n", "(", ")"]);
+
+/** Parse a heredoc operator at input[i..] (`<<`). Returns null for here-strings (`<<<`). */
+function readHeredocOp(input, i) {
+  if (input[i + 2] === "<") return null;
+  let j = i + 2;
+  let strip = false;
+  if (input[j] === "-") {
+    strip = true;
+    j++;
+  }
+  while (input[j] === " " || input[j] === "\t") j++;
+  let delim = "";
+  let quoted = false;
+  while (j < input.length && !/[\s;&|()<>]/.test(input[j])) {
+    const ch = input[j];
+    if (ch === "'" || ch === '"') {
+      quoted = true;
+      const end = input.indexOf(ch, j + 1);
+      const stop = end === -1 ? input.length : end;
+      delim += input.slice(j + 1, stop);
+      j = stop + 1;
+    } else if (ch === "\\") {
+      quoted = true;
+      delim += input[j + 1] ?? "";
+      j += 2;
+    } else {
+      delim += ch;
+      j++;
+    }
+  }
+  if (!delim) return null;
+  return { delim, quoted, strip, next: j };
+}
+
+/** Skip the bodies of pending heredocs starting at `pos` (just after a newline). */
+function skipBodies(input, pos, pend) {
+  const bodies = [];
+  for (const h of pend) {
+    let text = "";
+    while (pos < input.length) {
+      const nl = input.indexOf("\n", pos);
+      const line = input.slice(pos, nl === -1 ? input.length : nl);
+      pos = nl === -1 ? input.length : nl + 1;
+      if ((h.strip ? line.replace(/^\t+/, "") : line) === h.delim) break;
+      text += `${line}\n`;
+    }
+    bodies.push({ text, quoted: h.quoted });
+  }
+  return { end: pos, bodies };
+}
+
+/** Index of the `)` closing the group opened at input[i] === "(" (plain depth count). */
+function skipParenGroup(input, i) {
+  let depth = 0;
+  for (; i < input.length; i++) {
+    if (input[i] === "(") depth++;
+    else if (input[i] === ")" && --depth === 0) return i;
+  }
+  return input.length;
+}
+
+/** Index of the `}` closing the `${` at input[i]. */
+function skipBraceGroup(input, i) {
+  let depth = 0;
+  for (i += 1; i < input.length; i++) {
+    if (input[i] === "{") depth++;
+    else if (input[i] === "}" && depth-- === 0) return i;
+  }
+  return input.length;
+}
+
+// Arithmetic `$(( ))` and parameter `${ }` can contain `<<` that is not a heredoc.
+const isArith = (input, i) => input[i] === "$" && input[i + 1] === "(" && input[i + 2] === "(";
+const isParam = (input, i) => input[i] === "$" && input[i + 1] === "{";
+const ANSI_SIMPLE = { n: "\n", t: "\t", r: "\r", a: "\x07", b: "\b", e: "\x1b", E: "\x1b", f: "\f", v: "\v" };
+
+/** Decode an ANSI-C `$'...'` string starting at input[i] === "$". end = closing quote index. */
+function decodeAnsiC(input, i) {
+  let out = "";
+  let j = i + 2;
+  for (; j < input.length && input[j] !== "'"; j++) {
+    if (input[j] !== "\\") {
+      out += input[j];
+      continue;
+    }
+    const n = input[++j] ?? "";
+    let m;
+    if (n in ANSI_SIMPLE) out += ANSI_SIMPLE[n];
+    else if (n === "x" && (m = /^[0-9a-fA-F]{1,2}/.exec(input.slice(j + 1)))) {
+      out += String.fromCharCode(parseInt(m[0], 16));
+      j += m[0].length;
+    } else if ((m = /^[0-7]{1,3}/.exec(input.slice(j)))) {
+      out += String.fromCharCode(parseInt(m[0], 8));
+      j += m[0].length - 1;
+    } else if ((n === "u" || n === "U") && (m = /^[0-9a-fA-F]{1,8}/.exec(input.slice(j + 1)))) {
+      out += String.fromCodePoint(Math.min(parseInt(m[0], 16), 0x10ffff));
+      j += m[0].length;
+    } else out += n;
+  }
+  return { text: out, end: j };
+}
+
+/** Index of the `)` matching a `$(` whose content starts at `start` (input.length if none). */
+function matchParen(input, start) {
+  let depth = 1;
+  let pend = [];
+  for (let i = start; i < input.length; i++) {
+    const c = input[i];
+    if (c === "\\") i++;
+    else if (isArith(input, i)) i = skipParenGroup(input, i + 1);
+    else if (isParam(input, i)) i = skipBraceGroup(input, i + 1);
+    else if (c === "$" && input[i + 1] === "'") i = decodeAnsiC(input, i).end;
+    else if (c === "'") {
+      const e = input.indexOf("'", i + 1);
+      if (e === -1) return input.length;
+      i = e;
+    } else if (c === '"') {
+      i++;
+      while (i < input.length && input[i] !== '"') {
+        if (input[i] === "\\") i++;
+        else if (input[i] === "$" && input[i + 1] === "(") i = matchParen(input, i + 2);
+        i++;
+      }
+    } else if (c === "<" && input[i + 1] === "<") {
+      const h = readHeredocOp(input, i);
+      if (h) {
+        pend.push(h);
+        i = h.next - 1;
+      } else i += 2;
+    } else if (c === "\n" && pend.length) {
+      i = skipBodies(input, i + 1, pend).end - 1;
+      pend = [];
+    } else if (c === "(") depth++;
+    else if (c === ")" && --depth === 0) return i;
+  }
+  return input.length;
+}
+
+/** Split a shell command into segments of tokens, honouring quotes, escapes and heredocs. */
+export function tokenize(input) {
+  const segments = [];
+  let tokens = [];
+  let cur = "";
+  let has = false;
+  let skipNext = false; // the word after a redirection operator is its target
+  let pend = []; // heredocs whose body starts after the next newline
+  const pushTok = () => {
+    if (has) {
+      if (skipNext) skipNext = false;
+      else tokens.push(cur);
+    }
+    cur = "";
+    has = false;
+  };
+  const pushSeg = () => {
+    pushTok();
+    skipNext = false; // a redirection target never spans a command separator
+    if (tokens.length) segments.push(tokens);
+    tokens = [];
+  };
+  for (let i = 0; i < input.length; i++) {
+    const c = input[i];
+    if (isArith(input, i) || isParam(input, i)) {
+      // Kept raw; any command substitution inside is found by substitutions().
+      const e = isArith(input, i) ? skipParenGroup(input, i + 1) : skipBraceGroup(input, i + 1);
+      cur += input.slice(i, e + 1);
+      has = true;
+      i = e;
+    } else if (c === "(" && input[i + 1] === "(" && !has && tokens.length === 0) {
+      i = skipParenGroup(input, i); // `(( expr ))` command
+    } else if (c === "$" && input[i + 1] === "'") {
+      const d = decodeAnsiC(input, i);
+      cur += d.text;
+      has = true;
+      i = d.end;
+    } else if (c === "$" && input[i + 1] === '"') {
+      // locale quoting: drop the `$`, the string is then handled as a normal double quote
+    } else if (c === "\\") {
+      if (input[i + 1] === "\n") {
+        i++;
+        continue;
+      }
+      cur += input[++i] ?? "";
+      has = true;
+    } else if (c === "'") {
+      const end = input.indexOf("'", i + 1);
+      const stop = end === -1 ? input.length : end;
+      cur += input.slice(i + 1, stop);
+      has = true;
+      i = stop;
+    } else if (c === '"') {
+      i++;
+      while (i < input.length && input[i] !== '"') {
+        if (input[i] === "$" && input[i + 1] === "(") {
+          const e = matchParen(input, i + 2); // inspected separately via substitutions()
+          cur += input.slice(i, e + 1);
+          i = e + 1;
+          continue;
+        }
+        if (input[i] === "\\" && i + 1 < input.length) i++;
+        cur += input[i++];
+      }
+      has = true;
+    } else if (c === "#" && !has) {
+      while (i < input.length && input[i] !== "\n") i++;
+      i--;
+    } else if (c === "<" && input[i + 1] === "<" && readHeredocOp(input, i)) {
+      const h = readHeredocOp(input, i);
+      pushTok();
+      pend.push(h);
+      i = h.next - 1;
+    } else if ((c === ">" || c === "<") && input[i + 1] === "(") {
+      pushTok(); // process substitution: the `(` that follows opens a command segment
+    } else if (c === ">" || c === "<") {
+      if (has && /^\d+$/.test(cur)) {
+        cur = "";
+        has = false; // fd number such as the 2 in 2>&1
+      }
+      pushTok();
+      while ("<>&|".includes(input[i + 1] ?? "") && input[i + 1] !== undefined) {
+        if (input[i + 1] === "|" && input[i] !== ">") break;
+        i++;
+      }
+      skipNext = true;
+    } else if (c === " " || c === "\t") {
+      pushTok();
+    } else if ("&|;\n()".includes(c)) {
+      pushSeg();
+      if ((c === "&" || c === "|") && input[i + 1] === c) i++;
+      if (c === "\n" && pend.length) {
+        i = skipBodies(input, i + 1, pend).end - 1;
+        pend = [];
+      }
+    } else {
+      cur += c;
+      has = true;
+    }
+  }
+  pushSeg();
+  return segments;
+}
+
+/** Contents of $(...) and `...` substitutions (outermost; decide() recurses). */
+function substitutions(input, literalQuotes = false) {
+  const out = [];
+  let pend = [];
+  const dollar = (i) => {
+    const e = matchParen(input, i + 2);
+    out.push(input.slice(i + 2, e));
+    return e;
+  };
+  const tick = (i) => {
+    const e = input.indexOf("`", i + 1);
+    const stop = e === -1 ? input.length : e;
+    out.push(input.slice(i + 1, stop));
+    return stop;
+  };
+  for (let i = 0; i < input.length; i++) {
+    const c = input[i];
+    if (c === "\\") i++;
+    else if (isArith(input, i) || isParam(input, i)) {
+      const e = isArith(input, i) ? skipParenGroup(input, i + 1) : skipBraceGroup(input, i + 1);
+      out.push(...substitutions(input.slice(i + 2, e), literalQuotes));
+      i = e;
+    } else if (c === "$" && input[i + 1] === "'" && !literalQuotes) i = decodeAnsiC(input, i).end;
+    else if ((c === "<" || c === ">") && input[i + 1] === "(") {
+      const e = matchParen(input, i + 2);
+      out.push(input.slice(i + 2, e));
+      i = e;
+    } else if (c === "'" && !literalQuotes) {
+      const e = input.indexOf("'", i + 1);
+      if (e === -1) break;
+      i = e;
+    } else if (c === '"' && !literalQuotes) {
+      i++;
+      while (i < input.length && input[i] !== '"') {
+        if (input[i] === "\\") i++;
+        else if (input[i] === "$" && input[i + 1] === "(") i = dollar(i);
+        else if (input[i] === "`") i = tick(i);
+        i++;
+      }
+    } else if (c === "$" && input[i + 1] === "(") i = dollar(i);
+    else if (c === "`") i = tick(i);
+    else if (c === "<" && input[i + 1] === "<") {
+      const h = readHeredocOp(input, i);
+      if (h) {
+        pend.push(h);
+        i = h.next - 1;
+      } else i += 2;
+    } else if (c === "\n" && pend.length) {
+      const r = skipBodies(input, i + 1, pend);
+      // An unquoted heredoc body still performs command substitution.
+      for (const body of r.bodies) if (!body.quoted) out.push(...substitutions(body.text, true));
+      i = r.end - 1;
+      pend = [];
+    }
+  }
+  return out;
+}
+
+const SHELLS = new Set(["bash", "sh", "zsh", "dash", "ksh", "tcsh", "csh", "fish"]);
+// zsh expands a leading `=cmd` to the command path, so `=git` is git.
+const base = (t) => path.basename(t.replace(/^=/, ""));
+// Only plain $HOME / ${HOME} are understood; `${HOME/x/y}` and friends are unknown.
+const expandHome = (p, home) => p.replace(/\$\{HOME\}|\$HOME(?![A-Za-z0-9_])/g, home);
+
+function deny(reason) {
+  return { block: true, reason };
+}
+const ALLOW = { block: false };
+
+// `refs/heads/main`, `heads/main` and `main` all name the same branch.
+const isMainRef = (ref) => ref.replace(/^\+/, "").replace(/^refs\//, "").replace(/^heads\//, "") === "main";
+
+const GIT_VALUE_OPTS = new Set(["-C", "-c", "--config-env", "--git-dir", "--work-tree", "--namespace", "--exec-path"]);
+// git config keys are case-insensitive; aliases and includes can smuggle in a push.
+const RISKY_CONFIG = /^(alias\.|include\.|includeif\.|remote\..*\.(push|mirror)$|push\.default$)/i;
+const FORCE_OPTS = ["--force", "--force-with-lease", "--force-if-includes"];
+const WIDE_OPTS = ["--all", "--mirror", "--branches"];
+const PUSH_VALUE_OPTS = new Set(["--repo", "-o", "--push-option", "--receive-pack", "--exec"]);
+
+function checkGitPush(args, ctx, viaXargs) {
+  // args: tokens after `git`
+  let i = 0;
+  let dir = ctx.cwd; // null when unknown (after an unresolvable cd)
+  while (i < args.length && args[i].startsWith("-")) {
+    const cfg =
+      args[i] === "-c" || args[i] === "--config-env"
+        ? (args[i + 1] ?? "")
+        : args[i].startsWith("--config-env=")
+          ? args[i].slice("--config-env=".length)
+          : null;
+    if (cfg !== null && RISKY_CONFIG.test(cfg.split("=")[0]))
+      return deny("Overriding push behaviour, aliases or includes through git config is blocked.");
+    if (args[i] === "-C" && args[i + 1]) dir = dir && !/\$/.test(args[i + 1]) ? path.resolve(dir, args[i + 1]) : null;
+    i += GIT_VALUE_OPTS.has(args[i]) ? 2 : 1;
+  }
+  if (args[i] === "send-pack" || (args[i] === "subtree" && args.slice(i + 1).includes("push")))
+    return deny("git send-pack / git subtree push bypass the push checks and are blocked.");
+  if (args[i] !== "push") return ALLOW;
+  if (viaXargs) return deny("git push fed by xargs has unknown arguments and is blocked.");
+  if (ctx.gitCfg) return deny("git push with GIT_CONFIG_* in the environment is blocked (it can rewrite the destination).");
+  const rest = args.slice(i + 1);
+  const positionals = [];
+  let endOfOpts = false;
+  for (let j = 0; j < rest.length; j++) {
+    const a = rest[j];
+    if (!endOfOpts && a === "--") {
+      endOfOpts = true;
+    } else if (!endOfOpts && a.startsWith("--")) {
+      const name = a.split("=")[0];
+      // git accepts unambiguous abbreviations (--force-w, --mir), so match prefixes
+      if (name.length >= 3 && FORCE_OPTS.some((f) => f.startsWith(name)))
+        return deny("Force pushes are blocked. Push normally, or ask the product owner.");
+      if (name.length >= 3 && WIDE_OPTS.some((f) => f.startsWith(name)))
+        return deny(`git push ${name} would include main and is blocked. Push the feature branch by name.`);
+      if (PUSH_VALUE_OPTS.has(name) && !a.includes("=")) j++;
+    } else if (!endOfOpts && a.startsWith("-") && a.length > 1) {
+      if (/^-[A-Za-z]*f/.test(a))
+        return deny("Force pushes are blocked. Push normally, or ask the product owner.");
+      if (a === "-o") j++;
+    } else {
+      positionals.push(a);
+    }
+  }
+  const [, ...refspecs] = positionals;
+  for (const spec of refspecs) {
+    if (/[$`]/.test(spec))
+      return deny("A refspec with an unresolved shell expansion is blocked; write the branch name out.");
+    if (spec.includes("*") || spec === ":")
+      return deny("Wildcard or `:` (matching) refspecs can reach main and are blocked. Push the branch by name.");
+    if (spec.startsWith("+"))
+      return deny("Force pushes (+refspec) are blocked. Push normally, or ask the product owner.");
+    const dest = spec.includes(":") ? spec.slice(spec.lastIndexOf(":") + 1) : spec;
+    if (isMainRef(dest))
+      return deny("Pushing to main is blocked. Push a feature branch and open a pull request.");
+  }
+  const noExplicitDest = refspecs.length === 0 || refspecs.every((s) => s === "HEAD" || s === "@");
+  if (noExplicitDest) {
+    const branch = dir ? ctx.getBranch(dir) : "";
+    if (branch === "main" || branch === "")
+      return deny(
+        "The current branch is main (or could not be determined); pushing it is blocked. Create a feature branch first.",
+      );
+  }
+  return ALLOW;
+}
+
+function checkSupabase(args) {
+  const pos = args.filter((a) => !a.startsWith("-"));
+  const remote = args.some(
+    (a) => (a === "--linked" || a.startsWith("--linked=") ? a !== "--linked=false" : false) || a === "--db-url" || a.startsWith("--db-url="),
+  );
+  const db = pos.indexOf("db");
+  if (db !== -1 && pos.slice(db + 1).includes("push"))
+    return deny("`supabase db push` is blocked. Schema changes go through migrations and `pnpm db:reset`.");
+  if (db !== -1 && remote && !pos.slice(db + 1).some((a) => ["dump", "diff", "lint"].includes(a)))
+    return deny("`supabase db` changes against a remote database are blocked. Use the local `pnpm db:reset`.");
+  const mig = pos.indexOf("migration");
+  if (mig !== -1 && remote && !pos.slice(mig + 1).includes("list"))
+    return deny("`supabase migration` changes against a remote database are blocked.");
+  return ALLOW;
+}
+
+function resolveInside(p, ctx, allowRoot = false) {
+  let q = expandHome(p, ctx.home);
+  if (/\$|`|\{[^}]*,/.test(q)) return false; // unknown variable / brace expansion
+  if (q === "~" || q.startsWith("~/")) q = ctx.home + q.slice(1);
+  else if (q.startsWith("~")) return false; // ~user
+  if (!ctx.cwd && !path.isAbsolute(q)) return false; // cwd unknown after an unresolvable cd
+  const abs = ctx.realpath(path.resolve(ctx.cwd ?? ctx.root, q));
+  let inside = false;
+  for (const r of ctx.roots) {
+    const root = ctx.realpath(r);
+    if (abs === root) {
+      if (allowRoot) inside = true; // rm refuses a root itself; find may walk it
+    } else if (abs.startsWith(root + path.sep)) inside = true;
+  }
+  return inside;
+}
+
+function checkRm(args, ctx, viaXargs) {
+  let recursive = false;
+  const paths = [];
+  let end = false;
+  for (const a of args) {
+    if (!end && a === "--") end = true;
+    else if (!end && a.startsWith("--")) {
+      if (a.length >= 5 && "--recursive".startsWith(a)) recursive = true;
+    } else if (!end && a.startsWith("-") && a.length > 1) {
+      if (/[rR]/.test(a)) recursive = true;
+    } else paths.push(a);
+  }
+  if (!recursive) return ALLOW;
+  if (viaXargs) return deny("Recursive rm fed by xargs has unknown targets and is blocked.");
+  for (const p of paths) {
+    if (!resolveInside(p, ctx))
+      return deny(`Recursive rm outside the repo root is blocked (${p}). Allowed roots: ${ctx.roots.join(", ")}`);
+  }
+  return ALLOW;
+}
+
+const FIND_FLAGS = new Set(["-H", "-L", "-P", "-E", "-X", "-d", "-s", "-x", "-follow"]);
+
+function checkFind(args, ctx) {
+  const paths = [];
+  let follow = false;
+  for (let i = 0; i < args.length; ) {
+    const a = args[i];
+    if (a === "--") i++;
+    else if (FIND_FLAGS.has(a)) {
+      if (a === "-L" || a === "-follow") follow = true;
+      i++;
+    } else if (a === "-f" && args[i + 1] !== undefined) {
+      paths.push(args[i + 1]);
+      i += 2;
+    } else if (a === "-D") i += 2;
+    else if (/^-O\d*$/.test(a)) i++;
+    else if (a.startsWith("-") || a === "(" || a === "!") break;
+    else {
+      paths.push(a);
+      i++;
+    }
+  }
+  const del = args.includes("-delete");
+  const execRm =
+    args.some((a) => ["-exec", "-execdir", "-ok", "-okdir"].includes(a)) && args.some((a) => base(a) === "rm");
+  if (!del && !execRm) return ALLOW;
+  if (follow) return deny("find -L with -delete/-exec rm follows symlinks out of the repo and is blocked.");
+  const outside = (paths.length ? paths : ["."]).find((p) => !resolveInside(p, ctx, true));
+  return outside ? deny(`find with -delete/-exec rm outside the repo root is blocked (${outside}).`) : ALLOW;
+}
+
+function applyCd(tokens, ctx) {
+  // tokens[0] is cd/pushd. Options -L -P -e -@ and `--` are harmless; any other option
+  // makes the resulting directory unknown.
+  let k = 1;
+  for (; k < tokens.length; k++) {
+    const a = tokens[k];
+    if (a === "--") {
+      k++;
+      break;
+    }
+    if (["-L", "-P", "-e", "-@"].includes(a)) continue;
+    if (a === "-" || !a.startsWith("-")) break;
+    ctx.cwd = null;
+    return;
+  }
+  const target = tokens[k];
+  let t = target === undefined ? "" : expandHome(target, ctx.home);
+  // unknown: no operand, `cd -`, `cd +N` (zsh dir stack), zsh `cd old new`, unknown variables
+  if (!target || target === "-" || /^\+\d+$/.test(target) || tokens.length > k + 1 || /\$|`/.test(t) || /^~[^/]/.test(t)) {
+    ctx.cwd = null;
+    return;
+  }
+  if (t === "~" || t.startsWith("~/")) t = ctx.home + t.slice(1);
+  if (!ctx.cwd && !path.isAbsolute(t)) return;
+  ctx.cwd = path.resolve(ctx.cwd ?? ctx.root, t);
+}
+
+const LEADING = new Set(["if", "then", "elif", "else", "do", "while", "until", "!", "{", "time", "builtin", "command", "noglob", "nocorrect", "-"]);
+
+function checkSegment(tokens, ctx, depth) {
+  if (tokens.some((t) => /^GIT_CONFIG(_[A-Z0-9_]*)?=/.test(t))) ctx.gitCfg = true;
+  // Skip reserved words, `NAME=value` assignments and builtin/command to find the real command.
+  let s0 = 0;
+  while (s0 < tokens.length && (LEADING.has(tokens[s0]) || /^[A-Za-z_][A-Za-z0-9_]*=/.test(tokens[s0]))) {
+    if (/^CDPATH=/.test(tokens[s0])) ctx.cwd = null; // CDPATH changes where `cd` lands
+    s0++;
+  }
+  const cmd0 = base(tokens[s0] ?? "");
+  if (cmd0 === "popd") ctx.cwd = null;
+  else if (cmd0 === "cd" || cmd0 === "pushd") applyCd(tokens.slice(s0), ctx);
+  else if (["export", "declare", "typeset", "readonly"].includes(cmd0) && tokens.some((t) => /^CDPATH\b/.test(t)))
+    ctx.cwd = null;
+  if (ctx.fnSeen) ctx.cwd = null; // a function may have changed directory
+  // The command word may hide behind wrappers with option values (timeout 5, nice -n 5,
+  // env -u X, sudo -u root, xargs -I{}), so inspect every token position.
+  for (let i = 0; i < tokens.length; i++) {
+    const name = base(tokens[i]);
+    const args = tokens.slice(i + 1);
+    let r = ALLOW;
+    const viaXargs = tokens.slice(0, i).some((t) => base(t) === "xargs");
+    if (name === "git") r = checkGitPush(args, ctx, viaXargs);
+    else if (/^supabase(@.*)?$/.test(name)) r = checkSupabase(args);
+    else if (name === "gh" && args.includes("pr") && args.includes("merge"))
+      r = deny("Merging pull requests is the product owner's job; `gh pr merge` is blocked.");
+    else if (name === "rm") r = checkRm(args, ctx, viaXargs);
+    else if (name === "find") r = checkFind(args, ctx);
+    else if (depth < 5 && name === "eval") r = decide(args.join(" "), ctx, depth + 1, true);
+    else if (depth < 5 && (tokens[i] === "-S" || tokens[i] === "--split-string") && args[0])
+      r = decide(args[0], ctx, depth + 1); // env -S 'cmd ...'
+    else if (depth < 5 && SHELLS.has(name)) {
+      const k = args.findIndex((a) => /^-[a-z]*c[a-z]*$/.test(a));
+      if (k !== -1 && args[k + 1] !== undefined) r = decide(args[k + 1], ctx, depth + 1);
+    }
+    if (r.block) return r;
+  }
+  return ALLOW;
+}
+
+function decide(command, ctx, depth, share = false) {
+  const local = share ? ctx : { ...ctx }; // eval runs in the current shell, so cd persists
+  // A function body may `cd` later, out of sight: treat the directory as unknown.
+  if (/(^|[;&|\s])function\s|[\w-]\s*\(\s*\)/.test(command)) {
+    local.fnSeen = true;
+    local.cwd = null;
+  } // cd tracking must not leak out of nested evaluations
+  for (const seg of tokenize(command)) {
+    const r = checkSegment(seg, local, depth);
+    if (r.block) return r;
+  }
+  const subs = substitutions(command);
+  if (subs.length && depth >= 8) return deny("Command substitutions nested too deeply to analyse.");
+  for (const sub of subs) {
+    const r = decide(sub, local, depth + 1);
+    if (r.block) return r;
+  }
+  return ALLOW;
+}
+
+/** Existing ancestors are resolved through symlinks; the non-existing tail is kept. */
+export function defaultRealpath(p) {
+  let cur = p;
+  const tail = [];
+  while (!fs.existsSync(cur)) {
+    const parent = path.dirname(cur);
+    if (parent === cur) return p;
+    tail.unshift(path.basename(cur));
+    cur = parent;
+  }
+  return path.join(fs.realpathSync(cur), ...tail);
+}
+
+/**
+ * @param {string} command  Bash command line
+ * @param {{root: string, roots?: string[], cwd?: string, home?: string, getBranch?: (dir:string)=>string, realpath?: (p:string)=>string}} opts
+ * @returns {{block: boolean, reason?: string}}
+ */
+export function decideBash(command, opts) {
+  const ctx = {
+    root: opts.root,
+    roots: opts.roots?.length ? opts.roots : [opts.root],
+    cwd: opts.cwd ?? opts.root,
+    home: opts.home ?? os.homedir(),
+    getBranch: opts.getBranch ?? gitBranch,
+    realpath: opts.realpath ?? defaultRealpath,
+  };
+  return decide(command, ctx, 0);
+}
+
+function gitBranch(dir) {
+  try {
+    return execFileSync("git", ["rev-parse", "--abbrev-ref", "HEAD"], {
+      cwd: dir,
+      encoding: "utf8",
+      stdio: ["ignore", "pipe", "ignore"],
+      timeout: 3000,
+    }).trim();
+  } catch {
+    return "";
+  }
+}
+
+function main() {
+  let input;
+  try {
+    input = JSON.parse(fs.readFileSync(0, "utf8"));
+  } catch {
+    process.exit(0); // unreadable input: do not block
+  }
+  const command = input?.tool_input?.command;
+  if (typeof command !== "string") process.exit(0);
+  const root =
+    process.env.CLAUDE_PROJECT_DIR || path.resolve(path.dirname(new URL(import.meta.url).pathname), "../..");
+  let result;
+  try {
+    result = decideBash(command, { root, roots: listRoots(root), cwd: input.cwd || root });
+  } catch (e) {
+    result = { block: true, reason: `guard failed to analyse the command (${e?.message}); failing closed.` };
+  }
+  if (result.block) {
+    process.stderr.write(`Blocked by .claude/hooks/bash-guard.mjs: ${result.reason}\n`);
+    process.exit(2);
+  }
+  process.exit(0);
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) main();

@@ -129,7 +129,7 @@ The product owner writes these areas by hand to learn Next.js. Agents **must not
 write implementation code here**; they may only review, write tests, and leave
 `// TODO(owner):` notes:
 
-- `apps/web/app/r/[tenant]/pos/`
+- (none at the moment; `/pos` was handed back to the agents on 2026-12-18)
 
 The product owner edits this list as the project goes on.
 

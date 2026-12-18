@@ -457,8 +457,9 @@ skipped (the `/pos` fixmes) in dev and in a production build.
 
 **Open:**
 - **#15 README + ADRs 0001–0004:** merged.
-- **#10 `/pos` placeholder** (product owner): ready, guide in Appendix A. On
-  merge: un-skip the `/pos` e2e `test.fixme` cases in `e2e/pos.spec.ts` (qa).
+- **#10 `/pos` placeholder:** reassigned to `frontend` on 2026-12-18 (product
+  owner decision: `/pos` is no longer human-owned; CLAUDE.md updated, D1
+  superseded). Implemented per Appendix A, plus the `/pos` e2e cases enabled.
 - **Design (D5, dropped):** the product owner has no licence for the Figma
   Community designs considered (DineDesk, iPad table management), so they are
   not used. Notes and screenshots were removed (commit after a464a98). Keep the

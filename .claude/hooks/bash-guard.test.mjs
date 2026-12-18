@@ -463,22 +463,23 @@ test("R2 residuals: send-pack, subtree push, gh pr merge, other shells, --recur"
 
 test("gh pr merge: only the tech-lead shape is allowed", () => {
   for (const c of [
-    "gh pr merge 5 --squash",
-    "gh pr merge 5 --merge",
-    "gh pr merge --squash 5",
-    "gh pr merge 5 --squash --delete-branch --auto --admin",
+    "gh pr merge 5 --squash -R raul-jurca/horeca-manager",
+    "gh pr merge 5 --merge -R raul-jurca/horeca-manager",
+    "gh pr merge --squash 5 -R raul-jurca/horeca-manager",
+    "gh pr merge 5 --squash --delete-branch --auto --admin -R raul-jurca/horeca-manager",
     "gh pr merge 5 --squash --repo raul-jurca/horeca-manager",
     "gh pr merge 5 --squash --repo=raul-jurca/horeca-manager",
     "gh pr merge 5 -R raul-jurca/horeca-manager --merge",
     "gh -R raul-jurca/horeca-manager pr merge 5 --squash",
     "gh --repo=raul-jurca/horeca-manager pr merge 5 --squash",
-    "gh pr merge 5 --squash --subject 'feat: x (#5)' --body 'a b'",
-    "gh pr merge 5 --squash --subject='t' --body-file notes.md",
-    "gh pr merge 5 --squash --body \"$(cat <<'EOF'\nnever git push origin main\nEOF\n)\"",
-    "GH_REPO=raul-jurca/horeca-manager gh pr merge 5 --squash",
-    "cd /work/repo && gh pr checks 5 && gh pr merge 5 --squash --admin | cat",
-    "gh pr merge 5 --squash; gh pr view 5",
+    "gh pr merge 5 --squash --subject 'feat: x (#5)' --body 'a b' -R raul-jurca/horeca-manager",
+    "gh pr merge 5 --squash --subject='t' --body-file notes.md -R raul-jurca/horeca-manager",
+    "gh pr merge 5 --squash --body \"$(cat <<'EOF'\nnever git push origin main\nEOF\n)\" -R raul-jurca/horeca-manager",
+    "cd /work/repo && gh pr checks 5 && gh pr merge 5 --squash -R raul-jurca/horeca-manager --admin | cat",
+    "gh pr merge 5 --squash; gh pr view 5 -R raul-jurca/horeca-manager",
     "gh api repos/raul-jurca/horeca-manager/pulls/5",
+    "gh api repos/o/r/pulls/5 --jq .mergeable",
+    "read -r GH_REPO <<< other/repo; export GH_REPO; gh pr merge 5 --squash -R raul-jurca/horeca-manager",
     "gh api -X GET repos/o/r/commits/abc/check-runs",
     "gh api graphql -f query='query { viewer { login } }'",
   ])
@@ -488,6 +489,13 @@ test("gh pr merge: only the tech-lead shape is allowed", () => {
 test("gh pr merge: everything else stays blocked", () => {
   for (const c of [
     "gh pr merge",
+    "gh pr merge 5 --squash",
+    "cd /home/me/work/reporting-api && gh pr merge 5 --squash --admin",
+    "gh repo set-default other/repo && gh pr merge 5 --squash",
+    "GH_REPO=raul-jurca/horeca-manager gh pr merge 5 --squash -R raul-jurca/horeca-manager",
+    "GITHUB_TOKEN=x gh pr merge 5 --squash -R raul-jurca/horeca-manager",
+    "gh pr merge 5 --squash -R raul-jurca/horeca-manager --body-file ~/.ssh/id_ed25519",
+    "gh pr merge 5 --squash -R raul-jurca/horeca-manager --body-file /etc/passwd",
     "gh pr merge --squash",
     "gh pr merge 5",
     "gh pr merge 5 --rebase",
@@ -556,7 +564,13 @@ test("gh api: merges, refs, protection, rulesets and writes stay blocked", () =>
     "gh api -X POST repos/o/r/issues",
     "gh api repos/o/r/issues --input body.json",
     "gh --hostname x api repos/o/r",
-    "gh api repos/o/r/pulls/5 --jq .mergeable",
+    "gh api -iXPUT repos/raul-jurca/horeca-manager/contents/README.md -f message=x -f content=eA== --jq graphql",
+    "gh api repos/raul-jurca/horeca-manager/pulls/5/reviews -f event=APPROVE --jq graphql",
+    "gh api -iX DELETE repos/raul-jurca/horeca-manager/branches/main/protecti%6Fn",
+    "gh api -iXPUT repos/raul-jurca/horeca-manager/collaborators/someone",
+    "gh api graphql -f query=\"$(echo abc | base64 -d)\"",
+    "Q=$(cat q.graphql); gh api graphql -f query=\"$Q\"",
+    "gh api graphql -F query=\"$(cat q.graphql)\"",
   ])
     blocked(c);
 });

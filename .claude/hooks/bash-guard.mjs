@@ -420,7 +420,7 @@ function checkGitPush(args, ctx, viaXargs) {
 
 const MERGE_REPO = "raul-jurca/horeca-manager";
 const MERGE_HINT =
-  "Allowed: `gh pr merge <number> (--squash|--merge) [--delete-branch] [--auto] [--admin] [-R raul-jurca/horeca-manager] [--subject|--body|--body-file <v>]`, after all CI checks are green.";
+  "Allowed: `gh pr merge <number> (--squash|--merge) -R raul-jurca/horeca-manager [--delete-branch] [--auto] [--admin] [--subject|--body|--body-file <v>]`, after all CI checks are green.";
 const MERGE_BOOL = new Set(["--squash", "--merge", "--delete-branch", "--auto", "--admin"]);
 const MERGE_VALUE = new Set(["--subject", "--body", "--body-file", "--repo", "-R"]);
 
@@ -459,6 +459,8 @@ function checkGhMerge(args, repo, ctx, viaXargs) {
       if (seen.has(key)) return no(`repeated flag ${a}`);
       seen.add(key);
       if (key === "--repo") repo = val;
+      if (a === "--body-file" && !resolveInside(val, ctx))
+        return no("--body-file must be a file inside the repo (it would be published)");
     } else if (/^[1-9][0-9]{0,8}$/.test(a) && val === undefined) {
       if (number) return no("exactly one PR number is allowed");
       number = a;
@@ -466,37 +468,50 @@ function checkGhMerge(args, repo, ctx, viaXargs) {
   }
   if (!number) return no("an explicit numeric PR number is required");
   if (!strategy) return no("--squash or --merge is required");
-  if (repo !== null && repo.toLowerCase() !== MERGE_REPO)
+  if (repo === null) return no(`an explicit -R ${MERGE_REPO} is required (the folder, git remotes and gh defaults are not trusted)`);
+  if (repo.toLowerCase() !== MERGE_REPO)
     return no(`only ${MERGE_REPO} may be targeted`);
   return ALLOW;
 }
 
 const API_FORBIDDEN = /merge|protection|ruleset|git\/refs|enablePullRequestAutoMerge/i;
 const API_FIELD_FLAGS = new Set(["-f", "-F", "--field", "--raw-field"]);
+const API_VALUE_FLAGS = new Set(["-H", "--header", "-q", "--jq", "-t", "--template", "--hostname", "--cache", "-p", "--preview"]);
+const API_BOOL_FLAGS = new Set(["-i", "--include", "--paginate", "--slurp", "--silent", "--verbose"]);
 
-/** `gh api`: no PR merges, ref writes, branch protection / ruleset edits; read-only unless proven otherwise. */
+/** `gh api`: no PR merges, ref writes, branch protection / ruleset edits; reads only (graphql: literal, mutation-free queries). */
 function checkGhApi(args) {
   const no = (why) =>
     deny(`gh api blocked: ${why}. Merge PRs with \`gh pr merge\`; protection and rulesets are the product owner's.`);
   let method = null;
-  let fields = false;
+  let endpoint = null;
+  const fieldValues = [];
   for (let i = 0; i < args.length; i++) {
     const a = args[i];
     if (API_FORBIDDEN.test(a)) return no("merge, ref, branch-protection and ruleset endpoints are off limits");
     if (a === "--input" || a.startsWith("--input=")) return no("--input bodies cannot be checked");
     if (a === "-X" || a === "--method") method = args[++i] ?? "?";
     else if (a.startsWith("--method=")) method = a.slice(9);
-    else if (a.startsWith("-X") && !a.startsWith("--")) method = a.slice(2);
-    else if (API_FIELD_FLAGS.has(a) || /^(--field|--raw-field)=/.test(a)) {
-      fields = true;
-      const v = a.includes("=") && a.startsWith("--") ? a.slice(a.indexOf("=") + 1) : (args[++i] ?? "");
-      if (/mutation/i.test(v) || /=@/.test(v) || v.startsWith("@")) return no("GraphQL mutations and @file fields are off limits");
-      if (API_FORBIDDEN.test(v)) return no("merge, ref, branch-protection and ruleset operations are off limits");
-    } else if (/^-[fF]./.test(a)) return no("attached field flags cannot be checked");
+    else if (a.startsWith("-X")) method = a.slice(2);
+    else if (API_FIELD_FLAGS.has(a)) fieldValues.push(args[++i] ?? "");
+    else if (/^--(field|raw-field)=/.test(a)) fieldValues.push(a.slice(a.indexOf("=") + 1));
+    else if (API_VALUE_FLAGS.has(a)) i++;
+    else if (API_BOOL_FLAGS.has(a) || (a.startsWith("--") && a.includes("="))) continue;
+    else if (a.startsWith("-")) return no(`flag ${a} is not on the read-only allowlist (combined short flags are not parsed)`);
+    else if (endpoint === null) endpoint = a;
+    else return no("unexpected extra argument");
   }
-  if (method !== null && method.toUpperCase() !== "GET") return no(`method ${method} is not allowed (reads only)`);
-  if (fields && method === null && !args.some((a) => a === "graphql"))
+  if (endpoint === null) return no("an endpoint is required");
+  if (/[%$`]/.test(endpoint)) return no("endpoints with encoding or expansions cannot be checked");
+  const graphql = endpoint === "graphql";
+  if (method !== null && method.toUpperCase() !== "GET" && !graphql) return no(`method ${method} is not allowed (reads only)`);
+  if (fieldValues.length && method === null && !graphql)
     return no("fields make gh api send a POST; pass -X GET or use a dedicated gh command");
+  for (const v of fieldValues) {
+    if (API_FORBIDDEN.test(v) || /mutation/i.test(v)) return no("GraphQL mutations and merge/protection operations are off limits");
+    if (graphql && (/[$`]/.test(v) || /(^|=)@/.test(v)))
+      return no("GraphQL fields must be literal (no expansions or @file)");
+  }
   return ALLOW;
 }
 
@@ -688,8 +703,7 @@ function checkSegment(tokens, ctx, depth) {
   if (
     tokens.some(
       (t) =>
-        /^GH_(HOST|TOKEN|ENTERPRISE_TOKEN|CONFIG_DIR)=/.test(t) ||
-        (/^GH_REPO=/.test(t) && t.slice(8).toLowerCase() !== MERGE_REPO),
+        /^(GH_(HOST|TOKEN|ENTERPRISE_TOKEN|CONFIG_DIR|REPO)|GITHUB_(TOKEN|ENTERPRISE_TOKEN))=/.test(t),
     )
   )
     ctx.ghEnv = true;

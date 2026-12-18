@@ -35,10 +35,21 @@ Task branches: `feat/<issue>-<slug>`, each started from `feat/001-foundation`
 - **L5 (T10):** hook tests use Node's built-in test runner (`pnpm test:hooks`)
   instead of Vitest, so `.claude/hooks/` needs no workspace package or new
   dependency. CI runs them in the `checks` job.
-- **L9 (T6):** with `cacheComponents`, a layout that gates on request data
-  (tenant lookup, auth) exports `instant = false` (documented Next.js 16 pattern
-  for "tenant or auth gating in a layout"), so `notFound()`/`redirect()` still
-  produce real 404/redirect statuses instead of a streamed 200.
+- **L9 (T6, corrected by #18):** `instant = false` only controls Next's
+  instant-navigation validation (it removes the dev "Issue" error for gating
+  layouts). It does **not** give real HTTP statuses: with `cacheComponents` the
+  prerendered shell streams with 200 before any layout or page check.
+- **L10 (#18):** the proxy is the gate. `lib/routing/gate-tenant.ts` answers
+  before streaming: unknown tenant → 404, signed out on a staff area → 307 to
+  login, non-member or wrong role → 403 (route handler), auth/DB error → 503.
+  Staff areas and their roles live in `lib/domain/staff-areas.ts` (`STAFF_AREAS`:
+  `manage` = owner/manager, `pos` = any member). `requireMember` stays in every
+  staff layout and before every private data access or Server Action. Rules:
+  a staff `page.tsx` must not prerender private content (read it at request
+  time with the user's RLS-bound client); every `"use server"` action calls
+  `requireMember` itself (the proxy does not cover actions); a new top-level
+  staff area (e.g. `/kds`) needs an entry in `STAFF_AREAS`. T13 writes this
+  into ADR 0003.
 - **L8 (T10):** the Bash guard is a guardrail for cooperative agents, not a
   sandbox. After three security passes, bypasses that need deliberate
   obfuscation (interpreters, stdin-fed shells, variable command words, git
@@ -76,6 +87,12 @@ Task branches: `feat/<issue>-<slug>`, each started from `feat/001-foundation`
   `getMembership(tenant.id)` themselves; `/api/*` handlers take the tenant from a
   validated param plus membership, never from `Host`. The `/manage` re-auth
   token is a separate httpOnly cookie.
+- **#18 follow-ups:** (a) on the first Vercel preview, check that per-segment
+  prefetch URLs such as `/manage.segments/__PAGE__.segment.rsc` are refused;
+  (b) restrict the Host echoed into the login `Location` to hosts under
+  `ROOT_DOMAIN`; (c) make `tenants.slug` immutable (the proxy caches tenant
+  lookups for 30 s); (d) rate-limit unknown-slug lookups with the phase 7 IP
+  limiter.
 - **Phase 7 (demo reset):** a demo visitor can change a demo account's password
   (`secure_password_change` is off). The nightly reset must restore demo passwords
   (the seed uses `on conflict do nothing`) and refuse to run unless `DEMO_MODE=true`.
@@ -339,9 +356,10 @@ T5, T8, T10. The `code-reviewer` agent is not available in this session, so
 
 ## Appendix A — `/pos` placeholder: step-by-step guide for the product owner
 
-> **On hold until #18 is merged.** QA found that in a production build the
-> layout-only guard streams a 200 with the page content before the redirect/403.
-> The guard pattern in Step 1 will change; this guide will be updated then.
+> **How `/pos` is protected (L10):** the proxy already answers signed-out
+> visitors with a 307 to login and strangers with a 403 *before* your code runs.
+> Your layout still calls `requireMember`: it is the server-side authority and
+> gives you the tenant, user and role to render.
 
 Goal: a protected `/r/<tenant>/pos` page that any member of the tenant can open,
 showing the shared staff header and a placeholder. About 40 lines of code across
@@ -369,9 +387,9 @@ showing the shared staff header and a placeholder. About 40 lines of code across
 
 ### Step 1: the layout guards the whole `/pos` section
 File: `apps/web/app/r/[tenant]/pos/layout.tsx`
-1. At the top, `export const instant = false;` with a one-line comment. With
-   `cacheComponents` on, a layout that reads the session must block, so that a
-   signed-out user gets a real redirect and a stranger a real 403 (plan L9).
+1. At the top, `export const instant = false;` with a one-line comment: it tells
+   Next not to validate this segment for instant navigation, because it reads
+   the session (L9). Real 404/307/403 statuses come from the proxy (L10).
 2. Export a default `async function PosLayout({ children, params }: LayoutProps<"/r/[tenant]/pos">)`.
    `LayoutProps` is a global type that Next generates; `params` is a Promise.
 3. First line of the function: `await connection();` (from `next/server`).
@@ -379,10 +397,12 @@ File: `apps/web/app/r/[tenant]/pos/layout.tsx`
    rejects unless the layout first waits for a real request. `/manage` does
    the same; compare with `app/r/[tenant]/manage/layout.tsx`.
 4. `const { tenant: slug } = await params;`
-5. `const { tenant, user, role } = await requireMember(slug, undefined, { next: "/pos" });`
-   from `@/lib/auth/require-member`. No role list, because every member may use
-   the POS. `next` is the tenant-relative path to come back to after login; a
-   layout cannot read its own URL, so you pass it.
+5. `const { tenant, user, role } = await requireMember(slug, areaRoles("pos"), { next: "/pos" });`
+   with `requireMember` from `@/lib/auth/require-member` and `areaRoles` from
+   `@/lib/domain/staff-areas`. `areaRoles("pos")` is `undefined`: every member may
+   use the POS, and the proxy uses the same rule. `next` is the tenant-relative
+   path to come back to after login; a layout cannot read its own URL, so you
+   pass it.
 6. Return `<StaffHeader tenantName={tenant.name} tenantSlug={tenant.slug} userEmail={user.email} role={role} />`
    (from `@/components/staff/StaffHeader`; `userEmail` may be `null`) followed by
    `<main className="flex-1 p-4">{children}</main>`, wrapped in a fragment.
@@ -393,8 +413,11 @@ File: `apps/web/app/r/[tenant]/pos/layout.tsx`
    `import PosLayout, { instant } from "./layout"`.)
 8. Commit: `feat: guard /pos with tenant membership`.
 
-*Why in the layout:* every future page under `/pos` (tables, orders, KDS) is
-protected automatically. *Agent pair hint:* ask it to explain why the check
+*Why both proxy and layout:* the proxy sets the HTTP status before anything is
+sent; the layout is where your code gets the user and role. Rules for later
+`/pos` pages: never put private data in a page that can be prerendered (read it
+at request time with the user's client), and call `requireMember` inside every
+Server Action. *Agent pair hint:* ask it to explain why the check
 must run on the server, not in a client component. Don't ask it to write the file.
 
 ### Step 2: the placeholder page

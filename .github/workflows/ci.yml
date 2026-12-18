@@ -58,7 +58,19 @@ jobs:
       - uses: supabase/setup-cli@v3
         with:
           version: ${{ env.SUPABASE_CLI_VERSION }}
-      - run: supabase start --exclude "$SUPABASE_EXCLUDE"
+      - name: Start Supabase (retry on busy ports)
+        run: |
+          for attempt in 1 2 3; do
+            if supabase start --exclude "$SUPABASE_EXCLUDE"; then
+              exit 0
+            fi
+            echo "supabase start failed (attempt $attempt/3)"
+            supabase stop --no-backup || true
+            docker ps -a
+            sudo ss -ltnp | grep -E ':5432[0-9]' || true
+            sleep 10
+          done
+          exit 1
       - run: pnpm db:reset
       - run: pnpm db:test
 
@@ -82,7 +94,19 @@ jobs:
       - uses: supabase/setup-cli@v3
         with:
           version: ${{ env.SUPABASE_CLI_VERSION }}
-      - run: supabase start --exclude "$SUPABASE_EXCLUDE"
+      - name: Start Supabase (retry on busy ports)
+        run: |
+          for attempt in 1 2 3; do
+            if supabase start --exclude "$SUPABASE_EXCLUDE"; then
+              exit 0
+            fi
+            echo "supabase start failed (attempt $attempt/3)"
+            supabase stop --no-backup || true
+            docker ps -a
+            sudo ss -ltnp | grep -E ':5432[0-9]' || true
+            sleep 10
+          done
+          exit 1
       - run: pnpm db:reset
       - name: Export Supabase connection settings
         run: |

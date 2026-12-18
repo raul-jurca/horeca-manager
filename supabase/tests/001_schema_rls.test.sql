@@ -72,7 +72,7 @@ select cmp_ok(
 set local role anon;
 select is((select count(*)::int from public.menu_categories where tenant_id = 'aaaaaaaa-0000-0000-0000-000000000001'), 1, 'anon reads tenant A menu categories');
 select is((select count(*)::int from public.menu_items where tenant_id = 'aaaaaaaa-0000-0000-0000-000000000001'), 1, 'anon reads tenant A menu items');
-select is((select count(*)::int from (select id, slug, name, timezone from public.tenants) t), 3, 'anon reads tenant public columns');
+select is((select count(*)::int from (select id, slug, name, timezone from public.tenants where slug in ('tenant-a', 'tenant-b', 'ok-slug-1')) t), 3, 'anon reads tenant public columns');
 select throws_ok($$select created_at from public.tenants$$, '42501', null, 'anon cannot read non-public tenant columns');
 select throws_ok($$select * from public.tenants$$, '42501', null, 'anon select * on tenants denied');
 select throws_ok($$select * from public.tenant_members$$, '42501', null, 'anon cannot read members');

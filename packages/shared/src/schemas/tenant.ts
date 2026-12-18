@@ -1,0 +1,68 @@
+import { z } from "zod";
+import { RESERVED_SUBDOMAINS } from "../constants";
+import type { Database } from "../db.types";
+import { idSchema, nameSchema, timestampSchema } from "./common";
+
+type Tables = Database["public"]["Tables"];
+type Enums = Database["public"]["Enums"];
+
+/**
+ * Mirrors the DB constraints on tenants.slug exactly:
+ *  - tenants_slug_format:   ^[a-z0-9]([a-z0-9-]*[a-z0-9])?$ and 2..63 chars
+ *  - tenants_slug_not_reserved
+ *  - tenants_slug_no_idna:  not ^[a-z0-9]{2}--  (covers xn-- punycode)
+ */
+export const TENANT_SLUG_FORMAT = /^[a-z0-9]([a-z0-9-]*[a-z0-9])?$/;
+const IDNA_PREFIX = /^[a-z0-9]{2}--/;
+
+export const tenantSlugSchema = z
+  .string()
+  .min(2)
+  .max(63)
+  .regex(
+    TENANT_SLUG_FORMAT,
+    "Use lowercase letters, digits and hyphens; no leading or trailing hyphen",
+  )
+  .refine((s) => !(RESERVED_SUBDOMAINS as readonly string[]).includes(s), "This name is reserved")
+  .refine((s) => !IDNA_PREFIX.test(s), "Slugs cannot have '--' in the third and fourth position");
+
+/** Every IANA zone the runtime knows, plus UTC (which Intl.supportedValuesOf omits). */
+const TIMEZONES = new Set<string>([...Intl.supportedValuesOf("timeZone"), "UTC"]);
+export const timezoneSchema = z.string().refine((tz) => TIMEZONES.has(tz), "Unknown time zone");
+
+export const TENANT_ROLES = [
+  "owner",
+  "manager",
+  "waiter",
+  "host",
+] as const satisfies readonly Enums["tenant_role"][];
+export const tenantRoleSchema = z.enum(TENANT_ROLES);
+export type TenantRole = z.infer<typeof tenantRoleSchema>;
+// Fails typecheck if the DB enum gains a value that TENANT_ROLES lacks.
+const _rolesExhaustive: Enums["tenant_role"] extends TenantRole ? true : never = true;
+void _rolesExhaustive;
+
+/** Columns of `tenants` that clients may read (the column-level grant). */
+export const tenantPublicSchema = z.object({
+  id: idSchema,
+  slug: tenantSlugSchema,
+  name: nameSchema,
+  timezone: timezoneSchema,
+}) satisfies z.ZodType<Pick<Tables["tenants"]["Row"], "id" | "slug" | "name" | "timezone">>;
+export type TenantPublic = z.infer<typeof tenantPublicSchema>;
+
+/** Columns an owner may update (the column-level grant). */
+export const tenantUpdateSchema = z.object({
+  name: nameSchema,
+  timezone: timezoneSchema,
+}) satisfies z.ZodType<Pick<Tables["tenants"]["Update"], "name" | "timezone">>;
+
+export const tenantMemberSchema = z.object({
+  id: idSchema,
+  tenant_id: idSchema,
+  user_id: idSchema,
+  role: tenantRoleSchema,
+  created_at: timestampSchema,
+  updated_at: timestampSchema,
+}) satisfies z.ZodType<Tables["tenant_members"]["Row"]>;
+export type TenantMember = z.infer<typeof tenantMemberSchema>;

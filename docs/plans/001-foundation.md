@@ -35,6 +35,12 @@ Task branches: `feat/<issue>-<slug>`, each started from `feat/001-foundation`
 - **L5 (T10):** hook tests use Node's built-in test runner (`pnpm test:hooks`)
   instead of Vitest, so `.claude/hooks/` needs no workspace package or new
   dependency. CI runs them in the `checks` job.
+- **L8 (T10):** the Bash guard is a guardrail for cooperative agents, not a
+  sandbox. After three security passes, bypasses that need deliberate
+  obfuscation (interpreters, stdin-fed shells, variable command words, git
+  aliases) are documented in the script header instead of being chased. Allowed
+  roots are all git worktrees of the repo. The guard also blocks `gh pr merge`
+  (agents never merge). The hooks fail open if the script is missing.
 - **L6 (T1):** `.gitignore` extended at the product owner's request (local Claude
   files, editor/OS files, logs, tool caches, Playwright auth state, keys).
 - **L7 (T4):** the tenant comes from a valid tenant subdomain, otherwise from

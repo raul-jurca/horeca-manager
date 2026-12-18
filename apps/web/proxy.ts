@@ -9,8 +9,9 @@ export async function proxy(request: NextRequest) {
     warnedMissingRoot = true;
     console.warn("ROOT_DOMAIN is not set: tenant subdomains will not resolve.");
   }
-  // Tenant routing decides the response; the session refresh only decorates it.
-  return refreshSession(request, routeRequest(request));
+  // Refresh first so the same request's render sees the new cookies, then route.
+  const session = await refreshSession(request);
+  return session.apply(routeRequest(request, session.requestHeaders));
 }
 
 export const config = {

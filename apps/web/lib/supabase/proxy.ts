@@ -55,7 +55,8 @@ export async function refreshSession(request: NextRequest): Promise<SessionRefre
       getAll: () => request.cookies.getAll(),
       setAll(cookiesToSet, headers) {
         for (const { name, value, options } of cookiesToSet) {
-          request.cookies.set(name, value);
+          if (value) request.cookies.set(name, value);
+          else request.cookies.delete(name);
           refreshedCookies.push({ name, value, options: authCookieOptions(options) });
         }
         Object.assign(cacheHeaders, headers);

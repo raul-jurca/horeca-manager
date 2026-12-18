@@ -28,7 +28,7 @@ export default async function ManageLayout({
         userEmail={user.email}
         role={role}
       />
-      <main className="mx-auto w-full max-w-5xl flex-1 p-4 sm:p-6">{children}</main>
+      <main className="mx-auto w-full max-w-5xl flex-1 px-5 py-6 sm:px-8">{children}</main>
     </>
   );
 }

@@ -2,6 +2,7 @@
 
 import { useActionState, useState } from "react";
 import type { SignInError, SignInResult } from "@/lib/auth/types";
+import { Button, Input } from "@/components/ui";
 import { demoSignIn, signIn } from "@/app/r/[tenant]/login/actions";
 
 type Props = {
@@ -29,11 +30,6 @@ function messageFor(error: SignInError, tenantName: string): string {
   }
 }
 
-const inputClass =
-  "min-h-11 w-full rounded-lg border border-neutral-400 bg-white px-3 text-base focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-900";
-const buttonClass =
-  "flex min-h-11 w-full items-center justify-center rounded-lg px-5 font-medium focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-900 disabled:opacity-60";
-
 export function LoginForm({ tenantSlug, tenantName, next, demo }: Props) {
   const [state, formAction, pending] = useActionState<SignInResult | null, FormData>(signIn, null);
   const [demoState, demoAction, demoPending] = useActionState<SignInResult | null, FormData>(
@@ -48,7 +44,10 @@ export function LoginForm({ tenantSlug, tenantName, next, demo }: Props) {
   return (
     <div className="space-y-6">
       {error ? (
-        <p role="alert" className="rounded-lg border border-red-300 bg-red-50 p-3 text-red-900">
+        <p
+          role="alert"
+          className="rounded-field border border-danger bg-danger-soft p-3 text-body font-medium text-danger-ink"
+        >
           <span aria-hidden="true">⚠ </span>
           {messageFor(error, tenantName)}
         </p>
@@ -57,64 +56,48 @@ export function LoginForm({ tenantSlug, tenantName, next, demo }: Props) {
       <form action={formAction} className="space-y-4">
         <input type="hidden" name="tenant" value={tenantSlug} />
         {next ? <input type="hidden" name="next" value={next} /> : null}
-        <div className="space-y-1">
-          <label htmlFor="email" className="block text-sm font-medium">
-            Email
-          </label>
-          <input
-            id="email"
-            name="email"
-            type="email"
-            autoComplete="username"
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-            required
-            className={inputClass}
-          />
-        </div>
-        <div className="space-y-1">
-          <label htmlFor="password" className="block text-sm font-medium">
-            Password
-          </label>
-          <input
-            id="password"
-            name="password"
-            type="password"
-            autoComplete="current-password"
-            required
-            className={inputClass}
-          />
-        </div>
-        <button
-          type="submit"
-          disabled={busy}
-          className={`${buttonClass} bg-neutral-900 text-white`}
-        >
+        <Input
+          id="email"
+          name="email"
+          type="email"
+          label="Email"
+          autoComplete="username"
+          value={email}
+          onChange={(e) => setEmail(e.target.value)}
+          required
+        />
+        <Input
+          id="password"
+          name="password"
+          type="password"
+          label="Password"
+          autoComplete="current-password"
+          required
+        />
+        <Button type="submit" size="block" disabled={busy}>
           {pending ? "Signing in…" : "Sign in"}
-        </button>
+        </Button>
       </form>
 
       {demo ? (
-        <section
-          aria-labelledby="demo-heading"
-          className="space-y-3 border-t border-neutral-200 pt-6"
-        >
-          <h2 id="demo-heading" className="text-sm font-medium text-neutral-700">
+        <section aria-labelledby="demo-heading" className="space-y-3">
+          <h2
+            id="demo-heading"
+            className="flex items-center gap-3 text-body-sm font-normal text-ink-muted before:h-px before:flex-1 before:bg-line after:h-px after:flex-1 after:bg-line"
+          >
             Demo accounts
           </h2>
-          {(["manager", "waiter"] as const).map((role) => (
-            <form key={role} action={demoAction}>
-              <input type="hidden" name="tenant" value={tenantSlug} />
-              <input type="hidden" name="role" value={role} />
-              <button
-                type="submit"
-                disabled={busy}
-                className={`${buttonClass} border border-neutral-400 bg-white text-neutral-900`}
-              >
-                Log in as {role}
-              </button>
-            </form>
-          ))}
+          <div className="grid gap-2.5 sm:grid-cols-2">
+            {(["manager", "waiter"] as const).map((role) => (
+              <form key={role} action={demoAction}>
+                <input type="hidden" name="tenant" value={tenantSlug} />
+                <input type="hidden" name="role" value={role} />
+                <Button type="submit" variant="outline" className="w-full" disabled={busy}>
+                  Log in as {role}
+                </Button>
+              </form>
+            ))}
+          </div>
         </section>
       ) : null}
     </div>

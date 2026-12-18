@@ -9,7 +9,7 @@ const escapeHtml = (value: string) => value.replace(/[&<>"']/g, (c) => `&#${c.ch
  */
 export function accessDeniedHtml({ home, login }: { home: string; login: string }): string {
   const link =
-    "display:flex;min-height:44px;align-items:center;justify-content:center;padding:0 20px;border-radius:8px;font-weight:500;text-decoration:none;";
+    "display:flex;min-height:44px;align-items:center;justify-content:center;padding:0 26px;border-radius:9999px;font-weight:500;text-decoration:none;";
   return `<!DOCTYPE html>
 <html lang="en">
 <head>
@@ -18,12 +18,12 @@ export function accessDeniedHtml({ home, login }: { home: string; login: string 
 <meta name="robots" content="noindex">
 <title>Access denied</title>
 </head>
-<body style="margin:0;min-height:100vh;display:flex;font-family:system-ui,sans-serif;color:#171717">
+<body style="margin:0;min-height:100vh;display:flex;font-family:system-ui,sans-serif;background:#f7f5f2;color:#1c1917">
 <main style="margin:0 auto;width:100%;max-width:28rem;display:flex;flex-direction:column;align-items:stretch;justify-content:center;gap:16px;padding:24px;text-align:center">
-<h1 style="margin:0;font-size:1.875rem;font-weight:600;letter-spacing:-0.025em">You don&#39;t have access to this page</h1>
-<p style="margin:0;color:#404040">Your account is signed in, but its role cannot open this area. Try another account.</p>
-<a href="${escapeHtml(home)}" style="${link}background:#171717;color:#fff">Go to the restaurant page</a>
-<a href="${escapeHtml(login)}" style="${link}border:1px solid #a3a3a3;color:#171717">Log in as another user</a>
+<h1 style="margin:0;font-family:'Instrument Serif',Georgia,serif;font-size:2.75rem;line-height:1.06;font-weight:400;letter-spacing:-0.01em">You don&#39;t have access to this page</h1>
+<p style="margin:0;color:#5a544d">Your account is signed in, but its role cannot open this area. Try another account.</p>
+<a href="${escapeHtml(home)}" style="${link}background:#8a1f3d;color:#fff">Go to the restaurant page</a>
+<a href="${escapeHtml(login)}" style="${link}border:1px solid #8c847a;background:#fff;color:#1c1917">Log in as another user</a>
 </main>
 </body>
 </html>`;

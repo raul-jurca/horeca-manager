@@ -37,7 +37,7 @@ T1 db ──┬── T2 backend: domain + loaders ──┬── T4 frontend: 
 
 T2 and T3 run in parallel and touch different files.
 
-## T1 · db-architect · schema, RLS, seed, shared types (spec AC 19–23)
+## T1 (#32) · db-architect · schema, RLS, seed, shared types (spec AC 19–23)
 
 - A migration `supabase/migrations/20261220000000_public_menu.sql`:
   - adds `tenants.description` (≤ 500), `address`, `phone` and `og_image_url`, all nullable, with
@@ -59,7 +59,7 @@ T2 and T3 run in parallel and touch different files.
 - Acceptance: `pnpm db:reset && pnpm db:test && pnpm typecheck && pnpm lint && pnpm test`,
   plus `code-reviewer` and `security-reviewer`.
 
-## T2 · backend · domain logic and data loaders (spec AC 2, 4, 8, 10)
+## T2 (#33) · backend · domain logic and data loaders (spec AC 2, 4, 8, 10)
 
 - `apps/web/lib/domain/opening-status.ts`: a pure function `getOpeningStatus(hours, timezone, now)` that returns
   `{ open: boolean, changesAt: Date | null, weekday }`. Vitest covers past midnight, split shifts,
@@ -73,7 +73,7 @@ T2 and T3 run in parallel and touch different files.
 - Out of scope: `app/**`, components, SEO and QR files.
 - Acceptance: `pnpm typecheck && pnpm lint && pnpm test`, plus `code-reviewer`.
 
-## T3 · backend · SEO and QR code (spec AC 13–18 on the server)
+## T3 (#34) · backend · SEO and QR code (spec AC 13–18 on the server)
 
 - `NEXT_PUBLIC_SITE_URL` in `.env.example`, read through a small `lib/site-url.ts` that validates it
   with Zod and falls back to `http://localhost:3000` in development only.
@@ -90,7 +90,7 @@ T2 and T3 run in parallel and touch different files.
 - Out of scope: pages and components (T4), the files T2 owns.
 - Acceptance: `pnpm typecheck && pnpm lint && pnpm test`, plus `code-reviewer` and `security-reviewer` (`/manage`).
 
-## T4 · frontend · pages and components (spec AC 1–9, 12, 16–17 UI)
+## T4 (#35) · frontend · pages and components (spec AC 1–9, 12, 16–17 UI)
 
 - Read `docs/design/README.md` and `tokens.json`. Wire the `focus` token into `globals.css` and use it for
   `focus-visible` rings.
@@ -108,7 +108,7 @@ T2 and T3 run in parallel and touch different files.
 - Acceptance: `pnpm typecheck && pnpm lint && pnpm test && pnpm build`, a check by hand at 375 px and on a 10" tablet,
   plus `code-reviewer`.
 
-## T5 · qa · end-to-end tests and Lighthouse (spec AC 11, 24)
+## T5 (#36) · qa · end-to-end tests and Lighthouse (spec AC 11, 24)
 
 - `e2e/public-menu.spec.ts` and `e2e/manage-qr.spec.ts` cover every item in AC 24. Update
   `e2e/public.spec.ts` where the old page assertions changed.
@@ -117,7 +117,7 @@ T2 and T3 run in parallel and touch different files.
 - Report defects with steps to reproduce. Do not fix application code.
 - Acceptance: `pnpm test:e2e` is green locally (`E2E_PORT=3111`).
 
-## T6 · docs-writer · README and ADR
+## T6 (#37) · docs-writer · README and ADR
 
 - README: the public page and QR menu section, `NEXT_PUBLIC_SITE_URL`, and the new routes.
 - ADR `0005-public-page-caching-and-seo.md`: cache tags, public client, request-time open status,

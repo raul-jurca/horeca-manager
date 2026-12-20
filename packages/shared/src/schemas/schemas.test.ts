@@ -125,6 +125,8 @@ describe("menu schemas", () => {
     currency: "RON",
     available: true,
     sort_order: 1,
+    allergens: [],
+    dietary: [],
   };
   it("item: valid and each rejection", () => {
     expect(menuItemSchema.safeParse(item).success).toBe(true);
@@ -154,6 +156,8 @@ describe("menu schemas", () => {
       currency: "RON",
       available: true,
       sort_order: 0,
+      allergens: [],
+      dietary: [],
     });
   });
 });

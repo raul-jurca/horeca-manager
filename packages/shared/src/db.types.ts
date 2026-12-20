@@ -149,11 +149,13 @@ export type Database = {
       };
       menu_items: {
         Row: {
+          allergens: string[];
           available: boolean;
           category_id: string;
           created_at: string;
           currency: string;
           description: string | null;
+          dietary: string[];
           id: string;
           name: string;
           price_minor: number;
@@ -163,11 +165,13 @@ export type Database = {
         };
         ComputedFields: never;
         Insert: {
+          allergens?: string[];
           available?: boolean;
           category_id: string;
           created_at?: string;
           currency?: string;
           description?: string | null;
+          dietary?: string[];
           id?: string;
           name: string;
           price_minor: number;
@@ -176,11 +180,13 @@ export type Database = {
           updated_at?: string;
         };
         Update: {
+          allergens?: string[];
           available?: boolean;
           category_id?: string;
           created_at?: string;
           currency?: string;
           description?: string | null;
+          dietary?: string[];
           id?: string;
           name?: string;
           price_minor?: number;
@@ -198,6 +204,45 @@ export type Database = {
           },
           {
             foreignKeyName: "menu_items_tenant_id_fkey";
+            columns: ["tenant_id"];
+            isOneToOne: false;
+            referencedRelation: "tenants";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      opening_hours: {
+        Row: {
+          closes_at: string;
+          created_at: string;
+          id: string;
+          opens_at: string;
+          tenant_id: string;
+          updated_at: string;
+          weekday: number;
+        };
+        ComputedFields: never;
+        Insert: {
+          closes_at: string;
+          created_at?: string;
+          id?: string;
+          opens_at: string;
+          tenant_id: string;
+          updated_at?: string;
+          weekday: number;
+        };
+        Update: {
+          closes_at?: string;
+          created_at?: string;
+          id?: string;
+          opens_at?: string;
+          tenant_id?: string;
+          updated_at?: string;
+          weekday?: number;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "opening_hours_tenant_id_fkey";
             columns: ["tenant_id"];
             isOneToOne: false;
             referencedRelation: "tenants";
@@ -243,26 +288,38 @@ export type Database = {
       };
       tenants: {
         Row: {
+          address: string | null;
           created_at: string;
+          description: string | null;
           id: string;
           name: string;
+          og_image_url: string | null;
+          phone: string | null;
           slug: string;
           timezone: string;
           updated_at: string;
         };
         ComputedFields: never;
         Insert: {
+          address?: string | null;
           created_at?: string;
+          description?: string | null;
           id?: string;
           name: string;
+          og_image_url?: string | null;
+          phone?: string | null;
           slug: string;
           timezone?: string;
           updated_at?: string;
         };
         Update: {
+          address?: string | null;
           created_at?: string;
+          description?: string | null;
           id?: string;
           name?: string;
+          og_image_url?: string | null;
+          phone?: string | null;
           slug?: string;
           timezone?: string;
           updated_at?: string;

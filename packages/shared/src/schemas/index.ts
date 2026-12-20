@@ -1,5 +1,6 @@
 export * from "./common";
 export * from "./floor";
 export * from "./menu";
+export * from "./opening-hours";
 export * from "./tenant";
 export * from "./auth";

@@ -32,13 +32,16 @@ async function fetchProfile(key: "slug" | "id", value: string): Promise<TenantPr
 }
 
 /** Public profile by slug or id, or `notFound()` for an invalid or unknown reference. */
-export const getTenantProfile = cache(async (ref: TenantRef): Promise<TenantProfile> => {
-  const parsed =
-    "slug" in ref
-      ? tenantSlugSchema.safeParse(ref.slug)
-      : idSchema.safeParse((ref as { id: string }).id);
+export async function getTenantProfile(ref: TenantRef): Promise<TenantProfile> {
+  return "slug" in ref ? loadProfile("slug", ref.slug) : loadProfile("id", ref.id);
+}
+
+// React `cache` compares arguments by identity, so it takes primitives, not the ref object.
+// A lookup by id keeps the slug it had when cached; after a rename it expires by cacheLife.
+const loadProfile = cache(async (key: "slug" | "id", value: string): Promise<TenantProfile> => {
+  const parsed = (key === "slug" ? tenantSlugSchema : idSchema).safeParse(value);
   if (!parsed.success) notFound();
-  const profile = await fetchProfile("slug" in ref ? "slug" : "id", parsed.data);
+  const profile = await fetchProfile(key, parsed.data);
   if (!profile) notFound();
   return profile;
 });

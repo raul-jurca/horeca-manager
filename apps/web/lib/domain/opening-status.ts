@@ -8,6 +8,9 @@ import type { OpeningHours } from "@repo/shared";
  * period with `closes_at <= opens_at` ends after midnight. The week is laid out
  * as minutes of wall-clock time, so a period means "from 22:00 to 02:00 local"
  * even on a DST night. Only the final boundary is converted to a real instant.
+ * Known limitation: during the repeated hour of a fall-back night wall-clock
+ * minutes are ambiguous, so a period that closes inside that hour may report
+ * a stale status until the hour ends.
  */
 
 export type HoursPeriod = Pick<OpeningHours, "weekday" | "opens_at" | "closes_at">;

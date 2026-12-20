@@ -104,7 +104,7 @@ are described in the README as the production architecture only.
 Colours, type, spacing, radius and shadows are defined in
 `docs/design/tokens.json`; the rules for using them are in
 `docs/design/README.md`. Read both before any UI work. Tokens become CSS
-variables (light on `:root`, dark on `[data-theme="dark"]`) mapped in Tailwind
+variables prefixed `--hm-` (light on `:root`, dark on `[data-theme="dark"]`) mapped in Tailwind
 v4 with `@theme inline`. Never use raw hex values or Tailwind's default palette
 in components. Status is never shown by colour alone.
 

@@ -82,7 +82,7 @@ Aliases so the table map reads the same everywhere:
 ### Focus and overlays
 
 - Keyboard focus: a 2px gap in the current surface colour, then a 2px ring in
-  `focus` (`0 0 0 2px var(--surface), 0 0 0 4px var(--focus)`).
+  `focus` (`0 0 0 2px var(--hm-surface), 0 0 0 4px var(--hm-focus)`).
 - Modals and drawers sit on `scrim`.
 
 ### Contrast
@@ -123,7 +123,7 @@ All three are on Google Fonts; load them with `next/font/google`.
 - Spacing on a 4px base: `space-1` 4, `space-2` 8, `space-3` 12, `space-4` 16,
   `space-6` 24, `space-8` 32, `space-12` 48.
 - Radius: `radius-sm` 6 (badges), `radius-md` 10 (buttons, inputs, table
-  tiles), `radius-lg` 16 (cards, modals), `radius-full` (pills, round tables).
+  tiles), `radius-lg` 16 (cards, modals), `radius-pill` (pills, round tables).
 - Elevation: `shadow-sm` for resting cards in light mode, `shadow-lg` for
   floating layers. In dark mode, elevation comes from the lighter
   `surface-raised`; shadows stay subtle.
@@ -141,9 +141,16 @@ All three are on Google Fonts; load them with `next/font/google`.
 
 ## Using it in the Next.js app
 
-Tokens become CSS variables (`--canvas`, `--brand`, …) with the light values
-on `:root` and the dark values on `[data-theme="dark"]` (also applied under
-`prefers-color-scheme: dark` when the user chose "System"). Map them in
+Tokens become CSS variables prefixed `--hm-` (`--hm-canvas`, `--hm-brand`, …)
+with the light values on `:root` and the dark values on `[data-theme="dark"]`.
+Dark mode is opt-in through `data-theme` only; following the OS setting
+(`prefers-color-scheme`) is planned, not wired yet. Map them in
 Tailwind v4 with `@theme inline` so classes read `bg-surface`, `text-ink`,
 `border-line-strong`, `bg-brand text-on-brand`. Components never use raw hex
 values or Tailwind's default palette.
+
+Not wired into `globals.css` yet: `focus`, the `table-*` states and the
+`space-*` scale. Add them to `globals.css` with the first screen that needs
+them. Until then, Tailwind's default 4px spacing (`p-4` = `space-4`) matches
+the scale. `globals.css` also has radii the table above doesn't list
+(`field`, `ticket`, `card`, `dock`) and a `shadow-selected`.

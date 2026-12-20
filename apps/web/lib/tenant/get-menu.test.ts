@@ -41,6 +41,8 @@ const item = (n: number, category_id: string, available = true) => ({
   currency: "RON",
   available,
   sort_order: n,
+  allergens: [],
+  dietary: [],
   created_at: ts,
   updated_at: ts,
 });

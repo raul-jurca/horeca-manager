@@ -51,6 +51,25 @@ export const tenantPublicSchema = z.object({
 }) satisfies z.ZodType<Pick<Tables["tenants"]["Row"], "id" | "slug" | "name" | "timezone">>;
 export type TenantPublic = z.infer<typeof tenantPublicSchema>;
 
+/** Mirrors `tenants_phone_format` (length <= 40). */
+export const TENANT_PHONE_FORMAT = /^\+?[0-9][0-9 ().-]{4,38}[0-9]$/;
+/** Mirrors `tenants_og_image_url_format` (length <= 500). */
+export const OG_IMAGE_URL_FORMAT = /^https?:\/\/\S+$/;
+
+/** `tenantPublicSchema` plus the public profile columns added for the public page. */
+export const tenantProfileSchema = tenantPublicSchema.extend({
+  description: z.string().max(500).nullable(),
+  address: z.string().max(200).nullable(),
+  phone: z.string().max(40).regex(TENANT_PHONE_FORMAT).nullable(),
+  og_image_url: z.string().max(500).regex(OG_IMAGE_URL_FORMAT).nullable(),
+}) satisfies z.ZodType<
+  Pick<
+    Tables["tenants"]["Row"],
+    "id" | "slug" | "name" | "timezone" | "description" | "address" | "phone" | "og_image_url"
+  >
+>;
+export type TenantProfile = z.infer<typeof tenantProfileSchema>;
+
 /** Columns an owner may update (the column-level grant). */
 export const tenantUpdateSchema = z.object({
   name: nameSchema,

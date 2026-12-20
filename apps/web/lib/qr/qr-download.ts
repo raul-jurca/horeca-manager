@@ -22,6 +22,7 @@ export async function qrDownload(
       "content-type": contentType,
       "content-disposition": `attachment; filename="${tenant.slug}-menu-qr.${ext}"`,
       "cache-control": "private, no-store",
+      "x-content-type-options": "nosniff",
     },
   });
 }

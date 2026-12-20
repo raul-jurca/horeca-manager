@@ -6,8 +6,8 @@ const m = vi.hoisted(() => ({
 
 vi.mock("server-only", () => ({}));
 vi.mock("@/lib/auth/require-member", () => ({ requireMember: m.requireMember }));
-vi.mock("@/lib/qr/menu-qr", async (orig) => ({ ...(await orig<object>()) }));
 
+import { menuQrSvg } from "@/lib/qr/menu-qr";
 import { GET as getPng } from "@/app/r/[tenant]/manage/qr/png/route";
 import { GET as getSvg } from "@/app/r/[tenant]/manage/qr/svg/route";
 
@@ -54,9 +54,8 @@ describe("QR download handlers", () => {
   });
 
   it("encodes the site origin plus route slug, ignoring host headers and query", async () => {
-    const a = await (await getSvg(req(), ctx("bistro"))).text();
-    const b = await (await getSvg(new Request("https://example.com/"), ctx("bistro"))).text();
-    expect(a).toBe(b);
+    const res = await getSvg(req(), ctx("bistro"));
+    expect(await res.text()).toBe(await menuQrSvg("https://example.com/r/bistro/menu"));
   });
 
   it.each([
@@ -67,5 +66,7 @@ describe("QR download handlers", () => {
     m.requireMember.mockRejectedValue(new Error(error));
     await expect(getSvg(req(), ctx("bistro"))).rejects.toThrow(error);
     await expect(getPng(req(), ctx("nope"))).rejects.toThrow(error);
+    // The handler authorises before it renders anything.
+    expect(m.requireMember).toHaveBeenCalledTimes(2);
   });
 });

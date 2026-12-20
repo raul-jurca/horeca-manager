@@ -17,7 +17,7 @@ export async function qrDownload(
 ): Promise<Response> {
   const { tenant } = await requireMember(slug, areaRoles("manage"), { next: "/manage/qr" });
   const body = await render(canonicalUrl(tenant.slug, "/menu"));
-  return new Response(new Uint8Array(typeof body === "string" ? Buffer.from(body) : body), {
+  return new Response(typeof body === "string" ? body : new Uint8Array(body), {
     headers: {
       "content-type": contentType,
       "content-disposition": `attachment; filename="${tenant.slug}-menu-qr.${ext}"`,

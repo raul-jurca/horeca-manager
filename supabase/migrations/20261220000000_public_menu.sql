@@ -28,7 +28,9 @@ create table public.opening_hours (
   closes_at time not null,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now(),
-  constraint opening_hours_nonempty check (opens_at <> closes_at)
+  constraint opening_hours_nonempty check (opens_at <> closes_at),
+  -- postgres accepts '24:00'; keep 00:00..23:59 so clients can always parse the value
+  constraint opening_hours_time_range check (opens_at < time '24:00' and closes_at < time '24:00')
 );
 create index opening_hours_tenant_id_idx on public.opening_hours (tenant_id, weekday);
 

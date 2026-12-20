@@ -1,5 +1,5 @@
 begin;
-select plan(25);
+select plan(26);
 
 insert into auth.users (id, instance_id, aud, role, email) values
   ('00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'mgr-a@test.local'),
@@ -57,6 +57,7 @@ select results_eq($$update public.opening_hours set closes_at = '21:00' where we
 select throws_ok($$update public.opening_hours set tenant_id = 'bbbbbbbb-0000-0000-0000-000000000001'$$, '42501', null, 'tenant_id is immutable');
 select throws_ok($$insert into public.opening_hours (tenant_id, weekday, opens_at, closes_at) values ('aaaaaaaa-0000-0000-0000-000000000001', 7, '10:00', '20:00')$$, '23514', null, 'weekday out of range rejected');
 select throws_ok($$insert into public.opening_hours (tenant_id, weekday, opens_at, closes_at) values ('aaaaaaaa-0000-0000-0000-000000000001', 2, '10:00', '10:00')$$, '23514', null, 'empty period rejected');
+select throws_ok($$insert into public.opening_hours (tenant_id, weekday, opens_at, closes_at) values ('aaaaaaaa-0000-0000-0000-000000000001', 2, '10:00', '24:00')$$, '23514', null, '24:00 rejected');
 select throws_ok($$update public.menu_items set allergens = '{gluten,kryptonite}'$$, '23514', null, 'invalid allergen rejected');
 select throws_ok($$update public.menu_items set dietary = '{keto}'$$, '23514', null, 'invalid dietary code rejected');
 select results_eq($$delete from public.opening_hours where weekday = 1 returning weekday$$, $$values (1::smallint)$$, 'manager A deletes hours');

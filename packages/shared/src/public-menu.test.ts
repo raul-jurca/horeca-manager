@@ -25,7 +25,9 @@ const sql = readFileSync(
 function sqlCodes(constraint: string): string[] {
   const block = sql.slice(sql.indexOf(`add constraint ${constraint}`));
   const list = /array\[([^\]]+)\]/.exec(block)?.[1] ?? "";
-  return [...list.matchAll(/'([a-z]+)'/g)].map((m) => m[1]!);
+  const codes = [...list.matchAll(/'([a-z]+)'/g)].map((m) => m[1]!);
+  expect(codes.length).toBeGreaterThan(0);
+  return codes;
 }
 
 describe("ALLERGENS / DIETARY", () => {

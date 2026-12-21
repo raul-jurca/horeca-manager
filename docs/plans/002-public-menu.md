@@ -39,9 +39,14 @@ Task branches: `feat/<issue>-<slug>`, each started from `feat/002-public-menu`
 - **L7 (T3):** `next build` needs `NEXT_PUBLIC_SITE_URL`, because it prerenders
   `robots.txt` and `sitemap.xml`. It is set at workflow level in `ci.yml`, and
   Vercel needs it too.
-- **L8 (T3):** on a tenant subdomain, `proxy.ts` rewrites `/robots.txt` and
-  `/sitemap.xml`. This is accepted because canonical URLs always use the path
-  form (D4). The ADR records it.
+- **L8 (T3, corrected by T6):** `proxy.ts` does not rewrite `/robots.txt` or
+  `/sitemap.xml` on a tenant subdomain: `STATIC_FILE` in
+  `lib/domain/tenant-host.ts` passes `.txt` and `.xml` through unchanged. Both
+  files are still only meaningful on the root host, because canonical URLs
+  always use the path form (D4).
+- **L10 (CI fix for #38):** `app/sitemap.ts` calls `await connection()` so it is
+  generated per request. `next build` (CI has no database) never touches the
+  DB, and the data stays cached by `listTenantSlugs` (tag `tenants`).
 - **L9 (T1):** the pgTAP table count in `001_schema_rls.test.sql` went from 6
   to 7, and managers have a column grant to update `allergens` and `dietary`.
 

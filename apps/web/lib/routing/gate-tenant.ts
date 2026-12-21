@@ -1,10 +1,11 @@
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
-import { tenantRoleSchema } from "@repo/shared";
+import { idSchema, tenantRoleSchema } from "@repo/shared";
 import { safeNext } from "@/lib/auth/safe-next";
 import { loginNextFor, roleMayOpen, staffAreaOf } from "@/lib/domain/staff-areas";
 import { NOT_FOUND_PATH, decideRoute, resolveTenantRoute } from "@/lib/domain/tenant-host";
 import type { SessionRefresh } from "@/lib/supabase/proxy";
+import { menuItemExists } from "@/lib/tenant/proxy-menu-item";
 import { lookupTenantId } from "@/lib/tenant/proxy-tenant";
 import { rootDomain } from "./route-request";
 import { buildTenantHref } from "./tenant-path";
@@ -22,6 +23,8 @@ export const ACCESS_DENIED_SEGMENT = "access-denied";
  * before the response starts is the proxy, so it answers:
  *
  * - unknown tenant            -> 404 (rewrite to the not-found page)
+ * - unknown / malformed / foreign
+ *   menu item id              -> 404 (same rewrite; spec 002 AC 8)
  * - staff area, signed out    -> 307 to the tenant login, `?next=<path>`
  * - staff area, wrong role or
  *   not a member              -> 403 (rewrite to the access-denied route handler)
@@ -64,7 +67,7 @@ export async function gateTenantRequest(
     url.pathname = NOT_FOUND_PATH;
     return NextResponse.rewrite(url, init);
   }
-  if (!area) return null;
+  if (!area) return menuItemGate(request, relPath, tenantId, init);
 
   const supabase = session.supabase;
   let userId: string | null = null;
@@ -101,6 +104,36 @@ export async function gateTenantRequest(
     return NextResponse.rewrite(url, init);
   }
   return null;
+}
+
+const MENU_ITEM_PATH = /^\/menu\/([^/]+)\/?$/;
+
+/**
+ * 404 for `/menu/<itemId>` when the id is not an item of this tenant. Only that
+ * route shape is checked; a malformed id never reaches the database; the lookup
+ * is scoped by the tenant resolved from the route. A failed lookup is a 503.
+ */
+async function menuItemGate(
+  request: NextRequest,
+  relPath: string,
+  tenantId: string,
+  init: { request: { headers: Headers } },
+): Promise<NextResponse | null> {
+  const match = MENU_ITEM_PATH.exec(relPath);
+  if (!match) return null;
+  const parsed = idSchema.safeParse(match[1]);
+  let found = false;
+  if (parsed.success) {
+    try {
+      found = await menuItemExists(tenantId, parsed.data);
+    } catch {
+      return unavailable();
+    }
+  }
+  if (found) return null;
+  const url = request.nextUrl.clone();
+  url.pathname = NOT_FOUND_PATH;
+  return NextResponse.rewrite(url, init);
 }
 
 /**

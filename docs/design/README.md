@@ -149,8 +149,13 @@ Tailwind v4 with `@theme inline` so classes read `bg-surface`, `text-ink`,
 `border-line-strong`, `bg-brand text-on-brand`. Components never use raw hex
 values or Tailwind's default palette.
 
-Not wired into `globals.css` yet: `focus`, the `table-*` states and the
-`space-*` scale. Add them to `globals.css` with the first screen that needs
-them. Until then, Tailwind's default 4px spacing (`p-4` = `space-4`) matches
+Wired into `globals.css`: `focus`, as `--hm-focus` (light and dark), mapped to
+`--color-focus`, and the `focus-ring` utility. The utility draws the keyboard ring
+from the focus rule above (a 2px gap, then a 2px `focus` ring) and applies only on
+`:focus-visible`. The gap defaults to `canvas`. Inside a card, set
+`[--focus-gap:var(--hm-surface)]` on the element.
+
+Not wired into `globals.css` yet: the `table-*` states and the `space-*` scale. Add
+them to `globals.css` with the first screen that needs them. Until then, Tailwind's default 4px spacing (`p-4` = `space-4`) matches
 the scale. `globals.css` also has radii the table above doesn't list
 (`field`, `ticket`, `card`, `dock`) and a `shadow-selected`.

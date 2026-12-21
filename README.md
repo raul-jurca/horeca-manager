@@ -6,7 +6,7 @@ online reservations and a queue that mixes online and walk-in guests. It is a
 portfolio project and a learning project for Next.js and for agent-driven
 development. All data is fictional.
 
-Status: phase 1 of 7 (foundation). See [docs/ROADMAP.md](docs/ROADMAP.md).
+Status: phase 2 of 7 (public page and QR menu). See [docs/ROADMAP.md](docs/ROADMAP.md).
 
 ## Live demo
 
@@ -49,14 +49,57 @@ Phase 1 (foundation):
 - Agent tooling: role-based agent definitions, guardrail hooks and a feature skill
 - `/pos` placeholder page (in progress)
 
+Phase 2 (public page and QR menu):
+
+- Public restaurant page: description, address, phone (tap to call), weekly opening
+  hours, and "Open now" or "Closed" with the next change time in the restaurant's timezone
+- QR menu by category: prices, descriptions, the 14 EU allergens and the dietary labels
+  vegetarian, vegan and spicy, as text
+- Sold-out dishes stay visible, muted and labelled
+- Dish page for each item, with a 404 for unknown dishes
+- Schema.org JSON-LD for the restaurant and its menu, canonical links, Open Graph tags,
+  `sitemap.xml` and `robots.txt`
+- QR code for the menu in `/manage`, downloadable as SVG and PNG, with a print view for an A6 card
+- Works by subdomain and by path
+
 Later phases (see [docs/ROADMAP.md](docs/ROADMAP.md)):
 
-- Phase 2: public restaurant page and QR menu, with allergens and SEO
 - Phase 3: POS (table map, orders, bills) and kitchen and bar display
 - Phase 4: online reservations with time slots, table assignment and no-shows
 - Phase 5: queue with live position and ETA, public queue screen, Web Push
 - Phase 6: `/manage` with password re-login, menu, tables and staff admin, basic stats
 - Phase 7: offline order queue (PWA), nightly demo reset, rate limiting, deploy
+
+## Public page and QR menu
+
+Each restaurant has a public page for guests and search engines, and a menu that the
+table QR code opens. No login is needed for these routes. Each route also works through
+the subdomain (`bistro.<root>/menu`).
+
+- `/r/<tenant>`: name, description, address, phone, weekly opening hours, and "Open
+  now" or "Closed" with the next change, in the restaurant's timezone. It links to the menu.
+- `/r/<tenant>/menu`: categories in order, with a sticky category bar made of plain links.
+  Each dish shows its name, price, description, allergens and dietary labels.
+- `/r/<tenant>/menu/<itemId>`: the full description and the allergens with their names,
+  with a link back to the menu. An unknown dish, or a dish of another restaurant, returns 404.
+- `/r/<tenant>/manage/qr`: the QR code for the menu address, with downloads and a print
+  view. Owner and manager only.
+- `/r/<tenant>/manage/qr/svg` and `/r/<tenant>/manage/qr/png`: the same code as an SVG and
+  as a 1024 px PNG, sent as downloads. Owner and manager only.
+- `/sitemap.xml` and `/robots.txt`: served at the site root. The sitemap lists each
+  restaurant's page and menu. `robots.txt` allows them and disallows `/r/*/pos`,
+  `/r/*/manage` and `/r/*/login`. Unknown restaurants return 404.
+
+Notes:
+
+- The QR code points to `<NEXT_PUBLIC_SITE_URL>/r/<tenant>/menu`. There is one code per
+  restaurant, not one per table. The server makes the code with the `qrcode` package, so
+  no third-party service is called.
+- Canonical links and JSON-LD use the path form on `NEXT_PUBLIC_SITE_URL`, not the subdomain.
+- In this phase the hours, the restaurant profile and the menu come from the seed only.
+  Editing them in `/manage` and dish photos are phase 6.
+- Public data is cached for minutes and refreshed by tag. The open or closed line is
+  computed for each request. See [ADR 0005](docs/adr/0005-public-page-caching-and-seo.md).
 
 ## Architecture
 
@@ -97,6 +140,7 @@ flowchart LR
 - **Vitest** for unit tests, **Playwright** for end-to-end tests, **pgTAP** through
   `supabase test db` for the RLS tests
 - **pnpm workspaces** and **Turborepo**
+- **qrcode**: the menu QR code, made on the server with no third-party call
 - **Vercel** (Hobby) and **Supabase** (Free) for deploy (phase 7)
 
 ## How this was built with AI agents
@@ -123,10 +167,11 @@ verification, then a pull request:
 3. The tech lead opens one GitHub issue per task and delegates each task to an agent
    in its own git worktree.
 4. The tech lead checks every hand-back: the diff, the scope, the tests and a review.
-5. Agents open pull requests. Only the product owner merges.
+5. Agents open pull requests. The tech lead merges once CI is green and the required
+   reviews have passed. The product owner may also merge.
 
 The `/new-feature` skill (`.claude/skills/new-feature/SKILL.md`) runs this flow for
-one spec. Agents never push to `main` and never merge.
+one spec. Agents never push to `main`.
 
 Guardrail hooks in `.claude/settings.json` run without asking:
 
@@ -134,11 +179,9 @@ Guardrail hooks in `.claude/settings.json` run without asking:
 - Before each shell command, a guard blocks pushes to `main`, force pushes,
   `supabase db push`, recursive `rm` outside the repo, and `gh pr merge`.
 
-The POS is written by hand. The product owner writes everything under
-`apps/web/app/r/[tenant]/pos/` as a learning exercise, with an agent as a pair. Agents
-write only what the POS imports (such as `requireMember` and the staff header) and the
-tests. Each POS section has a step-by-step guide in the plan. Agents review the POS code
-and leave `// TODO(owner):` notes only.
+The POS was written by hand as a learning exercise. The product owner wrote everything
+under `apps/web/app/r/[tenant]/pos/`, with an agent as a pair. On 2026-12-18 the POS was
+handed back to the agents, and [CLAUDE.md](CLAUDE.md) lists no human-owned code today.
 
 ## Local setup
 
@@ -179,10 +222,17 @@ Open:
 - `http://localhost:3000/r/bistro`: the Bistro Central public page
 - `http://bistro.localhost:3000`: the same restaurant through its subdomain.
   Chromium resolves `*.localhost` to 127.0.0.1, so no `/etc/hosts` change is needed.
-- `http://localhost:3000/r/bistro/login`: the staff login with the demo buttons
+- `http://localhost:3000/r/bistro/menu`: the QR menu. The subdomain form is
+  `http://bistro.localhost:3000/menu`
+- `http://localhost:3000/r/bistro/login`: the staff login with the demo buttons. After
+  signing in as the manager, `http://localhost:3000/r/bistro/manage/qr` shows the QR code
 
 If port 3000 is busy, run `pnpm --filter web exec next dev --port 3111` and set
 `ROOT_DOMAIN=localhost:3111` in `apps/web/.env.local`.
+
+`pnpm build` runs in production mode, so it needs `NEXT_PUBLIC_SITE_URL` in the shell.
+Export it first, for example `export NEXT_PUBLIC_SITE_URL=http://localhost:3000`. Dev
+mode does not need it. See the environment variables below.
 
 ### Scripts
 
@@ -228,7 +278,12 @@ server only.
 | `SUPABASE_SERVICE_ROLE_KEY`     | no, server only | no                  | Bypasses RLS. The app does not read it in any request path today. It is reserved for seed and reset jobs. Never add a `NEXT_PUBLIC_` prefix                               |
 | `DEMO_MODE`                     | no              | no, default `false` | `true` turns on one-click demo logins and the demo banner. Rate limiting and the nightly reset come in phase 7                                                            |
 | `ROOT_DOMAIN`                   | no              | for subdomains      | Root domain for tenant subdomains, for example `localhost:3000` or `example.com`. When it is unset in production, subdomains are off and the `/r/<slug>` form still works |
+| `NEXT_PUBLIC_SITE_URL`          | yes             | yes, in production  | Public origin for canonical URLs, sitemap, robots.txt, JSON-LD and QR codes. Origin only, for example `https://example.com`. Unset in dev: `http://localhost:3000`        |
 | `E2E_PORT`                      | no              | no, tests only      | Port for Playwright and its dev server. Default `3000`                                                                                                                    |
+
+`NEXT_PUBLIC_SITE_URL` must also be set in the Vercel project. A value that is not an
+origin (for example one with a path or a trailing slash) makes the pages, the sitemap and
+the QR code fail in every environment. CI sets it to `http://localhost:3000` for its build and tests.
 
 ## Production architecture (not built)
 

@@ -47,6 +47,12 @@ Task branches: `feat/<issue>-<slug>`, each started from `feat/002-public-menu`
 - **L10 (CI fix for #38):** `app/sitemap.ts` calls `await connection()` so it is
   generated per request. `next build` (CI has no database) never touches the
   DB, and the data stays cached by `listTenantSlugs` (tag `tenants`).
+- **L11 (QA defect D1):** with JavaScript off, the public pages showed only the
+  `loading.tsx` skeleton. They now use a placeholder `generateStaticParams` and
+  have no `loading.tsx`, so the content is in the prerendered HTML (ADR 0005).
+  Accepted limitation: on a tenant subdomain with JavaScript off, the "See the
+  menu" fallback link 404s. Production uses the path form (D4), so this was
+  not fixed with a `proxy.ts` change.
 - **L9 (T1):** the pgTAP table count in `001_schema_rls.test.sql` went from 6
   to 7, and managers have a column grant to update `allergens` and `dietary`.
 
@@ -118,7 +124,7 @@ T2 and T3 run in parallel and touch different files.
   `focus-visible` rings.
 - `app/r/[tenant]/(public)/page.tsx` becomes the restaurant page: profile, an open-status line (L4),
   the hours table, a "See the menu" button, and the Restaurant JSON-LD.
-- `app/r/[tenant]/(public)/menu/page.tsx` (+ `loading.tsx`): a sticky category bar with anchor links,
+- `app/r/[tenant]/(public)/menu/page.tsx` a sticky category bar with anchor links,
   sections, item rows, allergen and dietary labels (text, not colour alone), "Sold out" for unavailable
   items, and the Menu JSON-LD.
 - `app/r/[tenant]/(public)/menu/[itemId]/page.tsx`: item detail and `notFound()` for an unknown item.

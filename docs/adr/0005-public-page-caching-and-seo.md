@@ -102,6 +102,20 @@ without a call to a third-party service (spec 002, AC 18).
   hours past midnight, closed days and the switches to and from summer time. They
   do not cover this repeated hour.
 
+**Public pages render without JavaScript.**
+
+- `[tenant]` has no real `generateStaticParams`, so `params` is runtime data. A
+  `loading.tsx` above the awaits made the static shell only a skeleton, and the
+  content was streamed into hidden blocks that need JavaScript to show.
+- The three public pages export `generateStaticParams` with a placeholder slug
+  (`(public)/static-params.ts`). The placeholder fails `tenantSlugSchema` and
+  returns 404, and the build reads no database. Real slugs render on the first
+  request and are cached after that. This follows the Next.js docs
+  `messages/blocking-route.md` and `messages/empty-generate-static-params.md`.
+- The public routes have no `loading.tsx`. The only streamed parts are the
+  open/closed line and the "Today" marker, and their fallback is the static hours
+  table.
+
 ## Alternatives considered
 
 - **Cache the whole page, status included, for a few minutes.** The status would be
@@ -139,3 +153,9 @@ without a call to a third-party service (spec 002, AC 18).
   If the site moves to another origin, a printed code keeps pointing at the old one
   until it is printed again. Changing the origin needs a redeploy.
 - The app gains two dependencies: `qrcode` and `@types/qrcode`.
+- A cold first request for a real tenant waits for the cached queries; there is
+  no route-level skeleton. Later requests come from the cache.
+- On a tenant subdomain with JavaScript off, the "See the menu" fallback link
+  points to `/r/<slug>/menu`, which the proxy answers with 404 on that host. With
+  JavaScript, the host-aware link replaces it. This is accepted because
+  production uses the path form (D4).

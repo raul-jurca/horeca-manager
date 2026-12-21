@@ -1,5 +1,4 @@
 import type { Metadata } from "next";
-import { PLACEHOLDER_TENANT } from "./static-params";
 import { Suspense } from "react";
 import { getTenantProfile } from "@/lib/tenant/get-tenant-profile";
 import { getOpeningHours } from "@/lib/tenant/get-opening-hours";
@@ -11,6 +10,7 @@ import { JsonLd } from "@/components/public/JsonLd";
 import { HoursTable } from "@/components/public/HoursTable";
 import { LiveHoursTable, LiveOpenStatus } from "@/components/public/LiveOpening";
 import { MenuLink, MenuLinkFallback } from "@/components/public/MenuLink";
+import { PLACEHOLDER_TENANT } from "./static-params";
 
 // The tenant layout calls notFound() for unknown slugs, so there is no page
 // to validate for those requests and instant validation reports "target

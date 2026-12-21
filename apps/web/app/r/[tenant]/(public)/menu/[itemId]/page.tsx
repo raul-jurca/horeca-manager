@@ -1,5 +1,4 @@
 import type { Metadata } from "next";
-import { PLACEHOLDER_ITEM, PLACEHOLDER_TENANT } from "../../static-params";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getTenantProfile } from "@/lib/tenant/get-tenant-profile";
@@ -8,6 +7,7 @@ import { canonicalUrl } from "@/lib/seo/canonical";
 import { categoryAnchor } from "@/components/public/MenuSection";
 import { ItemLabels } from "@/components/public/ItemLabels";
 import { Price } from "@/components/public/Price";
+import { PLACEHOLDER_ITEM, PLACEHOLDER_TENANT } from "../../static-params";
 
 // See (public)/page.tsx: the tenant layout owns notFound(), so skip instant validation here.
 export const instant = false;

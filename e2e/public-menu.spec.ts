@@ -174,6 +174,15 @@ test.describe("menu", () => {
     await context.close();
   });
 
+  test("an item page shows its content with JavaScript disabled", async ({ browser, baseURL }) => {
+    const context = await browser.newContext({ javaScriptEnabled: false, baseURL });
+    const page = await context.newPage();
+    await page.goto("/r/bistro/menu/e0000000-0000-0000-0001-000000000001");
+    await expect(page.getByRole("heading", { level: 1, name: "Ciorbă de burtă" })).toBeVisible();
+    await expect(page.getByRole("link", { name: /^← Back to / })).toBeVisible();
+    await context.close();
+  });
+
   test("an item opens from the menu, lists allergens, and Back returns to the menu", async ({
     page,
   }) => {

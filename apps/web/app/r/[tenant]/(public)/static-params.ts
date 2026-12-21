@@ -12,5 +12,5 @@
  * request and are then served from the cache.
  */
 export const PLACEHOLDER_TENANT = "__placeholder__";
-// Valid UUID shape would hit the DB; this is not one, and the layout 404s first.
-export const PLACEHOLDER_ITEM = "__placeholder__";
+// Never reached: the layout 404s on the tenant before the item id is read.
+export const PLACEHOLDER_ITEM = PLACEHOLDER_TENANT;

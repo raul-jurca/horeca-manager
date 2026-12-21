@@ -26,22 +26,29 @@ test.describe("landing page (AC: platform landing)", () => {
 });
 
 test.describe("tenant by path", () => {
-  test("shows name, categories, RON prices and the unavailable label", async ({ page }) => {
+  test("home shows the name; the menu shows categories, lei prices and the sold-out label", async ({
+    page,
+  }) => {
     await expectStatus(page, "/r/bistro", 200);
     await expect(page.getByRole("heading", { level: 1, name: "Bistro Central" })).toBeVisible();
+
+    await expectStatus(page, "/r/bistro/menu", 200);
     await expect(page.getByRole("heading", { level: 2, name: "Ciorbe și supe" })).toBeVisible();
-    // Ciorbă de burtă costs 28.00 RON (ro-RO formatting).
+    // Ciorbă de burtă costs 28.00 lei (ro-RO number, non-breaking space before "lei").
     const burta = page.getByRole("listitem").filter({ hasText: "Ciorbă de burtă" });
-    await expect(burta).toContainText(/28,00\s*RON/);
+    await expect(burta).toContainText(/28,00\s*lei/);
     // Papanași cu smântână is seeded unavailable.
     const unavailable = page.getByRole("listitem").filter({ hasText: "Papanași cu smântână" });
-    await expect(unavailable.getByText("Unavailable")).toBeVisible();
-    await expect(burta.getByText("Unavailable")).toHaveCount(0);
+    await expect(unavailable.getByText("Sold out")).toBeVisible();
+    await expect(burta.getByText("Sold out")).toHaveCount(0);
+    // Rows are links to the item page.
+    await expect(burta.getByRole("link")).toHaveAttribute("href", /menu\/e0000000-/);
   });
 
   test("the other tenant shows its own menu, not bistro's", async ({ page }) => {
     await page.goto("/r/barul-vechi");
     await expect(page.getByRole("heading", { level: 1, name: "Barul Vechi" })).toBeVisible();
+    await page.goto("/r/barul-vechi/menu");
     await expect(page.getByText("Platou de brânzeturi")).toBeVisible();
     await expect(page.getByText("Ciorbă de burtă")).toHaveCount(0);
   });
@@ -51,6 +58,7 @@ test.describe("tenant by subdomain", () => {
   test("bistro.localhost serves the same restaurant", async ({ page }) => {
     await expectStatus(page, `${subdomain("bistro")}/`, 200);
     await expect(page.getByRole("heading", { level: 1, name: "Bistro Central" })).toBeVisible();
+    await expectStatus(page, `${subdomain("bistro")}/menu`, 200);
     await expect(page.getByRole("heading", { level: 2, name: "Ciorbe și supe" })).toBeVisible();
   });
 });

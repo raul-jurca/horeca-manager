@@ -7,9 +7,14 @@ import { canonicalUrl } from "@/lib/seo/canonical";
 import { categoryAnchor } from "@/components/public/MenuSection";
 import { ItemLabels } from "@/components/public/ItemLabels";
 import { Price } from "@/components/public/Price";
+import { PLACEHOLDER_ITEM, PLACEHOLDER_TENANT } from "../../static-params";
 
 // See (public)/page.tsx: the tenant layout owns notFound(), so skip instant validation here.
 export const instant = false;
+
+export function generateStaticParams() {
+  return [{ tenant: PLACEHOLDER_TENANT, itemId: PLACEHOLDER_ITEM }];
+}
 
 export async function generateMetadata({
   params,

@@ -142,25 +142,44 @@ test.describe("menu", () => {
     await expect(nav).toBeInViewport();
   });
 
-  // DEFECT (QA defect D1, T5 report): with JavaScript off the menu stays on the "Loading menu"
-  // skeleton, because the content is streamed into a hidden <div> that only the React
-  // inline script ($RC) reveals. Spec AC 5 wants the category bar to work without JS.
-  // test.fail() keeps the suite green and turns red as soon as the defect is fixed.
+  // The content is in the prerendered HTML, so it is readable and the anchors work with JS off.
   test("the category bar works with JavaScript disabled", async ({ browser, baseURL }) => {
-    test.fail(true, "menu content is revealed by a streaming script; no content without JS");
     const context = await browser.newContext({ javaScriptEnabled: false, baseURL });
     const page = await context.newPage();
     await page.goto("/r/bistro/menu");
-    // Pin the failure reason: the skeleton is shown and the menu content is not.
-    await expect(page.getByText("Loading menu")).toBeAttached();
-    await expect(page.getByRole("heading", { level: 2, name: "Desert" })).toBeHidden();
     const desert = page
       .getByRole("navigation", { name: "Menu categories" })
       .getByRole("link", { name: "Desert" });
-    await expect(desert).toBeVisible({ timeout: 3000 });
+    await expect(desert).toBeVisible();
     await desert.click();
     await expect(page).toHaveURL(/#cat-c0000000-0000-0000-0001-000000000004$/);
     await expect(page.getByRole("heading", { level: 2, name: "Desert" })).toBeInViewport();
+    await context.close();
+  });
+
+  test("the public page shows the name and the menu link with JavaScript disabled", async ({
+    browser,
+    baseURL,
+  }) => {
+    const context = await browser.newContext({ javaScriptEnabled: false, baseURL });
+    const page = await context.newPage();
+    await page.goto("/r/bistro");
+    await expect(page.getByRole("heading", { level: 1, name: "Bistro Central" })).toBeVisible();
+    const link = page.getByRole("link", { name: "See the menu" });
+    await expect(link).toBeVisible();
+    await expect(link).toHaveAttribute("href", "/r/bistro/menu");
+    await link.click();
+    await expect(page).toHaveURL(/\/r\/bistro\/menu$/);
+    await expect(page.getByRole("heading", { level: 2, name: "Desert" })).toBeVisible();
+    await context.close();
+  });
+
+  test("an item page shows its content with JavaScript disabled", async ({ browser, baseURL }) => {
+    const context = await browser.newContext({ javaScriptEnabled: false, baseURL });
+    const page = await context.newPage();
+    await page.goto("/r/bistro/menu/e0000000-0000-0000-0001-000000000001");
+    await expect(page.getByRole("heading", { level: 1, name: "Ciorbă de burtă" })).toBeVisible();
+    await expect(page.getByRole("link", { name: /^Back to / })).toBeVisible();
     await context.close();
   });
 

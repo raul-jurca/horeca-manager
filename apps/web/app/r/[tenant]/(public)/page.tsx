@@ -10,12 +10,17 @@ import { JsonLd } from "@/components/public/JsonLd";
 import { HoursTable } from "@/components/public/HoursTable";
 import { LiveHoursTable, LiveOpenStatus } from "@/components/public/LiveOpening";
 import { MenuLink, MenuLinkFallback } from "@/components/public/MenuLink";
+import { PLACEHOLDER_TENANT } from "./static-params";
 
 // The tenant layout calls notFound() for unknown slugs, so there is no page
 // to validate for those requests and instant validation reports "target
 // segment was prevented from rendering" (dev only). Opt this one segment out
 // instead of disabling validation app-wide; the layout is already `false`.
 export const instant = false;
+
+export function generateStaticParams() {
+  return [{ tenant: PLACEHOLDER_TENANT }];
+}
 
 export async function generateMetadata({ params }: PageProps<"/r/[tenant]">): Promise<Metadata> {
   const { tenant: slug } = await params;
@@ -69,7 +74,7 @@ export default async function TenantPage({ params }: PageProps<"/r/[tenant]">) {
           </div>
         ) : null}
         <div className="pt-2">
-          <Suspense fallback={<MenuLinkFallback />}>
+          <Suspense fallback={<MenuLinkFallback slug={slug} />}>
             <MenuLink slug={slug} />
           </Suspense>
         </div>

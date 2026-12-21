@@ -5,7 +5,10 @@ import Link from "next/link";
 /**
  * The "See the menu" button. The right URL depends on the request host
  * (`/menu` on the tenant's subdomain, `/r/<slug>/menu` otherwise), so it reads
- * headers and must sit inside `<Suspense>`; `MenuLinkFallback` keeps its space.
+ * headers and must sit inside `<Suspense>`. The fallback is the same button
+ * with the path-form URL: it is what is in the prerendered HTML, so the link
+ * works with JavaScript off and on every host except a tenant subdomain, where
+ * the streamed `MenuLink` replaces it with the subdomain form.
  */
 export async function MenuLink({ slug }: { slug: string }) {
   return (
@@ -15,11 +18,10 @@ export async function MenuLink({ slug }: { slug: string }) {
   );
 }
 
-export function MenuLinkFallback() {
+export function MenuLinkFallback({ slug }: { slug: string }) {
   return (
-    <span
-      aria-hidden="true"
-      className="inline-block h-14 w-40 animate-pulse rounded-pill bg-surface-sunken motion-reduce:animate-none"
-    />
+    <Link href={`/r/${slug}/menu`} className={buttonClasses({ size: "lg" })}>
+      See the menu
+    </Link>
   );
 }

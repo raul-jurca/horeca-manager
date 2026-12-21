@@ -23,6 +23,7 @@
   --hm-brand-soft: #f7e8ec;
   --hm-on-brand: #ffffff;
   --hm-brand-ink: #8a1f3d;
+  --hm-focus: #8a1f3d;
   --hm-accent: #ad7f32;
   --hm-accent-soft: #f6eedf;
   --hm-on-accent: #1c1917;
@@ -61,6 +62,7 @@
   --hm-brand-soft: #341a20;
   --hm-on-brand: #1a0a10;
   --hm-brand-ink: #de97a6;
+  --hm-focus: #de97a6;
   --hm-accent: #d2ac66;
   --hm-accent-soft: #33291a;
   --hm-accent-ink: #ddbb7c;
@@ -101,6 +103,7 @@
   --color-brand-soft: var(--hm-brand-soft);
   --color-on-brand: var(--hm-on-brand);
   --color-brand-ink: var(--hm-brand-ink);
+  --color-focus: var(--hm-focus);
   --color-accent: var(--hm-accent);
   --color-accent-soft: var(--hm-accent-soft);
   --color-on-accent: var(--hm-on-accent);
@@ -172,4 +175,62 @@ body {
 /* Tabular figures for prices, counts, timers. */
 .tn {
   font-variant-numeric: tabular-nums;
+}
+
+/*
+ * Keyboard focus (design README): a 2px gap in the surface colour, then a 2px
+ * ring in `focus`. The gap defaults to the canvas; inside a card set
+ * `[--focus-gap:var(--hm-surface)]`. The transparent outline keeps a visible
+ * ring in forced-colors mode, where box-shadow is dropped.
+ */
+@utility focus-ring {
+  &:focus-visible {
+    outline: 2px solid transparent;
+    outline-offset: 2px;
+    box-shadow:
+      0 0 0 2px var(--focus-gap, var(--hm-canvas)),
+      0 0 0 4px var(--hm-focus);
+  }
+}
+
+/*
+ * /manage/qr prints one A6 card: name, QR, "Scan for the menu". Everything else
+ * is hidden, and the card is lifted to the page corner. Scoped with :has() so
+ * no other page is affected.
+ */
+@page qr {
+  size: A6 portrait;
+  margin: 0;
+}
+@media print {
+  body:has(.qr-print-card) {
+    page: qr;
+    height: 100vh;
+    overflow: hidden; /* the hidden page chrome must not add sheets */
+  }
+  body:has(.qr-print-card) * {
+    visibility: hidden;
+  }
+  body:has(.qr-print-card) .qr-print-card,
+  body:has(.qr-print-card) .qr-print-card * {
+    visibility: visible;
+  }
+  body:has(.qr-print-card) .qr-print-card {
+    position: fixed;
+    inset: 0;
+    width: auto;
+    max-width: none;
+    border: 0;
+    border-radius: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 6mm;
+    padding: 10mm;
+    /* Literal white and black on purpose: a printed QR needs maximum contrast. */
+    background: #ffffff;
+    color: #000000;
+    text-align: center;
+  }
 }

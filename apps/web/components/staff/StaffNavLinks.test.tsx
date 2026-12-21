@@ -10,6 +10,7 @@ import { StaffNavLinks } from "./StaffNavLinks";
 const items = [
   { href: "/r/bistro/pos", label: "POS" },
   { href: "/r/bistro/manage", label: "Manage" },
+  { href: "/r/bistro/manage/qr", label: "QR code" },
 ];
 
 describe("StaffNavLinks", () => {
@@ -24,5 +25,12 @@ describe("StaffNavLinks", () => {
     m.pathname = "/r/bistro/pos/tables";
     render(<StaffNavLinks items={items} />);
     expect(screen.getByRole("link", { name: "POS" }).getAttribute("aria-current")).toBe("page");
+  });
+
+  it("prefers the most specific item over its parent", () => {
+    m.pathname = "/r/bistro/manage/qr";
+    render(<StaffNavLinks items={items} />);
+    expect(screen.getByRole("link", { name: "QR code" }).getAttribute("aria-current")).toBe("page");
+    expect(screen.getByRole("link", { name: "Manage" }).hasAttribute("aria-current")).toBe(false);
   });
 });

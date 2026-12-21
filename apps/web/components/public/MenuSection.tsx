@@ -1,36 +1,33 @@
 import type { MenuCategoryWithItems } from "@/lib/tenant/get-menu";
-import { formatMoney } from "@/lib/format/money";
-import { Badge, Card } from "@/components/ui";
+import { MenuItemRow } from "./MenuItemRow";
 
-export function MenuSection({ category }: { category: MenuCategoryWithItems }) {
-  const headingId = `cat-${category.id}`;
+export const categoryAnchor = (categoryId: string) => `cat-${categoryId}`;
+
+/**
+ * One category: serif title and its item rows. `scroll-mt` clears the sticky
+ * category bar. `itemHref` builds the (relative) link to an item page.
+ */
+export function MenuSection({
+  category,
+  itemHref,
+}: {
+  category: MenuCategoryWithItems;
+  itemHref: (itemId: string) => string;
+}) {
+  const anchor = categoryAnchor(category.id);
   return (
-    <section aria-labelledby={headingId} className="space-y-3">
-      <h2 id={headingId} className="font-serif text-4xl leading-[1.06] tracking-tight text-ink">
+    <section id={anchor} aria-labelledby={`${anchor}-title`} className="scroll-mt-20 space-y-3">
+      <h2
+        id={`${anchor}-title`}
+        className="font-serif text-[32px] leading-10 tracking-tight text-ink sm:text-display-lg sm:leading-[44px]"
+      >
         {category.name}
       </h2>
-      <Card as="ul" className="divide-y divide-line py-2">
+      <ul className="divide-y divide-line rounded-card border border-line bg-surface p-2 shadow-sm">
         {category.items.map((item) => (
-          <li key={item.id} className="flex items-start justify-between gap-4 py-4">
-            <div className="min-w-0 space-y-1">
-              <p
-                className={`text-heading font-semibold ${item.available ? "text-ink" : "text-ink-muted line-through"}`}
-              >
-                {item.name}
-              </p>
-              {item.description ? (
-                <p className="text-body text-ink-muted">{item.description}</p>
-              ) : null}
-              {item.available ? null : <Badge tone="neutral">Indisponibil / Unavailable</Badge>}
-            </div>
-            <p
-              className={`shrink-0 text-price font-medium tabular-nums ${item.available ? "text-ink" : "text-ink-muted"}`}
-            >
-              {formatMoney(item.price_minor, item.currency)}
-            </p>
-          </li>
+          <MenuItemRow key={item.id} item={item} href={itemHref(item.id)} />
         ))}
-      </Card>
+      </ul>
     </section>
   );
 }

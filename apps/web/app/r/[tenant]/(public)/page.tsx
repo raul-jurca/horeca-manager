@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { PLACEHOLDER_TENANT } from "./static-params";
 import { Suspense } from "react";
 import { getTenantProfile } from "@/lib/tenant/get-tenant-profile";
 import { getOpeningHours } from "@/lib/tenant/get-opening-hours";
@@ -16,6 +17,10 @@ import { MenuLink, MenuLinkFallback } from "@/components/public/MenuLink";
 // segment was prevented from rendering" (dev only). Opt this one segment out
 // instead of disabling validation app-wide; the layout is already `false`.
 export const instant = false;
+
+export function generateStaticParams() {
+  return [{ tenant: PLACEHOLDER_TENANT }];
+}
 
 export async function generateMetadata({ params }: PageProps<"/r/[tenant]">): Promise<Metadata> {
   const { tenant: slug } = await params;
@@ -69,7 +74,7 @@ export default async function TenantPage({ params }: PageProps<"/r/[tenant]">) {
           </div>
         ) : null}
         <div className="pt-2">
-          <Suspense fallback={<MenuLinkFallback />}>
+          <Suspense fallback={<MenuLinkFallback slug={slug} />}>
             <MenuLink slug={slug} />
           </Suspense>
         </div>

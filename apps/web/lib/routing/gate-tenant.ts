@@ -110,7 +110,7 @@ const MENU_ITEM_PATH = /^\/menu\/([^/]+)\/?$/;
 
 /**
  * 404 for `/menu/<itemId>` when the id is not an item of this tenant. Only that
- * route shape is checked; a malformed id never reaches the database; the lookup
+ * route shape is checked. A malformed id never reaches the database. The lookup
  * is scoped by the tenant resolved from the route. A failed lookup is a 503.
  */
 async function menuItemGate(
@@ -121,16 +121,16 @@ async function menuItemGate(
 ): Promise<NextResponse | null> {
   const match = MENU_ITEM_PATH.exec(relPath);
   if (!match) return null;
-  const parsed = idSchema.safeParse(match[1]);
-  let found = false;
-  if (parsed.success) {
+  const id = match[1] ?? "";
+  // Lowercase only: the page matches ids exactly, so an uppercase uuid is not found there either.
+  const valid = idSchema.safeParse(id).success && id === id.toLowerCase();
+  if (valid) {
     try {
-      found = await menuItemExists(tenantId, parsed.data);
+      if (await menuItemExists(tenantId, id)) return null;
     } catch {
       return unavailable();
     }
   }
-  if (found) return null;
   const url = request.nextUrl.clone();
   url.pathname = NOT_FOUND_PATH;
   return NextResponse.rewrite(url, init);

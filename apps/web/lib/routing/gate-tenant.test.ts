@@ -73,7 +73,7 @@ describe("menu item route", () => {
   });
 
   it("answers 404 for a malformed id without touching the database", async () => {
-    for (const bad of ["nope", "123", `${ID}x`, "%00"]) {
+    for (const bad of ["nope", "123", `${ID}x`, "%00", "AAAAAAAA-AAAA-4AAA-8AAA-AAAAAAAAAAAA"]) {
       expect(notFound(await gateTenantRequest(req(`/r/bistro/menu/${bad}`), noCookie()))).toBe(
         true,
       );

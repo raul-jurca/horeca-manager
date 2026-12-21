@@ -15,7 +15,7 @@ export function CategoryNav({
       aria-label="Menu categories"
       className="sticky top-0 z-10 border-b border-line bg-canvas px-5 sm:px-8"
     >
-      <ul className="mx-auto flex w-full max-w-3xl gap-2 overflow-x-auto py-2">
+      <ul className="mx-auto flex w-full max-w-3xl gap-2 overflow-x-auto px-1 py-2">
         {categories.map((c) => (
           <li key={c.id} className="shrink-0">
             <a

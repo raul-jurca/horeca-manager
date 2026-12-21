@@ -198,11 +198,16 @@ body {
  * is hidden, and the card is lifted to the page corner. Scoped with :has() so
  * no other page is affected.
  */
-@page {
+@page qr {
   size: A6 portrait;
   margin: 0;
 }
 @media print {
+  body:has(.qr-print-card) {
+    page: qr;
+    height: 100vh;
+    overflow: hidden; /* the hidden page chrome must not add sheets */
+  }
   body:has(.qr-print-card) * {
     visibility: hidden;
   }
@@ -223,6 +228,7 @@ body {
     justify-content: center;
     gap: 6mm;
     padding: 10mm;
+    /* Literal white and black on purpose: a printed QR needs maximum contrast. */
     background: #ffffff;
     color: #000000;
     text-align: center;

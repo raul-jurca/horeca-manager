@@ -24,7 +24,7 @@ export function HoursTable({ days, today }: { days: readonly DayHours[]; today?:
             <tr key={day.weekday} aria-current={isToday ? "date" : undefined}>
               <th
                 scope="row"
-                className={`min-h-11 py-3 pr-4 align-top ${isToday ? "font-semibold text-ink" : "font-normal text-ink-muted"}`}
+                className={`py-3 pr-4 align-top ${isToday ? "font-semibold text-ink" : "font-normal text-ink-muted"}`}
               >
                 {WEEKDAYS[day.weekday]}
                 {isToday ? (

@@ -34,7 +34,7 @@ export function buttonClasses({
 } = {}): string {
   return cn(
     "inline-flex items-center justify-center gap-2 font-medium whitespace-nowrap transition-colors",
-    "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-ink",
+    "focus-ring",
     "disabled:cursor-not-allowed disabled:opacity-50",
     variants[variant],
     sizes[size],

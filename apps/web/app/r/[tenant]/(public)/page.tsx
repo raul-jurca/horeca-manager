@@ -1,8 +1,15 @@
 import type { Metadata } from "next";
-import { getTenantBySlug } from "@/lib/tenant/get-tenant";
-import { getMenu } from "@/lib/tenant/get-menu";
+import { Suspense } from "react";
+import { getTenantProfile } from "@/lib/tenant/get-tenant-profile";
+import { getOpeningHours } from "@/lib/tenant/get-opening-hours";
+import { groupHoursByWeekday } from "@/lib/domain/opening-status";
+import { canonicalUrl } from "@/lib/seo/canonical";
+import { restaurantJsonLd } from "@/lib/seo/json-ld";
 import { Card } from "@/components/ui";
-import { MenuSection } from "@/components/public/MenuSection";
+import { JsonLd } from "@/components/public/JsonLd";
+import { HoursTable } from "@/components/public/HoursTable";
+import { LiveHoursTable, LiveOpenStatus } from "@/components/public/LiveOpening";
+import { MenuLink, MenuLinkFallback } from "@/components/public/MenuLink";
 
 // The tenant layout calls notFound() for unknown slugs, so there is no page
 // to validate for those requests and instant validation reports "target
@@ -12,30 +19,95 @@ export const instant = false;
 
 export async function generateMetadata({ params }: PageProps<"/r/[tenant]">): Promise<Metadata> {
   const { tenant: slug } = await params;
-  const tenant = await getTenantBySlug(slug);
-  const title = `${tenant.name} — Menu`;
-  const description = `Menu of ${tenant.name}.`;
-  return { title, description, openGraph: { title, description, type: "website" } };
+  const profile = await getTenantProfile({ slug });
+  const description = profile.description ?? `Menu, opening hours and address of ${profile.name}.`;
+  const url = canonicalUrl(slug);
+  return {
+    title: profile.name,
+    description,
+    alternates: { canonical: url },
+    openGraph: {
+      title: profile.name,
+      description,
+      url,
+      type: "website",
+      ...(profile.og_image_url ? { images: [profile.og_image_url] } : {}),
+    },
+  };
 }
 
 export default async function TenantPage({ params }: PageProps<"/r/[tenant]">) {
   const { tenant: slug } = await params;
-  const tenant = await getTenantBySlug(slug);
-  const menu = await getMenu(tenant.id);
-  const categories = menu.filter((c) => c.items.length > 0);
+  const profile = await getTenantProfile({ slug });
+  const hours = await getOpeningHours(profile.id);
+  const days = groupHoursByWeekday(hours);
 
   return (
     <main className="mx-auto w-full max-w-3xl flex-1 space-y-8 px-5 pt-4 pb-12 sm:px-8">
-      <h1 className="font-serif text-[54px] leading-[0.98] tracking-tight text-ink">
-        {tenant.name}
-      </h1>
-      {categories.length === 0 ? (
-        <Card className="border-dashed text-center text-ink-muted">
-          The menu is not available yet. Please check back soon.
+      <JsonLd
+        data={restaurantJsonLd(profile, hours, canonicalUrl(slug, "/menu"), canonicalUrl(slug))}
+      />
+      <header className="space-y-4">
+        <h1 className="font-serif text-[44px] leading-[48px] tracking-tight text-ink sm:text-display-xl">
+          {profile.name}
+        </h1>
+        {profile.description ? (
+          <p className="text-[19px] leading-[30px] text-ink-muted">{profile.description}</p>
+        ) : null}
+        {hours.length > 0 ? (
+          <div className="min-h-8">
+            <Suspense
+              fallback={
+                <div
+                  aria-hidden="true"
+                  className="h-8 w-56 animate-pulse rounded-pill bg-surface-sunken motion-reduce:animate-none"
+                />
+              }
+            >
+              <LiveOpenStatus hours={hours} timezone={profile.timezone} />
+            </Suspense>
+          </div>
+        ) : null}
+        <div className="pt-2">
+          <Suspense fallback={<MenuLinkFallback />}>
+            <MenuLink slug={slug} />
+          </Suspense>
+        </div>
+      </header>
+
+      {profile.address || profile.phone ? (
+        <Card as="section" aria-labelledby="contact-heading" className="space-y-3">
+          <h2 id="contact-heading" className="text-heading font-semibold text-ink">
+            Find us
+          </h2>
+          {profile.address ? (
+            <address className="text-body not-italic text-ink">{profile.address}</address>
+          ) : null}
+          {profile.phone ? (
+            <p>
+              <a
+                href={`tel:${profile.phone.replace(/[^\d+]/g, "")}`}
+                className="focus-ring inline-flex min-h-11 items-center text-body font-medium text-brand-ink underline underline-offset-4 [--focus-gap:var(--hm-surface)]"
+              >
+                {profile.phone}
+              </a>
+            </p>
+          ) : null}
         </Card>
-      ) : (
-        categories.map((c) => <MenuSection key={c.id} category={c} />)
-      )}
+      ) : null}
+
+      <Card as="section" aria-labelledby="hours-heading" className="space-y-2">
+        <h2 id="hours-heading" className="text-heading font-semibold text-ink">
+          Opening hours
+        </h2>
+        {hours.length === 0 ? (
+          <p className="text-body text-ink-muted">Opening hours are not available yet.</p>
+        ) : (
+          <Suspense fallback={<HoursTable days={days} />}>
+            <LiveHoursTable hours={hours} timezone={profile.timezone} />
+          </Suspense>
+        )}
+      </Card>
     </main>
   );
 }

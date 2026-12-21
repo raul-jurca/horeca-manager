@@ -29,7 +29,7 @@ export function StaffNav({
                 aria-current={active ? "page" : undefined}
                 className={cn(
                   "inline-flex min-h-11 items-center gap-2 rounded-pill px-4 text-body font-medium",
-                  "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-ink",
+                  "focus-ring",
                   active
                     ? "bg-ink font-semibold text-canvas"
                     : "text-ink-muted hover:bg-surface-sunken",

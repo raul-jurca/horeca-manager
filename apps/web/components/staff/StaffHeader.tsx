@@ -2,7 +2,7 @@ import type { TenantRole } from "@repo/shared";
 import { signOut } from "@/app/r/[tenant]/login/actions";
 import { roleMayOpen } from "@/lib/domain/staff-areas";
 import { tenantHref } from "@/lib/routing/tenant-path.server";
-import { Badge, Button, GridIcon, ListIcon, TopBar, UserIcon } from "@/components/ui";
+import { Badge, Button, GridIcon, ListIcon, ReceiptIcon, TopBar, UserIcon } from "@/components/ui";
 import { StaffNavLinks } from "./StaffNavLinks";
 
 /**
@@ -34,6 +34,11 @@ export async function StaffHeader({
       href: await tenantHref(tenantSlug, "/manage"),
       label: "Manage",
       icon: <ListIcon />,
+    });
+    items.push({
+      href: await tenantHref(tenantSlug, "/manage/qr"),
+      label: "QR code",
+      icon: <ReceiptIcon />,
     });
   }
   return (

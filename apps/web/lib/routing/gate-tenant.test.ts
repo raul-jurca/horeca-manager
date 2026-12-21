@@ -4,6 +4,8 @@ import { NOT_FOUND_PATH } from "@/lib/domain/tenant-host";
 
 const m = vi.hoisted(() => ({ lookupTenantId: vi.fn() }));
 vi.mock("@/lib/tenant/proxy-tenant", () => ({ lookupTenantId: m.lookupTenantId }));
+const item = vi.hoisted(() => ({ menuItemExists: vi.fn() }));
+vi.mock("@/lib/tenant/proxy-menu-item", () => ({ menuItemExists: item.menuItemExists }));
 
 import { gateTenantRequest } from "./gate-tenant";
 
@@ -45,6 +47,52 @@ beforeEach(() => {
   vi.stubEnv("ROOT_DOMAIN", `localhost:${PORT}`);
   m.lookupTenantId.mockReset();
   m.lookupTenantId.mockResolvedValue(TENANT_ID);
+  item.menuItemExists.mockReset();
+  item.menuItemExists.mockResolvedValue(true);
+});
+
+describe("menu item route", () => {
+  const ID = "22222222-2222-4222-8222-222222222222";
+  const notFound = (res: Response | null) =>
+    new URL(res!.headers.get("x-middleware-rewrite")!).pathname === NOT_FOUND_PATH;
+
+  it("passes a real item through (path and subdomain form), scoped by tenant", async () => {
+    expect(await gateTenantRequest(req(`/r/bistro/menu/${ID}`), noCookie())).toBeNull();
+    expect(
+      await gateTenantRequest(req(`/menu/${ID}`, `bistro.localhost:${PORT}`), noCookie()),
+    ).toBeNull();
+    expect(item.menuItemExists).toHaveBeenCalledWith(TENANT_ID, ID);
+  });
+
+  it("answers 404 for an unknown item or another tenant's item (path and subdomain)", async () => {
+    item.menuItemExists.mockResolvedValue(false);
+    expect(notFound(await gateTenantRequest(req(`/r/bistro/menu/${ID}`), noCookie()))).toBe(true);
+    expect(
+      notFound(await gateTenantRequest(req(`/menu/${ID}`, `bistro.localhost:${PORT}`), noCookie())),
+    ).toBe(true);
+  });
+
+  it("answers 404 for a malformed id without touching the database", async () => {
+    for (const bad of ["nope", "123", `${ID}x`, "%00", "AAAAAAAA-AAAA-4AAA-8AAA-AAAAAAAAAAAA"]) {
+      expect(notFound(await gateTenantRequest(req(`/r/bistro/menu/${bad}`), noCookie()))).toBe(
+        true,
+      );
+    }
+    expect(item.menuItemExists).not.toHaveBeenCalled();
+  });
+
+  it("answers 503 (not 404) when the lookup fails", async () => {
+    item.menuItemExists.mockRejectedValue(new Error("db down"));
+    const res = await gateTenantRequest(req(`/r/bistro/menu/${ID}`), noCookie());
+    expect(res!.status).toBe(503);
+  });
+
+  it("does not look anything up for other public routes", async () => {
+    for (const path of ["/r/bistro/menu", "/r/bistro/menu/a/b", "/r/bistro"]) {
+      await gateTenantRequest(req(path), noCookie());
+    }
+    expect(item.menuItemExists).not.toHaveBeenCalled();
+  });
 });
 
 describe("unknown tenant -> 404", () => {

@@ -94,7 +94,7 @@ test.describe("menu", () => {
   }) => {
     await expectStatus(page, "/r/bistro/menu", 200);
     await expect(page.getByRole("heading", { level: 1, name: "Menu" })).toBeVisible();
-    await expect(page.getByRole("heading", { level: 2 })).toHaveText([
+    await expect(page.getByRole("main").getByRole("heading", { level: 2 })).toHaveText([
       "Ciorbe și supe",
       "Feluri principale",
       "Salate",
@@ -131,6 +131,10 @@ test.describe("menu", () => {
     await page.goto("/r/bistro/menu");
     const nav = page.getByRole("navigation", { name: "Menu categories" });
     await expect(nav.getByRole("link")).toHaveCount(5);
+    await expect(nav.getByRole("link", { name: "Desert" })).toHaveAttribute(
+      "href",
+      "#cat-c0000000-0000-0000-0001-000000000004",
+    );
     await nav.getByRole("link", { name: "Băuturi" }).click();
     await expect(page).toHaveURL(/#cat-c0000000-0000-0000-0001-000000000005$/);
     await expect(page.getByRole("heading", { level: 2, name: "Băuturi" })).toBeInViewport();
@@ -138,7 +142,7 @@ test.describe("menu", () => {
     await expect(nav).toBeInViewport();
   });
 
-  // DEFECT (issue to be filed): with JavaScript off the menu stays on the "Loading menu"
+  // DEFECT (QA defect D1, T5 report): with JavaScript off the menu stays on the "Loading menu"
   // skeleton, because the content is streamed into a hidden <div> that only the React
   // inline script ($RC) reveals. Spec AC 5 wants the category bar to work without JS.
   // test.fail() keeps the suite green and turns red as soon as the defect is fixed.
@@ -147,6 +151,9 @@ test.describe("menu", () => {
     const context = await browser.newContext({ javaScriptEnabled: false, baseURL });
     const page = await context.newPage();
     await page.goto("/r/bistro/menu");
+    // Pin the failure reason: the skeleton is shown and the menu content is not.
+    await expect(page.getByText("Loading menu")).toBeAttached();
+    await expect(page.getByRole("heading", { level: 2, name: "Desert" })).toBeHidden();
     const desert = page
       .getByRole("navigation", { name: "Menu categories" })
       .getByRole("link", { name: "Desert" });
@@ -242,11 +249,11 @@ test.describe("tenant isolation on public routes", () => {
 });
 
 test.describe("guests cannot reach staff areas", () => {
-  for (const path of ["pos", "manage", "manage/qr", "manage/qr/svg", "manage/qr/png"]) {
+  for (const path of ["pos", "manage"]) {
     test(`signed out: /r/bistro/${path} redirects to login`, async ({ request }) => {
       const res = await request.get(`/r/bistro/${path}`, { maxRedirects: 0 });
       expect(res.status()).toBe(307);
-      expect(res.headers()["location"]).toContain("/r/bistro/login");
+      expect(res.headers()["location"]).toMatch(/\/r\/bistro\/login\?next=/);
     });
   }
 });

@@ -105,7 +105,7 @@ test.describe("QR code is forbidden to others", () => {
     await demoLogin(page, "barul-vechi", "manager");
     for (const path of ["", "/svg", "/png"]) {
       const res = await page.request.get(`/r/bistro/manage/qr${path}`, { maxRedirects: 0 });
-      expect([403, 404], `qr${path}`).toContain(res.status());
+      expect(res.status(), `qr${path}`).toBe(403);
       expect(await res.text()).not.toContain("<svg");
     }
   });

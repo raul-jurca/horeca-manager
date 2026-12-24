@@ -2,6 +2,7 @@ import { z } from "zod";
 import type { Database } from "../db.types";
 import { ALLERGENS, DIETARY } from "../constants";
 import { INT4_MAX, idSchema, nameSchema, sortOrderSchema, timestampSchema } from "./common";
+import { stationSchema } from "./pos";
 
 type Tables = Database["public"]["Tables"];
 
@@ -10,6 +11,7 @@ export const menuCategorySchema = z.object({
   tenant_id: idSchema,
   name: nameSchema,
   sort_order: sortOrderSchema,
+  station: stationSchema,
   created_at: timestampSchema,
   updated_at: timestampSchema,
 }) satisfies z.ZodType<Tables["menu_categories"]["Row"]>;
@@ -18,6 +20,7 @@ export type MenuCategory = z.infer<typeof menuCategorySchema>;
 export const menuCategoryInputSchema = z.object({
   name: nameSchema,
   sort_order: sortOrderSchema.default(0),
+  station: stationSchema.default("kitchen"),
 });
 export type MenuCategoryInput = z.infer<typeof menuCategoryInputSchema>;
 

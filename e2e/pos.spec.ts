@@ -3,7 +3,7 @@ import { demoLogin, emailLogin, expectStatus } from "./helpers";
 
 const PAGE_TEXT = "arrive in phase 3";
 
-test.describe("/pos placeholder", () => {
+test.describe("/pos access and table map", () => {
   test("waiter reaches /r/bistro/pos and sees the POS heading and staff header", async ({
     page,
   }) => {

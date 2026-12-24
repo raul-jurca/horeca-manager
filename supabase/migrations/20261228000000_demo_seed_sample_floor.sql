@@ -12,7 +12,7 @@
 --
 -- Later phases that add demo data extend seed_demo_tenant (data) and reset_demo_tenant (reset) in a new migration.
 -- The data in B is the former supabase/seed.sql content for bistro; barul-vechi and the e2e tenants moved to
--- supabase/seed.fixtures.sql (local and CI only).
+-- supabase/seed-fixtures.sql (local and CI only).
 
 -- ============================================================ helper
 -- Fixed ids for sample rows, so two runs give the same rows. md5 of tenant and a key, as a uuid.
@@ -123,13 +123,23 @@ revoke all on function private.seed_demo_orders(uuid) from public, anon, authent
 grant execute on function private.seed_demo_orders(uuid) to service_role;
 
 -- ============================================================ B. the demo restaurant
+-- Accounts (password 'Password@123!'): manager@bistro.demo, waiter@bistro.demo, kitchen@bistro.demo (a waiter) and
+-- host@bistro.demo. They are the one-click roles (DEMO_ROLES in packages/shared); a test keeps the two in step.
 create function private.seed_demo_tenant() returns void
 language plpgsql security definer set search_path = '' as $$
 begin
+  -- Never write demo data into a tenant that is not the demo.
+  if exists (select 1 from public.tenants where slug = 'bistro' and not is_demo) then
+    perform private.plan_raise('not_demo_tenant');
+  end if;
+
   -- bistro is the demo tenant (is_demo), on the Full plan.
   insert into public.tenants (id, slug, name, timezone, is_demo, plan_code) values
     ('10000000-0000-0000-0000-000000000001', 'bistro', 'Bistro Central', 'Europe/Bucharest', true, 'full')
   on conflict do nothing;
+  if not exists (select 1 from public.tenants where id = '10000000-0000-0000-0000-000000000001' and slug = 'bistro' and is_demo) then
+    perform private.plan_raise('not_demo_tenant');  -- the id is taken by another tenant
+  end if;
 
 
   insert into auth.users (instance_id, id, aud, role, email, encrypted_password, email_confirmed_at,
@@ -139,7 +149,7 @@ begin
      '{"provider":"email","providers":["email"]}', '{}', now(), now(), '', '', '', '', '', '', '', ''),
     ('00000000-0000-0000-0000-000000000000', '11111111-0000-0000-0000-000000000002', 'authenticated', 'authenticated', 'waiter@bistro.demo', extensions.crypt('Password@123!', extensions.gen_salt('bf')), now(),
      '{"provider":"email","providers":["email"]}', '{}', now(), now(), '', '', '', '', '', '', '', '')
-  on conflict do nothing;
+  on conflict (id) do nothing;
 
 
   insert into auth.identities (id, user_id, provider, provider_id, identity_data, last_sign_in_at, created_at, updated_at) values
@@ -223,7 +233,7 @@ begin
     description = 'Bucătărie românească modernă în inima orașului, cu ingrediente de la producători locali.',
     address = 'Strada Lipscani 12, București',
     phone = '+40 21 555 0101'
-  where slug = 'bistro';
+  where slug = 'bistro' and is_demo;
 
 
   -- weekday: 0 = Monday. closes_at <= opens_at means the period ends after midnight.
@@ -269,7 +279,7 @@ begin
     ('e0000000-0000-0000-0001-000000000027', '{sulphites}', '{vegetarian,vegan}'),
     ('e0000000-0000-0000-0001-000000000028', '{}', '{vegetarian,vegan}')
   ) as v(id, allergens, dietary)
-  where m.id = v.id::uuid;
+  where m.id = v.id::uuid and m.tenant_id = '10000000-0000-0000-0000-000000000001';
 
 
   -- ---------------------------------------------------------------- POS (spec 003)
@@ -284,7 +294,7 @@ begin
     confirmation_token, recovery_token, email_change, email_change_token_new, email_change_token_current, phone_change, phone_change_token, reauthentication_token) values
     ('00000000-0000-0000-0000-000000000000', '11111111-0000-0000-0000-000000000006', 'authenticated', 'authenticated', 'kitchen@bistro.demo', extensions.crypt('Password@123!', extensions.gen_salt('bf')), now(),
      '{"provider":"email","providers":["email"]}', '{}', now(), now(), '', '', '', '', '', '', '', '')
-  on conflict do nothing;
+  on conflict (id) do nothing;
 
 
   insert into auth.identities (id, user_id, provider, provider_id, identity_data, last_sign_in_at, created_at, updated_at) values
@@ -303,7 +313,7 @@ begin
     confirmation_token, recovery_token, email_change, email_change_token_new, email_change_token_current, phone_change, phone_change_token, reauthentication_token) values
     ('00000000-0000-0000-0000-000000000000', '11111111-0000-0000-0000-000000000008', 'authenticated', 'authenticated', 'host@bistro.demo', extensions.crypt('Password@123!', extensions.gen_salt('bf')), now(),
      '{"provider":"email","providers":["email"]}', '{}', now(), now(), '', '', '', '', '', '', '', '')
-  on conflict do nothing;
+  on conflict (id) do nothing;
 
 
   insert into auth.identities (id, user_id, provider, provider_id, identity_data, last_sign_in_at, created_at, updated_at) values
@@ -347,6 +357,8 @@ grant execute on function private.seed_demo_tenant() to service_role;
 -- ============================================================ C. create or reset
 -- The only way the demo tenant reaches a database that has no seed. Idempotent: run it once by hand after a
 -- deploy, then nightly. Returns the demo tenant's id. A slug taken by a tenant that is not a demo is refused.
+-- There is one demo tenant, slug 'bistro'. A second is_demo tenant under another slug is not supported here
+-- (the landing page picks the first by slug).
 create function private.ensure_demo_tenant() returns uuid
 language plpgsql security definer set search_path = '' as $$
 declare

@@ -27,7 +27,7 @@ Only the demo restaurant has one-click logins and the demo banner ("Demo restaur
 resets every night"). The server refuses a one-click login for any other restaurant, and
 demo accounts cannot change their password, email or display name. Other restaurants in a
 local database (`barul-vechi` and the `e2e-*` tenants, from `supabase/seed-fixtures.sql`)
-are test fixtures: they sign in with email and password and have no banner.
+are test fixtures (never load that file into a real deployment, not even with `db push --include-seed`): they sign in with email and password and have no banner.
 
 The demo restaurant opens with a small sample floor: a seated table, a table with food ready,
 a table whose bill is part paid, and one bar stool. Reset the local data with `pnpm db:reset`.

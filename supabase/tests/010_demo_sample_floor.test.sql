@@ -1,5 +1,5 @@
 begin;
-select plan(37);
+select plan(38);
 
 -- Runs against the seeded demo tenant (bistro, is_demo) and the seeded normal tenant barul-vechi
 -- (supabase/seed.sql + seed-fixtures.sql), as postgres. Spec 013 AC 6: the sample floor.
@@ -53,6 +53,9 @@ select throws_ok($$select private.seed_demo_orders('99999999-0000-0000-0000-0000
 select is((select has_function_privilege('service_role', 'public.demo_create_or_reset()', 'execute')), true, 'the service role can call demo_create_or_reset');
 select is((select has_function_privilege('anon', 'public.demo_create_or_reset()', 'execute') or has_function_privilege('authenticated', 'public.demo_create_or_reset()', 'execute')), false, 'no client role can call demo_create_or_reset');
 select is((select has_function_privilege('authenticated', 'private.ensure_demo_tenant()', 'execute') or has_function_privilege('authenticated', 'private.seed_demo_tenant()', 'execute')), false, 'nor the private create and seed functions');
+
+select is((select has_function_privilege('anon', 'private.reset_demo_tenant(uuid)', 'execute') or has_function_privilege('authenticated', 'private.reset_demo_tenant(uuid)', 'execute')
+  or has_function_privilege('anon', 'private.seed_demo_orders(uuid)', 'execute') or has_function_privilege('anon', 'private.ensure_demo_tenant()', 'execute')), false, 'no client role can call reset_demo_tenant, seed_demo_orders or ensure_demo_tenant');
 
 -- ============================================================ idempotent
 select set_config('t.before', pg_temp.projection('10000000-0000-0000-0000-000000000001'), false);

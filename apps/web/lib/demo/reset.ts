@@ -13,6 +13,9 @@ import { createServiceClient } from "@/lib/supabase/service";
  *      availability, money format, display names and the demo passwords, then the sample floor.
  * The database refuses any tenant that is not a demo tenant.
  *
+ * Caches: the landing page ("demo-tenant" tag) and the tenant loader ("tenant:<slug>") cache for a few minutes,
+ * so after the very first run the entry appears within that time; the phase 10 job may also call revalidateTag.
+ *
  * Without this module the same thing runs from the Supabase SQL editor: `select private.ensure_demo_tenant();`.
  */
 export type DemoResetResult =

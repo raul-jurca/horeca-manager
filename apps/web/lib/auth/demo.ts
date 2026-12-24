@@ -38,3 +38,19 @@ export class DemoAccountLockedError extends Error {
 export function assertNotDemoAccount(tenant: { is_demo: boolean }): void {
   if (isDemoTenant(tenant)) throw new DemoAccountLockedError();
 }
+
+/**
+ * The same guard as an action result, for the expected-error convention: `const locked =
+ * guardDemoAccount(tenant); if (locked) return locked;`.
+ */
+export function guardDemoAccount(tenant: {
+  is_demo: boolean;
+}): { ok: false; error: "demo_account_locked" } | null {
+  try {
+    assertNotDemoAccount(tenant);
+    return null;
+  } catch (e) {
+    if (e instanceof DemoAccountLockedError) return { ok: false, error: e.code };
+    throw e;
+  }
+}

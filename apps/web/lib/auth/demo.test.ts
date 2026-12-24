@@ -1,4 +1,6 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it, vi } from "vitest";
+import { DEMO_ROLES } from "@repo/shared";
 
 vi.mock("server-only", () => ({}));
 
@@ -6,6 +8,7 @@ import {
   assertNotDemoAccount,
   DemoAccountLockedError,
   demoCredentials,
+  guardDemoAccount,
   isDemoTenant,
 } from "./demo";
 
@@ -43,5 +46,26 @@ describe("assertNotDemoAccount", () => {
 
   it("lets a real tenant's members through", () => {
     expect(() => assertNotDemoAccount({ is_demo: false })).not.toThrow();
+  });
+
+  it("guardDemoAccount returns the failed result, or null for a real tenant", () => {
+    expect(guardDemoAccount({ is_demo: true })).toEqual({
+      ok: false,
+      error: "demo_account_locked",
+    });
+    expect(guardDemoAccount({ is_demo: false })).toBeNull();
+  });
+});
+
+describe("the demo roles", () => {
+  it("each one-click role has a seeded account in the demo seed", () => {
+    const sql = readFileSync(
+      new URL(
+        "../../../../supabase/migrations/20261228000000_demo_seed_sample_floor.sql",
+        import.meta.url,
+      ),
+      "utf8",
+    );
+    for (const role of DEMO_ROLES) expect(sql).toContain(`'${role}@bistro.demo'`);
   });
 });

@@ -4,6 +4,8 @@
 --   * barul-vechi: a normal (non-demo) restaurant with seeded passwords and its own sample orders;
 --   * bistro's "E2E" area: tables that the Playwright POS project owns;
 --   * e2e-menu and e2e-service: tenants on a fixed plan, so plan tests never depend on the demo tenant.
+-- NEVER load this into a real deployment (not with `supabase db push --include-seed` either): it creates normal
+-- tenants whose manager passwords are in the repository.
 -- All data is fictional. Every password is 'Password@123!'. Same fixed ids as before the split.
 
 insert into public.tenants (id, slug, name, timezone, is_demo, plan_code) values

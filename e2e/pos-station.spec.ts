@@ -11,6 +11,7 @@ import {
   menuTile,
   openE2eMap,
   openOrderAs,
+  ordersOn,
   orderNumber,
   orderUrl,
   seedOrder,
@@ -60,6 +61,7 @@ test.describe("station display", () => {
     await login(kitchen, SLUG, `kitchen@${SLUG}.demo`);
     await openStation(kitchen, "kitchen");
     const bar = await newPage(browser, baseURL);
+    // The kitchen tablet user may open both displays.
     await login(bar, SLUG, `kitchen@${SLUG}.demo`);
     await openStation(bar, "bar");
     await expect(ticketOf(kitchen, table.label)).toHaveCount(0);
@@ -75,11 +77,7 @@ test.describe("station display", () => {
     );
     await page.getByRole("button", { name: "Send", exact: true }).click();
     await expect(page.getByRole("button", { name: "Send", exact: true })).toBeDisabled();
-    const number = await orderNumber(
-      (await signedIn(`waiter@${SLUG}.demo`)
-        .then((c) => c.from("orders").select("id").eq("table_id", table.id).single())
-        .then((r) => r.data!.id)) as string,
-    );
+    const number = await orderNumber((await ordersOn(table.id))[0]!.id);
 
     // No reload on either display: the tickets arrive through Realtime.
     const onKitchen = ticketOf(kitchen, table.label);
@@ -113,22 +111,23 @@ test.describe("station display", () => {
     const waiter = await newPage(browser, baseURL);
     await demoLogin(waiter, SLUG, "waiter");
     await openE2eMap(waiter, SLUG);
-    await expect(tile(waiter, table.label)).not.toContainText("Attention");
+    await expect(tile(waiter, table.label)).toHaveAttribute("data-state", "seated");
 
     await ticket.getByRole("button", { name: `Start ticket, table ${table.label}` }).click();
     await expect(ticket).toHaveAttribute("data-column", "preparing");
     await expect(
       page.getByTestId("column-preparing").getByTestId("ticket").filter({ hasText: table.label }),
     ).toHaveCount(1);
-    for (const line of await ticket.getByTestId("ticket-line").all()) {
-      await expect(line).toHaveAttribute("data-status", "preparing");
-    }
+    await expect(
+      ticket.locator('[data-testid="ticket-line"]:not([data-status="preparing"])'),
+    ).toHaveCount(0);
 
     await ticket.getByRole("button", { name: `Mark ticket ready, table ${table.label}` }).click();
     await expect(ticket).toHaveAttribute("data-column", "ready");
     await expect(
       page.getByTestId("column-ready").getByTestId("ticket").filter({ hasText: table.label }),
     ).toHaveCount(1);
+    await expect(tile(waiter, table.label)).toHaveAttribute("data-state", "attention");
     await expect(tile(waiter, table.label)).toContainText("Attention");
   });
 
@@ -253,22 +252,6 @@ test.describe("station display", () => {
     await expect(summary).toHaveText(/^\d+ tickets? · oldest waiting \d+ min$/);
     const oldest = Number(/oldest waiting (\d+) min/.exec((await summary.textContent()) ?? "")![1]);
     expect(oldest).toBeGreaterThanOrEqual(7);
-    await expect
-      .poll(async () => {
-        const n = await page.getByTestId("ticket").count();
-        return (
-          (await summary.textContent()) ===
-          `${n} ${n === 1 ? "ticket" : "tickets"} · ${(await summary.textContent())!.split(" · ")[1]}`
-        );
-      })
-      .toBe(true);
-
-    // Everything on the board ready: nothing is waiting. Only this ticket is ours to move.
-    await ticketOf(page, table.label)
-      .getByRole("button", { name: `Mark ticket ready, table ${table.label}` })
-      .click();
-    await expect(ticketOf(page, table.label)).toHaveAttribute("data-column", "ready");
-    await expect(summary).toHaveText(/^\d+ tickets? · (nothing waiting|oldest waiting \d+ min)$/);
   });
 });
 

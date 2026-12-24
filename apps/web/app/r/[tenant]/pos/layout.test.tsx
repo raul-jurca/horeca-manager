@@ -3,7 +3,7 @@
 // The layout is loaded with a dynamic import through a variable.
 import type { ReactElement, ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 const m = vi.hoisted(() => ({
   calls: [] as string[],
@@ -11,6 +11,12 @@ const m = vi.hoisted(() => ({
   requireMember: vi.fn(),
 }));
 
+vi.mock("server-only", () => ({}));
+vi.mock("next/navigation", () => ({
+  forbidden: () => {
+    throw new Error("FORBIDDEN");
+  },
+}));
 vi.mock("next/server", () => ({ connection: m.connection }));
 vi.mock("@/lib/auth/require-member", () => ({ requireMember: m.requireMember }));
 vi.mock("@/components/staff/StaffHeader", () => ({
@@ -56,7 +62,7 @@ describe("PosLayout", () => {
     });
     m.requireMember.mockImplementation(async () => {
       m.calls.push("requireMember");
-      return { tenant, user, role: "waiter" };
+      return { tenant, user, role: "waiter", planCode: "service", features: ["pos"] };
     });
   });
 
@@ -69,10 +75,25 @@ describe("PosLayout", () => {
     expect(m.calls).toEqual(["connection", "requireMember"]);
   });
 
-  it("resolves params and calls requireMember(slug, undefined, { next: '/pos' })", async () => {
+  it("resolves params and calls requireMember(slug, undefined, { next: '/pos' }) through requireFeature", async () => {
     await render("bistro");
     expect(m.requireMember).toHaveBeenCalledTimes(1);
     expect(m.requireMember).toHaveBeenCalledWith("bistro", undefined, { next: "/pos" });
+  });
+
+  it("admits a plan with either pos or kds (the stations share this layout) and 403s without both", async () => {
+    m.requireMember.mockResolvedValue({ tenant, user, role: "waiter", features: ["kds"] });
+    await expect(render()).resolves.toBeDefined();
+    m.requireMember.mockResolvedValue({ tenant, user, role: "waiter", features: ["menu_admin"] });
+    await expect(render()).rejects.toThrow("FORBIDDEN");
+  });
+
+  it("the page needs pos itself: a kds-only plan gets a 403", async () => {
+    m.requireMember.mockResolvedValue({ tenant, user, role: "waiter", features: ["kds"] });
+    const { default: Page } = await import("./page");
+    await expect(Page({ params: Promise.resolve({ tenant: "bistro" }) } as never)).rejects.toThrow(
+      "FORBIDDEN",
+    );
   });
 
   it("passes the slug from params, not a hard-coded one", async () => {
@@ -97,7 +118,12 @@ describe("PosLayout", () => {
   });
 
   it("accepts a user without an email (userEmail null)", async () => {
-    m.requireMember.mockResolvedValue({ tenant, user: { id: "u-1", email: null }, role: "staff" });
+    m.requireMember.mockResolvedValue({
+      tenant,
+      user: { id: "u-1", email: null },
+      role: "staff",
+      features: ["pos"],
+    });
     const { header } = parts(await render());
     expect(header.props).toMatchObject({ userEmail: null, role: "staff" });
   });
@@ -132,7 +158,13 @@ import PosPage, { metadata as pageMetadata } from "./page";
 import PosLoading from "./loading";
 
 describe("/pos page.tsx", () => {
-  const html = renderToStaticMarkup(PosPage());
+  let html = "";
+  beforeAll(async () => {
+    m.requireMember.mockResolvedValue({ tenant, user, role: "waiter", features: ["pos"] });
+    html = renderToStaticMarkup(
+      await PosPage({ params: Promise.resolve({ tenant: "bistro" }) } as never),
+    );
+  });
 
   it("renders an <h1> with the text 'POS'", () => {
     expect(html).toMatch(/<h1[^>]*>POS<\/h1>/);

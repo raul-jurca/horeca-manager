@@ -1,8 +1,8 @@
 import type { Metadata } from "next";
 import { connection } from "next/server";
 import { StaffHeader } from "@/components/staff/StaffHeader";
-import { requireMember } from "@/lib/auth/require-member";
 import { areaRoles } from "@/lib/domain/staff-areas";
+import { requireFeature } from "@/lib/plans/require-feature";
 
 // Reads cookies via requireMember, so it blocks. The real 307/403 statuses come from
 // proxy.ts (gate-tenant.ts); requireMember is the server-side authority behind it.
@@ -17,7 +17,7 @@ export default async function ManageLayout({
   // Supabase's session check reads Date.now(); wait for a real request first.
   await connection();
   const { tenant: slug } = await params;
-  const { tenant, user, role } = await requireMember(slug, areaRoles("manage"), {
+  const { tenant, user, role } = await requireFeature(slug, "menu_admin", areaRoles("manage"), {
     next: "/manage",
   });
   return (

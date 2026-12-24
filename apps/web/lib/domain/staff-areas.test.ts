@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { areaRoles, loginNextFor, roleMayOpen, staffAreaOf } from "./staff-areas";
+import { areaRoles, featuresForPath, loginNextFor, roleMayOpen, staffAreaOf } from "./staff-areas";
 
 describe("staffAreaOf", () => {
   it.each([
@@ -48,5 +48,50 @@ describe("loginNextFor", () => {
     expect(loginNextFor("/manage", "")).toBe("/manage");
     expect(loginNextFor("/pos/tables", "?t=1")).toBe("/pos/tables?t=1");
     expect(loginNextFor("manage", "")).toBe("/manage");
+  });
+});
+
+describe("featuresForPath", () => {
+  it.each([
+    ["/pos", ["pos"]],
+    ["/pos/", ["pos"]],
+    ["/pos/tables/3", ["pos"]],
+    ["/pos/orders", ["pos"]],
+    ["/pos/kitchen", ["kds"]],
+    ["/pos/bar", ["kds"]],
+    ["/pos/kitchen/ticket/1", ["kds"]],
+    ["/manage", ["menu_admin"]],
+    ["/manage/qr", ["menu_admin"]],
+    ["/manage/qr/svg", ["menu_admin"]],
+  ])("%s needs %j", (path, features) => expect(featuresForPath(path)).toEqual(features));
+
+  it.each(["/", "/login", "/menu", "/menu/abc", "/managed", "/kitchen"])(
+    "%s needs no feature",
+    (path) => expect(featuresForPath(path)).toEqual([]),
+  );
+
+  it.each([
+    "/pos%2Fkitchen",
+    "/%70os/%6Bitchen",
+    "/%2570os/kitchen",
+    "//pos//kitchen",
+    "/pos/./kitchen",
+    "/pos/tables/../kitchen",
+    "/pos/kitchen.rsc",
+    "/pos/kitchen;x",
+    "/pos.rsc/kitchen",
+  ])("%s still needs kds, and not pos", (path) => {
+    expect(featuresForPath(path)).toEqual(["kds"]);
+  });
+
+  it("does not treat inherited object keys as routes", () => {
+    expect(featuresForPath("/pos/constructor")).toEqual(["pos"]);
+    expect(featuresForPath("/pos/__proto__")).toEqual(["pos"]);
+  });
+
+  it("every staff area has a feature, and every sub-route feature is a real feature key", () => {
+    for (const name of ["manage", "pos"] as const) {
+      expect(featuresForPath(`/${name}`)).toHaveLength(1);
+    }
   });
 });

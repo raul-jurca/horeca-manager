@@ -7,6 +7,7 @@ import { getTenantBySlug } from "@/lib/tenant/get-tenant";
 import { tenantHref } from "@/lib/routing/tenant-path.server";
 import { safeNext } from "./safe-next";
 
+/** Includes the plan and its features (same RPC as the role), so `requireFeature` costs no second call. */
 export type RequiredMember = { tenant: TenantPublic } & Membership;
 
 /**

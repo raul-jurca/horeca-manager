@@ -205,6 +205,8 @@ beforeEach(() => {
     tenant: { id: TENANT, slug: "bistro", name: "Bistro", timezone: "Europe/Bucharest" },
     user: { id: "u", email: null },
     role: "waiter",
+    planCode: "service",
+    features: ["pos"],
   });
 });
 
@@ -213,7 +215,7 @@ describe.each(cases)("$name", (c) => {
     m.rpc.mockResolvedValue({ data: c.row, error: null });
     const res = await c.run("bistro", c.input);
     expect(res).toEqual({ ok: true, data: c.row });
-    expect(m.requireMember).toHaveBeenCalledWith("bistro", c.roles);
+    expect(m.requireMember).toHaveBeenCalledWith("bistro", c.roles, {});
     expect(m.rpc).toHaveBeenCalledTimes(1);
     expect(m.rpc).toHaveBeenCalledWith(c.fn, { p_tenant_id: TENANT, ...c.args });
   });
@@ -269,7 +271,7 @@ describe("role gating", () => {
   it("limits void to owner and manager", async () => {
     m.rpc.mockResolvedValue({ data: lineRow, error: null });
     await voidLine("bistro", { line_id: LINE, reason: "x" });
-    expect(m.requireMember).toHaveBeenCalledWith("bistro", ["owner", "manager"]);
+    expect(m.requireMember).toHaveBeenCalledWith("bistro", ["owner", "manager"], {});
   });
 });
 
@@ -290,6 +292,58 @@ describe("stale version", () => {
     await expect(sendOrder("bistro", { order_id: ORDER, expected_version: 1 })).resolves.toEqual({
       ok: false,
       error: { code: "stale_version", message: "This order changed, refreshed." },
+    });
+  });
+});
+
+describe("a locked plan, seen by an action in flight", () => {
+  const menuPlan = () =>
+    m.requireMember.mockResolvedValue({
+      tenant: { id: TENANT, slug: "bistro", name: "Bistro", timezone: "Europe/Bucharest" },
+      user: { id: "u", email: null },
+      role: "waiter",
+      planCode: "menu",
+      features: ["public_page", "menu_admin"],
+    });
+
+  it.each(cases)(
+    "$name returns Not in your plan (Service) without calling the database",
+    async (c) => {
+      menuPlan();
+      await expect(c.run("bistro", c.input)).resolves.toEqual({
+        ok: false,
+        error: {
+          code: "feature_not_in_plan",
+          message: "Not in your plan (Service)",
+          detail: "pos",
+        },
+      });
+      expect(m.rpc).not.toHaveBeenCalled();
+    },
+  );
+
+  it("refuses the reload actions too", async () => {
+    menuPlan();
+    await expect(getPosSnapshotAction("bistro")).resolves.toMatchObject({
+      ok: false,
+      error: { code: "feature_not_in_plan" },
+    });
+    await expect(getOrderDetailAction("bistro", TABLE)).resolves.toMatchObject({
+      ok: false,
+      error: { code: "feature_not_in_plan" },
+    });
+    expect(m.getPosSnapshot).not.toHaveBeenCalled();
+    expect(m.getOrderDetail).not.toHaveBeenCalled();
+  });
+
+  it("maps the database's PL001 for a plan that changed after the check", async () => {
+    m.rpc.mockResolvedValue({
+      data: null,
+      error: { message: "feature_not_in_plan", details: "pos" },
+    });
+    await expect(openOrder("bistro", { table_id: TABLE })).resolves.toMatchObject({
+      ok: false,
+      error: { code: "feature_not_in_plan", message: "Not in your plan (Service)" },
     });
   });
 });

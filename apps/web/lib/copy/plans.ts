@@ -1,0 +1,30 @@
+import { PLAN_NAMES, type Feature, type PlanCode } from "@repo/shared";
+
+/** English UI strings for plans and locked features (spec 013). One place, so P3 can restyle without hunting. */
+export const PLAN_COPY = {
+  lockedTitle: "Not in your plan",
+  lockedBack: "Back to the restaurant page",
+  notDemoTenant: "Plans can only be switched on the demo restaurant.",
+  rateLimited: "Wait a moment before switching again",
+  /** Short form used inside a failed action: "Not in your plan (Service)". */
+  actionLocked: (plan: PlanCode) => `Not in your plan (${PLAN_NAMES[plan]})`,
+  /** Body of the locked page. */
+  lockedBody: (feature: string, plan: PlanCode) =>
+    `${feature} is included in the ${PLAN_NAMES[plan]} plan and above. Your restaurant is on a lower plan.`,
+} as const;
+
+/** Display names of the feature keys, for the locked page. */
+export const FEATURE_LABELS = {
+  public_page: "The public page",
+  menu_admin: "Menu administration",
+  pos: "The POS",
+  kds: "The kitchen and bar display",
+  tables_admin: "The table map editor",
+  stats_basic: "Today's numbers",
+  pos_extras: "Moving orders and staff search",
+  reservations: "Reservations",
+  queue: "The queue",
+  guest_requests: "Guest requests",
+  stats_full: "Week and month stats",
+  floor_extras: "Joined tables, stations and the 3D map",
+} as const satisfies Record<Feature, string>;

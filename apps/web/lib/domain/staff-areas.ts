@@ -1,4 +1,4 @@
-import type { TenantRole } from "@repo/shared";
+import type { Feature, TenantRole } from "@repo/shared";
 import { canonicalPath } from "./tenant-host";
 
 /**
@@ -9,13 +9,25 @@ import { canonicalPath } from "./tenant-host";
  * roles to `requireMember`, which stays the server-side authority.
  * `roles: null` means every member of the tenant.
  *
+ * `feature` is the plan feature the area needs (spec 013); `routes` overrides it per
+ * first sub-segment (`/pos/kitchen` needs `kds`, not `pos`). The proxy and
+ * `requireFeature` both read it.
+ *
  * To protect a new top-level area (e.g. `/kds`), add it here AND guard its
- * layout and pages with `requireMember`.
+ * layout and pages with `requireFeature`.
  */
 export const STAFF_AREAS = {
-  manage: { roles: ["owner", "manager"] },
-  pos: { roles: null },
-} as const satisfies Record<string, { roles: readonly TenantRole[] | null }>;
+  // `routes`: first sub-segment -> feature, replacing the area's own `feature` for that route.
+  manage: { roles: ["owner", "manager"], feature: "menu_admin", routes: { qr: "menu_admin" } },
+  pos: { roles: null, feature: "pos", routes: { kitchen: "kds", bar: "kds" } },
+} as const satisfies Record<
+  string,
+  {
+    roles: readonly TenantRole[] | null;
+    feature: Feature;
+    routes: Readonly<Record<string, Feature>>;
+  }
+>;
 
 export type StaffAreaName = keyof typeof STAFF_AREAS;
 
@@ -28,13 +40,7 @@ function firstSegment(path: string): string {
   return canonicalPath(path).split("/")[1] ?? "";
 }
 
-/**
- * Staff area a tenant-relative path belongs to (`/manage`, `/pos/tables`), or
- * null for public paths. Next.js percent-decodes a path before matching a
- * route, so `/%6Danage` reaches `/manage`: both the raw and the decoded forms
- * (up to two rounds) are checked, and any hit counts.
- */
-export function staffAreaOf(relPath: string): StaffAreaName | null {
+function pathCandidates(relPath: string): string[] {
   const candidates = new Set<string>([relPath]);
   let current = relPath;
   for (let i = 0; i < 2; i++) {
@@ -47,13 +53,49 @@ export function staffAreaOf(relPath: string): StaffAreaName | null {
       break;
     }
   }
-  for (const candidate of candidates) {
-    const segment = firstSegment(candidate);
-    // Fail closed: also `manage.segments`, `pos.rsc`, `manage;x` (prefetch/RSC variants).
-    const name = /^[^.;]*/.exec(segment)?.[0] ?? "";
-    if (Object.hasOwn(STAFF_AREAS, name)) return name as StaffAreaName;
+  return [...candidates];
+}
+
+/** A segment without `.rsc` / `.segments` / `;x` suffixes (prefetch and RSC variants): fail closed. */
+function bareSegment(segment: string): string {
+  return /^[^.;]*/.exec(segment)?.[0] ?? "";
+}
+
+function areaOfCandidate(candidate: string): StaffAreaName | null {
+  const name = bareSegment(firstSegment(candidate));
+  return Object.hasOwn(STAFF_AREAS, name) ? (name as StaffAreaName) : null;
+}
+
+/**
+ * Staff area a tenant-relative path belongs to (`/manage`, `/pos/tables`), or
+ * null for public paths. Next.js percent-decodes a path before matching a
+ * route, so `/%6Danage` reaches `/manage`: both the raw and the decoded forms
+ * (up to two rounds) are checked, and any hit counts.
+ */
+export function staffAreaOf(relPath: string): StaffAreaName | null {
+  for (const candidate of pathCandidates(relPath)) {
+    const area = areaOfCandidate(candidate);
+    if (area) return area;
   }
   return null;
+}
+
+/**
+ * Plan features a tenant-relative path needs, deduplicated; empty for public
+ * paths. Every decoded form of the path is checked and all features found are
+ * required together, so an encoding trick can only make the gate stricter.
+ */
+export function featuresForPath(relPath: string): Feature[] {
+  const out = new Set<Feature>();
+  for (const candidate of pathCandidates(relPath)) {
+    const area = areaOfCandidate(candidate);
+    if (!area) continue;
+    const sub = bareSegment(canonicalPath(candidate).split("/")[2] ?? "");
+    const config = STAFF_AREAS[area];
+    const routes: Readonly<Record<string, Feature>> = config.routes;
+    out.add(Object.hasOwn(routes, sub) ? (routes[sub] as Feature) : config.feature);
+  }
+  return [...out];
 }
 
 /** May `role` open `area`? */

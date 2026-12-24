@@ -1,4 +1,6 @@
 import type { Metadata } from "next";
+import { areaRoles } from "@/lib/domain/staff-areas";
+import { requireFeature } from "@/lib/plans/require-feature";
 import { Badge, Card, GridIcon } from "@/components/ui";
 
 // The layout redirects signed-out visitors, so instant validation cannot render
@@ -7,7 +9,9 @@ export const instant = false;
 
 export const metadata: Metadata = { title: "POS", robots: { index: false } };
 
-export default function PosPage() {
+export default async function PosPage({ params }: PageProps<"/r/[tenant]/pos">) {
+  // A layout is not re-rendered on client navigation: the page checks its own feature.
+  await requireFeature((await params).tenant, "pos", areaRoles("pos"), { next: "/pos" });
   return (
     <Card as="section" className="flex min-h-64 flex-col items-start gap-3 sm:px-8 sm:py-8">
       <span

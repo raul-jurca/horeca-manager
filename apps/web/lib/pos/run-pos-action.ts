@@ -1,7 +1,7 @@
 import "server-only";
 import type { z } from "zod";
-import { tenantSlugSchema, type TenantRole } from "@repo/shared";
-import { requireMember } from "@/lib/auth/require-member";
+import { tenantSlugSchema, type Feature, type TenantRole } from "@repo/shared";
+import { requireFeatureResult } from "@/lib/plans/require-feature";
 import { createClient } from "@/lib/supabase/server";
 import { mapPosError, posError } from "./errors";
 import type { PosActionResult } from "./types";
@@ -28,6 +28,8 @@ export async function runPosAction<S extends z.ZodType, T>(opts: {
   input: unknown;
   schema: S;
   roles: readonly TenantRole[];
+  /** Plan feature the action needs. Default `pos`; station actions pass `kds`. */
+  feature?: Feature;
   call: (ctx: { supabase: Supabase; tenantId: string; input: z.output<S> }) => RpcResult;
   /** Schema of the row the function returns. */
   row: z.ZodType<T>;
@@ -36,7 +38,10 @@ export async function runPosAction<S extends z.ZodType, T>(opts: {
   const input = opts.schema.safeParse(opts.input);
   if (!slug.success || !input.success) return { ok: false, error: posError("invalid_input") };
 
-  const { tenant } = await requireMember(slug.data, opts.roles);
+  // Role and plan in one fresh read; a plan that changed under an in-flight action is a value.
+  const gate = await requireFeatureResult(slug.data, opts.feature ?? "pos", opts.roles);
+  if (!gate.ok) return { ok: false, error: posError("feature_not_in_plan", gate.denied.feature) };
+  const { tenant } = gate.gate;
   const supabase = await createClient();
   const { data, error } = await opts.call({ supabase, tenantId: tenant.id, input: input.data });
   if (error) return { ok: false, error: mapPosError(error) };

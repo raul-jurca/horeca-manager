@@ -1,4 +1,6 @@
 import type { Metadata } from "next";
+import { areaRoles } from "@/lib/domain/staff-areas";
+import { requireFeature } from "@/lib/plans/require-feature";
 import { getTenantBySlug } from "@/lib/tenant/get-tenant";
 import { canonicalUrl } from "@/lib/seo/canonical";
 import { menuQrSvg } from "@/lib/qr/menu-qr";
@@ -14,6 +16,8 @@ export const metadata: Metadata = { title: "QR code", robots: { index: false } }
 
 export default async function QrPage({ params }: PageProps<"/r/[tenant]/manage/qr">) {
   const { tenant: slug } = await params;
+  // The layout is not re-rendered on client navigation: the page checks role and plan itself.
+  await requireFeature(slug, "menu_admin", areaRoles("manage"), { next: "/manage/qr" });
   const tenant = await getTenantBySlug(slug);
   // Built on the server from NEXT_PUBLIC_SITE_URL and the route tenant, never from client input.
   const menuUrl = canonicalUrl(tenant.slug, "/menu");

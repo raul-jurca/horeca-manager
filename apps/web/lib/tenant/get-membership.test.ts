@@ -1,14 +1,18 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const { getUser, maybeSingle } = vi.hoisted(() => ({ getUser: vi.fn(), maybeSingle: vi.fn() }));
+const { getUser, maybeSingle, rpc } = vi.hoisted(() => ({
+  getUser: vi.fn(),
+  maybeSingle: vi.fn(),
+  rpc: vi.fn(),
+}));
 
 vi.mock("server-only", () => ({}));
 vi.mock("@/lib/supabase/server", () => ({
   createClient: async () => ({
     auth: { getUser },
-    from: () => {
-      const chain = { select: () => chain, eq: () => chain, maybeSingle };
-      return chain;
+    rpc: (fn: string, args: unknown) => {
+      rpc(fn, args);
+      return { maybeSingle };
     },
   }),
 }));
@@ -21,10 +25,20 @@ const user = { id: "55555555-5555-4555-8555-555555555555", email: "w@bistro.test
 beforeEach(() => vi.clearAllMocks());
 
 describe("getMembership", () => {
-  it("returns user and role for a member", async () => {
+  it("returns user, role, plan and features from one member_context call", async () => {
     getUser.mockResolvedValue({ data: { user }, error: null });
-    maybeSingle.mockResolvedValue({ data: { role: "waiter" }, error: null });
-    await expect(getMembership(T)).resolves.toEqual({ user, role: "waiter" });
+    maybeSingle.mockResolvedValue({
+      data: { role: "waiter", plan_code: "service", features: ["pos", "kds"] },
+      error: null,
+    });
+    await expect(getMembership(T)).resolves.toEqual({
+      user,
+      role: "waiter",
+      planCode: "service",
+      features: ["pos", "kds"],
+    });
+    expect(rpc).toHaveBeenCalledTimes(1);
+    expect(rpc).toHaveBeenCalledWith("member_context", { p_tenant_id: T });
   });
 
   it("returns null when signed out", async () => {
@@ -52,7 +66,10 @@ describe("getMembership", () => {
 
   it("rejects an unknown role value", async () => {
     getUser.mockResolvedValue({ data: { user }, error: null });
-    maybeSingle.mockResolvedValue({ data: { role: "janitor" }, error: null });
+    maybeSingle.mockResolvedValue({
+      data: { role: "janitor", plan_code: "full", features: [] },
+      error: null,
+    });
     await expect(getMembership(T)).rejects.toThrow();
   });
 });

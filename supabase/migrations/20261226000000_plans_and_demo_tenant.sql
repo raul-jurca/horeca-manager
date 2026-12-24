@@ -7,6 +7,7 @@
 -- * Guards: private.pos_require_role checks the role, then the plan feature. RLS read policies and the
 --   realtime channel policy check the feature too.
 -- * public.set_demo_plan / public.notify_demo_plan (the demo plan dropdown) and private.reset_demo_tenant.
+-- * set_menu_item_available now checks the role and plan before looking up the item, so an unknown id answers forbidden, not not_found.
 --
 -- ERROR CODES added (raised with `raise exception '<code>'`, stable message, SQLSTATE and hint):
 --
@@ -435,7 +436,7 @@ begin
       where m2.user_id = m.user_id and not t2.is_demo);
 
   -- Demo accounts' passwords: the demo seed password (see supabase/seed.sql). Assumes every member of a
--- demo tenant is a demo-only account: never add a real person, or a user of another tenant, to it.
+  -- demo tenant is a demo-only account: never add a real person, or a user of another tenant, to it.
   update auth.users u
   set encrypted_password = extensions.crypt('Password@123!', extensions.gen_salt('bf'))
   where u.id in (select m.user_id from public.tenant_members m where m.tenant_id = p_tenant_id)

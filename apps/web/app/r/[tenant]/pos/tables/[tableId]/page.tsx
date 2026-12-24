@@ -4,7 +4,8 @@ import { connection } from "next/server";
 import { Suspense } from "react";
 import { OrderScreen } from "@/components/pos/OrderScreen";
 import { OrderSkeleton } from "@/components/pos/Skeletons";
-import { requireMember } from "@/lib/auth/require-member";
+import { areaRoles } from "@/lib/domain/staff-areas";
+import { requireFeature } from "@/lib/plans/require-feature";
 import { getOrderDetail } from "@/lib/pos/get-order-detail";
 import { tenantHref } from "@/lib/routing/tenant-path.server";
 
@@ -33,7 +34,7 @@ async function TableOrder({ params }: { params: Params }) {
   const { tenant: slug, tableId } = await params;
   const [detail, { role }, mapHref] = await Promise.all([
     getOrderDetail(slug, tableId),
-    requireMember(slug),
+    requireFeature(slug, "pos", areaRoles("pos"), { next: "/pos" }),
     tenantHref(slug, "/pos"),
   ]);
   if (!detail) notFound();

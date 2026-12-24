@@ -1,8 +1,8 @@
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
-import { idSchema, tenantRoleSchema } from "@repo/shared";
+import { idSchema, memberContextSchema, type Feature } from "@repo/shared";
 import { safeNext } from "@/lib/auth/safe-next";
-import { loginNextFor, roleMayOpen, staffAreaOf } from "@/lib/domain/staff-areas";
+import { featuresForPath, loginNextFor, roleMayOpen, staffAreaOf } from "@/lib/domain/staff-areas";
 import { NOT_FOUND_PATH, decideRoute, resolveTenantRoute } from "@/lib/domain/tenant-host";
 import type { SessionRefresh } from "@/lib/supabase/proxy";
 import { menuItemExists } from "@/lib/tenant/proxy-menu-item";
@@ -12,6 +12,8 @@ import { buildTenantHref } from "./tenant-path";
 
 /** Tenant-relative route handler that answers 403 with the access-denied document. */
 export const ACCESS_DENIED_SEGMENT = "access-denied";
+/** Tenant-relative route handler that answers 403 with the "Not in your plan" document (`?feature=<key>`). */
+export const NOT_IN_PLAN_SEGMENT = "not-in-plan";
 
 /**
  * Pre-render gate for tenant requests (issue #18).
@@ -28,6 +30,11 @@ export const ACCESS_DENIED_SEGMENT = "access-denied";
  * - staff area, signed out    -> 307 to the tenant login, `?next=<path>`
  * - staff area, wrong role or
  *   not a member              -> 403 (rewrite to the access-denied route handler)
+ * - staff route whose plan
+ *   feature is locked         -> 403 (rewrite to the not-in-plan route handler)
+ *
+ * Role and plan come from ONE `member_context` RPC per request, never cached:
+ * not the 30 s tenant-id cache above (spec 013 AC 11).
  *
  * Returns null when the request needs no intervention (platform pages, /api,
  * invalid slugs, which `routeRequest` already 404s). Layouts and pages still
@@ -90,20 +97,33 @@ export async function gateTenantRequest(
   }
 
   const { data, error } = await supabase
-    .from("tenant_members")
-    .select("role")
-    .eq("tenant_id", tenantId)
-    .eq("user_id", userId)
+    .rpc("member_context", { p_tenant_id: tenantId })
     .maybeSingle();
   if (error) return unavailable();
-  const role = tenantRoleSchema.safeParse(data?.role);
-  if (!role.success || !roleMayOpen(area, role.data)) {
-    const url = request.nextUrl.clone();
-    url.pathname = `/r/${slug}/${ACCESS_DENIED_SEGMENT}`;
-    url.search = "";
-    return NextResponse.rewrite(url, init);
+  if (data == null) return rewriteTo(request, init, `/r/${slug}/${ACCESS_DENIED_SEGMENT}`);
+  const ctx = memberContextSchema.safeParse(data);
+  if (!ctx.success) return unavailable(); // unknown role/plan/feature: do not guess
+  if (!roleMayOpen(area, ctx.data.role)) {
+    return rewriteTo(request, init, `/r/${slug}/${ACCESS_DENIED_SEGMENT}`);
+  }
+  const locked = featuresForPath(relPath).find((f) => !ctx.data.features.includes(f));
+  if (locked) {
+    return rewriteTo(request, init, `/r/${slug}/${NOT_IN_PLAN_SEGMENT}`, { feature: locked });
   }
   return null;
+}
+
+function rewriteTo(
+  request: NextRequest,
+  init: { request: { headers: Headers } },
+  pathname: string,
+  query: { feature?: Feature } = {},
+): NextResponse {
+  const url = request.nextUrl.clone();
+  url.pathname = pathname;
+  url.search = "";
+  if (query.feature) url.searchParams.set("feature", query.feature);
+  return NextResponse.rewrite(url, init);
 }
 
 const MENU_ITEM_PATH = /^\/menu\/([^/]+)\/?$/;

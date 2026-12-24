@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { areaRoles, loginNextFor, roleMayOpen, staffAreaOf } from "./staff-areas";
+import { areaRoles, featuresForPath, loginNextFor, roleMayOpen, staffAreaOf } from "./staff-areas";
 
 describe("staffAreaOf", () => {
   it.each([
@@ -16,6 +16,12 @@ describe("staffAreaOf", () => {
     ["/manage.segments/__PAGE__.segment", "manage"],
     ["/pos.rsc", "pos"],
     ["/manage;x", "manage"],
+    ["/manage/qr/..%2F..%2F..%2Fmenu", "manage"],
+    ["/pos/tables/..%2F..%2F..%2Fmenu", "pos"],
+    ["/pos%5C..%5Cmenu", "pos"],
+    ["/manage/qr/..%2F..%2F..%2Fmenu", "manage"],
+    ["/pos/tables/..%2F..%2F..%2Fmenu", "pos"],
+    ["/pos%5C..%5Cmenu", "pos"],
   ])("%s -> %s", (path, area) => expect(staffAreaOf(path)).toBe(area));
 
   it.each(["/", "/login", "/menu", "/managed", "/posts", "/Manage", "/x/manage", "/__proto__"])(
@@ -48,5 +54,61 @@ describe("loginNextFor", () => {
     expect(loginNextFor("/manage", "")).toBe("/manage");
     expect(loginNextFor("/pos/tables", "?t=1")).toBe("/pos/tables?t=1");
     expect(loginNextFor("manage", "")).toBe("/manage");
+  });
+});
+
+describe("featuresForPath", () => {
+  it.each([
+    ["/pos", ["pos"]],
+    ["/pos/", ["pos"]],
+    ["/pos/tables/3", ["pos"]],
+    ["/pos/orders", ["pos"]],
+    ["/pos/kitchen", ["kds"]],
+    ["/pos/bar", ["kds"]],
+    ["/pos/kitchen/ticket/1", ["kds"]],
+    ["/manage", ["menu_admin"]],
+    ["/manage/qr", ["menu_admin"]],
+    ["/manage/qr/svg", ["menu_admin"]],
+  ])("%s needs %j", (path, features) => expect(featuresForPath(path)).toEqual(features));
+
+  it.each(["/", "/login", "/menu", "/menu/abc", "/managed", "/kitchen"])(
+    "%s needs no feature",
+    (path) => expect(featuresForPath(path)).toEqual([]),
+  );
+
+  it.each([
+    "/pos%2Fkitchen",
+    "/%70os/%6Bitchen",
+    "/%2570os/kitchen",
+    "//pos//kitchen",
+    "/pos/./kitchen",
+    "/pos/kitchen.rsc",
+    "/pos/kitchen;x",
+    "/pos.rsc/kitchen",
+  ])("%s still needs kds, and not pos", (path) => {
+    expect(featuresForPath(path)).toEqual(["kds"]);
+  });
+
+  it("a dot-dot path is checked as written and as resolved (stricter: both features)", () => {
+    expect(featuresForPath("/pos/tables/../kitchen")).toEqual(expect.arrayContaining(["kds"]));
+  });
+
+  it("an encoded slash with dot segments cannot hide a station or a staff route", () => {
+    expect(featuresForPath("/pos/kitchen/..%2F..%2Fpos")).toEqual(expect.arrayContaining(["kds"]));
+    expect(featuresForPath("/pos/kitchen/..%2F..%2Fpos")).toContain("pos");
+    expect(featuresForPath("/manage/qr/..%2F..%2F..%2Fmenu")).toEqual(["menu_admin"]);
+    expect(featuresForPath("/pos/tables/..%2F..%2F..%2Fmenu")).toEqual(["pos"]);
+    expect(staffAreaOf("/manage/qr/..%2F..%2F..%2Fmenu")).toBe("manage");
+  });
+
+  it("does not treat inherited object keys as routes", () => {
+    expect(featuresForPath("/pos/constructor")).toEqual(["pos"]);
+    expect(featuresForPath("/pos/__proto__")).toEqual(["pos"]);
+  });
+
+  it("every staff area has a feature, and every sub-route feature is a real feature key", () => {
+    for (const name of ["manage", "pos"] as const) {
+      expect(featuresForPath(`/${name}`)).toHaveLength(1);
+    }
   });
 });

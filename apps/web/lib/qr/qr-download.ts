@@ -1,6 +1,6 @@
 import "server-only";
 import { areaRoles } from "@/lib/domain/staff-areas";
-import { requireMember } from "@/lib/auth/require-member";
+import { requireFeature } from "@/lib/plans/require-feature";
 import { canonicalUrl } from "@/lib/seo/canonical";
 
 /**
@@ -15,7 +15,9 @@ export async function qrDownload(
   render: (url: string) => Promise<string | Buffer>,
   contentType: string,
 ): Promise<Response> {
-  const { tenant } = await requireMember(slug, areaRoles("manage"), { next: "/manage/qr" });
+  const { tenant } = await requireFeature(slug, "menu_admin", areaRoles("manage"), {
+    next: "/manage/qr",
+  });
   const body = await render(canonicalUrl(tenant.slug, "/menu"));
   return new Response(typeof body === "string" ? body : new Uint8Array(body), {
     headers: {

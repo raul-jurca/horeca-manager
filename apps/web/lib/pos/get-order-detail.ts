@@ -7,7 +7,7 @@ import {
   orderLineSchema,
   orderSchema,
 } from "@repo/shared";
-import { requireMember } from "@/lib/auth/require-member";
+import { requireFeature } from "@/lib/plans/require-feature";
 import { createClient } from "@/lib/supabase/server";
 import type { PosMenuCategory, PosOrderDetail } from "./types";
 
@@ -35,7 +35,7 @@ export async function getOrderDetail(
   slug: string,
   tableId: string,
 ): Promise<PosOrderDetail | null> {
-  const { tenant } = await requireMember(slug);
+  const { tenant } = await requireFeature(slug, "pos");
   const id = idSchema.safeParse(tableId);
   if (!id.success) return null;
 

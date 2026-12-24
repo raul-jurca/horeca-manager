@@ -9,6 +9,7 @@ const m = vi.hoisted(() => ({
 }));
 
 vi.mock("server-only", () => ({}));
+vi.mock("next/navigation", () => ({ unstable_rethrow: vi.fn() }));
 vi.mock("@/lib/auth/require-member", () => ({ requireMember: m.requireMember }));
 vi.mock("@/lib/supabase/server", () => ({ createClient: async () => ({ rpc: m.rpc }) }));
 vi.mock("@/lib/pos/get-pos-snapshot", () => ({ getPosSnapshot: m.getPosSnapshot }));
@@ -288,7 +289,7 @@ describe("stale version", () => {
     m.rpc.mockResolvedValue({ data: null, error: { message: "stale_version", details: "" } });
     await expect(sendOrder("bistro", { order_id: ORDER, expected_version: 1 })).resolves.toEqual({
       ok: false,
-      error: { code: "stale_version", message: "This order changed, refreshed" },
+      error: { code: "stale_version", message: "This order changed, refreshed." },
     });
   });
 });
@@ -314,5 +315,24 @@ describe("reload actions", () => {
       ok: false,
       error: { code: "invalid_input" },
     });
+  });
+});
+
+describe("failure handling", () => {
+  it("reports a row that does not match its schema as internal instead of throwing", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    m.rpc.mockResolvedValue({ data: { id: "x" }, error: null });
+    await expect(cancelOrder("bistro", { order_id: ORDER, expected_version: 1 })).resolves.toEqual({
+      ok: false,
+      error: { code: "internal", message: "Something went wrong. Try again." },
+    });
+  });
+
+  it("returns internal when a reload loader fails, without the database text", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    m.getPosSnapshot.mockRejectedValue(new Error("Failed to load: relation secret"));
+    const res = await getPosSnapshotAction("bistro");
+    expect(res).toMatchObject({ ok: false, error: { code: "internal" } });
+    expect(JSON.stringify(res)).not.toContain("secret");
   });
 });

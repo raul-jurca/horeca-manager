@@ -18,6 +18,7 @@ import {
   type Order,
   type OrderLine,
 } from "@repo/shared";
+import { unstable_rethrow } from "next/navigation";
 import { getOrderDetail } from "@/lib/pos/get-order-detail";
 import { getPosSnapshot } from "@/lib/pos/get-pos-snapshot";
 import { posError } from "@/lib/pos/errors";
@@ -31,16 +32,13 @@ import type { PosActionResult, PosOrderDetail, PosSnapshot } from "@/lib/pos/typ
  * cached, so there is nothing to revalidate.
  */
 
-const parseOrder = (row: unknown): Order => orderSchema.parse(row);
-const parseLine = (row: unknown): OrderLine => orderLineSchema.parse(row);
-
 export async function openOrder(slug: string, input: unknown): Promise<PosActionResult<Order>> {
   return runPosAction({
     slug,
     input,
     schema: openOrderInputSchema,
     roles: POS_WRITE_ROLES,
-    parse: parseOrder,
+    row: orderSchema,
     call: ({ supabase, tenantId, input }) =>
       supabase.rpc("pos_open_order", {
         p_tenant_id: tenantId,
@@ -56,7 +54,7 @@ export async function setGuestCount(slug: string, input: unknown): Promise<PosAc
     input,
     schema: setGuestCountInputSchema,
     roles: POS_WRITE_ROLES,
-    parse: parseOrder,
+    row: orderSchema,
     call: ({ supabase, tenantId, input }) =>
       supabase.rpc("pos_set_guest_count", {
         p_tenant_id: tenantId,
@@ -77,7 +75,7 @@ export async function setBillRequested(
     input,
     schema: setBillRequestedInputSchema,
     roles: POS_WRITE_ROLES,
-    parse: parseOrder,
+    row: orderSchema,
     call: ({ supabase, tenantId, input }) =>
       supabase.rpc("pos_set_bill_requested", {
         p_tenant_id: tenantId,
@@ -94,7 +92,7 @@ export async function cancelOrder(slug: string, input: unknown): Promise<PosActi
     input,
     schema: cancelOrderInputSchema,
     roles: POS_WRITE_ROLES,
-    parse: parseOrder,
+    row: orderSchema,
     call: ({ supabase, tenantId, input }) =>
       supabase.rpc("pos_cancel_order", {
         p_tenant_id: tenantId,
@@ -111,7 +109,7 @@ export async function addLine(slug: string, input: unknown): Promise<PosActionRe
     input,
     schema: addLineInputSchema,
     roles: POS_WRITE_ROLES,
-    parse: parseLine,
+    row: orderLineSchema,
     call: ({ supabase, tenantId, input }) =>
       supabase.rpc("pos_add_line", {
         p_tenant_id: tenantId,
@@ -130,7 +128,7 @@ export async function editLine(slug: string, input: unknown): Promise<PosActionR
     input,
     schema: editLineInputSchema,
     roles: POS_WRITE_ROLES,
-    parse: parseLine,
+    row: orderLineSchema,
     call: ({ supabase, tenantId, input }) =>
       supabase.rpc("pos_edit_line", {
         p_tenant_id: tenantId,
@@ -151,7 +149,7 @@ export async function removeLine(
     input,
     schema: removeLineInputSchema,
     roles: POS_WRITE_ROLES,
-    parse: parseLine,
+    row: orderLineSchema,
     call: ({ supabase, tenantId, input }) =>
       supabase.rpc("pos_remove_line", { p_tenant_id: tenantId, p_line_id: input.line_id }),
   });
@@ -164,7 +162,7 @@ export async function sendOrder(slug: string, input: unknown): Promise<PosAction
     input,
     schema: sendOrderInputSchema,
     roles: POS_WRITE_ROLES,
-    parse: parseOrder,
+    row: orderSchema,
     call: ({ supabase, tenantId, input }) =>
       supabase.rpc("pos_send_order", {
         p_tenant_id: tenantId,
@@ -184,7 +182,7 @@ export async function setLineStatus(
     input,
     schema: setLineStatusInputSchema,
     roles: POS_WRITE_ROLES,
-    parse: parseLine,
+    row: orderLineSchema,
     call: ({ supabase, tenantId, input }) =>
       supabase.rpc("pos_set_line_status", {
         p_tenant_id: tenantId,
@@ -201,7 +199,7 @@ export async function voidLine(slug: string, input: unknown): Promise<PosActionR
     input,
     schema: voidLineInputSchema,
     roles: POS_VOID_ROLES,
-    parse: parseLine,
+    row: orderLineSchema,
     call: ({ supabase, tenantId, input }) =>
       supabase.rpc("pos_void_line", {
         p_tenant_id: tenantId,
@@ -214,10 +212,23 @@ export async function voidLine(slug: string, input: unknown): Promise<PosActionR
 // ---------------------------------------------------------------- reloads
 // Any member (host included) may read. A reload has no input to validate beyond the slug and id.
 
+/** Loader failures are logged and returned as `internal`, never thrown with database text. */
+async function readAction<T>(load: () => Promise<T>): Promise<PosActionResult<T>> {
+  try {
+    return { ok: true, data: await load() };
+  } catch (e) {
+    // Auth control flow (redirect, 403, 404) must reach Next.
+    unstable_rethrow(e);
+    console.error("POS read failed", e);
+    return { ok: false, error: posError("internal") };
+  }
+}
+
+// These two do not use runPosAction: they read through the user's client and call no function.
 export async function getPosSnapshotAction(slug: string): Promise<PosActionResult<PosSnapshot>> {
   const parsed = tenantSlugSchema.safeParse(slug);
   if (!parsed.success) return { ok: false, error: posError("invalid_input") };
-  return { ok: true, data: await getPosSnapshot(parsed.data) };
+  return readAction(() => getPosSnapshot(parsed.data));
 }
 
 /** `data` is null when the table is unknown or belongs to another tenant. */
@@ -230,5 +241,5 @@ export async function getOrderDetailAction(
   if (!parsedSlug.success || !parsedId.success) {
     return { ok: false, error: posError("invalid_input") };
   }
-  return { ok: true, data: await getOrderDetail(parsedSlug.data, parsedId.data) };
+  return readAction(() => getOrderDetail(parsedSlug.data, parsedId.data));
 }

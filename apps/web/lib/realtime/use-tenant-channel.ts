@@ -43,9 +43,19 @@ export function useTenantChannel(opts: UseTenantChannelOptions): TenantChannelSt
     let channel: ReturnType<typeof supabase.channel> | undefined;
 
     const { data: authListener } = supabase.auth.onAuthStateChange((event, session) => {
+      if (event === "SIGNED_OUT") {
+        // Do not keep receiving a tenant's changes on a shared tablet after sign-out.
+        notifyChange.cancel();
+        if (channel) void supabase.removeChannel(channel);
+        channel = undefined;
+        setStatus("offline");
+        return;
+      }
       if (event !== "TOKEN_REFRESHED" || !session) return;
+      // supabase-js also forwards the token; doing it here lets us reload once it is in place,
+      // since changes sent while the old token had lapsed were missed.
       void supabase.realtime.setAuth(session.access_token).then(() => {
-        if (!cancelled) callbacks.current.onSubscribed();
+        if (!cancelled && channel) callbacks.current.onSubscribed();
       });
     });
 

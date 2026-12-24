@@ -1,0 +1,151 @@
+// @vitest-environment jsdom
+import { StrictMode, type ReactNode } from "react";
+import { act, renderHook } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+const TENANT = "11111111-1111-4111-8111-111111111111";
+
+const h = vi.hoisted(() => ({
+  getSession: vi.fn(),
+  setAuth: vi.fn(),
+  removeChannel: vi.fn(),
+  unsubscribe: vi.fn(),
+  channelFn: vi.fn(),
+  authCb: undefined as undefined | ((event: string, session: unknown) => void),
+  onBroadcast: undefined as undefined | (() => void),
+  onStatus: undefined as undefined | ((s: string) => void),
+}));
+
+vi.mock("@/lib/supabase/client", () => ({
+  createClient: () => ({
+    auth: {
+      getSession: h.getSession,
+      onAuthStateChange: (cb: (event: string, session: unknown) => void) => {
+        h.authCb = cb;
+        return { data: { subscription: { unsubscribe: h.unsubscribe } } };
+      },
+    },
+    realtime: { setAuth: h.setAuth },
+    removeChannel: h.removeChannel,
+    channel: (name: string, opts: unknown) => {
+      h.channelFn(name, opts);
+      const ch = {
+        on: (_t: string, _f: unknown, cb: () => void) => {
+          h.onBroadcast = cb;
+          return ch;
+        },
+        subscribe: (cb: (s: string) => void) => {
+          h.onStatus = cb;
+          return ch;
+        },
+      };
+      return ch;
+    },
+  }),
+}));
+
+import { useTenantChannel } from "./use-tenant-channel";
+
+const wrapper = ({ children }: { children: ReactNode }) => <StrictMode>{children}</StrictMode>;
+const flush = () => act(async () => void (await Promise.resolve()));
+
+beforeEach(() => {
+  vi.useFakeTimers();
+  vi.clearAllMocks();
+  h.getSession.mockResolvedValue({ data: { session: { access_token: "jwt-1" } } });
+  h.setAuth.mockResolvedValue(undefined);
+});
+afterEach(() => vi.useRealTimers());
+
+function setup() {
+  const onChange = vi.fn();
+  const onSubscribed = vi.fn();
+  const hook = renderHook(() => useTenantChannel({ tenantId: TENANT, onChange, onSubscribed }), {
+    wrapper,
+  });
+  return { onChange, onSubscribed, ...hook };
+}
+
+describe("useTenantChannel", () => {
+  it("authenticates, joins the private tenant channel and reports status", async () => {
+    const { result, onSubscribed } = setup();
+    await flush();
+    await flush();
+    expect(h.setAuth).toHaveBeenCalledWith("jwt-1");
+    expect(h.channelFn).toHaveBeenLastCalledWith(`tenant:${TENANT}:orders`, {
+      config: { private: true },
+    });
+    expect(result.current).toBe("connecting");
+
+    act(() => h.onStatus!("SUBSCRIBED"));
+    expect(result.current).toBe("live");
+    expect(onSubscribed).toHaveBeenCalledTimes(1);
+
+    act(() => h.onStatus!("SUBSCRIBED")); // a reconnect reports SUBSCRIBED again
+    expect(onSubscribed).toHaveBeenCalledTimes(2);
+
+    act(() => h.onStatus!("CHANNEL_ERROR"));
+    expect(result.current).toBe("offline");
+  });
+
+  it("merges a burst of broadcasts into one onChange", async () => {
+    const { onChange } = setup();
+    await flush();
+    await flush();
+    act(() => {
+      h.onBroadcast!();
+      h.onBroadcast!();
+      h.onBroadcast!();
+    });
+    expect(onChange).not.toHaveBeenCalled();
+    act(() => void vi.advanceTimersByTime(150));
+    expect(onChange).toHaveBeenCalledTimes(1);
+  });
+
+  it("goes offline without a session and never joins", async () => {
+    h.getSession.mockResolvedValue({ data: { session: null } });
+    const { result } = setup();
+    await flush();
+    await flush();
+    expect(result.current).toBe("offline");
+    expect(h.channelFn).not.toHaveBeenCalled();
+  });
+
+  it("re-authenticates and reloads on TOKEN_REFRESHED", async () => {
+    const { onSubscribed } = setup();
+    await flush();
+    await flush();
+    act(() => h.onStatus!("SUBSCRIBED"));
+    onSubscribed.mockClear();
+    await act(async () => {
+      h.authCb!("TOKEN_REFRESHED", { access_token: "jwt-2" });
+      await Promise.resolve();
+    });
+    expect(h.setAuth).toHaveBeenLastCalledWith("jwt-2");
+    expect(onSubscribed).toHaveBeenCalledTimes(1);
+  });
+
+  it("leaves the channel on sign-out", async () => {
+    const { result } = setup();
+    await flush();
+    await flush();
+    h.removeChannel.mockClear();
+    act(() => h.authCb!("SIGNED_OUT", null));
+    expect(h.removeChannel).toHaveBeenCalledTimes(1);
+    expect(result.current).toBe("offline");
+  });
+
+  it("removes its channel and listener on unmount (StrictMode leaves one live channel)", async () => {
+    const { unmount, onChange } = setup();
+    await flush();
+    await flush();
+    // StrictMode mounts, cleans up and mounts again: the first run was cancelled before joining.
+    expect(h.channelFn).toHaveBeenCalledTimes(1);
+    act(() => h.onBroadcast!());
+    unmount();
+    expect(h.removeChannel).toHaveBeenCalledTimes(1);
+    expect(h.unsubscribe).toHaveBeenCalled();
+    act(() => void vi.advanceTimersByTime(500));
+    expect(onChange).not.toHaveBeenCalled(); // pending debounce was cancelled
+  });
+});

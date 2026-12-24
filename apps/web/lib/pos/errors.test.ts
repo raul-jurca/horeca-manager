@@ -11,7 +11,9 @@ describe("mapPosError", () => {
   });
 
   it("has human text for stale_version", () => {
-    expect(mapPosError({ message: "stale_version" }).message).toBe("This order changed, refreshed");
+    expect(mapPosError({ message: "stale_version" }).message).toBe(
+      "This order changed, refreshed.",
+    );
   });
 
   it("keeps the machine-readable detail", () => {

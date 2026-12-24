@@ -1,13 +1,16 @@
 import { POS_ERROR_CODES } from "@repo/shared";
 import type { PosActionError, PosActionErrorCode } from "./types";
 
-/** Human text per code. `stale_version` and `void_payment_first` mirror the database hints. */
+/**
+ * Human text per code. `forbidden` comes back as a value only when the database refuses (the app
+ * layer's `requireMember` throws a 403 boundary instead, so a UI never sees it from there).
+ */
 export const POS_ERROR_MESSAGES: Record<PosActionErrorCode, string> = {
   forbidden: "Your role is not allowed to do this.",
   invalid_input: "Some of the values are not valid.",
-  stale_version: "This order changed, refreshed",
+  stale_version: "This order changed, refreshed.",
   invalid_transition: "That change is not allowed for this item right now.",
-  void_payment_first: "Void a payment first",
+  void_payment_first: "Void a payment first.",
   overpayment: "The amount is higher than the remaining balance.",
   cannot_close: "The order cannot be closed yet.",
   cannot_cancel: "An order with sent items or payments cannot be cancelled.",

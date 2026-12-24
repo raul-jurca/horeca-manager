@@ -29,7 +29,8 @@ export async function runPosAction<S extends z.ZodType, T>(opts: {
   schema: S;
   roles: readonly TenantRole[];
   call: (ctx: { supabase: Supabase; tenantId: string; input: z.output<S> }) => RpcResult;
-  parse: (row: unknown) => T;
+  /** Schema of the row the function returns. */
+  row: z.ZodType<T>;
 }): Promise<PosActionResult<T>> {
   const slug = tenantSlugSchema.safeParse(opts.slug);
   const input = opts.schema.safeParse(opts.input);
@@ -40,5 +41,11 @@ export async function runPosAction<S extends z.ZodType, T>(opts: {
   const { data, error } = await opts.call({ supabase, tenantId: tenant.id, input: input.data });
   if (error) return { ok: false, error: mapPosError(error) };
   if (data == null) return { ok: false, error: posError("internal") };
-  return { ok: true, data: opts.parse(data) };
+  // The write already happened: a row that does not match its schema is reported, not thrown.
+  const row = opts.row.safeParse(data);
+  if (!row.success) {
+    console.error("POS function returned an unexpected row", row.error.issues);
+    return { ok: false, error: posError("internal") };
+  }
+  return { ok: true, data: row.data };
 }

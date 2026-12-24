@@ -48,7 +48,7 @@ Spec: `docs/specs/013-product-tenancy-plans.md` (approved 2026-12-25) · Phase 4
 
 ## Tasks
 
-### P1 · db-architect · plans data, demo flag, guards in the database (013a)
+### P1 (#66) · db-architect · plans data, demo flag, guards in the database (013a)
 - **Migration:**
   - `plans`, `plan_features` (seeded in the migration), `tenants.is_demo` and
     `tenants.plan_code` (default `menu`; existing tenants become `full`);
@@ -69,7 +69,7 @@ Spec: `docs/specs/013-product-tenancy-plans.md` (approved 2026-12-25) · Phase 4
 - **Shared:** `pnpm db:types`; `packages/shared/src/plans.ts` with the feature keys,
   limits and lowest-plan helper; the error codes.
 
-### P2 · backend · server and proxy guards (013a)
+### P2 (#67) · backend · server and proxy guards (013a)
 - `requireFeature(slug, feature)` and the `member_context` reader (L2).
 - `STAFF_AREAS` gets a `feature` field: `/pos` needs `pos`, `/pos/kitchen` and `/pos/bar`
   need `kds`, `/manage/qr` needs `menu_admin`.
@@ -79,31 +79,31 @@ Spec: `docs/specs/013-product-tenancy-plans.md` (approved 2026-12-25) · Phase 4
 - Mapping for `PL001`–`PL004`.
 - Vitest tests.
 
-### P3 · frontend · "Not in your plan" page (013a)
+### P3 (#68) · frontend · "Not in your plan" page (013a)
 - A 403 page for locked staff routes. It names the lowest plan and links back.
 - Navigation hides locked sections.
 - Copy in `lib/copy/plans.ts`.
 - Component tests.
 
-### P4 · backend + frontend · the demo tenant replaces `DEMO_MODE` (013b)
+### P4 (#69) · backend + frontend · the demo tenant replaces `DEMO_MODE` (013b)
 - `isDemoTenant`. One-click logins only on the demo tenant's login page and in "Try the
   demo"; the server refuses them for any other tenant.
 - The banner per tenant, and `assertNotDemoAccount`.
 - `DEMO_MODE` removed from code, `.env.example`, CI and docs.
 - The reset entry point (`server-only`).
 
-### P5 · frontend · the plan dropdown and live refresh (013b)
+### P5 (#70) · frontend · the plan dropdown and live refresh (013b)
 - The dropdown in the demo banner on staff pages, with the rate-limit message.
 - A `tenant:<id>:plan` listener in the `/pos` and `/manage` layouts, which calls
   `router.refresh()` on a message.
 
-### P6 · qa · e2e (013b)
+### P6 (#71) · qa · e2e (013b)
 - The seed split (demo and production seed, plus test fixtures).
 - Tests move to `emailLogin`; bistro staff tests are serial.
 - `e2e-menu` and `e2e-service` route checks.
 - The demo dropdown test, with an in-flight action refused.
 - Demo-login visibility.
 
-### P7 · docs-writer · ADR and README (013b)
+### P7 (#72) · docs-writer · ADR and README (013b)
 - An ADR on plans and guards, the demo tenant, and join-time Realtime authorization.
 - README: "a multi-tenant product with a demo restaurant".

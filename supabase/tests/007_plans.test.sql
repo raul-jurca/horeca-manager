@@ -1,5 +1,5 @@
 begin;
-select plan(115);
+select plan(117);
 
 -- ================================================================== fixtures
 -- Runs as postgres. demo = a demo tenant, real = a normal tenant (both Full), mnu = Menu plan,
@@ -100,14 +100,13 @@ select throws_ok($$select public.member_context('dddddddd-0000-0000-0000-0000000
 select throws_ok($$select public.set_demo_plan('dddddddd-0000-0000-0000-000000000001', 'menu')$$, '42501', null, 'anon cannot call set_demo_plan');
 select throws_ok($$select public.notify_demo_plan('dddddddd-0000-0000-0000-000000000001')$$, '42501', null, 'anon cannot call notify_demo_plan');
 select throws_ok($$select * from public.orders$$, '42501', null, 'anon still cannot read orders');
-select set_config('realtime.topic', 'tenant:dddddddd-0000-0000-0000-000000000001:plan', true);
-select is((select count(*)::int from realtime.messages), 0, 'anon cannot read a :plan topic');
 reset role;
 
 -- ================================================== Menu tenant: pos is locked
 reset role; select pg_temp.act('00000000-0000-0000-0000-0000000000f2');
 select throws_ok($$select public.pos_open_order('f0f0f0f0-0000-0000-0000-000000000001', 'd0000000-0000-0000-0000-000000000003')$$, 'PL001', 'feature_not_in_plan', 'a Menu tenant''s pos_open_order raises feature_not_in_plan');
 select throws_ok($$select public.set_menu_item_available('e0000000-0000-0000-0000-000000000003', true)$$, 'PL001', 'feature_not_in_plan', 'a Menu tenant cannot flip an item sold out switch');
+select throws_ok($$select public.set_menu_item_available(gen_random_uuid(), true)$$, '42501', 'forbidden', 'an unknown item id is answered like a foreign one');
 select throws_ok($$select public.set_menu_item_available('e0000000-0000-0000-0000-000000000003', null)$$, 'PL001', 'feature_not_in_plan', 'the guard runs before input validation (null flag)');
 select throws_ok($$select public.pos_add_line('f0f0f0f0-0000-0000-0000-000000000001', null, null, null, null, null)$$, 'PL001', 'feature_not_in_plan', 'the guard runs before input validation (null arguments)');
 select is((select count(*)::int from public.orders), 0, 'a Menu tenant''s orders are unreadable');
@@ -225,6 +224,7 @@ select is((select plan_code from public.tenants where id = 'eeeeeeee-0000-0000-0
 select is((select count(*)::int from private.demo_plan_changes), 0, 'refused calls never take a rate limit slot');
 
 reset role; select pg_temp.act('00000000-0000-0000-0000-0000000000d1');
+select throws_ok($$select public.notify_demo_plan('dddddddd-0000-0000-0000-000000000001')$$, 'PL003', 'demo_plan_rate_limited', 'notify without a recent plan change is refused');
 select throws_ok($$select public.set_demo_plan('dddddddd-0000-0000-0000-000000000001', 'nope')$$, '22023', 'invalid_input', 'an unknown plan code is rejected');
 select throws_ok($$select public.set_demo_plan('dddddddd-0000-0000-0000-000000000001', null)$$, '22023', 'invalid_input', 'a null plan code is rejected');
 select is(public.set_demo_plan('dddddddd-0000-0000-0000-000000000001', 'menu'), 'menu', 'a demo member switches the demo plan to menu');
@@ -242,6 +242,10 @@ update private.demo_plan_changes set changed_at = now() - interval '10 seconds';
 reset role; select pg_temp.act('00000000-0000-0000-0000-0000000000d1');
 select is(public.set_demo_plan('dddddddd-0000-0000-0000-000000000001', 'full'), 'full', 'after the window a demo member can switch back');
 select is((select count(*)::int from public.orders), 1, 'and the demo tenant''s order is back, unchanged');
+reset role;
+set local role anon;
+select set_config('realtime.topic', 'tenant:dddddddd-0000-0000-0000-000000000001:plan', true);
+select is((select count(*)::int from realtime.messages), 0, 'anon cannot read a :plan topic that has messages');
 reset role;
 
 -- ============================================ the :plan realtime topic is members only
@@ -263,6 +267,8 @@ reset role;
 -- a messy demo tenant: plan changed, an unavailable item, a rate limit row, a changed password
 update public.tenants set plan_code = 'menu' where id = 'dddddddd-0000-0000-0000-000000000001';
 insert into private.demo_plan_changes (tenant_id) values ('dddddddd-0000-0000-0000-000000000001') on conflict do nothing;
+-- the real tenant's member is also a member of the demo tenant: their password must survive the reset
+insert into public.tenant_members (tenant_id, user_id, role) values ('dddddddd-0000-0000-0000-000000000001', '00000000-0000-0000-0000-0000000000e1', 'waiter');
 select throws_ok($$select private.reset_demo_tenant('eeeeeeee-0000-0000-0000-000000000001')$$, 'PL004', 'not_demo_tenant', 'reset_demo_tenant refuses a tenant that is not the demo');
 select throws_ok($$select private.reset_demo_tenant(null)$$, 'PL004', 'not_demo_tenant', 'reset_demo_tenant refuses null');
 select throws_ok($$select private.reset_demo_tenant(gen_random_uuid())$$, 'PL004', 'not_demo_tenant', 'reset_demo_tenant refuses an unknown tenant');
@@ -275,7 +281,7 @@ select is((select count(*)::int from private.demo_plan_changes), 0, 'the rate li
 select is((select plan_code from public.tenants where id = 'dddddddd-0000-0000-0000-000000000001'), 'full', 'the demo plan is back to Full');
 select is((select available from public.menu_items where id = 'e0000000-0000-0000-0000-000000000001'), true, 'demo menu items are available again');
 select is((select encrypted_password = extensions.crypt('Password@123!', encrypted_password) from auth.users where id = '00000000-0000-0000-0000-0000000000d1'), true, 'the demo member''s password is restored');
-select is((select encrypted_password from auth.users where id = '00000000-0000-0000-0000-0000000000e1'), 'not-a-hash', 'another tenant''s member keeps their password');
+select is((select encrypted_password from auth.users where id = '00000000-0000-0000-0000-0000000000e1'), 'not-a-hash', 'a user who is also in a real tenant keeps their password');
 select is((select count(*)::int from public.orders where tenant_id in ('eeeeeeee-0000-0000-0000-000000000001', 'f0f0f0f0-0000-0000-0000-000000000001', 'f1f1f1f1-0000-0000-0000-000000000001', 'f2f2f2f2-0000-0000-0000-000000000001')), 4, 'other tenants'' orders are untouched');
 select is((select count(*)::int from public.order_lines where tenant_id in ('eeeeeeee-0000-0000-0000-000000000001', 'f0f0f0f0-0000-0000-0000-000000000001', 'f1f1f1f1-0000-0000-0000-000000000001', 'f2f2f2f2-0000-0000-0000-000000000001')), 4, 'other tenants'' lines are untouched');
 select is((select count(*)::int from public.payments where tenant_id in ('eeeeeeee-0000-0000-0000-000000000001', 'f0f0f0f0-0000-0000-0000-000000000001', 'f1f1f1f1-0000-0000-0000-000000000001', 'f2f2f2f2-0000-0000-0000-000000000001')), 4, 'other tenants'' payments are untouched');

@@ -57,6 +57,11 @@ describe("plans", () => {
     });
   });
 
+  it("keeps the limits of the migration", () => {
+    expect(sql).toContain("case p.code when 'menu' then 3 when 'service' then 15 end");
+    expect(sql).toContain("case p.code when 'menu' then 1 when 'service' then 3 end");
+  });
+
   it("matches the error codes in the migration header", () => {
     const pairs = [...sql.matchAll(/^--\s+(\w+)\s+(PL\d{3})\s/gm)].map((m) => [m[1], m[2]]);
     expect(Object.fromEntries(pairs)).toEqual(PLAN_ERROR_CODES);

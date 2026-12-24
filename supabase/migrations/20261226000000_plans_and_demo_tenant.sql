@@ -282,7 +282,8 @@ declare
   v_item public.menu_items;
 begin
   select tenant_id into v_tenant_id from public.menu_items where id = p_item_id;
-  if not found then perform private.pos_raise('not_found'); end if;
+  -- an unknown item is answered like a foreign one (forbidden), so the id cannot be probed
+  if not found then perform private.pos_raise('forbidden'); end if;
   perform private.pos_require_role(v_tenant_id, array['owner','manager','waiter']::public.tenant_role[]);
   if p_available is null then perform private.pos_raise('invalid_input', 'available'); end if;
   update public.menu_items set available = p_available where id = p_item_id and tenant_id = v_tenant_id
@@ -291,7 +292,8 @@ begin
 end $$;
 
 -- ------------------------------------------------------- read policies
--- The feature check is wrapped in select so it is planned once per query, not per row.
+-- The feature check is wrapped in select as the spec asks (it keeps the planner from re-inlining the
+-- function); it still depends on the row's tenant_id, so it runs per distinct row lookup, not once per query.
 -- orders / order_lines: pos or kds (a plan with only kds still shows tickets). payments: pos only.
 drop policy orders_select on public.orders;
 drop policy order_lines_select on public.order_lines;
@@ -368,6 +370,11 @@ begin
   if p_tenant_id is null or not private.is_member(p_tenant_id) then perform private.plan_raise('forbidden'); end if;
   select plan_code into v_plan from public.tenants where id = p_tenant_id and is_demo;
   if not found then perform private.plan_raise('not_demo_tenant'); end if;
+  -- A broadcast only follows a plan change: at most 10 seconds after one (stops refresh storms).
+  if not exists (select 1 from private.demo_plan_changes
+                 where tenant_id = p_tenant_id and changed_at > now() - interval '10 seconds') then
+    perform private.plan_raise('demo_plan_rate_limited');
+  end if;
   perform realtime.send(jsonb_build_object('plan_code', v_plan), 'plan', 'tenant:' || p_tenant_id || ':plan', true);
 end $$;
 
@@ -409,9 +416,18 @@ begin
   -- Money display fields (phase 6, spec 006) and members' display names (phase 6) do not exist yet:
   -- restore them here when they do.
 
-  -- Demo accounts' passwords: the demo seed password (see supabase/seed.sql).
+  -- Demo accounts' passwords: the demo seed password (see supabase/seed.sql). Assumes every member of a
+-- demo tenant is a demo-only account: never add a real person, or a user of another tenant, to it.
   update auth.users u
   set encrypted_password = extensions.crypt('Password@123!', extensions.gen_salt('bf'))
-  where u.id in (select m.user_id from public.tenant_members m where m.tenant_id = p_tenant_id);
+  where u.id in (select m.user_id from public.tenant_members m where m.tenant_id = p_tenant_id)
+    -- never touch a user who also belongs to a real tenant (their password is not a demo password)
+    and not exists (
+      select 1 from public.tenant_members m2
+      join public.tenants t2 on t2.id = m2.tenant_id
+      where m2.user_id = u.id and not t2.is_demo);
 end $$;
 revoke all on function private.reset_demo_tenant(uuid) from public, anon, authenticated;
+-- Only the server entry point (service role, in a server-only job) may call it.
+grant usage on schema private to service_role;
+grant execute on function private.reset_demo_tenant(uuid) to service_role;

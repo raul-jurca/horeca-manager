@@ -1,0 +1,193 @@
+import { existsSync } from "node:fs";
+import { resolve } from "node:path";
+import { createClient, type SupabaseClient } from "@supabase/supabase-js";
+import { expect, type Page } from "@playwright/test";
+import { PASSWORD } from "./helpers";
+
+// CI exports these; locally they come from apps/web/.env.local (loadEnvFile never overrides).
+const envFile = resolve(import.meta.dirname, "../apps/web/.env.local");
+if (existsSync(envFile)) process.loadEnvFile(envFile);
+
+export const TENANT_ID = {
+  bistro: "10000000-0000-0000-0000-000000000001",
+  "barul-vechi": "10000000-0000-0000-0000-000000000002",
+} as const;
+export type Slug = keyof typeof TENANT_ID;
+
+/** The "E2E" area tables of the seed. Each test owns one of them. */
+export const E2E_TABLES = {
+  bistro: [1, 2, 3, 4].map((n) => `d0000000-0000-0000-0001-0000000000${10 + n}`),
+  "barul-vechi": [3, 4, 5, 6].map((n) => `d0000000-0000-0000-0002-0000000000${10 + n}`),
+} as const;
+export const bistroTable = (n: 1 | 2 | 3 | 4) => E2E_TABLES.bistro[n - 1]!;
+export const barulTable = (n: 1 | 2 | 3 | 4) => E2E_TABLES["barul-vechi"][n - 1]!;
+
+/** Two available menu items per tenant, from the seed (never Papanasi, which is sold out). */
+export const ITEMS = {
+  bistro: {
+    a: { id: "e0000000-0000-0000-0001-000000000004", name: "Ciorbă de legume" },
+    b: { id: "e0000000-0000-0000-0001-000000000008", name: "Mici cu muștar" },
+  },
+  "barul-vechi": {
+    a: { id: "e0000000-0000-0000-0002-000000000009", name: "Supă de găluște" },
+    b: { id: "e0000000-0000-0000-0002-000000000002", name: "Zacuscă cu pâine prăjită" },
+  },
+} as const;
+
+function env(name: string): string {
+  const v = process.env[name];
+  if (!v) throw new Error(`${name} is not set (see apps/web/.env.local and the CI env export)`);
+  return v;
+}
+
+/** Throws unless the Supabase URL points at this machine. The cleanup deletes rows. */
+export function localSupabaseUrl(): string {
+  const url = env("NEXT_PUBLIC_SUPABASE_URL");
+  const host = new URL(url).hostname;
+  if (host !== "127.0.0.1" && host !== "localhost") {
+    throw new Error(`Refusing to run POS e2e cleanup against a non-local Supabase (${host})`);
+  }
+  return url;
+}
+
+function serviceClient(): SupabaseClient {
+  return createClient(localSupabaseUrl(), env("SUPABASE_SERVICE_ROLE_KEY"), {
+    auth: { persistSession: false, autoRefreshToken: false },
+  });
+}
+
+/** Delete payments, then order_lines, then orders on the given tables (service role, local only). */
+export async function cleanTables(tableIds: readonly string[]): Promise<void> {
+  const db = serviceClient();
+  const orders = await db
+    .from("orders")
+    .select("id")
+    .in("table_id", [...tableIds]);
+  if (orders.error) throw new Error(`cleanup: ${orders.error.message}`);
+  const ids = orders.data.map((o) => o.id as string);
+  if (ids.length === 0) return;
+  for (const table of ["payments", "order_lines", "orders"] as const) {
+    const col = table === "orders" ? "id" : "order_id";
+    const res = await db.from(table).delete().in(col, ids);
+    if (res.error) throw new Error(`cleanup ${table}: ${res.error.message}`);
+  }
+}
+
+export const cleanAllE2eTables = () =>
+  cleanTables([...E2E_TABLES.bistro, ...E2E_TABLES["barul-vechi"]]);
+
+/** Orders on a table, read with the service role (assertions only). */
+export async function ordersOn(tableId: string) {
+  const res = await serviceClient()
+    .from("orders")
+    .select("id,status,guest_count")
+    .eq("table_id", tableId);
+  if (res.error) throw new Error(res.error.message);
+  return res.data as { id: string; status: string; guest_count: number }[];
+}
+
+/** A supabase-js client signed in as a demo user: setup and "direct attempt" calls with a real role. */
+export async function signedIn(email: string): Promise<SupabaseClient> {
+  const client = createClient(localSupabaseUrl(), env("NEXT_PUBLIC_SUPABASE_ANON_KEY"), {
+    auth: { persistSession: false, autoRefreshToken: false },
+  });
+  const { error } = await client.auth.signInWithPassword({ email, password: PASSWORD });
+  if (error) throw new Error(`sign in ${email}: ${error.message}`);
+  return client;
+}
+
+function must<T>(res: { data: T | null; error: { message: string } | null }, what: string): T {
+  if (res.error || res.data === null)
+    throw new Error(`${what}: ${res.error?.message ?? "no data"}`);
+  return res.data;
+}
+
+/** Open an order on the table and add the items as draft lines, through the real waiter role. */
+export async function seedOrder(
+  slug: Slug,
+  tableId: string,
+  items: { id: string; quantity?: number }[],
+  { send = false }: { send?: boolean } = {},
+) {
+  const waiter = await signedIn(`waiter@${slug}.demo`);
+  const p_tenant_id = TENANT_ID[slug];
+  let order = must(
+    await waiter.rpc("pos_open_order", { p_tenant_id, p_table_id: tableId, p_guest_count: 2 }),
+    "open",
+  ) as { id: string; version: number };
+  const lines: { id: string }[] = [];
+  for (const item of items) {
+    lines.push(
+      must(
+        await waiter.rpc("pos_add_line", {
+          p_tenant_id,
+          p_order_id: order.id,
+          p_menu_item_id: item.id,
+          p_quantity: item.quantity ?? 1,
+          p_note: "",
+          p_client_key: crypto.randomUUID(),
+        }),
+        "add line",
+      ) as { id: string },
+    );
+  }
+  if (send) {
+    // Adding lines bumps the order version, so read the current one.
+    const current = must(
+      await waiter.from("orders").select("version").eq("id", order.id).single(),
+      "read version",
+    ) as { version: number };
+    order = must(
+      await waiter.rpc("pos_send_order", {
+        p_tenant_id,
+        p_order_id: order.id,
+        p_expected_version: current.version,
+      }),
+      "send",
+    ) as { id: string; version: number };
+  }
+  return { orderId: order.id, lineIds: lines.map((l) => l.id) };
+}
+
+/** The kitchen user marks a line with a status, as the kitchen display will (003b). */
+export async function kitchenSetLine(slug: Slug, lineId: string, status: "preparing" | "ready") {
+  const kitchen = await signedIn(`kitchen@${slug}.demo`);
+  must(
+    await kitchen.rpc("pos_set_line_status", {
+      p_tenant_id: TENANT_ID[slug],
+      p_line_id: lineId,
+      p_status: status,
+    }),
+    "kitchen set line status",
+  );
+}
+
+/** Email login that works for any role; waits until the redirect left the login page. */
+export async function login(page: Page, slug: Slug, email: string) {
+  await page.goto(`/r/${slug}/login`);
+  await page.getByLabel("Email").fill(email);
+  await page.getByLabel("Password").fill(PASSWORD);
+  await page.getByRole("button", { name: "Sign in", exact: true }).click();
+  await page.waitForURL((u) => !u.pathname.endsWith("/login"));
+}
+
+export const orderUrl = (slug: Slug, tableId: string) => `/r/${slug}/pos/tables/${tableId}`;
+
+/** Open the map and switch to the "E2E" area. Waits for the Realtime channel to be live. */
+export async function openE2eMap(page: Page, slug: Slug) {
+  await page.goto(`/r/${slug}/pos`);
+  await page.getByRole("group", { name: "Areas" }).getByRole("button", { name: "E2E" }).click();
+  await expect(page.getByRole("status").getByText("Live")).toBeVisible();
+}
+
+/** A table tile on the map, by label (the accessible name starts with it). */
+export const tile = (page: Page, label: string) =>
+  page.getByRole("button", { name: new RegExp(`^${label}\\b`) });
+
+/** An item tile on the order screen (the name starts with the item name; line buttons do not). */
+export const menuTile = (page: Page, name: string) =>
+  page.getByRole("button", { name: new RegExp(`^${name}(\\s|$)`) });
+
+/** The row of an order line, by item name. */
+export const lineRow = (page: Page, name: string) =>
+  page.getByRole("list", { name: "Order lines" }).getByRole("listitem").filter({ hasText: name });

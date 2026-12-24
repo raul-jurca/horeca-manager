@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const m = vi.hoisted(() => ({
   getTenantBySlug: vi.fn(),
@@ -29,6 +29,7 @@ const tenant = {
   slug: "bistro",
   name: "Bistro",
   timezone: "Europe/Bucharest",
+  is_demo: true,
 };
 const user = { id: "55555555-5555-4555-8555-555555555555", email: "w@bistro.demo" };
 
@@ -41,13 +42,11 @@ const creds = { email: "w@bistro.demo", password: "pw", tenant: "bistro" };
 
 beforeEach(() => {
   vi.clearAllMocks();
-  vi.stubEnv("DEMO_MODE", "true");
   m.getTenantBySlug.mockResolvedValue(tenant);
   m.signInWithPassword.mockResolvedValue({ data: {}, error: null });
   m.getMembership.mockResolvedValue({ user, role: "waiter", displayName: "Andrei Popa" });
   m.tenantHref.mockImplementation(async (slug: string, path: string) => `/r/${slug}${path}`);
 });
-afterEach(() => vi.unstubAllEnvs());
 
 describe("signIn", () => {
   it.each([
@@ -128,10 +127,10 @@ describe("signIn", () => {
 });
 
 describe("demoSignIn", () => {
-  it("returns demo_disabled unless DEMO_MODE is exactly 'true'", async () => {
-    for (const v of ["", "false", "1", "TRUE"]) {
-      vi.stubEnv("DEMO_MODE", v);
-      await expect(demoSignIn(form({ tenant: "bistro", role: "waiter" }))).resolves.toEqual({
+  it("refuses a tenant that is not the demo tenant, on the server", async () => {
+    m.getTenantBySlug.mockResolvedValue({ ...tenant, slug: "barul-vechi", is_demo: false });
+    for (const role of ["manager", "waiter", "kitchen", "host"]) {
+      await expect(demoSignIn(form({ tenant: "barul-vechi", role }))).resolves.toEqual({
         ok: false,
         error: "demo_disabled",
       });
@@ -178,13 +177,14 @@ describe("demoSignIn", () => {
     );
   });
 
-  it("refuses a tenant outside the demo allowlist", async () => {
-    m.getTenantBySlug.mockResolvedValue({ ...tenant, slug: "other" });
-    await expect(demoSignIn(form({ tenant: "other", role: "waiter" }))).resolves.toEqual({
-      ok: false,
-      error: "demo_unavailable",
+  it.each(["kitchen", "host"] as const)("signs in the demo %s account", async (role) => {
+    await expect(demoSignIn(form({ tenant: "bistro", role }))).rejects.toThrow(
+      "REDIRECT:/r/bistro/pos",
+    );
+    expect(m.signInWithPassword).toHaveBeenCalledWith({
+      email: `${role}@bistro.demo`,
+      password: "Password@123!",
     });
-    expect(m.signInWithPassword).not.toHaveBeenCalled();
   });
 
   it("404s an unknown tenant", async () => {

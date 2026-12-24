@@ -788,6 +788,7 @@ export type Database = {
       [_ in never]: never;
     };
     Functions: {
+      demo_create_or_reset: { Args: Record<PropertyKey, never>; Returns: string };
       member_context: {
         Args: { p_tenant_id: string };
         Returns: {

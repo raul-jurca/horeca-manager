@@ -79,7 +79,8 @@
       "enabled": true,
       // Specifies an ordered list of seed files to load during db reset.
       // Supports glob patterns relative to supabase directory: "./seeds/*.sql"
-      "sql_paths": ["./seed.sql"]
+      // seed.sql is the demo seed; seed-fixtures.sql (test tenants) is for local runs and CI only.
+      "sql_paths": ["./seed.sql", "./seed-fixtures.sql"]
     },
 
     "network_restrictions": {

@@ -1,0 +1,346 @@
+-- Test fixtures: loaded by local `pnpm db:reset` and CI only (supabase/config.jsonc, seed.sql_paths), never in a
+-- real deployment, so a real sitemap and admin list never show test tenants (spec 013 AC 23).
+-- Runs after supabase/seed.sql (the demo tenant, bistro). Contents:
+--   * barul-vechi: a normal (non-demo) restaurant with seeded passwords and its own sample orders;
+--   * bistro's "E2E" area: tables that the Playwright POS project owns;
+--   * e2e-menu and e2e-service: tenants on a fixed plan, so plan tests never depend on the demo tenant.
+-- All data is fictional. Every password is 'Password@123!'. Same fixed ids as before the split.
+
+insert into public.tenants (id, slug, name, timezone, is_demo, plan_code) values
+  ('10000000-0000-0000-0000-000000000002', 'barul-vechi', 'Barul Vechi', 'Europe/Bucharest', false, 'full')
+on conflict do nothing;
+
+
+insert into auth.users (instance_id, id, aud, role, email, encrypted_password, email_confirmed_at,
+  raw_app_meta_data, raw_user_meta_data, created_at, updated_at,
+  confirmation_token, recovery_token, email_change, email_change_token_new, email_change_token_current, phone_change, phone_change_token, reauthentication_token) values
+  ('00000000-0000-0000-0000-000000000000', '11111111-0000-0000-0000-000000000003', 'authenticated', 'authenticated', 'manager@barul-vechi.demo', crypt('Password@123!', gen_salt('bf')), now(),
+   '{"provider":"email","providers":["email"]}', '{}', now(), now(), '', '', '', '', '', '', '', ''),
+  ('00000000-0000-0000-0000-000000000000', '11111111-0000-0000-0000-000000000004', 'authenticated', 'authenticated', 'waiter@barul-vechi.demo', crypt('Password@123!', gen_salt('bf')), now(),
+   '{"provider":"email","providers":["email"]}', '{}', now(), now(), '', '', '', '', '', '', '', ''),
+  ('00000000-0000-0000-0000-000000000000', '11111111-0000-0000-0000-000000000005', 'authenticated', 'authenticated', 'staff@barul-vechi.demo', crypt('Password@123!', gen_salt('bf')), now(),
+   '{"provider":"email","providers":["email"]}', '{}', now(), now(), '', '', '', '', '', '', '', '')
+on conflict do nothing;
+
+
+insert into auth.identities (id, user_id, provider, provider_id, identity_data, last_sign_in_at, created_at, updated_at) values
+  ('11111111-0000-0000-0000-000000000003', '11111111-0000-0000-0000-000000000003', 'email', '11111111-0000-0000-0000-000000000003', jsonb_build_object('sub', '11111111-0000-0000-0000-000000000003', 'email', 'manager@barul-vechi.demo', 'email_verified', true, 'phone_verified', false), now(), now(), now()),
+  ('11111111-0000-0000-0000-000000000004', '11111111-0000-0000-0000-000000000004', 'email', '11111111-0000-0000-0000-000000000004', jsonb_build_object('sub', '11111111-0000-0000-0000-000000000004', 'email', 'waiter@barul-vechi.demo', 'email_verified', true, 'phone_verified', false), now(), now(), now()),
+  ('11111111-0000-0000-0000-000000000005', '11111111-0000-0000-0000-000000000005', 'email', '11111111-0000-0000-0000-000000000005', jsonb_build_object('sub', '11111111-0000-0000-0000-000000000005', 'email', 'staff@barul-vechi.demo', 'email_verified', true, 'phone_verified', false), now(), now(), now())
+on conflict do nothing;
+
+
+insert into public.tenant_members (tenant_id, user_id, role, display_name) values
+  ('10000000-0000-0000-0000-000000000002', '11111111-0000-0000-0000-000000000003', 'manager', 'Elena Dumitrescu'),
+  ('10000000-0000-0000-0000-000000000002', '11111111-0000-0000-0000-000000000004', 'waiter', 'Mihai Stan'),
+  ('10000000-0000-0000-0000-000000000002', '11111111-0000-0000-0000-000000000005', 'host', 'Corina Radu')
+on conflict do nothing;
+
+
+insert into public.areas (id, tenant_id, name, sort_order, grid_width, grid_height) values
+  ('a0000000-0000-0000-0002-000000000001', '10000000-0000-0000-0000-000000000002', 'Sala mare', 1, 20, 13),
+  ('a0000000-0000-0000-0002-000000000002', '10000000-0000-0000-0000-000000000002', 'Grădina', 2, 16, 8)
+on conflict do nothing;
+
+
+-- Grid units: pos_x / pos_y is the top-left corner, width / height the size (spec 003 amendment 3).
+-- Rooms are drawn to fit the POS map viewport at 44 px per unit (at most 20x13 units); no overlaps.
+insert into public.dining_tables (id, tenant_id, area_id, label, seats, shape, width, height, pos_x, pos_y) values
+  ('d0000000-0000-0000-0002-000000000001', '10000000-0000-0000-0000-000000000002', 'a0000000-0000-0000-0002-000000000001', '1', 2, 'square', 2, 2, 2, 2),
+  ('d0000000-0000-0000-0002-000000000002', '10000000-0000-0000-0000-000000000002', 'a0000000-0000-0000-0002-000000000001', '2', 2, 'square', 2, 2, 5, 2),
+  ('d0000000-0000-0000-0002-000000000003', '10000000-0000-0000-0000-000000000002', 'a0000000-0000-0000-0002-000000000001', '3', 4, 'square', 2, 2, 8, 2),
+  ('d0000000-0000-0000-0002-000000000004', '10000000-0000-0000-0000-000000000002', 'a0000000-0000-0000-0002-000000000001', '4', 4, 'square', 2, 2, 11, 2),
+  ('d0000000-0000-0000-0002-000000000005', '10000000-0000-0000-0000-000000000002', 'a0000000-0000-0000-0002-000000000001', '5', 4, 'rectangle', 3, 2, 14, 2),
+  ('d0000000-0000-0000-0002-000000000006', '10000000-0000-0000-0000-000000000002', 'a0000000-0000-0000-0002-000000000001', '6', 6, 'rectangle', 4, 2, 3, 5),
+  ('d0000000-0000-0000-0002-000000000007', '10000000-0000-0000-0000-000000000002', 'a0000000-0000-0000-0002-000000000001', '7', 8, 'rectangle', 5, 2, 9, 5),
+  ('d0000000-0000-0000-0002-000000000008', '10000000-0000-0000-0000-000000000002', 'a0000000-0000-0000-0002-000000000002', 'G1', 2, 'square', 2, 2, 1, 1),
+  ('d0000000-0000-0000-0002-000000000009', '10000000-0000-0000-0000-000000000002', 'a0000000-0000-0000-0002-000000000002', 'G2', 4, 'square', 2, 2, 4, 1),
+  ('d0000000-0000-0000-0002-000000000010', '10000000-0000-0000-0000-000000000002', 'a0000000-0000-0000-0002-000000000002', 'G3', 4, 'square', 2, 2, 7, 1),
+  ('d0000000-0000-0000-0002-000000000011', '10000000-0000-0000-0000-000000000002', 'a0000000-0000-0000-0002-000000000002', 'G4', 6, 'rectangle', 4, 2, 10, 1),
+  ('d0000000-0000-0000-0002-000000000012', '10000000-0000-0000-0000-000000000002', 'a0000000-0000-0000-0002-000000000002', 'G5', 10, 'rectangle', 6, 2, 2, 4)
+on conflict do nothing;
+
+
+-- Prices in bani (RON minor units).
+insert into public.menu_categories (id, tenant_id, name, sort_order) values
+  ('c0000000-0000-0000-0002-000000000001', '10000000-0000-0000-0000-000000000002', 'Gustări', 1),
+  ('c0000000-0000-0000-0002-000000000002', '10000000-0000-0000-0000-000000000002', 'Ciorbe', 2),
+  ('c0000000-0000-0000-0002-000000000003', '10000000-0000-0000-0000-000000000002', 'Specialități', 3),
+  ('c0000000-0000-0000-0002-000000000004', '10000000-0000-0000-0000-000000000002', 'Desert', 4),
+  ('c0000000-0000-0000-0002-000000000005', '10000000-0000-0000-0000-000000000002', 'Băuturi', 5)
+on conflict do nothing;
+
+
+insert into public.menu_items (id, tenant_id, category_id, name, description, price_minor, currency, available, sort_order) values
+  ('e0000000-0000-0000-0002-000000000001', '10000000-0000-0000-0000-000000000002', 'c0000000-0000-0000-0002-000000000001', 'Platou de brânzeturi', 'Brânză de burduf, telemea, caș, nuci', 3800, 'RON', true, 1),
+  ('e0000000-0000-0000-0002-000000000002', '10000000-0000-0000-0000-000000000002', 'c0000000-0000-0000-0002-000000000001', 'Zacuscă cu pâine prăjită', 'Zacuscă de casă', 1600, 'RON', true, 2),
+  ('e0000000-0000-0000-0002-000000000003', '10000000-0000-0000-0000-000000000002', 'c0000000-0000-0000-0002-000000000001', 'Salată de icre', 'Cu ceapă și pâine', 1800, 'RON', true, 3),
+  ('e0000000-0000-0000-0002-000000000004', '10000000-0000-0000-0000-000000000002', 'c0000000-0000-0000-0002-000000000001', 'Tobă și jumări', 'Platou tradițional', 2800, 'RON', true, 4),
+  ('e0000000-0000-0000-0002-000000000005', '10000000-0000-0000-0000-000000000002', 'c0000000-0000-0000-0002-000000000001', 'Ardei copți cu usturoi', null, 1500, 'RON', true, 5),
+  ('e0000000-0000-0000-0002-000000000006', '10000000-0000-0000-0000-000000000002', 'c0000000-0000-0000-0002-000000000002', 'Ciorbă de fasole în pâine', 'Cu afumătură', 2400, 'RON', true, 1),
+  ('e0000000-0000-0000-0002-000000000007', '10000000-0000-0000-0000-000000000002', 'c0000000-0000-0000-0002-000000000002', 'Ciorbă țărănească de vacă', 'Cu smântână și tarhon', 2500, 'RON', true, 2),
+  ('e0000000-0000-0000-0002-000000000008', '10000000-0000-0000-0000-000000000002', 'c0000000-0000-0000-0002-000000000002', 'Ciorbă de văcuță', 'Acrită cu borș', 2600, 'RON', true, 3),
+  ('e0000000-0000-0000-0002-000000000009', '10000000-0000-0000-0000-000000000002', 'c0000000-0000-0000-0002-000000000002', 'Supă de găluște', 'Cu găluște de gris', 1900, 'RON', true, 4),
+  ('e0000000-0000-0000-0002-000000000010', '10000000-0000-0000-0000-000000000002', 'c0000000-0000-0000-0002-000000000003', 'Tochitură moldovenească', 'Cu mămăligă, ou și brânză', 4200, 'RON', true, 1),
+  ('e0000000-0000-0000-0002-000000000011', '10000000-0000-0000-0000-000000000002', 'c0000000-0000-0000-0002-000000000003', 'Ciolan de porc la cuptor', 'Cu varză călită', 4800, 'RON', true, 2),
+  ('e0000000-0000-0000-0002-000000000012', '10000000-0000-0000-0000-000000000002', 'c0000000-0000-0000-0002-000000000003', 'Cartofi țărănești cu ou', 'Cartofi cu ceapă și ou ochi', 2400, 'RON', true, 3),
+  ('e0000000-0000-0000-0002-000000000013', '10000000-0000-0000-0000-000000000002', 'c0000000-0000-0000-0002-000000000003', 'Fasole cu ciolan', 'Fasole bătută cu ciolan afumat', 3400, 'RON', true, 4),
+  ('e0000000-0000-0000-0002-000000000014', '10000000-0000-0000-0000-000000000002', 'c0000000-0000-0000-0002-000000000003', 'Pastramă de berbecuț', 'Cu mămăligă', 4400, 'RON', true, 5),
+  ('e0000000-0000-0000-0002-000000000015', '10000000-0000-0000-0000-000000000002', 'c0000000-0000-0000-0002-000000000003', 'Mămăligă cu brânză și smântână', null, 2200, 'RON', true, 6),
+  ('e0000000-0000-0000-0002-000000000016', '10000000-0000-0000-0000-000000000002', 'c0000000-0000-0000-0002-000000000004', 'Papanași cu dulceață', 'Cu smântână, dulceață de vișine', 2600, 'RON', true, 1),
+  ('e0000000-0000-0000-0002-000000000017', '10000000-0000-0000-0000-000000000002', 'c0000000-0000-0000-0002-000000000004', 'Plăcintă cu brânză dulce', 'Porție caldă', 1800, 'RON', true, 2),
+  ('e0000000-0000-0000-0002-000000000018', '10000000-0000-0000-0000-000000000002', 'c0000000-0000-0000-0002-000000000004', 'Gogoși cu magiun', 'Trei bucăți', 1500, 'RON', false, 3),
+  ('e0000000-0000-0000-0002-000000000019', '10000000-0000-0000-0000-000000000002', 'c0000000-0000-0000-0002-000000000004', 'Savarină', 'Cu frișcă', 1900, 'RON', true, 4),
+  ('e0000000-0000-0000-0002-000000000020', '10000000-0000-0000-0000-000000000002', 'c0000000-0000-0000-0002-000000000005', 'Țuică de prună 50ml', 'Distilat de casă', 1200, 'RON', true, 1),
+  ('e0000000-0000-0000-0002-000000000021', '10000000-0000-0000-0000-000000000002', 'c0000000-0000-0000-0002-000000000005', 'Pălincă 50ml', null, 1400, 'RON', true, 2),
+  ('e0000000-0000-0000-0002-000000000022', '10000000-0000-0000-0000-000000000002', 'c0000000-0000-0000-0002-000000000005', 'Vin alb Tămâioasă 150ml', null, 1500, 'RON', true, 3),
+  ('e0000000-0000-0000-0002-000000000023', '10000000-0000-0000-0000-000000000002', 'c0000000-0000-0000-0002-000000000005', 'Bere artizanală 0.5L', null, 1500, 'RON', true, 4),
+  ('e0000000-0000-0000-0002-000000000024', '10000000-0000-0000-0000-000000000002', 'c0000000-0000-0000-0002-000000000005', 'Compot de casă 0.4L', null, 900, 'RON', true, 5),
+  ('e0000000-0000-0000-0002-000000000025', '10000000-0000-0000-0000-000000000002', 'c0000000-0000-0000-0002-000000000005', 'Cafea la ibric', null, 1000, 'RON', true, 6),
+  ('e0000000-0000-0000-0002-000000000026', '10000000-0000-0000-0000-000000000002', 'c0000000-0000-0000-0002-000000000005', 'Apă plată 0.5L', null, 600, 'RON', true, 7)
+on conflict do nothing;
+
+update public.tenants set
+  description = 'Cârciumă tradițională cu specialități moldovenești, țuică de casă și grădină de vară.',
+  address = 'Strada Cuza Vodă 5, Iași',
+  phone = '+40 232 555 0102'
+where slug = 'barul-vechi';
+
+
+-- weekday: 0 = Monday. closes_at <= opens_at means the period ends after midnight.
+insert into public.opening_hours (id, tenant_id, weekday, opens_at, closes_at) values
+  ('f0000000-0000-0000-0002-000000000001', '10000000-0000-0000-0000-000000000002', 1, '12:00', '16:00'),
+  ('f0000000-0000-0000-0002-000000000002', '10000000-0000-0000-0000-000000000002', 1, '18:00', '23:00'),
+  ('f0000000-0000-0000-0002-000000000003', '10000000-0000-0000-0000-000000000002', 2, '12:00', '16:00'),
+  ('f0000000-0000-0000-0002-000000000004', '10000000-0000-0000-0000-000000000002', 2, '18:00', '23:00'),
+  ('f0000000-0000-0000-0002-000000000005', '10000000-0000-0000-0000-000000000002', 3, '12:00', '16:00'),
+  ('f0000000-0000-0000-0002-000000000006', '10000000-0000-0000-0000-000000000002', 3, '18:00', '23:00'),
+  ('f0000000-0000-0000-0002-000000000007', '10000000-0000-0000-0000-000000000002', 4, '12:00', '16:00'),
+  ('f0000000-0000-0000-0002-000000000008', '10000000-0000-0000-0000-000000000002', 4, '18:00', '23:00'),
+  ('f0000000-0000-0000-0002-000000000009', '10000000-0000-0000-0000-000000000002', 5, '12:00', '23:00'),
+  ('f0000000-0000-0000-0002-000000000010', '10000000-0000-0000-0000-000000000002', 6, '12:00', '22:00')
+on conflict do nothing;
+
+
+-- Allergen and dietary labels (items not listed have none).
+update public.menu_items m set allergens = v.allergens::text[], dietary = v.dietary::text[]
+from (values
+  ('e0000000-0000-0000-0002-000000000001', '{milk,nuts}', '{vegetarian}'),
+  ('e0000000-0000-0000-0002-000000000002', '{gluten,celery}', '{vegetarian,vegan}'),
+  ('e0000000-0000-0000-0002-000000000003', '{fish,gluten}', '{}'),
+  ('e0000000-0000-0000-0002-000000000004', '{}', '{}'),
+  ('e0000000-0000-0000-0002-000000000005', '{}', '{vegetarian,vegan}'),
+  ('e0000000-0000-0000-0002-000000000006', '{gluten,celery}', '{}'),
+  ('e0000000-0000-0000-0002-000000000007', '{milk,celery}', '{}'),
+  ('e0000000-0000-0000-0002-000000000008', '{milk,celery}', '{}'),
+  ('e0000000-0000-0000-0002-000000000009', '{gluten,eggs,celery}', '{vegetarian}'),
+  ('e0000000-0000-0000-0002-000000000010', '{eggs,milk}', '{spicy}'),
+  ('e0000000-0000-0000-0002-000000000012', '{eggs}', '{vegetarian}'),
+  ('e0000000-0000-0000-0002-000000000015', '{milk}', '{vegetarian}'),
+  ('e0000000-0000-0000-0002-000000000016', '{gluten,eggs,milk}', '{vegetarian}'),
+  ('e0000000-0000-0000-0002-000000000017', '{gluten,eggs,milk}', '{vegetarian}'),
+  ('e0000000-0000-0000-0002-000000000018', '{gluten,eggs,milk}', '{vegetarian}'),
+  ('e0000000-0000-0000-0002-000000000019', '{gluten,eggs,milk,nuts}', '{vegetarian}'),
+  ('e0000000-0000-0000-0002-000000000022', '{sulphites}', '{vegetarian,vegan}'),
+  ('e0000000-0000-0000-0002-000000000023', '{gluten}', '{vegetarian,vegan}'),
+  ('e0000000-0000-0000-0002-000000000024', '{}', '{vegetarian,vegan}'),
+  ('e0000000-0000-0000-0002-000000000025', '{}', '{vegetarian,vegan}'),
+  ('e0000000-0000-0000-0002-000000000026', '{}', '{vegetarian,vegan}')
+) as v(id, allergens, dietary)
+where m.id = v.id::uuid;
+
+-- Drinks go to the bar display (barul-vechi).
+update public.menu_categories set station = 'bar'
+where tenant_id = '10000000-0000-0000-0000-000000000002' and name = 'Băuturi';
+
+
+-- Kitchen tablets log in with a waiter account (spec AC 1). Same password as the other demo users.
+insert into auth.users (instance_id, id, aud, role, email, encrypted_password, email_confirmed_at,
+  raw_app_meta_data, raw_user_meta_data, created_at, updated_at,
+  confirmation_token, recovery_token, email_change, email_change_token_new, email_change_token_current, phone_change, phone_change_token, reauthentication_token) values
+  ('00000000-0000-0000-0000-000000000000', '11111111-0000-0000-0000-000000000007', 'authenticated', 'authenticated', 'kitchen@barul-vechi.demo', crypt('Password@123!', gen_salt('bf')), now(),
+   '{"provider":"email","providers":["email"]}', '{}', now(), now(), '', '', '', '', '', '', '', '')
+on conflict do nothing;
+
+
+insert into auth.identities (id, user_id, provider, provider_id, identity_data, last_sign_in_at, created_at, updated_at) values
+  ('11111111-0000-0000-0000-000000000007', '11111111-0000-0000-0000-000000000007', 'email', '11111111-0000-0000-0000-000000000007', jsonb_build_object('sub', '11111111-0000-0000-0000-000000000007', 'email', 'kitchen@barul-vechi.demo', 'email_verified', true, 'phone_verified', false), now(), now(), now())
+on conflict do nothing;
+
+
+insert into public.tenant_members (tenant_id, user_id, role, display_name) values
+  ('10000000-0000-0000-0000-000000000002', '11111111-0000-0000-0000-000000000007', 'waiter', 'Radu Ionescu')
+on conflict do nothing;
+
+
+-- Read-only demo users (role host) so /pos read-only behaviour is provable (spec 003 AC 2, AC 35).
+insert into auth.users (instance_id, id, aud, role, email, encrypted_password, email_confirmed_at,
+  raw_app_meta_data, raw_user_meta_data, created_at, updated_at,
+  confirmation_token, recovery_token, email_change, email_change_token_new, email_change_token_current, phone_change, phone_change_token, reauthentication_token) values
+  ('00000000-0000-0000-0000-000000000000', '11111111-0000-0000-0000-000000000009', 'authenticated', 'authenticated', 'host@barul-vechi.demo', crypt('Password@123!', gen_salt('bf')), now(),
+   '{"provider":"email","providers":["email"]}', '{}', now(), now(), '', '', '', '', '', '', '', '')
+on conflict do nothing;
+
+
+insert into auth.identities (id, user_id, provider, provider_id, identity_data, last_sign_in_at, created_at, updated_at) values
+  ('11111111-0000-0000-0000-000000000009', '11111111-0000-0000-0000-000000000009', 'email', '11111111-0000-0000-0000-000000000009', jsonb_build_object('sub', '11111111-0000-0000-0000-000000000009', 'email', 'host@barul-vechi.demo', 'email_verified', true, 'phone_verified', false), now(), now(), now())
+on conflict do nothing;
+
+
+insert into public.tenant_members (tenant_id, user_id, role, display_name) values
+  ('10000000-0000-0000-0000-000000000002', '11111111-0000-0000-0000-000000000009', 'host', 'Sorin Matei')
+on conflict do nothing;
+
+
+-- "E2E" area: four tables per tenant that the seed never gives an order. The POS Playwright
+-- project owns them and cleans their orders before each run (spec AC 34).
+insert into public.areas (id, tenant_id, name, sort_order, grid_width, grid_height) values
+  ('a0000000-0000-0000-0001-000000000003', '10000000-0000-0000-0000-000000000001', 'E2E', 99, 10, 4),
+  ('a0000000-0000-0000-0002-000000000003', '10000000-0000-0000-0000-000000000002', 'E2E', 99, 10, 4)
+on conflict do nothing;
+
+
+insert into public.dining_tables (id, tenant_id, area_id, label, seats, shape, width, height, pos_x, pos_y) values
+  ('d0000000-0000-0000-0001-000000000011', '10000000-0000-0000-0000-000000000001', 'a0000000-0000-0000-0001-000000000003', 'E2E-1', 4, 'square', 2, 2, 0, 0),
+  ('d0000000-0000-0000-0001-000000000012', '10000000-0000-0000-0000-000000000001', 'a0000000-0000-0000-0001-000000000003', 'E2E-2', 4, 'square', 2, 2, 2, 0),
+  ('d0000000-0000-0000-0001-000000000013', '10000000-0000-0000-0000-000000000001', 'a0000000-0000-0000-0001-000000000003', 'E2E-3', 4, 'square', 2, 2, 4, 0),
+  ('d0000000-0000-0000-0001-000000000014', '10000000-0000-0000-0000-000000000001', 'a0000000-0000-0000-0001-000000000003', 'E2E-4', 4, 'square', 2, 2, 6, 0),
+  ('d0000000-0000-0000-0001-000000000015', '10000000-0000-0000-0000-000000000001', 'a0000000-0000-0000-0001-000000000003', 'E2E-S1', 1, 'stool', 1, 1, 8, 0),
+  ('d0000000-0000-0000-0002-000000000013', '10000000-0000-0000-0000-000000000002', 'a0000000-0000-0000-0002-000000000003', 'E2E-1', 4, 'square', 2, 2, 0, 0),
+  ('d0000000-0000-0000-0002-000000000014', '10000000-0000-0000-0000-000000000002', 'a0000000-0000-0000-0002-000000000003', 'E2E-2', 4, 'square', 2, 2, 2, 0),
+  ('d0000000-0000-0000-0002-000000000015', '10000000-0000-0000-0000-000000000002', 'a0000000-0000-0000-0002-000000000003', 'E2E-3', 4, 'square', 2, 2, 4, 0),
+  ('d0000000-0000-0000-0002-000000000016', '10000000-0000-0000-0000-000000000002', 'a0000000-0000-0000-0002-000000000003', 'E2E-4', 4, 'square', 2, 2, 6, 0),
+  ('d0000000-0000-0000-0002-000000000017', '10000000-0000-0000-0000-000000000002', 'a0000000-0000-0000-0002-000000000003', 'E2E-S1', 1, 'stool', 1, 1, 8, 0)
+on conflict do nothing;
+
+
+-- Bar stools: 1x1 stools beside the bar element, one open order each like any table.
+insert into public.dining_tables (id, tenant_id, area_id, label, seats, shape, width, height, pos_x, pos_y) values
+  ('d0000000-0000-0000-0002-000000000021', '10000000-0000-0000-0000-000000000002', 'a0000000-0000-0000-0002-000000000001', 'B1', 1, 'stool', 1, 1, 5, 9),
+  ('d0000000-0000-0000-0002-000000000022', '10000000-0000-0000-0000-000000000002', 'a0000000-0000-0000-0002-000000000001', 'B2', 1, 'stool', 1, 1, 6, 9),
+  ('d0000000-0000-0000-0002-000000000023', '10000000-0000-0000-0000-000000000002', 'a0000000-0000-0000-0002-000000000001', 'B3', 1, 'stool', 1, 1, 7, 9),
+  ('d0000000-0000-0000-0002-000000000024', '10000000-0000-0000-0000-000000000002', 'a0000000-0000-0000-0002-000000000001', 'B4', 1, 'stool', 1, 1, 8, 9),
+  ('d0000000-0000-0000-0002-000000000025', '10000000-0000-0000-0000-000000000002', 'a0000000-0000-0000-0002-000000000001', 'B5', 1, 'stool', 1, 1, 9, 9)
+on conflict do nothing;
+
+
+-- Map elements: walls along the room edges, an entrance and the bar counter (drawn under the tables).
+insert into public.map_elements (id, tenant_id, area_id, kind, pos_x, pos_y, width, height, label) values
+  ('e0000000-0000-0000-0002-000000000001', '10000000-0000-0000-0000-000000000002', 'a0000000-0000-0000-0002-000000000001', 'wall', 0, 0, 20, 1, null),
+  ('e0000000-0000-0000-0002-000000000002', '10000000-0000-0000-0000-000000000002', 'a0000000-0000-0000-0002-000000000001', 'wall', 0, 12, 20, 1, null),
+  ('e0000000-0000-0000-0002-000000000003', '10000000-0000-0000-0000-000000000002', 'a0000000-0000-0000-0002-000000000001', 'wall', 19, 1, 1, 11, null),
+  ('e0000000-0000-0000-0002-000000000004', '10000000-0000-0000-0000-000000000002', 'a0000000-0000-0000-0002-000000000001', 'wall', 0, 1, 1, 5, null),
+  ('e0000000-0000-0000-0002-000000000005', '10000000-0000-0000-0000-000000000002', 'a0000000-0000-0000-0002-000000000001', 'wall', 0, 8, 1, 4, null),
+  ('e0000000-0000-0000-0002-000000000006', '10000000-0000-0000-0000-000000000002', 'a0000000-0000-0000-0002-000000000001', 'entrance', 0, 6, 1, 2, 'Entrance'),
+  ('e0000000-0000-0000-0002-000000000007', '10000000-0000-0000-0000-000000000002', 'a0000000-0000-0000-0002-000000000001', 'bar', 4, 10, 8, 2, 'Bar'),
+  ('e0000000-0000-0000-0002-000000000008', '10000000-0000-0000-0000-000000000002', 'a0000000-0000-0000-0002-000000000002', 'wall', 0, 7, 16, 1, null),
+  ('e0000000-0000-0000-0002-000000000009', '10000000-0000-0000-0000-000000000002', 'a0000000-0000-0000-0002-000000000002', 'entrance', 15, 3, 1, 2, 'Entrance')
+on conflict do nothing;
+
+
+-- Barul Vechi orders (times are relative to the seed run): Seated (just sent), Attention (a ready line, one
+-- ticket late) and Bill (requested, split in three, one part paid). Bistro's sample orders come from
+-- private.seed_demo_orders (supabase/seed.sql).
+insert into public.orders (id, tenant_id, table_id, status, guest_count, bill_requested_at, opened_by, opened_at) values
+  ('b0000000-0000-0000-0002-000000000001', '10000000-0000-0000-0000-000000000002', 'd0000000-0000-0000-0002-000000000002', 'open', 2, null, '11111111-0000-0000-0000-000000000004', now() - interval '10 minutes'),
+  ('b0000000-0000-0000-0002-000000000002', '10000000-0000-0000-0000-000000000002', 'd0000000-0000-0000-0002-000000000005', 'open', 4, null, '11111111-0000-0000-0000-000000000004', now() - interval '45 minutes'),
+  ('b0000000-0000-0000-0002-000000000003', '10000000-0000-0000-0000-000000000002', 'd0000000-0000-0000-0002-000000000009', 'open', 3, now() - interval '6 minutes', '11111111-0000-0000-0000-000000000004', now() - interval '80 minutes')
+on conflict do nothing;
+
+
+-- Lines take name, price, currency and station from the menu, like pos_add_line does.
+-- Minutes columns are "minutes ago". A void is by the tenant's manager.
+insert into public.order_lines (id, tenant_id, order_id, menu_item_id, name, unit_price_minor, currency, station,
+  quantity, note, status, send_batch, client_key, sent_at, ready_at, served_at, voided_by, void_reason, voided_at)
+select v.id::uuid, i.tenant_id, v.order_id::uuid, i.id, i.name, i.price_minor, i.currency, c.station,
+  v.qty, v.note, v.status, v.batch, gen_random_uuid(),
+  now() - make_interval(mins => v.sent_min), now() - make_interval(mins => v.ready_min), now() - make_interval(mins => v.served_min),
+  case when v.status = 'voided' then
+    case i.tenant_id when '10000000-0000-0000-0000-000000000001' then '11111111-0000-0000-0000-000000000001'::uuid
+      else '11111111-0000-0000-0000-000000000003'::uuid end end,
+  v.void_reason,
+  case when v.status = 'voided' then now() - interval '20 minutes' end
+from (values
+  ('b1000000-0000-0000-0002-000000000001', 'b0000000-0000-0000-0002-000000000001', 'e0000000-0000-0000-0002-000000000006', 2, null, 'sent', 1, 8, null, null, null),
+  ('b1000000-0000-0000-0002-000000000002', 'b0000000-0000-0000-0002-000000000001', 'e0000000-0000-0000-0002-000000000020', 2, null, 'sent', 1, 8, null, null, null),
+  ('b1000000-0000-0000-0002-000000000003', 'b0000000-0000-0000-0002-000000000001', 'e0000000-0000-0000-0002-000000000026', 1, null, 'draft', null, null, null, null, null),
+  ('b1000000-0000-0000-0002-000000000004', 'b0000000-0000-0000-0002-000000000002', 'e0000000-0000-0000-0002-000000000010', 2, null, 'ready', 1, 22, 2, null, null),
+  ('b1000000-0000-0000-0002-000000000005', 'b0000000-0000-0000-0002-000000000002', 'e0000000-0000-0000-0002-000000000011', 1, 'bine făcut', 'preparing', 1, 22, null, null, null),
+  ('b1000000-0000-0000-0002-000000000006', 'b0000000-0000-0000-0002-000000000002', 'e0000000-0000-0000-0002-000000000023', 4, null, 'ready', 1, 22, 15, null, null),
+  ('b1000000-0000-0000-0002-000000000007', 'b0000000-0000-0000-0002-000000000002', 'e0000000-0000-0000-0002-000000000002', 1, null, 'served', 1, 22, 18, 17, null),
+  ('b1000000-0000-0000-0002-000000000008', 'b0000000-0000-0000-0002-000000000002', 'e0000000-0000-0000-0002-000000000014', 1, null, 'voided', 1, 22, null, null, 'Epuizat'),
+  ('b1000000-0000-0000-0002-000000000009', 'b0000000-0000-0000-0002-000000000003', 'e0000000-0000-0000-0002-000000000013', 2, null, 'served', 1, 60, 48, 44, null),
+  ('b1000000-0000-0000-0002-000000000010', 'b0000000-0000-0000-0002-000000000003', 'e0000000-0000-0000-0002-000000000022', 3, null, 'served', 1, 60, 55, 50, null),
+  ('b1000000-0000-0000-0002-000000000011', 'b0000000-0000-0000-0002-000000000003', 'e0000000-0000-0000-0002-000000000019', 1, null, 'served', 2, 15, 10, 8, null)
+) as v(id, order_id, item_id, qty, note, status, batch, sent_min, ready_min, served_min, void_reason)
+join public.menu_items i on i.id = v.item_id::uuid
+join public.menu_categories c on c.tenant_id = i.tenant_id and c.id = i.category_id
+on conflict do nothing;
+
+
+-- Barul Vechi G2 total 13200 is split in 3 (4400 each): part 1 is paid by card, the other two are open.
+insert into public.payments (id, tenant_id, order_id, amount_minor, tip_minor, kind, split_seq, split_part, method, client_key, created_by, created_at) values
+  ('b2000000-0000-0000-0002-000000000001', '10000000-0000-0000-0000-000000000002', 'b0000000-0000-0000-0002-000000000003', 4400, 0, 'equal_part', 1, 1, 'card', gen_random_uuid(), '11111111-0000-0000-0000-000000000004', now() - interval '4 minutes')
+on conflict do nothing;
+
+
+update public.orders set split_parts = 3, split_base_minor = 13200, split_seq = 1
+where id = 'b0000000-0000-0000-0002-000000000003' and split_parts is null;
+
+
+-- ------------------------------------------------- plan test tenants (spec 013)
+-- e2e-menu (plan Menu) and e2e-service (plan Service) have fixed plans, so e2e tests of plan guards
+-- never depend on the demo tenant's plan. Each has one waiter (Password@123!), one area, two tables,
+-- one category and one item, so /pos can be requested. N = 91 (e2e-menu), 92 (e2e-service).
+insert into public.tenants (id, slug, name, timezone, is_demo, plan_code) values
+  ('10000000-0000-0000-0000-000000000091', 'e2e-menu', 'E2E Menu Plan', 'Europe/Bucharest', false, 'menu'),
+  ('10000000-0000-0000-0000-000000000092', 'e2e-service', 'E2E Service Plan', 'Europe/Bucharest', false, 'service')
+on conflict do nothing;
+
+
+insert into auth.users (instance_id, id, aud, role, email, encrypted_password, email_confirmed_at,
+  raw_app_meta_data, raw_user_meta_data, created_at, updated_at,
+  confirmation_token, recovery_token, email_change, email_change_token_new, email_change_token_current, phone_change, phone_change_token, reauthentication_token) values
+  ('00000000-0000-0000-0000-000000000000', '11111111-0000-0000-0000-000000000091', 'authenticated', 'authenticated', 'waiter@e2e-menu.test', crypt('Password@123!', gen_salt('bf')), now(),
+   '{"provider":"email","providers":["email"]}', '{}', now(), now(), '', '', '', '', '', '', '', ''),
+  ('00000000-0000-0000-0000-000000000000', '11111111-0000-0000-0000-000000000092', 'authenticated', 'authenticated', 'waiter@e2e-service.test', crypt('Password@123!', gen_salt('bf')), now(),
+   '{"provider":"email","providers":["email"]}', '{}', now(), now(), '', '', '', '', '', '', '', '')
+on conflict do nothing;
+
+
+insert into auth.identities (id, user_id, provider, provider_id, identity_data, last_sign_in_at, created_at, updated_at) values
+  ('11111111-0000-0000-0000-000000000091', '11111111-0000-0000-0000-000000000091', 'email', '11111111-0000-0000-0000-000000000091', jsonb_build_object('sub', '11111111-0000-0000-0000-000000000091', 'email', 'waiter@e2e-menu.test', 'email_verified', true, 'phone_verified', false), now(), now(), now()),
+  ('11111111-0000-0000-0000-000000000092', '11111111-0000-0000-0000-000000000092', 'email', '11111111-0000-0000-0000-000000000092', jsonb_build_object('sub', '11111111-0000-0000-0000-000000000092', 'email', 'waiter@e2e-service.test', 'email_verified', true, 'phone_verified', false), now(), now(), now())
+on conflict do nothing;
+
+
+insert into public.tenant_members (tenant_id, user_id, role) values
+  ('10000000-0000-0000-0000-000000000091', '11111111-0000-0000-0000-000000000091', 'waiter'),
+  ('10000000-0000-0000-0000-000000000092', '11111111-0000-0000-0000-000000000092', 'waiter')
+on conflict do nothing;
+
+
+insert into public.areas (id, tenant_id, name, sort_order, grid_width, grid_height) values
+  ('a0000000-0000-0000-0091-000000000001', '10000000-0000-0000-0000-000000000091', 'Main room', 1, 10, 6),
+  ('a0000000-0000-0000-0092-000000000001', '10000000-0000-0000-0000-000000000092', 'Main room', 1, 10, 6)
+on conflict do nothing;
+
+
+insert into public.dining_tables (id, tenant_id, area_id, label, seats, shape, width, height, pos_x, pos_y) values
+  ('d0000000-0000-0000-0091-000000000001', '10000000-0000-0000-0000-000000000091', 'a0000000-0000-0000-0091-000000000001', 'M1', 4, 'square', 2, 2, 1, 1),
+  ('d0000000-0000-0000-0091-000000000002', '10000000-0000-0000-0000-000000000091', 'a0000000-0000-0000-0091-000000000001', 'M2', 4, 'square', 2, 2, 4, 1),
+  ('d0000000-0000-0000-0092-000000000001', '10000000-0000-0000-0000-000000000092', 'a0000000-0000-0000-0092-000000000001', 'S1', 4, 'square', 2, 2, 1, 1),
+  ('d0000000-0000-0000-0092-000000000002', '10000000-0000-0000-0000-000000000092', 'a0000000-0000-0000-0092-000000000001', 'S2', 4, 'square', 2, 2, 4, 1)
+on conflict do nothing;
+
+
+insert into public.menu_categories (id, tenant_id, name, sort_order) values
+  ('c0000000-0000-0000-0091-000000000001', '10000000-0000-0000-0000-000000000091', 'Mains', 1),
+  ('c0000000-0000-0000-0092-000000000001', '10000000-0000-0000-0000-000000000092', 'Mains', 1)
+on conflict do nothing;
+
+
+insert into public.menu_items (id, tenant_id, category_id, name, description, price_minor, currency, available, sort_order) values
+  ('e0000000-0000-0000-0091-000000000001', '10000000-0000-0000-0000-000000000091', 'c0000000-0000-0000-0091-000000000001', 'Test schnitzel', 'Fixture item', 4500, 'RON', true, 1),
+  ('e0000000-0000-0000-0092-000000000001', '10000000-0000-0000-0000-000000000092', 'c0000000-0000-0000-0092-000000000001', 'Test schnitzel', 'Fixture item', 4500, 'RON', true, 1)
+on conflict do nothing;

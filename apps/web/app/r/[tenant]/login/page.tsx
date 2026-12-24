@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { LoginForm } from "@/components/auth/LoginForm";
+import { isDemoTenant } from "@/lib/auth/demo";
 import { normalizeNext } from "@/lib/auth/safe-next";
 import { getTenantBySlug } from "@/lib/tenant/get-tenant";
 
@@ -62,7 +63,7 @@ export default async function LoginPage({ params, searchParams }: PageProps<"/r/
             tenantSlug={tenant.slug}
             tenantName={tenant.name}
             next={next}
-            demo={process.env.DEMO_MODE === "true"}
+            demo={isDemoTenant(tenant)}
           />
         </div>
       </main>

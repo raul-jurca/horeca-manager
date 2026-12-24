@@ -12,27 +12,30 @@ Status: phase 3 of 13 (POS, in progress). See [docs/ROADMAP.md](docs/ROADMAP.md)
 
 Coming in phase 10. There is no public URL yet.
 
-Demo accounts. The password for every account is `Password@123!`.
+The demo restaurant is Bistro Central (`bistro`, flagged `is_demo` in the database). The
+platform page has a "Try the demo" entry that opens its login page. The password for every
+demo account is `Password@123!`.
 
-| Email                      | Restaurant (tenant slug)    | Role    | One-click button  |
-| -------------------------- | --------------------------- | ------- | ----------------- |
-| `manager@bistro.demo`      | Bistro Central (`bistro`)   | manager | Log in as manager |
-| `waiter@bistro.demo`       | Bistro Central (`bistro`)   | waiter  | Log in as waiter  |
-| `kitchen@bistro.demo`      | Bistro Central (`bistro`)   | waiter  | none              |
-| `host@bistro.demo`         | Bistro Central (`bistro`)   | host    | none              |
-| `manager@barul-vechi.demo` | Barul Vechi (`barul-vechi`) | manager | Log in as manager |
-| `waiter@barul-vechi.demo`  | Barul Vechi (`barul-vechi`) | waiter  | Log in as waiter  |
-| `kitchen@barul-vechi.demo` | Barul Vechi (`barul-vechi`) | waiter  | none              |
-| `host@barul-vechi.demo`    | Barul Vechi (`barul-vechi`) | host    | none              |
-| `staff@barul-vechi.demo`   | Barul Vechi (`barul-vechi`) | host    | none              |
+| Email                 | Role    | One-click button  |
+| --------------------- | ------- | ----------------- |
+| `manager@bistro.demo` | manager | Log in as manager |
+| `waiter@bistro.demo`  | waiter  | Log in as waiter  |
+| `kitchen@bistro.demo` | waiter  | Log in as kitchen |
+| `host@bistro.demo`    | host    | Log in as host    |
 
-With `DEMO_MODE=true`, the login page at `/r/<tenant>/login` (for example
-`/r/bistro/login`) shows the one-click buttons for the manager and the waiter. The kitchen, host and staff accounts sign in with the email form. The `staff@barul-vechi.demo` account
-has no button. It is a member of Barul Vechi only, so it is used to check that
-other restaurants stay closed to it.
+Only the demo restaurant has one-click logins and the demo banner ("Demo restaurant, data
+resets every night"). The server refuses a one-click login for any other restaurant, and
+demo accounts cannot change their password, email or display name. Other restaurants in a
+local database (`barul-vechi` and the `e2e-*` tenants, from `supabase/seed-fixtures.sql`)
+are test fixtures: they sign in with email and password and have no banner.
 
-The demo banner already says the data resets every night. That reset job is scheduled
-in phase 10. Until then, reset the local data with `pnpm db:reset`.
+The demo restaurant opens with a small sample floor: a seated table, a table with food ready,
+a table whose bill is part paid, and one bar stool. Reset the local data with `pnpm db:reset`.
+The nightly reset (scheduled in phase 10) calls `createOrResetDemoTenant()` in
+`apps/web/lib/demo/reset.ts`. It is a server-only function, not a route. It creates the demo
+restaurant if the database has none, then resets it. On a production database, which runs no
+seed, run it once by hand after deploy, or run `select private.ensure_demo_tenant();` in the
+Supabase SQL editor.
 
 ## Screenshots
 
@@ -47,7 +50,7 @@ Phase 1 (foundation):
 - Tenant resolution by subdomain (`bistro.example.com`) or by path (`/r/bistro`)
 - Email and password login with four roles: owner, manager, waiter, host
 - Role checks at the proxy and on the server, with 404, redirect and 403 pages
-- Demo mode flag: one-click logins and a demo banner
+- Demo tenant: one-click logins and a demo banner on the restaurant flagged `is_demo`
 - Continuous integration: format, lint, types, unit tests, hook tests, build,
   database tests and end-to-end tests
 - Agent tooling: role-based agent definitions, guardrail hooks and a feature skill
@@ -172,7 +175,7 @@ Realtime (003a and 003b). Not built yet: bills, splits, tips and payments (003c)
 ### POS demo accounts
 
 Each restaurant has the accounts below. Replace `<tenant>` with `bistro` or
-`barul-vechi`. The password for all of them is `Password@123!`.
+`barul-vechi` (the latter exists in local and CI databases only). The password for all of them is `Password@123!`.
 
 - `manager@<tenant>.demo` (manager): everything, including voids.
 - `waiter@<tenant>.demo` (waiter): takes orders, sends them, marks them served, asks
@@ -326,7 +329,6 @@ Create `apps/web/.env.local` (git-ignored):
 ```bash
 NEXT_PUBLIC_SUPABASE_URL=http://127.0.0.1:54321
 NEXT_PUBLIC_SUPABASE_ANON_KEY=<ANON_KEY from supabase status>
-DEMO_MODE=true
 ROOT_DOMAIN=localhost:3000
 ```
 
@@ -396,15 +398,14 @@ Copy `.env.example` to `apps/web/.env.local` for local work. Variables that star
 `NEXT_PUBLIC_` are written into the browser bundle. Every other variable is read on the
 server only.
 
-| Variable                        | Public          | Required            | Purpose                                                                                                                                                                   |
-| ------------------------------- | --------------- | ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `NEXT_PUBLIC_SUPABASE_URL`      | yes             | yes                 | Supabase API URL. Local: `http://127.0.0.1:54321`                                                                                                                         |
-| `NEXT_PUBLIC_SUPABASE_ANON_KEY` | yes             | yes                 | Supabase anon key. Safe in the browser, because RLS limits what it can read                                                                                               |
-| `SUPABASE_SERVICE_ROLE_KEY`     | no, server only | no                  | Bypasses RLS. The app does not read it in any request path today. It is reserved for seed and reset jobs. Never add a `NEXT_PUBLIC_` prefix                               |
-| `DEMO_MODE`                     | no              | no, default `false` | `true` turns on one-click demo logins and the demo banner. Rate limiting and the nightly reset come in phase 10                                                           |
-| `ROOT_DOMAIN`                   | no              | for subdomains      | Root domain for tenant subdomains, for example `localhost:3000` or `example.com`. When it is unset in production, subdomains are off and the `/r/<slug>` form still works |
-| `NEXT_PUBLIC_SITE_URL`          | yes             | yes, in production  | Public origin for canonical URLs, sitemap, robots.txt, JSON-LD and QR codes. Origin only, for example `https://example.com`. Unset in dev: `http://localhost:3000`        |
-| `E2E_PORT`                      | no              | no, tests only      | Port for Playwright and its dev server. Default `3000`                                                                                                                    |
+| Variable                        | Public          | Required           | Purpose                                                                                                                                                                   |
+| ------------------------------- | --------------- | ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `NEXT_PUBLIC_SUPABASE_URL`      | yes             | yes                | Supabase API URL. Local: `http://127.0.0.1:54321`                                                                                                                         |
+| `NEXT_PUBLIC_SUPABASE_ANON_KEY` | yes             | yes                | Supabase anon key. Safe in the browser, because RLS limits what it can read                                                                                               |
+| `SUPABASE_SERVICE_ROLE_KEY`     | no, server only | no                 | Bypasses RLS. The app does not read it in any request path. Only the demo reset job (`lib/demo/reset.ts`) uses it. Never add a `NEXT_PUBLIC_` prefix                      |
+| `ROOT_DOMAIN`                   | no              | for subdomains     | Root domain for tenant subdomains, for example `localhost:3000` or `example.com`. When it is unset in production, subdomains are off and the `/r/<slug>` form still works |
+| `NEXT_PUBLIC_SITE_URL`          | yes             | yes, in production | Public origin for canonical URLs, sitemap, robots.txt, JSON-LD and QR codes. Origin only, for example `https://example.com`. Unset in dev: `http://localhost:3000`        |
+| `E2E_PORT`                      | no              | no, tests only     | Port for Playwright and its dev server. Default `3000`                                                                                                                    |
 
 `SUPABASE_SERVICE_ROLE_KEY` is also read by the POS end-to-end cleanup. That is test code,
 not a request path. Use the local key only (see "Run the POS tests locally").

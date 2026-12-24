@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { getDemoTenant } from "@/lib/tenant/get-demo-tenant";
 import { Card, ChefIcon, GridIcon, QueueIcon, CalendarIcon, ReceiptIcon } from "@/components/ui";
 
 export const metadata: Metadata = {
@@ -7,11 +8,6 @@ export const metadata: Metadata = {
   description:
     "Multi-tenant restaurant platform: POS, kitchen display, reservations and queue — portfolio demo.",
 };
-
-const demos = [
-  { slug: "bistro", name: "Bistro Central" },
-  { slug: "barul-vechi", name: "Barul Vechi" },
-];
 
 const features = [
   { label: "Public page and QR menu", icon: <ReceiptIcon size={22} /> },
@@ -24,7 +20,8 @@ const features = [
 const focus =
   "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-ink";
 
-export default function Home() {
+export default async function Home() {
+  const demo = await getDemoTenant();
   return (
     <main className="mx-auto flex w-full max-w-5xl flex-1 flex-col justify-center gap-12 px-5 py-10 sm:px-8 sm:py-16">
       <header className="space-y-5">
@@ -60,26 +57,26 @@ export default function Home() {
         </ul>
       </section>
 
-      <section aria-labelledby="demos-heading" className="space-y-4">
-        <h2 id="demos-heading" className="font-serif text-4xl leading-[1.06] tracking-tight">
-          Try a demo restaurant
-        </h2>
-        <ul className="grid gap-4 sm:grid-cols-2">
-          {demos.map((d) => (
-            <li key={d.slug}>
-              <Link
-                href={`/r/${d.slug}`}
-                className={`flex min-h-14 items-center rounded-card border border-line bg-surface px-6 py-5 font-serif text-3xl text-ink transition-colors hover:border-line-strong hover:bg-surface-sunken ${focus}`}
-              >
-                {d.name}
-                <span aria-hidden="true" className="ml-auto font-sans text-xl text-brand-ink">
-                  →
-                </span>
-              </Link>
-            </li>
-          ))}
-        </ul>
-      </section>
+      {demo ? (
+        <section aria-labelledby="demo-heading" className="space-y-4">
+          <h2 id="demo-heading" className="font-serif text-4xl leading-[1.06] tracking-tight">
+            Try the demo
+          </h2>
+          <p className="max-w-2xl text-ink-muted">
+            Sign in to {demo.name} as a manager, waiter, kitchen or host with one click. The data is
+            fictional and resets every night.
+          </p>
+          <Link
+            href={`/r/${demo.slug}/login`}
+            className={`flex min-h-14 max-w-xl items-center rounded-card border border-line bg-surface px-6 py-5 font-serif text-3xl text-ink transition-colors hover:border-line-strong hover:bg-surface-sunken ${focus}`}
+          >
+            Try the demo
+            <span aria-hidden="true" className="ml-auto font-sans text-xl text-brand-ink">
+              →
+            </span>
+          </Link>
+        </section>
+      ) : null}
     </main>
   );
 }

@@ -59,6 +59,17 @@ export const tenantPublicSchema = z.object({
 export type TenantPublic = z.infer<typeof tenantPublicSchema>;
 
 /**
+ * `tenantPublicSchema` plus the demo flag, the shape `getTenantBySlug` returns. `is_demo` never changes at
+ * runtime (only migrations and the seed write it), so it is safe in the cross-request tenant cache.
+ */
+export const tenantRouteSchema = tenantPublicSchema.extend({
+  is_demo: z.boolean(),
+}) satisfies z.ZodType<
+  Pick<Tables["tenants"]["Row"], "id" | "slug" | "name" | "timezone" | "is_demo">
+>;
+export type TenantRoute = z.infer<typeof tenantRouteSchema>;
+
+/**
  * `tenantPublicSchema` plus the plan columns (spec 013), readable by anon and authenticated.
  * `plan_code` is public but, on staff routes, never read from a cached loader (spec AC 11).
  */

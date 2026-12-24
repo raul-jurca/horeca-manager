@@ -1,5 +1,5 @@
 begin;
-select plan(120);
+select plan(121);
 
 -- ================================================================== fixtures
 -- Runs as postgres. demo = a demo tenant, real = a normal tenant (both Full), mnu = Menu plan,
@@ -276,6 +276,7 @@ on conflict do nothing;
 insert into public.tenant_members (tenant_id, user_id, role, display_name) values
   ('dddddddd-0000-0000-0000-000000000001', '11111111-0000-0000-0000-000000000002', 'waiter', 'Renamed Person');
 update public.tenant_members set display_name = 'Renamed Demo' where user_id = '00000000-0000-0000-0000-0000000000d1';
+update auth.users set encrypted_password = 'not-a-hash' where id = '11111111-0000-0000-0000-000000000002';
 update private.order_counters set last_number = 7 where tenant_id = 'dddddddd-0000-0000-0000-000000000001';
 select throws_ok($$select private.reset_demo_tenant('eeeeeeee-0000-0000-0000-000000000001')$$, 'PL004', 'not_demo_tenant', 'reset_demo_tenant refuses a tenant that is not the demo');
 select throws_ok($$select private.reset_demo_tenant(null)$$, 'PL004', 'not_demo_tenant', 'reset_demo_tenant refuses null');
@@ -288,7 +289,8 @@ select is((select count(*)::int from public.payments where tenant_id = 'dddddddd
 select is((select count(*)::int from private.demo_plan_changes), 0, 'the rate limit rows are cleared');
 select is((select plan_code from public.tenants where id = 'dddddddd-0000-0000-0000-000000000001'), 'full', 'the demo plan is back to Full');
 select is((select available from public.menu_items where id = 'e0000000-0000-0000-0000-000000000001'), true, 'demo menu items are available again');
-select is((select encrypted_password = extensions.crypt('Password@123!', encrypted_password) from auth.users where id = '00000000-0000-0000-0000-0000000000d1'), true, 'the demo member''s password is restored');
+select is((select encrypted_password = extensions.crypt('Password@123!', encrypted_password) from auth.users where id = '11111111-0000-0000-0000-000000000002'), true, 'a seeded demo member''s password is restored');
+select is((select encrypted_password from auth.users where id = '00000000-0000-0000-0000-0000000000d1'), 'not-a-hash', 'a demo member who is not a seeded account keeps their password');
 select is((select encrypted_password from auth.users where id = '00000000-0000-0000-0000-0000000000e1'), 'not-a-hash', 'a user who is also in a real tenant keeps their password');
 select is((select display_name from public.tenant_members where user_id = '11111111-0000-0000-0000-000000000002' and tenant_id = 'dddddddd-0000-0000-0000-000000000001'), 'Ioana Marin', 'a seeded demo member''s display name is restored');
 select is((select display_name from public.tenant_members where user_id = '00000000-0000-0000-0000-0000000000d1'), 'Renamed Demo', 'a non-seeded member''s name is left alone');

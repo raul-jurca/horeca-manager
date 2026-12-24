@@ -440,6 +440,8 @@ begin
   update auth.users u
   set encrypted_password = extensions.crypt('Password@123!', extensions.gen_salt('bf'))
   where u.id in (select m.user_id from public.tenant_members m where m.tenant_id = p_tenant_id)
+    -- only the fixed seeded demo accounts (supabase/seed.sql): never a member added later
+    and u.id::text like '11111111-0000-0000-0000-00000000000_'
     -- never touch a user who also belongs to a real tenant (their password is not a demo password)
     and not exists (
       select 1 from public.tenant_members m2

@@ -60,6 +60,12 @@ table, but not the whole room as a list that can be filtered and searched.
    - the list also reloads its snapshot when it (re)subscribes.
 9. Every member, the host included, sees the list, and hosts get no write actions on it.
    - **Closed today** (spec 003 AC 26) is a second tab, shown only to owners and managers.
+     The database enforces the same rule for money (variant C, product owner and tech
+     reviewer, 2026-12-25). Payments and payment lines of closed or cancelled orders are
+     readable only by owners and managers. Orders and order lines stay readable by every
+     member with `pos` or `kds`, so the kitchen Recall still works. Payments of open
+     orders stay readable by members, because the bill needs them. When an order closes
+     while a waiter has its bill open, the waiter is sent back to the map.
    - Its data loads only after `requireMember(slug, ["owner", "manager"])`.
    - A waiter or host who opens the tab's URL directly gets the open list, never closed
      orders.

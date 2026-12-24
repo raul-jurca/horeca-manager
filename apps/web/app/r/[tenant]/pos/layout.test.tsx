@@ -1,7 +1,7 @@
 // Tests for the /pos section (issue #10). See Appendix A of docs/plans/001-foundation.md.
 //
 // The layout is loaded with a dynamic import through a variable.
-import type { ReactElement, ReactNode } from "react";
+import { Suspense, type ReactElement, type ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -13,6 +13,10 @@ const m = vi.hoisted(() => ({
 
 vi.mock("next/server", () => ({ connection: m.connection }));
 vi.mock("@/lib/auth/require-member", () => ({ requireMember: m.requireMember }));
+vi.mock("@/components/pos/TableMap", () => ({ TableMap: () => null }));
+vi.mock("@/components/pos/order-rules", () => ({ roleMayWrite: () => true }));
+vi.mock("@/lib/pos/get-pos-snapshot", () => ({ getPosSnapshot: vi.fn() }));
+vi.mock("@/lib/routing/tenant-path.server", () => ({ tenantHref: vi.fn() }));
 vi.mock("@/components/staff/StaffHeader", () => ({
   StaffHeader: function StaffHeader() {
     return null;
@@ -128,18 +132,17 @@ describe("PosLayout", () => {
   });
 });
 
-import PosPage, { metadata as pageMetadata } from "./page";
+import PosPage, { instant as pageInstant, metadata as pageMetadata } from "./page";
 import PosLoading from "./loading";
 
 describe("/pos page.tsx", () => {
-  const html = renderToStaticMarkup(PosPage());
-
-  it("renders an <h1> with the text 'POS'", () => {
-    expect(html).toMatch(/<h1[^>]*>POS<\/h1>/);
+  it("reads private data behind <Suspense> (plan 003, L3)", () => {
+    const el = PosPage({ params: Promise.resolve({ tenant: "bistro" }) }) as ReactElement;
+    expect(el.type).toBe(Suspense);
   });
 
-  it("renders the placeholder paragraph", () => {
-    expect(html).toMatch(/<p[^>]*>Table map, orders and bills arrive in phase 3\.<\/p>/);
+  it("opts out of instant validation like the layout", () => {
+    expect(pageInstant).toBe(false);
   });
 
   it("exports noindex metadata with title 'POS'", () => {
@@ -148,9 +151,10 @@ describe("/pos page.tsx", () => {
 });
 
 describe("/pos loading.tsx", () => {
-  it("renders a loading indicator with aria-busy='true'", () => {
-    const el = PosLoading() as ReactElement<{ "aria-busy": string; role: string }>;
-    expect(el.props["aria-busy"]).toBe("true");
-    expect(el.props.role).toBe("status");
+  it("renders a loading indicator with aria-busy='true' and the POS heading", () => {
+    const html = renderToStaticMarkup(PosLoading());
+    expect(html).toMatch(/role="status"/);
+    expect(html).toMatch(/aria-busy="true"/);
+    expect(html).toMatch(/<h1[^>]*>POS<\/h1>/);
   });
 });

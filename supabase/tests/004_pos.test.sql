@@ -1,5 +1,5 @@
 begin;
-select plan(262);
+select plan(270);
 
 -- ================================================================== fixtures
 -- Runs as postgres (bypasses RLS). Tenant A has an owner, manager, waiter and host; tenant B a manager and a waiter.
@@ -67,7 +67,9 @@ select set_config('t.calls', array_to_string(array[
   $$select * from public.pos_bump_ticket('aaaaaaaa-0000-0000-0000-000000000001', 'aaaaaaaa-0000-0000-0000-0000000000f1', 1, 'kitchen')$$,
   $$select * from public.pos_unbump_ticket('aaaaaaaa-0000-0000-0000-000000000001', 'aaaaaaaa-0000-0000-0000-0000000000f1', 1, 'kitchen')$$,
   $$select public.pos_void_line('aaaaaaaa-0000-0000-0000-000000000001', 'aaaaaaaa-0000-0000-0000-0000000000f2', 'because')$$,
-  $$select public.pos_record_payment('aaaaaaaa-0000-0000-0000-000000000001', 'aaaaaaaa-0000-0000-0000-0000000000f1', 100, 'cash', gen_random_uuid())$$,
+  $$select public.pos_record_payment('aaaaaaaa-0000-0000-0000-000000000001', 'aaaaaaaa-0000-0000-0000-0000000000f1', 'amount', 'cash', 0, gen_random_uuid(), null, null, null, 100)$$,
+  $$select public.pos_set_split('aaaaaaaa-0000-0000-0000-000000000001', 'aaaaaaaa-0000-0000-0000-0000000000f1', 2, 1)$$,
+  $$select public.pos_clear_split('aaaaaaaa-0000-0000-0000-000000000001', 'aaaaaaaa-0000-0000-0000-0000000000f1', 1)$$,
   $$select public.pos_void_payment('aaaaaaaa-0000-0000-0000-000000000001', 'aaaaaaaa-0000-0000-0000-0000000000f3', 'because')$$,
   $$select public.set_menu_item_available('aaaaaaaa-0000-0000-0000-0000000000e1', false)$$
 ], '~~'), false);
@@ -112,7 +114,7 @@ select is((select count(*)::int from pg_indexes where indexname = 'order_lines_s
 -- ============================================================= privileges
 select is((select count(*)::int from pg_proc p where p.pronamespace = 'public'::regnamespace and (p.proname like 'pos\_%' or p.proname = 'set_menu_item_available') and has_function_privilege('anon', p.oid, 'execute')), 0, 'anon can execute no POS function');
 select is((select count(*)::int from pg_proc p where p.pronamespace = 'public'::regnamespace and (p.proname like 'pos\_%' or p.proname = 'set_menu_item_available') and has_function_privilege('public', p.oid, 'execute')), 0, 'public can execute no POS function');
-select is((select count(*)::int from pg_proc p where p.pronamespace = 'public'::regnamespace and (p.proname like 'pos\_%' or p.proname = 'set_menu_item_available') and has_function_privilege('authenticated', p.oid, 'execute')), 17, 'authenticated can execute the 17 POS functions');
+select is((select count(*)::int from pg_proc p where p.pronamespace = 'public'::regnamespace and (p.proname like 'pos\_%' or p.proname = 'set_menu_item_available') and has_function_privilege('authenticated', p.oid, 'execute')), 19, 'authenticated can execute the 19 POS functions');
 select is((select count(*)::int from pg_proc p where p.pronamespace = 'private'::regnamespace and p.proname like 'pos\_%' and has_function_privilege('authenticated', p.oid, 'execute')), 0, 'private POS helpers and trigger are not executable by clients');
 select is((select count(*)::int from pg_proc p where p.pronamespace = 'public'::regnamespace and (p.proname like 'pos\_%' or p.proname = 'set_menu_item_available') and not p.prosecdef), 0, 'every POS function is security definer');
 select is((select count(*)::int from pg_proc p where p.pronamespace = 'public'::regnamespace and (p.proname like 'pos\_%' or p.proname = 'set_menu_item_available') and not (p.proconfig @> array['search_path=""'])), 0, 'every POS function pins search_path to empty');
@@ -151,7 +153,7 @@ select throws_ok(c, '42501', 'forbidden', 'B manager cannot call ' || substring(
 select throws_ok($$select public.pos_send_order('bbbbbbbb-0000-0000-0000-000000000001', 'aaaaaaaa-0000-0000-0000-0000000000f1', 1)$$, 'POS10', 'not_found', 'B cannot send A''s order through its own tenant id');
 select throws_ok($$select public.pos_void_line('bbbbbbbb-0000-0000-0000-000000000001', 'aaaaaaaa-0000-0000-0000-0000000000f2', 'x')$$, 'POS10', 'not_found', 'B cannot void A''s line through its own tenant id');
 select throws_ok($$select public.pos_void_payment('bbbbbbbb-0000-0000-0000-000000000001', 'aaaaaaaa-0000-0000-0000-0000000000f3', 'x')$$, 'POS10', 'not_found', 'B cannot void A''s payment through its own tenant id');
-select throws_ok($$select public.pos_record_payment('bbbbbbbb-0000-0000-0000-000000000001', 'aaaaaaaa-0000-0000-0000-0000000000f1', 100, 'cash', gen_random_uuid())$$, 'POS10', 'not_found', 'B cannot pay A''s order through its own tenant id');
+select throws_ok($$select public.pos_record_payment('bbbbbbbb-0000-0000-0000-000000000001', 'aaaaaaaa-0000-0000-0000-0000000000f1', 'amount', 'cash', 0, gen_random_uuid(), null, null, null, 100)$$, 'POS10', 'not_found', 'B cannot pay A''s order through its own tenant id');
 select throws_ok($$select public.pos_open_order('bbbbbbbb-0000-0000-0000-000000000001', 'aaaaaaaa-0000-0000-0000-0000000000d1')$$, 'POS10', 'not_found', 'B cannot open an order on A''s table');
 select throws_ok($$select public.pos_add_line('bbbbbbbb-0000-0000-0000-000000000001', 'bbbbbbbb-0000-0000-0000-0000000000f1', 'aaaaaaaa-0000-0000-0000-0000000000e1', 1, null, gen_random_uuid())$$, 'POS10', 'not_found', 'B cannot add A''s menu item to its own order');
 select throws_ok($$select public.set_menu_item_available('aaaaaaaa-0000-0000-0000-0000000000e1', false)$$, '42501', 'forbidden', 'B manager cannot flip A''s item');
@@ -278,42 +280,48 @@ exception when others then
   perform set_config('t.detail', d, false);
 end $$;
 select is(current_setting('t.detail'), 'unserved_lines,balance', 'cannot_close lists its reasons in the detail');
-select throws_ok($$select public.pos_record_payment('aaaaaaaa-0000-0000-0000-000000000001', current_setting('t.o1')::uuid, 22501, 'cash', gen_random_uuid())$$, 'POS04', 'overpayment', 'an overpayment is rejected');
+select throws_ok($$select public.pos_record_payment('aaaaaaaa-0000-0000-0000-000000000001', current_setting('t.o1')::uuid, 'amount', 'cash', 0, gen_random_uuid(), null, null, null, 22501)$$, 'POS04', 'overpayment', 'an overpayment is rejected');
 do $$ declare d text; begin
-  perform public.pos_record_payment('aaaaaaaa-0000-0000-0000-000000000001', current_setting('t.o1')::uuid, 22501, 'cash', gen_random_uuid());
+  perform public.pos_record_payment('aaaaaaaa-0000-0000-0000-000000000001', current_setting('t.o1')::uuid, 'amount', 'cash', 0, gen_random_uuid(), null, null, null, 22501);
 exception when others then
   get stacked diagnostics d = pg_exception_detail;
   perform set_config('t.detail', d, false);
 end $$;
 select is(current_setting('t.detail'), 'remaining_minor=22500', 'overpayment reports the remaining balance in the detail');
-select throws_ok($$select public.pos_record_payment('aaaaaaaa-0000-0000-0000-000000000001', current_setting('t.o1')::uuid, 0, 'cash', gen_random_uuid())$$, '22023', 'invalid_input', 'a zero payment is rejected');
-select throws_ok($$select public.pos_record_payment('aaaaaaaa-0000-0000-0000-000000000001', current_setting('t.o1')::uuid, 100, 'barter', gen_random_uuid())$$, '22023', 'invalid_input', 'an unknown method is rejected');
+select throws_ok($$select public.pos_record_payment('aaaaaaaa-0000-0000-0000-000000000001', current_setting('t.o1')::uuid, 'amount', 'cash', 0, gen_random_uuid(), null, null, null, 0)$$, '22023', 'invalid_input', 'a zero payment is rejected');
+select throws_ok($$select public.pos_record_payment('aaaaaaaa-0000-0000-0000-000000000001', current_setting('t.o1')::uuid, 'amount', 'barter', 0, gen_random_uuid(), null, null, null, 100)$$, '22023', 'invalid_input', 'an unknown method is rejected');
 select set_config('t.pk1', gen_random_uuid()::text, false);
-select set_config('t.p1', (public.pos_record_payment('aaaaaaaa-0000-0000-0000-000000000001', current_setting('t.o1')::uuid, 20000, 'cash', current_setting('t.pk1')::uuid)).id::text, false);
+-- the guest at the corner pays for what they had: 3 x l1 and the one l5 (4 x 4500 = 18000)
+select set_config('t.lines1', jsonb_build_array(jsonb_build_object('order_line_id', current_setting('t.l1'), 'quantity', 3), jsonb_build_object('order_line_id', current_setting('t.l5'), 'quantity', 1))::text, false);
+select set_config('t.p1', (public.pos_record_payment('aaaaaaaa-0000-0000-0000-000000000001', current_setting('t.o1')::uuid, 'items', 'cash', 0, current_setting('t.pk1')::uuid, current_setting('t.lines1')::jsonb)).id::text, false);
+select is((select amount_minor from public.payments where id = current_setting('t.p1')::uuid), 18000, 'an item payment stores the amount the server computed');
 select is((select version from public.orders where id = current_setting('t.o1')::uuid), 16, 'a payment bumps the order version');
-select is((public.pos_record_payment('aaaaaaaa-0000-0000-0000-000000000001', current_setting('t.o1')::uuid, 20000, 'cash', current_setting('t.pk1')::uuid)).id, current_setting('t.p1')::uuid, 'a repeated payment key returns the original payment');
+select is((public.pos_record_payment('aaaaaaaa-0000-0000-0000-000000000001', current_setting('t.o1')::uuid, 'items', 'cash', 0, current_setting('t.pk1')::uuid, current_setting('t.lines1')::jsonb)).id, current_setting('t.p1')::uuid, 'a repeated payment key returns the original payment');
 select is((select count(*)::int from public.payments where order_id = current_setting('t.o1')::uuid), 1, 'the replay recorded nothing new');
-select throws_ok($$select public.pos_record_payment('aaaaaaaa-0000-0000-0000-000000000001', current_setting('t.o1')::uuid, 2000, 'cash', current_setting('t.pk1')::uuid)$$, 'POS07', 'idempotency_conflict', 'the same payment key with another amount is rejected');
-select throws_ok($$select public.pos_record_payment('aaaaaaaa-0000-0000-0000-000000000001', current_setting('t.o1')::uuid, 20000, 'card', current_setting('t.pk1')::uuid)$$, 'POS07', 'idempotency_conflict', 'the same payment key with another method is rejected');
-select throws_ok($$select public.pos_record_payment('aaaaaaaa-0000-0000-0000-000000000001', current_setting('t.o1')::uuid, 2501, 'cash', gen_random_uuid())$$, 'POS04', 'overpayment', 'paying more than what is left (2500) is rejected');
-select lives_ok($$select public.pos_record_payment('aaaaaaaa-0000-0000-0000-000000000001', current_setting('t.o1')::uuid, 2500, 'card', gen_random_uuid())$$, 'paying exactly the remaining balance works');
+select throws_ok($$select public.pos_record_payment('aaaaaaaa-0000-0000-0000-000000000001', current_setting('t.o1')::uuid, 'amount', 'cash', 0, current_setting('t.pk1')::uuid, null, null, null, 4500)$$, 'POS07', 'idempotency_conflict', 'the same payment key with another kind is rejected');
+select throws_ok($$select public.pos_record_payment('aaaaaaaa-0000-0000-0000-000000000001', current_setting('t.o1')::uuid, 'items', 'card', 0, current_setting('t.pk1')::uuid, current_setting('t.lines1')::jsonb)$$, 'POS07', 'idempotency_conflict', 'the same payment key with another method is rejected');
+select throws_ok($$select public.pos_record_payment('aaaaaaaa-0000-0000-0000-000000000001', current_setting('t.o1')::uuid, 'items', 'cash', 100, current_setting('t.pk1')::uuid, current_setting('t.lines1')::jsonb)$$, 'POS07', 'idempotency_conflict', 'the same payment key with another tip is rejected');
+select throws_ok($$select public.pos_record_payment('aaaaaaaa-0000-0000-0000-000000000001', current_setting('t.o1')::uuid, 'items', 'cash', 0, current_setting('t.pk1')::uuid, jsonb_build_array(jsonb_build_object('order_line_id', current_setting('t.l1'), 'quantity', 3)))$$, 'POS07', 'idempotency_conflict', 'the same payment key with another line set is rejected');
+select throws_ok($$select public.pos_record_payment('aaaaaaaa-0000-0000-0000-000000000001', current_setting('t.o1')::uuid, 'amount', 'cash', 0, gen_random_uuid(), null, null, null, 4501)$$, 'POS04', 'overpayment', 'paying more than what is left (4500) is rejected');
+select throws_ok($$select public.pos_record_payment('aaaaaaaa-0000-0000-0000-000000000001', current_setting('t.o1')::uuid, 'amount', 'cash', 0, gen_random_uuid(), null, null, null, 2000)$$, 'POS15', 'invalid_amount', 'a partial amount payment is rejected: pay the rest must be the whole balance');
+select lives_ok($$select public.pos_record_payment('aaaaaaaa-0000-0000-0000-000000000001', current_setting('t.o1')::uuid, 'amount', 'card', 0, gen_random_uuid(), null, null, null, 4500)$$, 'paying exactly the remaining balance works');
 select throws_ok($$select public.pos_cancel_order('aaaaaaaa-0000-0000-0000-000000000001', current_setting('t.o1')::uuid, 17)$$, 'POS06', 'cannot_cancel', 'an order with payments cannot be cancelled');
 reset role;
 
--- manager: the new total may not fall below what was paid; voiding a payment first fixes that
+-- manager: a line with paid units cannot be voided; an unpaid line only while the total stays above the amount paid
 reset role; select pg_temp.act('00000000-0000-0000-0000-0000000000a1');
 select throws_ok($$select public.pos_void_line('aaaaaaaa-0000-0000-0000-000000000001', current_setting('t.l4')::uuid, 'wrong dish')$$, 'POS03', 'void_payment_first', 'a line cannot be voided if the total would drop below the amount paid');
 select is((select status from public.order_lines where id = current_setting('t.l4')::uuid), 'ready', 'the refused void left the line ready');
 select is((public.pos_void_payment('aaaaaaaa-0000-0000-0000-000000000001', current_setting('t.p1')::uuid, 'typo')).voided_by, '00000000-0000-0000-0000-0000000000a1'::uuid, 'a manager voids a payment');
 select throws_ok($$select public.pos_void_payment('aaaaaaaa-0000-0000-0000-000000000001', current_setting('t.p1')::uuid, 'again')$$, 'POS02', 'invalid_transition', 'a payment cannot be voided twice');
 select throws_ok($$select public.pos_void_payment('aaaaaaaa-0000-0000-0000-000000000001', gen_random_uuid(), 'x')$$, 'POS10', 'not_found', 'an unknown payment is not found');
-select is((select sum(amount_minor)::int from public.payments where order_id = current_setting('t.o1')::uuid and voided_at is null), 2500, 'a voided payment no longer counts as paid');
+select is((select sum(amount_minor)::int from public.payments where order_id = current_setting('t.o1')::uuid and voided_at is null), 4500, 'a voided payment no longer counts as paid');
 select is((public.pos_void_line('aaaaaaaa-0000-0000-0000-000000000001', current_setting('t.l4')::uuid, 'wrong dish')).status, 'voided', 'the line can be voided once the total stays above the amount paid');
 reset role;
 
 -- waiter: pay the rest, then close
 reset role; select pg_temp.act('00000000-0000-0000-0000-0000000000a2');
-select lives_ok($$select public.pos_record_payment('aaaaaaaa-0000-0000-0000-000000000001', current_setting('t.o1')::uuid, 15500, 'other', gen_random_uuid())$$, 'the rest of the bill is paid (total 18000, paid 18000)');
+select lives_ok($$select public.pos_record_payment('aaaaaaaa-0000-0000-0000-000000000001', current_setting('t.o1')::uuid, 'amount', 'other', 0, gen_random_uuid(), null, null, null, 13500)$$, 'the rest of the bill is paid (total 18000, paid 18000)');
 select set_config('t.l6', (public.pos_add_line('aaaaaaaa-0000-0000-0000-000000000001', current_setting('t.o1')::uuid, 'aaaaaaaa-0000-0000-0000-0000000000e2', 1, null, gen_random_uuid())).id::text, false);
 select throws_ok($$select public.pos_close_order('aaaaaaaa-0000-0000-0000-000000000001', current_setting('t.o1')::uuid, 21)$$, 'POS05', 'cannot_close', 'close with a draft line is rejected');
 select is((public.pos_remove_line('aaaaaaaa-0000-0000-0000-000000000001', current_setting('t.l6')::uuid)).status, 'draft', 'the draft is removed');
@@ -323,10 +331,10 @@ select is((public.pos_close_order('aaaaaaaa-0000-0000-0000-000000000001', curren
 select throws_ok($$select public.pos_cancel_order('aaaaaaaa-0000-0000-0000-000000000001', current_setting('t.o1')::uuid, 23)$$, 'POS09', 'order_not_open', 'a closed order cannot be cancelled');
 select throws_ok($$select public.pos_add_line('aaaaaaaa-0000-0000-0000-000000000001', current_setting('t.o1')::uuid, 'aaaaaaaa-0000-0000-0000-0000000000e1', 1, null, gen_random_uuid())$$, 'POS09', 'order_not_open', 'a closed order takes no new lines');
 select throws_ok($$select public.pos_set_guest_count('aaaaaaaa-0000-0000-0000-000000000001', current_setting('t.o1')::uuid, 2, 23)$$, 'POS09', 'order_not_open', 'a closed order takes no guest count change');
-select throws_ok($$select public.pos_record_payment('aaaaaaaa-0000-0000-0000-000000000001', current_setting('t.o1')::uuid, 100, 'cash', gen_random_uuid())$$, 'POS09', 'order_not_open', 'a closed order takes no payment');
+select throws_ok($$select public.pos_record_payment('aaaaaaaa-0000-0000-0000-000000000001', current_setting('t.o1')::uuid, 'amount', 'cash', 0, gen_random_uuid(), null, null, null, 100)$$, 'POS09', 'order_not_open', 'a closed order takes no payment');
 select throws_ok($$select public.pos_set_line_status('aaaaaaaa-0000-0000-0000-000000000001', current_setting('t.l4')::uuid, 'served')$$, 'POS09', 'order_not_open', 'a closed order takes no line transition');
 select is((public.pos_add_line('aaaaaaaa-0000-0000-0000-000000000001', current_setting('t.o1')::uuid, 'aaaaaaaa-0000-0000-0000-0000000000e1', 3, 'extra crispy', current_setting('t.k1')::uuid)).id, current_setting('t.l1')::uuid, 'a replayed line key still returns the original after close');
-select is((public.pos_record_payment('aaaaaaaa-0000-0000-0000-000000000001', current_setting('t.o1')::uuid, 20000, 'cash', current_setting('t.pk1')::uuid)).id, current_setting('t.p1')::uuid, 'a replayed payment key still returns the original after close');
+select is((public.pos_record_payment('aaaaaaaa-0000-0000-0000-000000000001', current_setting('t.o1')::uuid, 'items', 'cash', 0, current_setting('t.pk1')::uuid, current_setting('t.lines1')::jsonb)).id, current_setting('t.p1')::uuid, 'a replayed payment key still returns the original after close');
 select isnt((public.pos_open_order('aaaaaaaa-0000-0000-0000-000000000001', 'aaaaaaaa-0000-0000-0000-0000000000d1')).id, current_setting('t.o1')::uuid, 'the table is free again: opening creates a new order');
 select throws_ok($$select * from public.pos_set_ticket_status('aaaaaaaa-0000-0000-0000-000000000001', current_setting('t.o1')::uuid, 1, 'kitchen', 'ready')$$, 'POS09', 'order_not_open', 'a closed order takes no ticket transition');
 select is((select count(*)::int from public.pos_bump_ticket('aaaaaaaa-0000-0000-0000-000000000001', current_setting('t.o1')::uuid, 1, 'kitchen') where bumped_at is not null), 1, 'a ticket of a closed order can still be bumped (close never depends on Bump)');

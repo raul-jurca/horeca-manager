@@ -1,5 +1,11 @@
 import { z } from "zod";
-import { RESERVED_SUBDOMAINS } from "../constants";
+import {
+  DECIMAL_SEPARATORS,
+  MAX_CURRENCY_SYMBOL_LENGTH,
+  RESERVED_SUBDOMAINS,
+  SYMBOL_POSITIONS,
+  THOUSANDS_SEPARATORS,
+} from "../constants";
 import type { Database } from "../db.types";
 import { planCodeSchema } from "../plans";
 import { idSchema, nameSchema, timestampSchema } from "./common";
@@ -63,6 +69,52 @@ export const tenantWithPlanSchema = tenantPublicSchema.extend({
   Pick<Tables["tenants"]["Row"], "id" | "slug" | "name" | "timezone" | "is_demo" | "plan_code">
 >;
 export type TenantWithPlan = z.infer<typeof tenantWithPlanSchema>;
+
+/** Mirrors `tenants_currency_valid`: an ISO 4217 code. */
+export const currencyCodeSchema = z.string().regex(/^[A-Z]{3}$/);
+
+/**
+ * The money format of a tenant (spec 009a): columns readable by anon and authenticated, never writable
+ * by a client. Mirrors the checks on `tenants`, including `tenants_separators_differ`. The number of
+ * decimals is not stored; it comes from the currency.
+ */
+export const tenantMoneyFormatSchema = z
+  .object({
+    currency: currencyCodeSchema,
+    currency_symbol: z
+      .string()
+      .max(MAX_CURRENCY_SYMBOL_LENGTH)
+      .refine((v) => v.trim().length >= 1, "Symbol is required"),
+    symbol_position: z.enum(SYMBOL_POSITIONS),
+    symbol_space: z.boolean(),
+    decimal_separator: z.enum(DECIMAL_SEPARATORS),
+    thousands_separator: z.enum(THOUSANDS_SEPARATORS),
+  })
+  .refine((f) => f.decimal_separator !== f.thousands_separator, {
+    message: "The separators must differ",
+    path: ["thousands_separator"],
+  }) satisfies z.ZodType<
+  Pick<
+    Tables["tenants"]["Row"],
+    | "currency"
+    | "currency_symbol"
+    | "symbol_position"
+    | "symbol_space"
+    | "decimal_separator"
+    | "thousands_separator"
+  >
+>;
+export type TenantMoneyFormat = z.infer<typeof tenantMoneyFormatSchema>;
+
+/** The format of a new tenant (the column defaults). */
+export const DEFAULT_MONEY_FORMAT: TenantMoneyFormat = {
+  currency: "RON",
+  currency_symbol: "lei",
+  symbol_position: "suffix",
+  symbol_space: true,
+  decimal_separator: ",",
+  thousands_separator: ".",
+};
 
 /** Mirrors `tenants_phone_format` (length <= 40). */
 export const TENANT_PHONE_FORMAT = /^\+?[0-9][0-9 ().-]{4,38}[0-9]$/;

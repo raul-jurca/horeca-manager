@@ -5,20 +5,26 @@ import {
   MAX_GUEST_COUNT,
   MAX_LINE_QUANTITY,
   MAX_NOTE_LENGTH,
+  MAX_SPLIT_PARTS,
+  MAX_TIP_MINOR,
   MAX_VOID_REASON_LENGTH,
+  MIN_SPLIT_PARTS,
   ORDER_STATUSES,
+  PAYMENT_KINDS,
   PAYMENT_METHODS,
   POS_ERROR_CODES,
   STATIONS,
   addLineInputSchema,
   bumpTicketInputSchema,
   cancelOrderInputSchema,
+  clearSplitInputSchema,
   closeOrderInputSchema,
   editLineInputSchema,
   menuCategoryInputSchema,
   openOrderInputSchema,
   orderLineSchema,
   orderSchema,
+  paymentLineSchema,
   paymentSchema,
   recordPaymentInputSchema,
   removeLineInputSchema,
@@ -27,6 +33,7 @@ import {
   setGuestCountInputSchema,
   setLineStatusInputSchema,
   setMenuItemAvailableInputSchema,
+  setSplitInputSchema,
   setTicketStatusInputSchema,
   voidLineInputSchema,
   voidPaymentInputSchema,
@@ -34,6 +41,14 @@ import {
 
 const sql = readFileSync(
   new URL("../../../../supabase/migrations/20261224000000_pos.sql", import.meta.url),
+  "utf8",
+);
+/** The migration that last redefined `private.pos_raise` (new codes) and added the split columns. */
+const splitSql = readFileSync(
+  new URL(
+    "../../../../supabase/migrations/20261227000000_split_payments_money_format.sql",
+    import.meta.url,
+  ),
   "utf8",
 );
 
@@ -62,6 +77,17 @@ describe("constants match the SQL checks", () => {
   it("payment methods", () => {
     expect(checkValues("method")).toEqual([...PAYMENT_METHODS]);
   });
+  it("payment kinds", () => {
+    const m = /add constraint payments_kind_valid check \(kind in \(([^)]*)\)\)/.exec(splitSql)!;
+    expect([...m[1]!.matchAll(/'([a-z_]+)'/g)].map((x) => x[1])).toEqual([...PAYMENT_KINDS]);
+  });
+  it("tip and split limits", () => {
+    expect(splitSql).toContain(`check (tip_minor between 0 and ${MAX_TIP_MINOR})`);
+    expect(splitSql).toContain(
+      `check (split_parts between ${MIN_SPLIT_PARTS} and ${MAX_SPLIT_PARTS})`,
+    );
+    expect(splitSql).toContain(`check (split_part between 1 and ${MAX_SPLIT_PARTS})`);
+  });
   it("numeric limits", () => {
     expect(sql).toContain(
       `quantity int not null check (quantity between 1 and ${MAX_LINE_QUANTITY})`,
@@ -71,7 +97,7 @@ describe("constants match the SQL checks", () => {
     expect(sql).toContain(`check (length(void_reason) between 1 and ${MAX_VOID_REASON_LENGTH})`);
   });
   it("error codes and SQLSTATEs", () => {
-    const pairs = [...sql.matchAll(/when '([a-z_]+)' then '([0-9A-Z]{5})'/g)].map(
+    const pairs = [...splitSql.matchAll(/when '([a-z_]+)' then '([0-9A-Z]{5})'/g)].map(
       (m) => [m[1], m[2]] as const,
     );
     expect(Object.fromEntries(pairs)).toEqual(POS_ERROR_CODES);
@@ -95,11 +121,25 @@ describe("row schemas", () => {
     opened_at: ts,
     closed_at: null,
     version: 1,
+    split_parts: null,
+    split_base_minor: null,
+    split_seq: 0,
     created_at: ts,
     updated_at: ts,
   };
   it("order", () => {
     expect(orderSchema.safeParse(order).success).toBe(true);
+    expect(
+      orderSchema.safeParse({ ...order, split_parts: 3, split_base_minor: 10000, split_seq: 1 })
+        .success,
+    ).toBe(true);
+    expect(orderSchema.safeParse({ ...order, split_parts: 1, split_base_minor: 1 }).success).toBe(
+      false,
+    );
+    expect(orderSchema.safeParse({ ...order, split_parts: 21, split_base_minor: 1 }).success).toBe(
+      false,
+    );
+    expect(orderSchema.safeParse({ ...order, split_seq: undefined }).success).toBe(false);
     expect(orderSchema.safeParse({ ...order, status: "paid" }).success).toBe(false);
     expect(orderSchema.safeParse({ ...order, guest_count: 0 }).success).toBe(false);
     expect(orderSchema.safeParse({ ...order, number: 0 }).success).toBe(false);
@@ -142,6 +182,10 @@ describe("row schemas", () => {
       tenant_id: id,
       order_id: id,
       amount_minor: 1000,
+      tip_minor: 0,
+      kind: "amount",
+      split_seq: null,
+      split_part: null,
       method: "card",
       client_key: key,
       created_by: id,
@@ -154,6 +198,28 @@ describe("row schemas", () => {
     expect(paymentSchema.safeParse(pay).success).toBe(true);
     expect(paymentSchema.safeParse({ ...pay, amount_minor: 0 }).success).toBe(false);
     expect(paymentSchema.safeParse({ ...pay, method: "bitcoin" }).success).toBe(false);
+    expect(paymentSchema.safeParse({ ...pay, tip_minor: 1_000_000 }).success).toBe(true);
+    expect(paymentSchema.safeParse({ ...pay, tip_minor: 1_000_001 }).success).toBe(false);
+    expect(paymentSchema.safeParse({ ...pay, tip_minor: -1 }).success).toBe(false);
+    expect(paymentSchema.safeParse({ ...pay, kind: "tip" }).success).toBe(false);
+    expect(
+      paymentSchema.safeParse({ ...pay, kind: "equal_part", split_seq: 1, split_part: 20 }).success,
+    ).toBe(true);
+    expect(paymentSchema.safeParse({ ...pay, split_part: 21 }).success).toBe(false);
+    expect(paymentSchema.safeParse({ ...pay, tip_minor: undefined }).success).toBe(false);
+  });
+  it("payment line", () => {
+    const pl = {
+      id,
+      tenant_id: id,
+      payment_id: id,
+      order_line_id: id,
+      quantity: 2,
+      created_at: ts,
+      updated_at: ts,
+    };
+    expect(paymentLineSchema.safeParse(pl).success).toBe(true);
+    expect(paymentLineSchema.safeParse({ ...pl, quantity: 0 }).success).toBe(false);
   });
 });
 
@@ -217,14 +283,101 @@ describe("input schemas", () => {
     ).toBe(true);
     expect(voidPaymentInputSchema.safeParse({ payment_id: id }).success).toBe(false);
   });
-  it("record payment: positive integer amount, known method", () => {
-    const ok = { order_id: id, amount_minor: 100, method: "cash", client_key: key };
-    expect(recordPaymentInputSchema.safeParse(ok).success).toBe(true);
-    expect(recordPaymentInputSchema.safeParse({ ...ok, amount_minor: 0 }).success).toBe(false);
-    expect(recordPaymentInputSchema.safeParse({ ...ok, amount_minor: -5 }).success).toBe(false);
-    expect(recordPaymentInputSchema.safeParse({ ...ok, amount_minor: 10.5 }).success).toBe(false);
-    expect(recordPaymentInputSchema.safeParse({ ...ok, method: "crypto" }).success).toBe(false);
-    expect(recordPaymentInputSchema.safeParse({ ...ok, client_key: "x" }).success).toBe(false);
+  describe("record payment (one shape per kind)", () => {
+    const common = { order_id: id, method: "cash", client_key: key };
+    const items = { ...common, kind: "items", lines: [{ order_line_id: id, quantity: 2 }] };
+    const part = { ...common, kind: "equal_part", split_seq: 1, split_part: 2, amount_minor: 3333 };
+    const rest = { ...common, kind: "amount", amount_minor: 4500 };
+    it("accepts each kind and defaults the tip to 0", () => {
+      for (const ok of [items, part, rest]) {
+        const r = recordPaymentInputSchema.safeParse(ok);
+        expect(r.success).toBe(true);
+        expect(r.data?.tip_minor).toBe(0);
+      }
+      expect(recordPaymentInputSchema.safeParse({ ...rest, tip_minor: 1400 }).data?.tip_minor).toBe(
+        1400,
+      );
+    });
+    it("needs a known kind, method and a uuid key", () => {
+      expect(recordPaymentInputSchema.safeParse({ ...rest, kind: undefined }).success).toBe(false);
+      expect(recordPaymentInputSchema.safeParse({ ...rest, kind: "split" }).success).toBe(false);
+      expect(recordPaymentInputSchema.safeParse({ ...rest, method: "crypto" }).success).toBe(false);
+      expect(recordPaymentInputSchema.safeParse({ ...rest, client_key: "x" }).success).toBe(false);
+    });
+    it("tip: integer from 0 to 1 000 000", () => {
+      expect(
+        recordPaymentInputSchema.safeParse({ ...rest, tip_minor: MAX_TIP_MINOR }).success,
+      ).toBe(true);
+      for (const tip_minor of [-1, 1_000_001, 1.5])
+        expect(recordPaymentInputSchema.safeParse({ ...rest, tip_minor }).success).toBe(false);
+    });
+    it("amount: a positive integer (pay the rest, equal part)", () => {
+      for (const base of [rest, part]) {
+        for (const amount_minor of [0, -5, 10.5])
+          expect(recordPaymentInputSchema.safeParse({ ...base, amount_minor }).success).toBe(false);
+        expect(
+          recordPaymentInputSchema.safeParse({ ...base, amount_minor: undefined }).success,
+        ).toBe(false);
+      }
+    });
+    it("items: lines, one entry per line, quantity 1-99, never an amount", () => {
+      expect(recordPaymentInputSchema.safeParse({ ...items, lines: [] }).success).toBe(false);
+      expect(recordPaymentInputSchema.safeParse({ ...items, lines: undefined }).success).toBe(
+        false,
+      );
+      expect(
+        recordPaymentInputSchema.safeParse({
+          ...items,
+          lines: [{ order_line_id: id, quantity: 0 }],
+        }).success,
+      ).toBe(false);
+      expect(
+        recordPaymentInputSchema.safeParse({
+          ...items,
+          lines: [{ order_line_id: id, quantity: 100 }],
+        }).success,
+      ).toBe(false);
+      expect(
+        recordPaymentInputSchema.safeParse({
+          ...items,
+          lines: [
+            { order_line_id: id, quantity: 1 },
+            { order_line_id: id, quantity: 1 },
+          ],
+        }).success,
+      ).toBe(false);
+      expect(
+        recordPaymentInputSchema.safeParse({
+          ...items,
+          lines: [{ order_line_id: "x", quantity: 1 }],
+        }).success,
+      ).toBe(false);
+      const parsed = recordPaymentInputSchema.parse({ ...items, amount_minor: 1 });
+      expect("amount_minor" in parsed).toBe(false);
+    });
+    it("equal part: split_seq from 1, part 1-20", () => {
+      for (const split_part of [0, 21, 1.5])
+        expect(recordPaymentInputSchema.safeParse({ ...part, split_part }).success).toBe(false);
+      expect(
+        recordPaymentInputSchema.safeParse({ ...part, split_part: MAX_SPLIT_PARTS }).success,
+      ).toBe(true);
+      expect(recordPaymentInputSchema.safeParse({ ...part, split_seq: 0 }).success).toBe(false);
+      expect(recordPaymentInputSchema.safeParse({ ...part, split_seq: undefined }).success).toBe(
+        false,
+      );
+    });
+    it("strips a tenant_id the client sends", () => {
+      expect("tenant_id" in recordPaymentInputSchema.parse({ ...rest, tenant_id: id })).toBe(false);
+    });
+  });
+  it("set split: 2-20 parts and the version; clear split: the version", () => {
+    const v = { order_id: id, expected_version: 4 };
+    expect(setSplitInputSchema.safeParse({ ...v, parts: 3 }).success).toBe(true);
+    for (const parts of [1, 21, 2.5, undefined])
+      expect(setSplitInputSchema.safeParse({ ...v, parts }).success).toBe(false);
+    expect(setSplitInputSchema.safeParse({ order_id: id, parts: 3 }).success).toBe(false);
+    expect(clearSplitInputSchema.safeParse(v).success).toBe(true);
+    expect(clearSplitInputSchema.safeParse({ order_id: id }).success).toBe(false);
   });
   it("set menu item available", () => {
     expect(

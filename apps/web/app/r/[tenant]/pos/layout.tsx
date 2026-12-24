@@ -14,13 +14,15 @@ export default async function PosLayout({ children, params }: LayoutProps<"/r/[t
   // Supabase's session check reads Date.now(); wait for a real request first.
   await connection();
   const { tenant: slug } = await params;
-  const { tenant, user, role } = await requireMember(slug, areaRoles("pos"), { next: "/pos" });
+  const { tenant, displayName, role } = await requireMember(slug, areaRoles("pos"), {
+    next: "/pos",
+  });
   return (
     <>
       <StaffHeader
         tenantName={tenant.name}
         tenantSlug={tenant.slug}
-        userEmail={user.email}
+        displayName={displayName}
         role={role}
       />
       <main className="mx-auto w-full max-w-7xl flex-1 p-4 sm:p-6">{children}</main>

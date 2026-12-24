@@ -17,7 +17,7 @@ export default async function ManageLayout({
   // Supabase's session check reads Date.now(); wait for a real request first.
   await connection();
   const { tenant: slug } = await params;
-  const { tenant, user, role } = await requireMember(slug, areaRoles("manage"), {
+  const { tenant, displayName, role } = await requireMember(slug, areaRoles("manage"), {
     next: "/manage",
   });
   return (
@@ -25,7 +25,7 @@ export default async function ManageLayout({
       <StaffHeader
         tenantName={tenant.name}
         tenantSlug={tenant.slug}
-        userEmail={user.email}
+        displayName={displayName}
         role={role}
       />
       <main className="mx-auto w-full max-w-5xl flex-1 px-5 py-6 sm:px-8">{children}</main>

@@ -27,7 +27,34 @@ export const STATION_COPY = {
   recallEmpty: "No tickets were handed over today",
   unbump: "Put back",
   allVoided: "All items voided",
+  backToMap: "Table map",
+  viewOnly: "View only",
+  live: "Live",
+  connecting: "Connecting…",
+  offline: "Offline, reconnecting",
+  loading: "Loading tickets…",
+  recallCount: (n: number) => `Recall (${n})`,
+  handedOverAt: (time: string) => `Handed over ${time}`,
+  refreshFailed: "Could not refresh the tickets. Showing the last known state.",
+  somethingWrong: "Something went wrong. Try again.",
+  errorTitle: "The display could not load",
+  errorBody: "Check the connection and try again.",
+  retry: "Try again",
+  columnCount: (name: string, n: number) => `${name}, ${n}`,
+  stationRegion: (station: string) => `${station} display`,
+  ticketLabel: (table: string, byline: string) => `Table ${table}, ${byline}`,
+  startLine: (name: string) => `Start ${name}`,
+  readyLine: (name: string) => `Ready ${name}`,
+  startTicket: (table: string) => `Start ticket, table ${table}`,
+  readyTicket: (table: string) => `Mark ticket ready, table ${table}`,
+  handOverTicket: (table: string) => `Hand over ticket, table ${table}`,
+  unbumpTicket: (table: string) => `Put back ticket, table ${table}`,
 } as const;
+
+/** Order screen heading detail: "#58 · opened by Andrei P." (amendment 1, AC 3). */
+export function orderByline(number: number, openerName: string | null): string {
+  return openerName === null ? `#${number}` : `#${number} · opened by ${openerName}`;
+}
 
 /** "#58 · Andrei P." (amendment 1, AC 7). */
 export function ticketByline(number: number, openerName: string): string {

@@ -52,6 +52,7 @@ function detail(lines: OrderLine[], version = 3, order = makeOrder({ version }))
     serverTime: "2026-12-24T10:00:00.000Z",
     table: { id: "tb", label: "S1", seats: 4, area_id: "a" },
     order,
+    openerName: order ? "Andrei P." : null,
     lines,
     menu,
   };
@@ -117,6 +118,16 @@ describe("OrderScreen", () => {
     expect((screen.getByRole("button", { name: /^Soup(?!s)/ }) as HTMLButtonElement).disabled).toBe(
       true,
     );
+  });
+
+  it("shows the order number and the opener's short name", () => {
+    setup(detail([makeLine()]));
+    expect(screen.getByTestId("order-byline").textContent).toBe("#58 · opened by Andrei P.");
+  });
+
+  it("shows no byline on a free table", () => {
+    setup(detail([], 1, null as never));
+    expect(screen.queryByTestId("order-byline")).toBeNull();
   });
 
   it("offers a guest count form on a free table", () => {

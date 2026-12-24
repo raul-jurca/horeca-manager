@@ -33,6 +33,16 @@ export const POS_ERROR_MESSAGES: Record<PosActionErrorCode, string> = {
   internal: "Something went wrong. Try again.",
 };
 
+const AMOUNT_DETAIL = /^(?:remaining_minor|amount_minor)=(\d{1,10})$/;
+
+/** The amount in a database detail such as `remaining_minor=250`, or undefined. */
+export function amountFromDetail(detail: string | null | undefined): number | undefined {
+  const m = AMOUNT_DETAIL.exec(detail ?? "");
+  if (!m?.[1]) return undefined;
+  const n = Number(m[1]);
+  return Number.isSafeInteger(n) ? n : undefined;
+}
+
 export function posError(code: PosActionErrorCode, detail?: string | null): PosActionError {
   let message = POS_ERROR_MESSAGES[code];
   if (code === "feature_not_in_plan") {
@@ -40,7 +50,11 @@ export function posError(code: PosActionErrorCode, detail?: string | null): PosA
     const feature = featureSchema.safeParse(detail);
     if (feature.success) message = PLAN_COPY.actionLocked(lowestPlanFor(feature.data));
   }
-  return detail ? { code, message, detail } : { code, message };
+  if (!detail) return { code, message };
+  const amountMinor = amountFromDetail(detail);
+  return amountMinor === undefined
+    ? { code, message, detail }
+    : { code, message, detail, amountMinor };
 }
 
 const KNOWN = new Set<string>([...Object.keys(POS_ERROR_CODES), ...Object.keys(PLAN_ERROR_CODES)]);

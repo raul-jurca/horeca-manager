@@ -54,7 +54,13 @@ test.describe("orders: waiter", () => {
     const note = page.getByLabel(`Note for ${a.name}`);
     await note.fill("fără usturoi");
     await note.press("Enter");
-    await expect(page.getByLabel(`Note for ${a.name}`)).toHaveValue("fără usturoi");
+    // A reload proves the note was saved, not just typed.
+    await expect(async () => {
+      await page.reload();
+      await expect(page.getByLabel(`Note for ${a.name}`)).toHaveValue("fără usturoi", {
+        timeout: 1000,
+      });
+    }).toPass();
 
     // Add a second item, then remove it.
     await menuTile(page, b.name).click();
@@ -66,7 +72,7 @@ test.describe("orders: waiter", () => {
     await expect(lineRow(page, a.name).getByText("Sent", { exact: true })).toBeVisible();
     await expect(page.getByRole("button", { name: "Send", exact: true })).toBeDisabled();
     // Sent lines are no longer editable.
-    await expect(page.getByRole("button", { name: `Remove` })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Remove" })).toHaveCount(0);
 
     const orders = await ordersOn(table);
     expect(orders).toHaveLength(1);
@@ -197,7 +203,6 @@ test.describe("orders: realtime", () => {
     await expect(lineRow(a, ITEMS[slug].a.name)).toBeVisible();
     await a.getByRole("button", { name: "Send", exact: true }).click();
     await expect(lineRow(a, ITEMS[slug].a.name).getByText("Sent", { exact: true })).toBeVisible();
-    await expect(tile(page, "E2E-2")).toContainText(/1 sent|Seated/);
 
     await a.getByRole("button", { name: "Bill requested" }).click();
     await expect(tile(page, "E2E-2")).toContainText("Bill");

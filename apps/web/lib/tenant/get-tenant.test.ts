@@ -24,13 +24,21 @@ const row = {
   name: "Bistro",
   timezone: "Europe/Bucharest",
 };
+const formatCols = {
+  currency: "RON",
+  currency_symbol: "lei",
+  symbol_position: "suffix",
+  symbol_space: true,
+  decimal_separator: ",",
+  thousands_separator: ".",
+};
 
 beforeEach(() => vi.clearAllMocks());
 
 describe("getTenantBySlug", () => {
   it("returns the parsed tenant and selects explicit columns", async () => {
-    maybeSingle.mockResolvedValue({ data: row, error: null });
-    await expect(getTenantBySlug("bistro")).resolves.toEqual(row);
+    maybeSingle.mockResolvedValue({ data: { ...row, ...formatCols }, error: null });
+    await expect(getTenantBySlug("bistro")).resolves.toEqual({ ...row, format: formatCols });
     expect(from).toHaveBeenCalledWith("tenants");
   });
 
@@ -49,9 +57,20 @@ describe("getTenantBySlug", () => {
   );
 
   it("surfaces a Zod failure as an error, not a 404", async () => {
-    maybeSingle.mockResolvedValue({ data: { ...row, timezone: "Mars/Base" }, error: null });
+    maybeSingle.mockResolvedValue({
+      data: { ...row, ...formatCols, timezone: "Mars/Base" },
+      error: null,
+    });
     await expect(getTenantBySlug("bistro")).rejects.toThrow();
     expect(notFound).not.toHaveBeenCalled();
+  });
+
+  it("surfaces an invalid money format as an error", async () => {
+    maybeSingle.mockResolvedValue({
+      data: { ...row, ...formatCols, thousands_separator: "," },
+      error: null,
+    });
+    await expect(getTenantBySlug("bistro")).rejects.toThrow();
   });
 
   it("surfaces a database error", async () => {

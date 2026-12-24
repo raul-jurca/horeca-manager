@@ -1,6 +1,6 @@
 "use client";
 
-import type { Order, OrderLine, TenantRole } from "@repo/shared";
+import type { Order, OrderLine, TenantMoneyFormat, TenantRole } from "@repo/shared";
 import { Badge, Button, ReceiptIcon, UserIcon } from "@/components/ui";
 import { OrderLineRow, type OrderLineHandlers } from "./OrderLineRow";
 import { orderControls } from "./order-rules";
@@ -21,12 +21,14 @@ export type OrderPanelHandlers = OrderLineHandlers & {
 export function OrderPanel({
   order,
   lines,
+  format,
   role,
   busy,
   handlers,
 }: {
   order: Order;
   lines: OrderLine[];
+  format: TenantMoneyFormat;
   role: TenantRole;
   busy: boolean;
   handlers: OrderPanelHandlers;
@@ -91,6 +93,7 @@ export function OrderPanel({
             <OrderLineRow
               key={line.id}
               line={line}
+              format={format}
               role={role}
               orderOpen={order.status === "open"}
               handlers={handlers}

@@ -1,3 +1,4 @@
+import type { TenantMoneyFormat } from "@repo/shared";
 import type { MenuCategoryWithItems } from "@/lib/tenant/get-menu";
 import { MenuItemRow } from "./MenuItemRow";
 
@@ -10,9 +11,11 @@ export const categoryAnchor = (categoryId: string) => `cat-${categoryId}`;
 export function MenuSection({
   category,
   itemHref,
+  format,
 }: {
   category: MenuCategoryWithItems;
   itemHref: (itemId: string) => string;
+  format: TenantMoneyFormat;
 }) {
   const anchor = categoryAnchor(category.id);
   return (
@@ -25,7 +28,7 @@ export function MenuSection({
       </h2>
       <ul className="divide-y divide-line rounded-card border border-line bg-surface p-2 shadow-sm">
         {category.items.map((item) => (
-          <MenuItemRow key={item.id} item={item} href={itemHref(item.id)} />
+          <MenuItemRow key={item.id} item={item} href={itemHref(item.id)} format={format} />
         ))}
       </ul>
     </section>

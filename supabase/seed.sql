@@ -400,11 +400,21 @@ join public.menu_items i on i.id = v.item_id::uuid
 join public.menu_categories c on c.tenant_id = i.tenant_id and c.id = i.category_id
 on conflict do nothing;
 
--- Bistro T2 total 11800, paid 5000 cash. Barul Vechi G2 total 13200, paid 4000 by card.
-insert into public.payments (id, tenant_id, order_id, amount_minor, method, client_key, created_by, created_at) values
-  ('b2000000-0000-0000-0001-000000000001', '10000000-0000-0000-0000-000000000001', 'b0000000-0000-0000-0001-000000000003', 5000, 'cash', gen_random_uuid(), '11111111-0000-0000-0000-000000000002', now() - interval '3 minutes'),
-  ('b2000000-0000-0000-0002-000000000001', '10000000-0000-0000-0000-000000000002', 'b0000000-0000-0000-0002-000000000003', 4000, 'card', gen_random_uuid(), '11111111-0000-0000-0000-000000000004', now() - interval '4 minutes')
+-- Bistro T2 total 11800: the guest at the corner paid for what they had (2 cappuccino + papanasi = 5000, cash)
+-- with a 500 tip; 6800 is open. Barul Vechi G2 total 13200 is split in 3 (4400 each): part 1 is paid by card,
+-- the other two are open. Amounts of item payments are the unit prices times the units, like the function does.
+insert into public.payments (id, tenant_id, order_id, amount_minor, tip_minor, kind, split_seq, split_part, method, client_key, created_by, created_at) values
+  ('b2000000-0000-0000-0001-000000000001', '10000000-0000-0000-0000-000000000001', 'b0000000-0000-0000-0001-000000000003', 5000, 500, 'items', null, null, 'cash', gen_random_uuid(), '11111111-0000-0000-0000-000000000002', now() - interval '3 minutes'),
+  ('b2000000-0000-0000-0002-000000000001', '10000000-0000-0000-0000-000000000002', 'b0000000-0000-0000-0002-000000000003', 4400, 0, 'equal_part', 1, 1, 'card', gen_random_uuid(), '11111111-0000-0000-0000-000000000004', now() - interval '4 minutes')
 on conflict do nothing;
+
+insert into public.payment_lines (tenant_id, payment_id, order_line_id, quantity) values
+  ('10000000-0000-0000-0000-000000000001', 'b2000000-0000-0000-0001-000000000001', 'b1000000-0000-0000-0001-000000000011', 2),
+  ('10000000-0000-0000-0000-000000000001', 'b2000000-0000-0000-0001-000000000001', 'b1000000-0000-0000-0001-000000000012', 1)
+on conflict do nothing;
+
+update public.orders set split_parts = 3, split_base_minor = 13200, split_seq = 1
+where id = 'b0000000-0000-0000-0002-000000000003' and split_parts is null;
 
 -- ------------------------------------------------- plan test tenants (spec 013)
 -- e2e-menu (plan Menu) and e2e-service (plan Service) have fixed plans, so e2e tests of plan guards

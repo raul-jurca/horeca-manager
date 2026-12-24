@@ -217,6 +217,9 @@ describe("getOrderDetail", () => {
       opened_at: ts,
       closed_at: null,
       version: 2,
+      split_parts: null,
+      split_base_minor: null,
+      split_seq: 0,
       created_at: ts,
       updated_at: ts,
     });
@@ -293,6 +296,9 @@ describe("getOrderDetail", () => {
       opened_at: ts,
       closed_at: null,
       version: 1,
+      split_parts: null,
+      split_base_minor: null,
+      split_seq: 0,
       created_at: ts,
       updated_at: ts,
     });

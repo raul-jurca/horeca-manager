@@ -1,5 +1,10 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
+import { DECIMAL_SEPARATORS, SYMBOL_POSITIONS, THOUSANDS_SEPARATORS } from "../constants";
 import {
+  DEFAULT_MONEY_FORMAT,
+  currencyCodeSchema,
+  tenantMoneyFormatSchema,
   areaSchema,
   demoSignInSchema,
   signInSchema,
@@ -96,6 +101,72 @@ describe("tenant schemas", () => {
       true,
     );
     expect(tenantMemberSchema.safeParse({ ...member, display_name: "x".repeat(61) }).success).toBe(
+      false,
+    );
+  });
+});
+
+describe("tenant money format (parity with the tenants checks)", () => {
+  const sql = readFileSync(
+    new URL(
+      "../../../../supabase/migrations/20261227000000_split_payments_money_format.sql",
+      import.meta.url,
+    ),
+    "utf8",
+  );
+  it("the default is what the columns default to", () => {
+    expect(tenantMoneyFormatSchema.safeParse(DEFAULT_MONEY_FORMAT).success).toBe(true);
+    expect(sql).toContain("currency text not null default 'RON'");
+    expect(sql).toContain("currency_symbol text not null default 'lei'");
+    expect(sql).toContain("symbol_position text not null default 'suffix'");
+    expect(sql).toContain("symbol_space boolean not null default true");
+    expect(sql).toContain("decimal_separator text not null default ','");
+    expect(sql).toContain("thousands_separator text not null default '.'");
+  });
+  it("the lists match the checks", () => {
+    expect(sql).toContain(`symbol_position in ('prefix', 'suffix')`);
+    expect(sql).toContain(`decimal_separator in (',', '.')`);
+    expect(sql).toContain(`thousands_separator in ('.', ',', E'\\u00a0', '')`);
+    expect([...SYMBOL_POSITIONS]).toEqual(["prefix", "suffix"]);
+    expect([...DECIMAL_SEPARATORS]).toEqual([",", "."]);
+    expect([...THOUSANDS_SEPARATORS]).toEqual([".", ",", "\u00a0", ""]);
+  });
+  it("currency: three upper-case letters", () => {
+    expect(currencyCodeSchema.safeParse("EUR").success).toBe(true);
+    for (const c of ["eur", "EU", "EURO", "E1R", ""])
+      expect(currencyCodeSchema.safeParse(c).success).toBe(false);
+  });
+  const ok = DEFAULT_MONEY_FORMAT;
+  it("symbol: 1 to 8 characters, not blank", () => {
+    expect(tenantMoneyFormatSchema.safeParse({ ...ok, currency_symbol: "€" }).success).toBe(true);
+    expect(tenantMoneyFormatSchema.safeParse({ ...ok, currency_symbol: "12345678" }).success).toBe(
+      true,
+    );
+    for (const currency_symbol of ["", "   ", "123456789"])
+      expect(tenantMoneyFormatSchema.safeParse({ ...ok, currency_symbol }).success).toBe(false);
+  });
+  it("separators: allowed values, and they differ", () => {
+    expect(
+      tenantMoneyFormatSchema.safeParse({ ...ok, decimal_separator: ".", thousands_separator: "," })
+        .success,
+    ).toBe(true);
+    expect(
+      tenantMoneyFormatSchema.safeParse({ ...ok, decimal_separator: ".", thousands_separator: "" })
+        .success,
+    ).toBe(true);
+    expect(
+      tenantMoneyFormatSchema.safeParse({ ...ok, thousands_separator: "\u00a0" }).success,
+    ).toBe(true);
+    expect(tenantMoneyFormatSchema.safeParse({ ...ok, thousands_separator: " " }).success).toBe(
+      false,
+    );
+    expect(tenantMoneyFormatSchema.safeParse({ ...ok, decimal_separator: ";" }).success).toBe(
+      false,
+    );
+    expect(tenantMoneyFormatSchema.safeParse({ ...ok, thousands_separator: "," }).success).toBe(
+      false,
+    );
+    expect(tenantMoneyFormatSchema.safeParse({ ...ok, symbol_position: "middle" }).success).toBe(
       false,
     );
   });

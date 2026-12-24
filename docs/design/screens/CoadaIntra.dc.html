@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="ro">
+<head>
+<meta charset="utf-8">
+<title>Coadă — intră</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&amp;family=Instrument+Serif&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+.hm{--canvas:#F7F5F2;--surface:#FFFFFF;--sunken:#EFECE7;--line:#E6E1DA;--line-strong:#8C847A;--ink:#1C1917;--muted:#5A544D;--subtle:#6F6860;--brand:#8A1F3D;--brand-soft:#F7E8EC;--accent:#AD7F32;--accent-ink:#85611F;--success:#2E7A58;--success-ink:#1F6647;--warning-ink:#8A5200;--danger:#BF3A2C;--danger-ink:#A42A1E;--info:#2F62B5;--info-ink:#24519C}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer}
+a{color:inherit}
+button:focus-visible,a:focus-visible,input:focus-visible{outline:2px solid var(--brand);outline-offset:2px}
+.serif{font-family:'Instrument Serif',ui-serif,Georgia,serif;font-weight:400}
+.tn{font-variant-numeric:tabular-nums}
+</style>
+</helmet>
+<div class="hm" style="width:390px;height:844px;display:flex;flex-direction:column;box-sizing:border-box;background:var(--canvas);color:var(--ink);font-family:'Geist',ui-sans-serif,system-ui,sans-serif;font-size:15px;line-height:22px;overflow:hidden"><div style="position:relative;flex:1;min-height:0;display:flex;flex-direction:column"><div style="display:flex;align-items:center;gap:12px;padding:16px 20px 0"><a href="#" aria-label="Înapoi" style="width:44px;height:44px;border:1px solid var(--line);border-radius:9999px;background:var(--surface);font-weight:500;display:flex;align-items:center;justify-content:center"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 6-6 6 6 6"></path></svg></a><span style="font-size:13px;line-height:18px;color:var(--muted)">Bistro Central</span></div><div style="padding:8px 20px 0;display:flex;flex-direction:column"><h1 class="serif" style="margin:0 0 14px;font-size:42px;line-height:46px">Intră la coadă</h1><div style="padding:16px 20px 18px;background:var(--surface);border:1px solid var(--line);border-radius:24px;box-sizing:border-box"><div style="font-size:13px;line-height:18px;color:var(--muted)">Timp estimat acum</div><div class="serif tn" style="font-size:72px;line-height:72px">~18 min</div><div style="color:var(--muted)">5 grupuri înaintea ta · 2 mese se eliberează în curând</div></div><div style="margin-top:10px"><div style="display:flex;align-items:center;justify-content:space-between;min-height:56px"><span style="font-weight:500">Câte persoane</span><span style="display:inline-flex;align-items:center;border:1px solid var(--line);border-radius:9999px;background:var(--surface)"><button aria-label="Scade numărul de persoane" style="width:48px;height:46px;border:0;border-radius:9999px;background:transparent;font-size:20px">−</button><span class="tn" style="min-width:20px;text-align:center;font-weight:500">2</span><button aria-label="Crește numărul de persoane" style="width:48px;height:46px;border:0;border-radius:9999px;background:transparent;font-size:20px">+</button></span></div></div><label for="cn" style="display:block;font-size:13px;line-height:18px;font-weight:500;margin-bottom:6px;margin-top:8px">Cum te strigăm</label><input id="cn" placeholder="Prenumele" style="height:52px;width:100%;padding:0 16px;box-sizing:border-box;border:1px solid var(--line-strong);border-radius:14px;background:var(--surface);font-size:16px"><label for="ct" style="display:block;font-size:13px;line-height:18px;font-weight:500;margin-bottom:6px;margin-top:14px">Telefon <span style="font-weight:400;color:var(--muted)">(opțional)</span></label><input id="ct" type="tel" placeholder="07" style="height:52px;width:100%;padding:0 16px;box-sizing:border-box;border:1px solid var(--line-strong);border-radius:14px;background:var(--surface);font-size:16px"><div style="margin-top:10px"><div style="display:flex;align-items:center;justify-content:space-between;min-height:56px"><span style="font-weight:500">Anunță-mă când îmi vine rândul</span><button role="switch" aria-checked="true" aria-label="Notificări" style="width:46px;height:28px;padding:3px;border:0;border-radius:9999px;box-sizing:border-box;display:flex;justify-content:flex-end;background:var(--ink)"><span style="width:22px;height:22px;border-radius:9999px;background:#FFFFFF"></span></button></div></div><button style="height:58px;margin-top:14px;border:0;border-radius:16px;background:var(--brand);color:#FFFFFF;font-size:16px;font-weight:600">Intră la coadă</button><p style="margin:10px 0 0;text-align:center;font-size:13px;line-height:18px;color:var(--muted)">Nu trebuie să stai la ușă. Poți ieși din coadă oricând.</p></div></div></div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

@@ -4,7 +4,7 @@ Every screen in the design canvas: who it is for, on which device, at which rout
 Read this before building or changing a page, then open the screen's source in `screens/`.
 
 - Canvas (private to the product owner): https://claude.ai/artifact/EZcXoqd64y7E53wg6FKMXs
-- Last synced: 2026-12-24 · canvas version `1798146503-0c0c` · 46 screens
+- Last synced: 2026-12-25 · canvas version `1798150295-7907` · 47 screens
 - This file and `screens/` are a synced copy of the canvas. Do not edit them by hand.
 
 ## How to read it
@@ -47,6 +47,7 @@ The admin area, behind password re-auth.
 | 11 | Admin · Acces cu parolă | manager | tablet | `/r/[tenant]/manage` | phase 6 | designed | `screens/AdminAcces.dc.html` | Password re-auth gate. |
 | 12 | Admin · Panou | manager | tablet | `/r/[tenant]/manage` | phase 6 | designed | `screens/AdminPanou.dc.html` | Today's numbers. |
 | 13 | Admin · Meniu | manager | tablet | — | phase 6 | designed | `screens/AdminMeniu.dc.html` | Menu admin. |
+| 13b | Admin · Meniul de pe pagina publică | manager | tablet | — | none | designed, interactive | `screens/AdminMeniuPublic.dc.html` | Picks the dishes shown in the "Din meniu" section of the restaurant's public page (at most four), their order, the section title and whether the section shows. The public page in spec 002 has no such section, and design review 2026-12-24 (S12) fills it from the Recommended star instead. |
 | 14 | Admin · Mese și QR | manager | tablet | — | phase 6 | designed | `screens/AdminMese.dc.html` | Tables and their QR codes. `/manage/qr` from spec 002 has only the menu QR. |
 | 14b | Admin · Spațiu și mese: constructor | manager | tablet | — | none | prototype | `screens/AdminSpatiu.dc.html` | Floor-plan builder: floors and terraces, table shape (round or square), bar, walls, entrance. Would replace screen 14. |
 | 15 | Admin · Personal | manager | tablet | — | phase 6 | designed | `screens/AdminPersonal.dc.html` | Staff accounts and roles. |
@@ -101,6 +102,7 @@ These need a product owner decision and a spec before anyone builds them.
 - 03c Mese · Aranjează: unește și desparte (`screens/MeseAranjeaza.dc.html`, prototype): Join and split tables. Spec 003 lists merging tables as out of scope.
 - 06 Comenzi (`screens/Comenzi.dc.html`, designed): List of open orders. Not among spec 003's screens (003c has today's closed orders).
 - 10 De rezolvat (`screens/Solicitari.dc.html`, designed): Inbox "De rezolvat": guest requests from the table QR and orders ready at the pass.
+- 13b Admin · Meniul de pe pagina publică (`screens/AdminMeniuPublic.dc.html`, designed): Picks the dishes shown in the "Din meniu" section of the restaurant's public page (at most four), their order, the section title and whether the section shows. The public page in spec 002 has no such section, and design review 2026-12-24 (S12) fills it from the Recommended star instead.
 - 14b Admin · Spațiu și mese: constructor (`screens/AdminSpatiu.dc.html`, prototype): Floor-plan builder: floors and terraces, table shape (round or square), bar, walls, entrance. Would replace screen 14.
 - 19 Client · La masă (`screens/LaMasa.dc.html`, designed): Call the waiter, ask for the bill, ask for extras.
 - M07 Comenzi (`screens/M-Comenzi.dc.html`, designed): Phone version of `Comenzi.dc.html`.

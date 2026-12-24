@@ -71,14 +71,6 @@ function seededAreas(): Seeded[] {
 
 const SEEDED = seededAreas();
 
-/**
- * Seeded rooms that are taller than the measured viewport. Spec 003 amendment 3 sized them at
- * 20x14 on an estimated 900x650 viewport; the measured one is shorter (see
- * MAP_VIEWPORT_TABLET), so 14 rows at 44 px (616) do not fit 595. Needs a seed change (13 rows
- * or fewer). `it.fails` below flips red once the seed is fixed: then delete this list.
- */
-const TOO_TALL = new Set(["Salon", "Sala mare"]);
-
 describe("seeded layouts", () => {
   it("reads every seeded area", () => {
     expect(SEEDED.map((a) => a.name).sort()).toEqual(
@@ -96,9 +88,7 @@ describe("seeded layouts", () => {
     "%s",
     (_name, area) => {
       const layout = computeMapLayout(area, mapFitViewport(MAP_VIEWPORT_TABLET));
-      const tooTall = TOO_TALL.has(area.name);
-
-      (tooTall ? it.fails : it)("fits the tablet map viewport without panning", () => {
+      it("fits the tablet map viewport without panning", () => {
         expect(layout.pans).toBe(false);
         expect(layout.canvas.width).toBeLessThanOrEqual(mapFitViewport(MAP_VIEWPORT_TABLET).width);
         expect(layout.canvas.height).toBeLessThanOrEqual(
@@ -131,13 +121,6 @@ describe("seeded layouts", () => {
       });
     },
   );
-
-  it("fits the tablet viewport for every area except the known too-tall rooms", () => {
-    const tall = SEEDED.filter(
-      (a) => computeMapLayout(a, mapFitViewport(MAP_VIEWPORT_TABLET)).pans,
-    ).map((a) => a.name);
-    expect(new Set(tall)).toEqual(TOO_TALL);
-  });
 });
 
 // ------------------------------------------------------------------ unit tests

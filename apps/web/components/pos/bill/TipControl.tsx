@@ -1,6 +1,6 @@
 "use client";
 
-import type { TenantMoneyFormat } from "@repo/shared";
+import { MAX_TIP_MINOR, type TenantMoneyFormat } from "@repo/shared";
 import { useId } from "react";
 import { FieldError, cn } from "@/components/ui";
 import { BILL_COPY } from "@/lib/copy/pos";
@@ -37,7 +37,7 @@ export function TipControl({
   const error = result.ok
     ? null
     : result.reason === "too_high"
-      ? BILL_COPY.tipTooHigh(formatMoney(1_000_000, format))
+      ? BILL_COPY.tipTooHigh(formatMoney(MAX_TIP_MINOR, format))
       : BILL_COPY.tipInvalid;
   return (
     <fieldset className="flex flex-col gap-2">

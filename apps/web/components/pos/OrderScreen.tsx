@@ -290,6 +290,7 @@ export function OrderScreen({
                 readOnly={!controls.canWrite}
                 onAdd={addItem}
                 canToggleAvailable={roleMayWrite(role)}
+                busy={busy}
                 onToggleAvailable={(item) =>
                   void run(() =>
                     setMenuItemAvailable(slug, { item_id: item.id, available: !item.available }),

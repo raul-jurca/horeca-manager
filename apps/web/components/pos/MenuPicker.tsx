@@ -3,6 +3,7 @@
 import type { TenantMoneyFormat } from "@repo/shared";
 import { useId, useState } from "react";
 import { SearchIcon, cn } from "@/components/ui";
+import { BILL_COPY } from "@/lib/copy/pos";
 import type { PosMenuCategory, PosMenuItem } from "@/lib/pos/types";
 import { ItemTile } from "./ItemTile";
 
@@ -14,6 +15,7 @@ export function MenuPicker({
   onAdd,
   canToggleAvailable = false,
   onToggleAvailable,
+  busy = false,
 }: {
   menu: PosMenuCategory[];
   format: TenantMoneyFormat;
@@ -22,6 +24,8 @@ export function MenuPicker({
   /** Waiter, manager and owner may switch an item sold out; the host sees no switch. */
   canToggleAvailable?: boolean;
   onToggleAvailable?: (item: PosMenuItem) => void;
+  /** A write is running: the switch waits. */
+  busy?: boolean;
 }) {
   const searchId = useId();
   const [categoryId, setCategoryId] = useState<string | null>(null);
@@ -112,10 +116,11 @@ export function MenuPicker({
                     <button
                       type="button"
                       onClick={() => onToggleAvailable(item)}
-                      aria-label={`${item.available ? "Mark sold out" : "Mark available"}: ${item.name}`}
+                      aria-label={`${item.available ? BILL_COPY.markSoldOut : BILL_COPY.markAvailable}: ${item.name}`}
+                      disabled={busy}
                       className="inline-flex min-h-11 items-center justify-center rounded-pill border border-line-strong bg-surface px-3 text-body-sm font-medium text-ink hover:bg-surface-sunken focus-ring [--focus-gap:var(--hm-canvas)]"
                     >
-                      {item.available ? "Mark sold out" : "Mark available"}
+                      {item.available ? BILL_COPY.markSoldOut : BILL_COPY.markAvailable}
                     </button>
                   ) : null}
                 </li>

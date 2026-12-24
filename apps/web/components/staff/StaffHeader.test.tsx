@@ -64,6 +64,11 @@ describe("StaffHeader", () => {
     expect(names()).toEqual(["Kitchen", "Bar"]);
   });
 
+  it("hides Orders without the pos feature", async () => {
+    await setup("waiter", ["public_page", "kds"]);
+    expect(screen.queryByRole("link", { name: "Orders" })).toBeNull();
+  });
+
   it("menu plan: a waiter sees no staff links", async () => {
     await setup("waiter", ["public_page", "menu_admin"]);
     expect(screen.queryAllByRole("link")).toHaveLength(0);

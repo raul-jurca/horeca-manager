@@ -117,12 +117,12 @@ export function BillScreen({
     .filter((s) => s.quantity > 0);
   const itemAmount = itemPaymentAmount(lines, paidUnits, selection);
 
-  /** Run one write at a time; reload after it either way; report an error text or null. */
+  /** Run one write at a time; reload after it either way. Resolves to an error text, null on success, or undefined when skipped. */
   async function act<T>(
     op: () => Promise<PosActionResult<T>>,
     onError?: (code: string) => string | null,
   ) {
-    if (working.current) return null;
+    if (working.current) return undefined; // skipped: another write is in flight
     working.current = true;
     setBusy(true);
     setMessage(null);
@@ -173,8 +173,10 @@ export function BillScreen({
       if (text === null) router.push(mapHref);
     });
 
-  const confirmVoid = async (payment: Payment, reason: string) =>
-    act(() => voidPayment(slug, { payment_id: payment.id, reason }));
+  const confirmVoid = async (payment: Payment, reason: string) => {
+    const text = await act(() => voidPayment(slug, { payment_id: payment.id, reason }));
+    return text === undefined ? BILL_COPY.busyTryAgain : text;
+  };
 
   const splitFinished =
     split === null &&
@@ -279,7 +281,7 @@ export function BillScreen({
                           </button>
                           <output
                             className="tn min-w-8 text-center font-mono text-body text-ink"
-                            aria-label={`${l.name} ${count} of ${open}`}
+                            aria-label={BILL_COPY.unitsOutput(l.name, count, open)}
                           >
                             {count}
                           </output>

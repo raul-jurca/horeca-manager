@@ -3,6 +3,7 @@
 import type { Order, OrderLine, TenantMoneyFormat, TenantRole } from "@repo/shared";
 import Link from "next/link";
 import { Badge, Button, ReceiptIcon, UserIcon, buttonClasses } from "@/components/ui";
+import { BILL_COPY } from "@/lib/copy/pos";
 import { OrderLineRow, type OrderLineHandlers } from "./OrderLineRow";
 import { orderControls } from "./order-rules";
 import { pluralize } from "./table-view";
@@ -108,7 +109,7 @@ export function OrderPanel({
 
       {billHref && order.status === "open" ? (
         <Link href={billHref} className={buttonClasses({ variant: "outline", size: "md" })}>
-          <ReceiptIcon size={18} /> Bill
+          <ReceiptIcon size={18} /> {BILL_COPY.openBill}
         </Link>
       ) : null}
 

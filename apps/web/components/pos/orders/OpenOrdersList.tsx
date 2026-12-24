@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useCallback, useId, useRef, useState } from "react";
 import { getOpenOrdersAction } from "@/app/r/[tenant]/pos/bill-actions";
 import { AlertIcon, Badge, CheckIcon, SearchIcon, cn, type BadgeTone } from "@/components/ui";
-import { ORDERS_COPY, posCopy } from "@/lib/copy/pos";
+import { ORDERS_COPY, formatStaffTime, posCopy } from "@/lib/copy/pos";
 import {
   ORDER_FILTERS,
   ORDER_STATE_LABELS,
@@ -194,12 +194,7 @@ export function OpenOrdersList({
                       {ORDERS_COPY.orderLabel(o.tableLabel, o.number)}
                     </span>
                     <span className="text-body-sm text-ink-muted">
-                      {ORDERS_COPY.opened(
-                        new Intl.DateTimeFormat("en-GB", {
-                          timeStyle: "short",
-                          hour12: false,
-                        }).format(new Date(o.openedAt)),
-                      )}
+                      {ORDERS_COPY.opened(formatStaffTime(o.openedAt, snapshot.timezone))}
                     </span>
                   </span>
                   <span className="min-w-0 truncate text-body">

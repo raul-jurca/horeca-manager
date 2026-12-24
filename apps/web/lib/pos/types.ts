@@ -124,6 +124,8 @@ export type OpenOrderRow = {
 export type OpenOrdersSnapshot = {
   tenantId: string;
   format: TenantMoneyFormat;
+  /** The tenant's IANA timezone, for the opened times. */
+  timezone: string;
   /** ISO time on the server when the snapshot was read; feed it to `clockOffset`. */
   serverTime: string;
   /** In the default order (AC 6). */

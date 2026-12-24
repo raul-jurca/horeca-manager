@@ -32,6 +32,7 @@ function snapshot(orders: OpenOrderRow[]): OpenOrdersSnapshot {
   return {
     tenantId: "t",
     format: FORMAT,
+    timezone: "Europe/Bucharest",
     serverTime: "2026-12-24T19:00:00.000Z",
     orders,
     openCount: orders.length,

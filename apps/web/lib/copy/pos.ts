@@ -124,6 +124,13 @@ export function stationSummaryText(summary: StationSummary): string {
   return `${count} · ${waiting}`;
 }
 
+/** Time of day for staff in the tenant's timezone: "14:05" (en-GB, 24 h). */
+export function formatStaffTime(iso: string, timeZone: string): string {
+  return new Intl.DateTimeFormat("en-GB", { timeZone, timeStyle: "short", hour12: false }).format(
+    new Date(iso),
+  );
+}
+
 /** Date and time for staff: "24/12/2026, 14:05" (en-GB, 24 h). */
 export function formatStaffDateTime(iso: string, timeZone: string): string {
   return new Intl.DateTimeFormat("en-GB", {
@@ -211,6 +218,11 @@ export const BILL_COPY = {
     unserved_lines: "Every item must be served or voided.",
     balance: "The balance must be 0.",
   },
+  busyTryAgain: "Another change is in progress. Try again.",
+  markSoldOut: "Mark sold out",
+  markAvailable: "Mark available",
+  openBill: "Bill",
+  unitsOutput: (name: string, count: number, open: number) => `${name} ${count} of ${open}`,
   fiscalHint: "The fiscal receipt is issued from the cash register.",
   backToTables: "Tables",
   backToOrder: "Order",

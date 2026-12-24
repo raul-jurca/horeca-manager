@@ -1,12 +1,10 @@
 "use client";
 
-import type { Payment, TenantMoneyFormat } from "@repo/shared";
+import { MAX_VOID_REASON_LENGTH, type Payment, type TenantMoneyFormat } from "@repo/shared";
 import { useId, useState, type FormEvent } from "react";
 import { Button, FieldError, Label, Modal } from "@/components/ui";
 import { BILL_COPY } from "@/lib/copy/pos";
 import { formatMoney } from "@/lib/format/money";
-
-const MAX_REASON = 200; // mirrors MAX_VOID_REASON_LENGTH in packages/shared
 
 /** Asks for the reason before voiding a payment (owner and manager). The reason is required. */
 export function VoidPaymentDialog({
@@ -58,7 +56,7 @@ export function VoidPaymentDialog({
           <input
             id={fieldId}
             required
-            maxLength={MAX_REASON}
+            maxLength={MAX_VOID_REASON_LENGTH}
             value={reason}
             onChange={(e) => setReason(e.target.value)}
             aria-invalid={error ? true : undefined}

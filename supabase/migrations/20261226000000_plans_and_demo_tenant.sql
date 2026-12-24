@@ -436,13 +436,14 @@ begin
       join public.tenants t2 on t2.id = m2.tenant_id
       where m2.user_id = m.user_id and not t2.is_demo);
 
-  -- Demo accounts' passwords: the demo seed password (see supabase/seed.sql). Assumes every member of a
-  -- demo tenant is a demo-only account: never add a real person, or a user of another tenant, to it.
+  -- Demo accounts' passwords: the demo seed password (see supabase/seed.sql), for the fixed seeded demo
+  -- accounts only. Never add a real person to a demo tenant; the real-tenant guard below is a second safeguard.
   update auth.users u
   set encrypted_password = extensions.crypt('Password@123!', extensions.gen_salt('bf'))
   where u.id in (select m.user_id from public.tenant_members m where m.tenant_id = p_tenant_id)
     -- only the fixed seeded demo accounts (supabase/seed.sql): never a member added later
-    and u.id::text like '11111111-0000-0000-0000-00000000000_'
+    -- (seeding a new demo user: its id must match this pattern, or its password is not restored)
+    and u.id::text ~ '^11111111-0000-0000-0000-0000000000[0-9a-f]{2}$'
     -- never touch a user who also belongs to a real tenant (their password is not a demo password)
     and not exists (
       select 1 from public.tenant_members m2

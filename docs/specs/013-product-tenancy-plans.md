@@ -70,6 +70,24 @@ Visitors to the demo can switch the demo tenant's plan and see the guards change
      queue, guest requests, the notification outbox) extends `reset_demo_tenant` and its
      pgTAP. Its spec says so.
    - Phase 10 schedules it nightly. This spec builds and tests it.
+   - **Sample floor** (product owner decision, 2026-12-25; built in 013b). The reset
+     reseeds a small fixed set of sample orders through a single SQL function,
+     `private.seed_demo_orders(tenant_id)`, which `seed.sql` also calls.
+     - The set is about 4 open orders:
+       - one table seated, with lines sent;
+       - one table with food Ready (Attention);
+       - one table with the bill partly paid, by an `items` payment (amendment 4);
+       - one stool, if the area has a bar.
+
+       Every other table is Free.
+     - Times are relative to the reset ("sent 12 minutes ago"), and order numbers
+       continue from the restored counter.
+     - Two resets give the same rows. pgTAP compares them, and checks that other tenants
+       are untouched.
+     - On Menu, the sample orders are locked and unreadable. On Service or Full, they
+       show unchanged.
+     - E2E never relies on the sample orders and never changes them.
+     - The sample orders hold no guest personal data.
    - pgTAP proves it refuses a tenant that isn't the demo, and that it leaves other
      tenants' rows untouched.
 

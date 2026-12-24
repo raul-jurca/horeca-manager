@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { render, screen } from "@testing-library/react";
 import type { ReactElement } from "react";
+import type { Feature } from "@repo/shared";
 import { describe, expect, it, vi } from "vitest";
 
 vi.mock("@/app/r/[tenant]/login/actions", () => ({ signOut: vi.fn() }));
@@ -11,12 +12,15 @@ vi.mock("@/lib/routing/tenant-path.server", () => ({
 
 import { StaffHeader } from "./StaffHeader";
 
-async function setup(role: "waiter" | "manager" | "host") {
+const FULL = ["public_page", "menu_admin", "pos", "kds", "tables_admin"] as const;
+
+async function setup(role: "waiter" | "manager" | "host", features: readonly Feature[] = FULL) {
   const el = (await StaffHeader({
     tenantName: "Bistro",
     tenantSlug: "bistro",
     displayName: "Andrei Popa",
     role,
+    features,
   })) as ReactElement;
   render(el);
 }
@@ -40,5 +44,27 @@ describe("StaffHeader", () => {
   it("adds the Manage links for a manager", async () => {
     await setup("manager");
     expect(screen.getByRole("link", { name: "Manage" })).toBeTruthy();
+  });
+
+  const names = () => screen.getAllByRole("link").map((l) => l.textContent);
+
+  it("menu plan: manager sees Manage and QR but no POS or stations", async () => {
+    await setup("manager", ["public_page", "menu_admin"]);
+    expect(names()).toEqual(["Manage", "QR code"]);
+  });
+
+  it("service or full plan: manager sees everything", async () => {
+    await setup("manager", [...FULL, "reservations", "queue"]);
+    expect(names()).toEqual(["POS", "Kitchen", "Bar", "Manage", "QR code"]);
+  });
+
+  it("kds-only: stations only", async () => {
+    await setup("waiter", ["public_page", "kds"]);
+    expect(names()).toEqual(["Kitchen", "Bar"]);
+  });
+
+  it("menu plan: a waiter sees no staff links", async () => {
+    await setup("waiter", ["public_page", "menu_admin"]);
+    expect(screen.queryAllByRole("link")).toHaveLength(0);
   });
 });

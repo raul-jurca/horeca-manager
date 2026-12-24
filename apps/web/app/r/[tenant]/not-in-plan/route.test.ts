@@ -5,6 +5,12 @@ vi.mock("@/lib/routing/tenant-path.server", () => ({
   tenantHref: async (slug: string, path: string) => `/r/${slug}${path === "/" ? "" : path}`,
 }));
 
+const membership = vi.hoisted(() => ({ features: null as string[] | null }));
+vi.mock("@/lib/tenant/get-tenant", () => ({ getTenantBySlug: async () => ({ id: "t1" }) }));
+vi.mock("@/lib/tenant/get-membership", () => ({
+  getMembership: async () => (membership.features ? { features: membership.features } : null),
+}));
+
 import { GET } from "./route";
 
 const call = (slug: string, query: string) =>
@@ -20,6 +26,20 @@ describe("not-in-plan route", () => {
     const html = await res.text();
     expect(html).toContain("Service");
     expect(html).toContain('href="/r/bistro"');
+  });
+
+  it("offers the kitchen display when the plan has only that", async () => {
+    membership.features = ["kds"];
+    const html = await (await call("bistro", "?feature=pos")).text();
+    expect(html).toContain('href="/r/bistro/pos/kitchen"');
+    expect(html).toContain('href="/r/bistro"');
+    membership.features = null;
+  });
+
+  it("offers only the public page when signed out", async () => {
+    membership.features = null;
+    const html = await (await call("bistro", "?feature=pos")).text();
+    expect(html).not.toContain("/pos/kitchen");
   });
 
   it("answers 404 for an unknown feature or a bad slug", async () => {

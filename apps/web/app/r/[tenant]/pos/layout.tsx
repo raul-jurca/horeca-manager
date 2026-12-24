@@ -14,7 +14,7 @@ export default async function PosLayout({ children, params }: LayoutProps<"/r/[t
   // Supabase's session check reads Date.now(); wait for a real request first.
   await connection();
   const { tenant: slug } = await params;
-  const { tenant, displayName, role } = await requireFeature(
+  const { tenant, displayName, role, features } = await requireFeature(
     slug,
     // The layout also wraps the stations (/pos/kitchen, /pos/bar), which need `kds`, not `pos`:
     // it admits either. Each page checks its own feature; the proxy decides per route.
@@ -29,6 +29,7 @@ export default async function PosLayout({ children, params }: LayoutProps<"/r/[t
         tenantSlug={tenant.slug}
         displayName={displayName}
         role={role}
+        features={features}
       />
       <main className="mx-auto w-full max-w-7xl flex-1 px-4 pb-3 pt-3 sm:px-6">{children}</main>
     </>

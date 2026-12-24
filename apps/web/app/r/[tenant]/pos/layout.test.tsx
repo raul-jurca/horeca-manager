@@ -140,6 +140,7 @@ describe("PosLayout", () => {
       tenantSlug: "bistro",
       displayName: "Andrei Popa",
       role: "waiter",
+      features: ["pos"],
     });
   });
 

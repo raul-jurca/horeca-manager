@@ -4,6 +4,9 @@ import { PLAN_NAMES, type Feature, type PlanCode } from "@repo/shared";
 export const PLAN_COPY = {
   lockedTitle: "Not in your plan",
   lockedBack: "Back to the restaurant page",
+  lockedOpenPos: "Open the POS",
+  lockedOpenKds: "Open the kitchen display",
+  lockedPlanLabel: "Lowest plan that includes it",
   notDemoTenant: "Plans can only be switched on the demo restaurant.",
   rateLimited: "Wait a moment before switching again",
   /** Short form used inside a failed action: "Not in your plan (Service)". */
@@ -11,6 +14,8 @@ export const PLAN_COPY = {
   /** Body of the locked page. */
   lockedBody: (feature: string, plan: PlanCode) =>
     `${feature} is included in the ${PLAN_NAMES[plan]} plan and above. Your restaurant is on a lower plan.`,
+  /** Document title of the locked page. */
+  lockedDocTitle: (feature: string) => `Not in your plan: ${feature}`,
 } as const;
 
 /** Display names of the feature keys, for the locked page. */

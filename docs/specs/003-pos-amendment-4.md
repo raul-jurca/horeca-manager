@@ -90,6 +90,19 @@ are stored, and that tips are recorded with each payment.
       the number of unpaid parts, the split clears itself and the rest is paid with
       "Pay the rest". The clear is stored: send, void line and void payment do it in the
       same transaction and bump the order version.
+10a. **Clarifications** (product owner and tech reviewer, 2026-12-25).
+    - **A finished split.** If every part is paid and a balance remains (for example, a
+      line was sent after the split), the split clears itself, stored in the same
+      transaction as the event that caused it, with a version bump. That includes the
+      last part payment and a line sent to an order whose parts are all paid. "Pay the
+      rest" then settles the remainder, and the bill shows "Split finished, X left to
+      pay".
+    - **A re-split.** Before any part is paid, `pos_set_split` on an order with a split
+      acts as "clear, then set", with a new `split_seq`. Once a part is paid, it raises
+      `split_active`, and the UI says "A part is already paid. Void it or pay the rest".
+    - **A retry against an old split.** A payment for an old `split_seq` fails with
+      `part_amount_changed` ("The split changed, refreshed") and is never applied to the
+      new split. pgTAP covers this case.
 11. **Pay the rest.** An `amount` payment must equal the whole remaining balance. The
     server rejects partial amounts (`invalid_amount`). It is allowed only when no split
     is active.

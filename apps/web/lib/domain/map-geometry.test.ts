@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import {
+  MAP_PADDING_PX,
   MAP_VIEWPORT_PHONE,
   MAP_VIEWPORT_TABLET,
   MAX_UNIT_PX,
@@ -8,6 +9,7 @@ import {
   MIN_UNIT_PX,
   computeMapLayout,
   findOverlaps,
+  mapFitViewport,
   rectsOverlap,
   tableDensity,
   unitSize,
@@ -93,13 +95,15 @@ describe("seeded layouts", () => {
   describe.each(SEEDED.map((a) => [`${a.name} (${a.grid_width}x${a.grid_height})`, a] as const))(
     "%s",
     (_name, area) => {
-      const layout = computeMapLayout(area, MAP_VIEWPORT_TABLET);
+      const layout = computeMapLayout(area, mapFitViewport(MAP_VIEWPORT_TABLET));
       const tooTall = TOO_TALL.has(area.name);
 
       (tooTall ? it.fails : it)("fits the tablet map viewport without panning", () => {
         expect(layout.pans).toBe(false);
-        expect(layout.canvas.width).toBeLessThanOrEqual(MAP_VIEWPORT_TABLET.width);
-        expect(layout.canvas.height).toBeLessThanOrEqual(MAP_VIEWPORT_TABLET.height);
+        expect(layout.canvas.width).toBeLessThanOrEqual(mapFitViewport(MAP_VIEWPORT_TABLET).width);
+        expect(layout.canvas.height).toBeLessThanOrEqual(
+          mapFitViewport(MAP_VIEWPORT_TABLET).height,
+        );
       });
 
       it("never draws a grid unit smaller than 44 px", () => {
@@ -129,9 +133,9 @@ describe("seeded layouts", () => {
   );
 
   it("fits the tablet viewport for every area except the known too-tall rooms", () => {
-    const tall = SEEDED.filter((a) => computeMapLayout(a, MAP_VIEWPORT_TABLET).pans).map(
-      (a) => a.name,
-    );
+    const tall = SEEDED.filter(
+      (a) => computeMapLayout(a, mapFitViewport(MAP_VIEWPORT_TABLET)).pans,
+    ).map((a) => a.name);
     expect(new Set(tall)).toEqual(TOO_TALL);
   });
 });
@@ -246,6 +250,20 @@ describe("overlap checks", () => {
       { width: 500, height: 300 },
     );
     expect(findOverlaps(l.tables.map((t) => ({ id: t.id, rect: t.hit })))).toEqual([["a", "b"]]);
+  });
+});
+
+describe("mapFitViewport", () => {
+  it("leaves room for the padding on every side", () => {
+    expect(mapFitViewport({ width: 896, height: 595 })).toEqual({
+      width: 896 - 2 * MAP_PADDING_PX,
+      height: 595 - 2 * MAP_PADDING_PX,
+    });
+  });
+  it("makes a canvas that exactly fills the box pan, so the focus ring is never clipped", () => {
+    const room = area({ grid_width: 20, grid_height: 12 }); // 880x528 at 44 px
+    expect(computeMapLayout(room, mapFitViewport({ width: 880, height: 528 })).pans).toBe(true);
+    expect(computeMapLayout(room, mapFitViewport({ width: 896, height: 595 })).pans).toBe(false);
   });
 });
 

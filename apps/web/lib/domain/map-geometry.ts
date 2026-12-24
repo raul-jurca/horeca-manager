@@ -17,7 +17,8 @@ export const MAX_UNIT_PX = 72;
 
 /**
  * The map viewport at 1280x800 landscape, with the demo banner shown (the worst case; without it
- * the map is 34 px taller). Measured with Playwright against the real /pos layout (`AreaCanvas`
+ * the map is 34 px taller). This is the outer box; the canvas fits `mapFitViewport` of it.
+ * Measured with Playwright against the real /pos layout (`AreaCanvas`
  * `clientWidth` and `clientHeight`) on 2026-12-25:
  * - width 896 = 1280 - 2 x 24 page padding - 320 side panel - 16 gap;
  * - height 595 = 800 - 34 demo banner - 91 top bar - 12 top padding - 44 area tabs - 12 gap
@@ -25,6 +26,20 @@ export const MAX_UNIT_PX = 72;
  * Re-measure when the top bar, the page padding or the area row changes.
  */
 export const MAP_VIEWPORT_TABLET = { width: 896, height: 595 } as const;
+
+/**
+ * Padding inside the scrolling map box, per side, so the focus ring of a table at position 0 is
+ * not clipped. The canvas must fit inside the box minus this padding on both sides.
+ */
+export const MAP_PADDING_PX = 4;
+
+/** The area available to the canvas inside a map box of the given outer size. */
+export function mapFitViewport(box: Size): Size {
+  return {
+    width: box.width - 2 * MAP_PADDING_PX,
+    height: box.height - 2 * MAP_PADDING_PX,
+  };
+}
 
 /** Space kept under the map, and the least height it is given on a very short screen. */
 export const MAP_BOTTOM_GAP_PX = 12;

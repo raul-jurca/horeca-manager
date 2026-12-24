@@ -3,13 +3,14 @@
 import { useCallback, useMemo, useRef, useState } from "react";
 import { getPosSnapshotAction } from "@/app/r/[tenant]/pos/actions";
 import { AlertIcon, Badge, CheckIcon, cn } from "@/components/ui";
+import { formatElapsed } from "@/lib/format/duration";
 import { posCopy } from "@/lib/copy/pos";
 import { clockOffset, elapsedSince } from "@/lib/realtime/clock";
 import { useTenantChannel } from "@/lib/realtime/use-tenant-channel";
 import type { PosMapTable, PosSnapshot } from "@/lib/pos/types";
 import { TableSummary } from "./TableSummary";
 import { AreaCanvas } from "./AreaCanvas";
-import { formatElapsed, stateOfMapTable } from "./table-view";
+import { stateOfMapTable } from "./table-view";
 import { useNow } from "./use-now";
 
 /**

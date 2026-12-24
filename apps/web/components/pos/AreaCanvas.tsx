@@ -7,6 +7,7 @@ import {
   MAP_VIEWPORT_TABLET,
   MIN_MAP_HEIGHT_PX,
   computeMapLayout,
+  mapFitViewport,
   type Rect,
   type Size,
 } from "@/lib/domain/map-geometry";
@@ -92,7 +93,7 @@ export function AreaCanvas({
     };
   }, [area.id]);
 
-  const layout = useMemo(() => computeMapLayout(area, viewport), [area, viewport]);
+  const layout = useMemo(() => computeMapLayout(area, mapFitViewport(viewport)), [area, viewport]);
   // DOM order is tab order: by label, numbers in natural order (S2 before S10).
   const ordered = useMemo(
     () =>
@@ -110,7 +111,7 @@ export function AreaCanvas({
       data-testid="map-viewport"
       data-pans={layout.pans}
       style={{ height: viewport.height }}
-      className="overflow-auto rounded-card bg-surface ring-1 ring-line"
+      className="overflow-auto rounded-card bg-surface p-1 ring-1 ring-line"
     >
       <div
         style={{ width: layout.canvas.width, height: layout.canvas.height }}

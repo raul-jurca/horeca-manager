@@ -8,6 +8,8 @@
 -- B. tenants gets currency, currency_symbol, symbol_position, symbol_space, decimal_separator and
 --    thousands_separator (readable by anon and authenticated, never writable by a client). A trigger keeps
 --    menu_items.currency and order_lines.currency equal to the tenant's currency.
+-- A2. payments and payment_lines of closed or cancelled orders are readable by owner and manager only
+--    (open orders: members with the pos feature, as before).
 -- C. private.reset_demo_tenant also clears payment_lines and restores the money format.
 --
 -- ERROR CODES added (after POS10; raised with `raise exception '<code>'`, stable message, SQLSTATE, hint):
@@ -17,12 +19,13 @@
 --   part_already_paid     POS12     that part of the current split is already paid
 --   split_active          POS13     items/amount payment (or a new split) while a split is active, or
 --                                   clearing a split of which a part is paid
---   invalid_split         POS14     no split, stale split_seq, part outside 1..N, or a balance that
---                                   cannot be split (0, or smaller than N); detail: remaining_minor=<n>
+--   invalid_split         POS14     no split, part outside 1..N, or a balance that cannot be split (0, or
+--                                   smaller than N); detail: remaining_minor=<n>
 --   invalid_amount        POS15     "pay the rest" amount below the whole remaining balance
 --                                   (detail: remaining_minor=<n>), or an item payment of 0 (detail: zero_amount)
 --   part_amount_changed   POS16     the displayed part amount differs from the server's (detail:
---                                   amount_minor=<n>, the current amount of that part)
+--                                   amount_minor=<n>, the current amount of that part), or the payment is for
+--                                   an earlier split_seq (detail: stale_split; never applied to the new split)
 --
 -- Existing codes keep meaning. overpayment (POS04) still answers "above the remaining balance".
 
@@ -115,10 +118,36 @@ create trigger set_updated_at before update on public.payment_lines for each row
 revoke all on public.payment_lines from anon, authenticated;
 grant select on public.payment_lines to authenticated;
 alter table public.payment_lines enable row level security;
--- Members with the pos feature read (same rule as payments). No insert/update/delete policies and no grants:
--- every write goes through pos_record_payment.
+-- Members with the pos feature read the payments of open orders; once an order is closed or cancelled only
+-- an owner or manager does (product decision "variant C", 2026-12-25). No insert/update/delete policies and
+-- no grants: every write goes through pos_record_payment.
+-- Definer helper: the answer must not depend on the caller's own read access to orders.
+create function private.order_is_open(p_tenant_id uuid, p_order_id uuid) returns boolean
+language sql stable security definer set search_path = '' as $$
+  select private.is_member(p_tenant_id)
+    and exists (select 1 from public.orders where tenant_id = p_tenant_id and id = p_order_id and status = 'open');
+$$;
+revoke all on function private.order_is_open(uuid, uuid) from public, anon;
+grant execute on function private.order_is_open(uuid, uuid) to authenticated;
+
 create policy payment_lines_select on public.payment_lines for select to authenticated
-using (private.is_member(tenant_id) and (select private.tenant_has_feature(tenant_id, 'pos')));
+using (
+  private.is_member(tenant_id) and (select private.tenant_has_feature(tenant_id, 'pos'))
+  and (
+    private.has_role(tenant_id, array['owner','manager']::public.tenant_role[])
+    or private.order_is_open(tenant_id, (select p.order_id from public.payments p where p.tenant_id = payment_lines.tenant_id and p.id = payment_lines.payment_id))
+  )
+);
+
+drop policy payments_select on public.payments;
+create policy payments_select on public.payments for select to authenticated
+using (
+  private.is_member(tenant_id) and (select private.tenant_has_feature(tenant_id, 'pos'))
+  and (
+    private.has_role(tenant_id, array['owner','manager']::public.tenant_role[])
+    or private.order_is_open(tenant_id, order_id)
+  )
+);
 
 -- ============================================================ A. helpers
 -- Units of a line covered by payments that are not voided.
@@ -268,6 +297,9 @@ begin
   v_remaining := private.order_total_minor(v_order.id) - private.order_paid_minor(v_order.id);
 
   if p_kind = 'equal_part' then
+    -- A payment for an earlier split (the split was cleared, replaced or finished since the client loaded
+    -- it) is never applied to the current one: the client refreshes and shows the new parts.
+    if p_split_seq < v_order.split_seq then perform private.pos_raise('part_amount_changed', 'stale_split'); end if;
     if v_order.split_parts is null or p_split_seq <> v_order.split_seq or p_split_part not between 1 and v_order.split_parts then
       perform private.pos_raise('invalid_split');
     end if;
@@ -325,6 +357,8 @@ begin
     select v_order.tenant_id, v_payment.id, (e ->> 'order_line_id')::uuid, (e ->> 'quantity')::int
     from jsonb_array_elements(p_lines) e;
   end if;
+  -- the split may be finished now (every part paid, a balance left): it clears in this transaction
+  perform private.pos_split_autoclear(v_order.id);
   perform private.pos_bump_version(v_order.id);
   return v_payment;
 end $$;

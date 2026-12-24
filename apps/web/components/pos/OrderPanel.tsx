@@ -1,0 +1,125 @@
+"use client";
+
+import type { Order, OrderLine, TenantRole } from "@repo/shared";
+import { Badge, Button, ReceiptIcon, UserIcon } from "@/components/ui";
+import { OrderLineRow, type OrderLineHandlers } from "./OrderLineRow";
+import { orderControls } from "./order-rules";
+import { pluralize } from "./table-view";
+
+export type OrderPanelHandlers = OrderLineHandlers & {
+  onSend: () => void;
+  onToggleBill: () => void;
+  onCancel: () => void;
+  onGuests: (guestCount: number) => void;
+};
+
+/**
+ * The right-hand side of the order screen: guests, the lines, and the order actions. "Send" is
+ * the single brand-filled button. A host sees the lines and no write controls.
+ */
+export function OrderPanel({
+  order,
+  lines,
+  role,
+  busy,
+  handlers,
+}: {
+  order: Order;
+  lines: OrderLine[];
+  role: TenantRole;
+  busy: boolean;
+  handlers: OrderPanelHandlers;
+}) {
+  const c = orderControls(role, order, lines);
+  return (
+    <section
+      aria-label="Order"
+      className="flex flex-col gap-3 rounded-card border border-line bg-surface p-4"
+    >
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex items-center gap-2">
+          <Badge icon={<UserIcon size={14} />}>Guests</Badge>
+          {c.canWrite ? (
+            <div role="group" aria-label="Guest count" className="flex items-center gap-1">
+              <Button
+                variant="outline"
+                size="icon"
+                aria-label="Fewer guests"
+                disabled={order.guest_count <= 1}
+                onClick={() => handlers.onGuests(order.guest_count - 1)}
+              >
+                −
+              </Button>
+              <span className="tn min-w-8 text-center text-body font-medium">
+                {order.guest_count}
+              </span>
+              <Button
+                variant="outline"
+                size="icon"
+                aria-label="More guests"
+                disabled={order.guest_count >= 99}
+                onClick={() => handlers.onGuests(order.guest_count + 1)}
+              >
+                +
+              </Button>
+            </div>
+          ) : (
+            <span className="tn text-body font-medium">{order.guest_count}</span>
+          )}
+        </div>
+        {c.billRequested ? (
+          <Badge tone="accent" icon={<ReceiptIcon size={14} />}>
+            Bill requested
+          </Badge>
+        ) : null}
+      </div>
+
+      {c.roleReadOnly ? (
+        <p className="rounded-md bg-surface-sunken p-3 text-body-sm text-ink-muted">
+          View only. Your role cannot change orders.
+        </p>
+      ) : null}
+
+      {lines.length === 0 ? (
+        <p className="py-6 text-center text-body text-ink-muted">
+          No items yet. Tap an item on the menu to add it.
+        </p>
+      ) : (
+        <ul aria-label="Order lines">
+          {lines.map((line) => (
+            <OrderLineRow
+              key={line.id}
+              line={line}
+              role={role}
+              orderOpen={order.status === "open"}
+              handlers={handlers}
+            />
+          ))}
+        </ul>
+      )}
+
+      {c.canWrite ? (
+        <div className="flex flex-col gap-2 border-t border-line pt-3">
+          {c.draftCount > 0 ? (
+            <p className="tn text-body-sm text-ink-muted">
+              {pluralize(c.draftCount, "item")} not sent yet
+            </p>
+          ) : null}
+          <Button size="lg" disabled={!c.canSend || busy} onClick={handlers.onSend}>
+            Send
+          </Button>
+          <div className="flex flex-wrap gap-2">
+            <Button variant="outline" size="sm" onClick={handlers.onToggleBill}>
+              {c.billRequested ? "Undo bill request" : "Bill requested"}
+            </Button>
+            {c.canCancel ? (
+              <Button variant="outline" size="sm" onClick={handlers.onCancel}>
+                Cancel order
+              </Button>
+            ) : null}
+          </div>
+        </div>
+      ) : null}
+    </section>
+  );
+}

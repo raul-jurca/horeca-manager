@@ -1,6 +1,12 @@
 import "server-only";
 import { cache } from "react";
-import { idSchema, tenantRoleSchema, type TenantRole } from "@repo/shared";
+import {
+  idSchema,
+  memberContextSchema,
+  type Feature,
+  type PlanCode,
+  type TenantRole,
+} from "@repo/shared";
 import { createClient } from "@/lib/supabase/server";
 
 export type Membership = {
@@ -8,11 +14,16 @@ export type Membership = {
   role: TenantRole;
   /** The member's display name (amendment 1); the header shows it instead of the email. */
   displayName: string;
+  /** The tenant's plan and its feature keys, read in the same call as the role (spec 013 AC 11). */
+  planCode: PlanCode;
+  features: readonly Feature[];
 };
 
 /**
- * The signed-in user's role in `tenantId`, or null when signed out or not a
- * member. Uses getUser() (validated against Supabase Auth), never getSession().
+ * The signed-in user's role, plan and plan features in `tenantId`, or null when
+ * signed out or not a member. One `member_context` RPC, read fresh on every
+ * request: never wrap it in a cross-request cache (the plan can change at any
+ * moment, spec 013 AC 11). Uses getUser() (validated against Supabase Auth), never getSession().
  * Per-request dedupe only (React `cache`); never cached across users. Reads
  * cookies, so render it behind <Suspense> (Cache Components).
  */
@@ -23,19 +34,19 @@ export const getMembership = cache(async (tenantId: string): Promise<Membership 
   const { data: auth, error: authError } = await supabase.auth.getUser();
   if (authError || !auth.user) return null;
 
-  // RLS lets a member read all rows of their tenant, so filter on the user too.
-  const { data, error } = await supabase
-    .from("tenant_members")
-    .select("role,display_name")
-    .eq("tenant_id", id)
-    .eq("user_id", auth.user.id)
-    .maybeSingle();
-  if (error) throw new Error(`Failed to load membership: ${error.message}`);
-  if (!data) return null;
+  const { data, error } = await supabase.rpc("member_context", { p_tenant_id: id }).maybeSingle();
+  if (error) {
+    console.error("member_context failed", error.code);
+    throw new Error("Failed to load membership");
+  }
+  if (!data) return null; // zero rows: not a member of this tenant
 
+  const ctx = memberContextSchema.parse(data);
   return {
     user: { id: auth.user.id, email: auth.user.email ?? null },
-    role: tenantRoleSchema.parse(data.role),
-    displayName: data.display_name,
+    role: ctx.role,
+    displayName: ctx.display_name,
+    planCode: ctx.plan_code,
+    features: ctx.features,
   };
 });

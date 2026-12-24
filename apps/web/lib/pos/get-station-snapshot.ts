@@ -8,7 +8,7 @@ import {
   type Station,
 } from "@repo/shared";
 import { z } from "zod";
-import { requireMember } from "@/lib/auth/require-member";
+import { requireFeature } from "@/lib/plans/require-feature";
 import { groupTickets, type Ticket, type TicketOrder } from "@/lib/domain/tickets";
 import { shortName } from "@/lib/domain/short-name";
 import { createClient } from "@/lib/supabase/server";
@@ -68,7 +68,7 @@ export async function getStationSnapshot(
   stationInput: string,
 ): Promise<StationSnapshot> {
   const station = stationSchema.parse(stationInput);
-  const { tenant } = await requireMember(slug);
+  const { tenant } = await requireFeature(slug, "kds");
   const supabase = await createClient();
   const serverNow = new Date();
   const since = new Date(serverNow.getTime() - RECALL_LOOKBACK_MS).toISOString();

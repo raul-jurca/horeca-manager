@@ -4,7 +4,8 @@ import { Suspense } from "react";
 import { TableMap } from "@/components/pos/TableMap";
 import { PosMapSkeleton } from "@/components/pos/Skeletons";
 import { roleMayWrite } from "@/components/pos/order-rules";
-import { requireMember } from "@/lib/auth/require-member";
+import { areaRoles } from "@/lib/domain/staff-areas";
+import { requireFeature } from "@/lib/plans/require-feature";
 import { getPosSnapshot } from "@/lib/pos/get-pos-snapshot";
 import { tenantHref } from "@/lib/routing/tenant-path.server";
 
@@ -27,10 +28,11 @@ async function PosMap({ params }: { params: PageProps<"/r/[tenant]/pos">["params
   // Supabase's session check reads Date.now(); wait for a real request first (as the layout does).
   await connection();
   const { tenant: slug } = await params;
+  // A layout is not re-rendered on client navigation: the page checks its own feature.
   const [snapshot, tablesHref, { role }] = await Promise.all([
     getPosSnapshot(slug),
     tenantHref(slug, "/pos/tables"),
-    requireMember(slug),
+    requireFeature(slug, "pos", areaRoles("pos"), { next: "/pos" }),
   ]);
   return (
     <TableMap

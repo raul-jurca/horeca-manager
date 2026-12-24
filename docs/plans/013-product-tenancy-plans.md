@@ -38,6 +38,10 @@ Spec: `docs/specs/013-product-tenancy-plans.md` (approved 2026-12-25) · Phase 4
   `postgres`, as the function owner, can update `auth.users`. If it can't, P3's
   `server-only` entry point restores passwords with the service role. That is the only
   service-role use, and it is in a job, not a request path.
+  - Decision (2026-12-25): keep this fallback ready in 013b, and verify on the hosted
+    project at deploy (phase 10).
+- **L8, the sample floor.** `private.seed_demo_orders` is built in P4 (013b). Its
+  partly-paid order needs 003c1's `payment_lines`, so P4 runs after 003c1 merges.
 - **L6, merge order with phase 3.** 003b and 003c may merge before or after 013a.
   - Whichever lands second merges `main` and resolves the migration order. A migration
     that recreates a `pos_*` function must keep the helper call.

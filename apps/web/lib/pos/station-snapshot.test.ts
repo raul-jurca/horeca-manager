@@ -25,6 +25,11 @@ const h = vi.hoisted(() => {
 });
 
 vi.mock("server-only", () => ({}));
+vi.mock("next/navigation", () => ({
+  forbidden: () => {
+    throw new Error("FORBIDDEN");
+  },
+}));
 vi.mock("@/lib/auth/require-member", () => ({ requireMember: h.requireMember }));
 vi.mock("@/lib/supabase/server", () => ({ createClient: async () => ({ from: h.from }) }));
 
@@ -62,6 +67,7 @@ beforeEach(() => {
   h.requireMember.mockResolvedValue({
     tenant: { id: T, slug: "bistro", timezone: "Europe/Bucharest" },
     role: "host",
+    features: ["kds"],
   });
 });
 
@@ -108,11 +114,21 @@ describe("getStationSnapshot", () => {
     expect(snap.tickets[0]?.lines[0]).not.toHaveProperty("orders");
   });
 
+  it("is a 403 when the plan has no kds, before any query", async () => {
+    h.requireMember.mockResolvedValue({
+      tenant: { id: T, slug: "bistro", timezone: "Europe/Bucharest" },
+      role: "host",
+      features: ["pos"],
+    });
+    await expect(getStationSnapshot("bistro", "bar")).rejects.toThrow("FORBIDDEN");
+    expect(h.calls).toEqual([]);
+  });
+
   it("scopes every query to the route tenant and the station, through the user's client", async () => {
     h.results.order_lines = [ok([]), ok([])];
     const snap = await getStationSnapshot("bistro", "bar");
     expect(snap.tickets).toEqual([]);
-    expect(h.requireMember).toHaveBeenCalledWith("bistro"); // any member, host included
+    expect(h.requireMember).toHaveBeenCalledWith("bistro", undefined, {}); // any member, host included
     const lineCalls = h.calls.filter((c) => c.table === "order_lines");
     expect(lineCalls.filter((c) => c.op === "eq" && c.args[0] === "tenant_id")).toHaveLength(2);
     expect(lineCalls.filter((c) => c.op === "eq" && c.args[1] === "bar")).toHaveLength(2);

@@ -9,7 +9,7 @@ import {
   type LineStatus,
 } from "@repo/shared";
 import { z } from "zod";
-import { requireMember } from "@/lib/auth/require-member";
+import { requireFeature } from "@/lib/plans/require-feature";
 import { createClient } from "@/lib/supabase/server";
 import type { LineCounts, PosMapArea, PosSnapshot } from "./types";
 
@@ -66,7 +66,7 @@ export function countLines(lines: readonly { status: LineStatus }[]): LineCounts
  * from the route `slug`; any member, host included, may read. Call it behind <Suspense>.
  */
 export async function getPosSnapshot(slug: string): Promise<PosSnapshot> {
-  const { tenant } = await requireMember(slug);
+  const { tenant } = await requireFeature(slug, "pos");
   const supabase = await createClient();
 
   const [areas, tables, elements, orders] = await Promise.all([

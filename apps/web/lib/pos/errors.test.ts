@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { POS_ERROR_CODES } from "@repo/shared";
+import { PLAN_ERROR_CODES, POS_ERROR_CODES } from "@repo/shared";
 import { POS_ERROR_MESSAGES, mapPosError } from "./errors";
 
 describe("mapPosError", () => {
@@ -30,5 +30,39 @@ describe("mapPosError", () => {
     for (const err of [{ message: 'relation "x" does not exist' }, {}, null, undefined]) {
       expect(mapPosError(err)).toEqual({ code: "internal", message: POS_ERROR_MESSAGES.internal });
     }
+  });
+});
+
+describe("plan errors (PL001-PL004)", () => {
+  it("maps every plan code by message", () => {
+    for (const code of Object.keys(PLAN_ERROR_CODES)) {
+      expect(mapPosError({ message: code, details: "" }).code).toBe(code);
+    }
+  });
+
+  it("PL001 names the lowest plan of the feature in the detail", () => {
+    expect(mapPosError({ message: "feature_not_in_plan", details: "pos" })).toEqual({
+      code: "feature_not_in_plan",
+      message: "Not in your plan (Service)",
+      detail: "pos",
+    });
+    expect(mapPosError({ message: "feature_not_in_plan", details: "reservations" }).message).toBe(
+      "Not in your plan (Full)",
+    );
+  });
+
+  it("PL001 without a usable detail falls back to a plain message", () => {
+    expect(mapPosError({ message: "feature_not_in_plan", details: "" }).message).toBe(
+      "Not in your plan.",
+    );
+    expect(mapPosError({ message: "feature_not_in_plan", details: "teleport" }).message).toBe(
+      "Not in your plan.",
+    );
+  });
+
+  it("PL003 says to wait", () => {
+    expect(mapPosError({ message: "demo_plan_rate_limited" }).message).toBe(
+      "Wait a moment before switching again",
+    );
   });
 });

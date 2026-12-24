@@ -19,7 +19,12 @@ const req = (url = "https://evil.test/x?url=https://evil.test") =>
 beforeEach(() => {
   vi.clearAllMocks();
   vi.stubEnv("NEXT_PUBLIC_SITE_URL", "https://example.com");
-  m.requireMember.mockResolvedValue({ tenant, role: "manager", user: { id: "u" } });
+  m.requireMember.mockResolvedValue({
+    tenant,
+    role: "manager",
+    user: { id: "u" },
+    features: ["menu_admin"],
+  });
 });
 
 describe("QR download handlers", () => {

@@ -1,4 +1,5 @@
-import { POS_ERROR_CODES } from "@repo/shared";
+import { PLAN_ERROR_CODES, POS_ERROR_CODES, featureSchema, lowestPlanFor } from "@repo/shared";
+import { PLAN_COPY } from "@/lib/copy/plans";
 import type { PosActionError, PosActionErrorCode } from "./types";
 
 /**
@@ -24,16 +25,25 @@ export const POS_ERROR_MESSAGES: Record<PosActionErrorCode, string> = {
   invalid_split: "The bill cannot be split that way.",
   invalid_amount: "The amount must be the whole remaining balance.",
   part_amount_changed: "The split changed, refreshed.",
+  // Plan guards (spec 013). feature_not_in_plan is refined with the plan name by `posError`.
+  feature_not_in_plan: "Not in your plan.",
+  limit_reached: "Your plan's limit is reached.", // TODO: refine when phases 5 and 9 raise PL002
+  demo_plan_rate_limited: PLAN_COPY.rateLimited,
+  not_demo_tenant: PLAN_COPY.notDemoTenant,
   internal: "Something went wrong. Try again.",
 };
 
 export function posError(code: PosActionErrorCode, detail?: string | null): PosActionError {
-  return detail
-    ? { code, message: POS_ERROR_MESSAGES[code], detail }
-    : { code, message: POS_ERROR_MESSAGES[code] };
+  let message = POS_ERROR_MESSAGES[code];
+  if (code === "feature_not_in_plan") {
+    // The database puts the feature key in `detail`: name the plan that unlocks it.
+    const feature = featureSchema.safeParse(detail);
+    if (feature.success) message = PLAN_COPY.actionLocked(lowestPlanFor(feature.data));
+  }
+  return detail ? { code, message, detail } : { code, message };
 }
 
-const KNOWN = new Set<string>(Object.keys(POS_ERROR_CODES));
+const KNOWN = new Set<string>([...Object.keys(POS_ERROR_CODES), ...Object.keys(PLAN_ERROR_CODES)]);
 
 /**
  * Map a PostgREST error from a POS function to an action error. The stable `message` is the

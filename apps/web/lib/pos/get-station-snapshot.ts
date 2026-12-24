@@ -81,6 +81,7 @@ export async function getStationSnapshot(
       .eq("station", station)
       .not("send_batch", "is", null)
       .order("sent_at");
+  // No .limit(): a station shows a few dozen tickets, below the default 1000-row cap.
   const [active, bumped] = await Promise.all([
     base().is("bumped_at", null).eq("orders.status", "open"),
     base().gte("bumped_at", since),

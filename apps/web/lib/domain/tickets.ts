@@ -95,11 +95,9 @@ export function groupTickets(
     }
   }
   for (const t of groups.values()) {
-    if (t.lines.every((l) => l.bumped_at !== null)) {
-      t.bumpedAt = t.lines.reduce(
-        (latest, l) => (time(l.bumped_at) > time(latest) ? (l.bumped_at as string) : latest),
-        t.lines[0]?.bumped_at as string,
-      );
+    const bumps = t.lines.map((l) => l.bumped_at);
+    if (bumps.every((b): b is string => b !== null)) {
+      t.bumpedAt = bumps.reduce((latest, b) => (time(b) > time(latest) ? b : latest));
     }
   }
   return [...groups.values()].sort(

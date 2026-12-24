@@ -120,6 +120,23 @@ describe("getStationSnapshot", () => {
     expect(h.calls.some((c) => c.table === "tenant_members")).toBe(false); // no openers, no query
   });
 
+  it("reads unbumped lines of open orders and lines bumped in the last 48 hours", async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date("2026-12-24T12:00:00Z"));
+    try {
+      h.results.order_lines = [ok([]), ok([])];
+      await getStationSnapshot("bistro", "kitchen");
+    } finally {
+      vi.useRealTimers();
+    }
+    const ops = h.calls.filter((c) => c.table === "order_lines");
+    expect(ops.filter((c) => c.op === "is").map((c) => c.args)).toEqual([["bumped_at", null]]);
+    expect(ops.filter((c) => c.op === "gte").map((c) => c.args)).toEqual([
+      ["bumped_at", "2026-12-22T12:00:00.000Z"],
+    ]);
+    expect(ops.filter((c) => c.op === "not")).toHaveLength(2); // sent lines only
+  });
+
   it("queries members of the tenant only", async () => {
     h.results.order_lines = [ok([row(L(1))]), ok([])];
     h.results.tenant_members = [ok([])];

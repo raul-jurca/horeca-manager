@@ -7,7 +7,6 @@ import {
   stationSchema,
   tenantSlugSchema,
   unbumpTicketInputSchema,
-  type OrderLine,
 } from "@repo/shared";
 import { z } from "zod";
 import { unstable_rethrow } from "next/navigation";
@@ -28,13 +27,30 @@ import type { PosActionResult } from "@/lib/pos/types";
  * so there is no cache tag to update.
  */
 
-const ticketLines = z.array(orderLineSchema);
+// The functions return whole rows; keep only what a display needs (no prices, no user ids). Zod
+// strips the other keys.
+const ticketLine = orderLineSchema.pick({
+  id: true,
+  order_id: true,
+  send_batch: true,
+  station: true,
+  name: true,
+  quantity: true,
+  note: true,
+  status: true,
+  sent_at: true,
+  ready_at: true,
+  bumped_at: true,
+  void_reason: true,
+});
+export type TicketLineResult = z.infer<typeof ticketLine>;
+const ticketLines = z.array(ticketLine);
 
 /** "Start" (`preparing`: every sent line) and "Ready" (`ready`: every sent or preparing line). */
 export async function setTicketStatus(
   slug: string,
   input: unknown,
-): Promise<PosActionResult<OrderLine[]>> {
+): Promise<PosActionResult<TicketLineResult[]>> {
   return runPosAction({
     slug,
     input,
@@ -56,7 +72,7 @@ export async function setTicketStatus(
 export async function bumpTicket(
   slug: string,
   input: unknown,
-): Promise<PosActionResult<OrderLine[]>> {
+): Promise<PosActionResult<TicketLineResult[]>> {
   return runPosAction({
     slug,
     input,
@@ -77,7 +93,7 @@ export async function bumpTicket(
 export async function unbumpTicket(
   slug: string,
   input: unknown,
-): Promise<PosActionResult<OrderLine[]>> {
+): Promise<PosActionResult<TicketLineResult[]>> {
   return runPosAction({
     slug,
     input,

@@ -105,7 +105,13 @@ beforeEach(() => {
 describe.each(cases)("$name", (c) => {
   it("allows owner, manager and waiter only, never host, and returns the ticket's lines", async () => {
     m.rpc.mockResolvedValue({ data: [lineRow], error: null });
-    await expect(c.run("bistro", c.input)).resolves.toEqual({ ok: true, data: [lineRow] });
+    await expect(c.run("bistro", c.input)).resolves.toMatchObject({ ok: true });
+    const res = (await c.run("bistro", c.input)) as { data: Array<Record<string, unknown>> };
+    expect(res.data).toHaveLength(1);
+    expect(res.data[0]).toMatchObject({ id: LINE, status: "preparing", name: "Pizza" });
+    for (const k of ["unit_price_minor", "voided_by", "client_key", "tenant_id"]) {
+      expect(res.data[0]).not.toHaveProperty(k);
+    }
     expect(m.requireMember).toHaveBeenCalledWith("bistro", WRITE);
     expect(m.rpc).toHaveBeenCalledWith(c.fn, { p_tenant_id: TENANT, ...c.args });
   });

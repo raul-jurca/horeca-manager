@@ -87,6 +87,7 @@ describe("row schemas", () => {
     id,
     tenant_id: id,
     table_id: id,
+    number: 58,
     status: "open",
     guest_count: 4,
     bill_requested_at: null,
@@ -101,6 +102,8 @@ describe("row schemas", () => {
     expect(orderSchema.safeParse(order).success).toBe(true);
     expect(orderSchema.safeParse({ ...order, status: "paid" }).success).toBe(false);
     expect(orderSchema.safeParse({ ...order, guest_count: 0 }).success).toBe(false);
+    expect(orderSchema.safeParse({ ...order, number: 0 }).success).toBe(false);
+    expect(orderSchema.safeParse({ ...order, number: undefined }).success).toBe(false);
   });
   const line = {
     id,

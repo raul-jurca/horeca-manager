@@ -43,6 +43,7 @@ const orderRow = {
   id: ORDER,
   tenant_id: TENANT,
   table_id: TABLE,
+  number: 58,
   status: "open",
   guest_count: 4,
   bill_requested_at: null,

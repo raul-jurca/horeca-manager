@@ -37,6 +37,7 @@ export function makeOrder(over: Partial<Order> = {}): Order {
     id: ID,
     tenant_id: ID,
     table_id: ID,
+    number: 58,
     status: "open",
     guest_count: 4,
     bill_requested_at: null,

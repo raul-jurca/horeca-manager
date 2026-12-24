@@ -16,7 +16,7 @@ export type Slug = keyof typeof TENANT_ID;
 
 /** The "E2E" area tables of the seed. Each test owns one of them. */
 export const E2E_TABLES = {
-  // The first four are the squares; the last is the stool E2E-S1 (amendment 3).
+  // Barul Vechi ids start at 013. The first four are the squares; the last is the stool E2E-S1 (amendment 3).
   bistro: [1, 2, 3, 4, 5].map((n) => `d0000000-0000-0000-0001-0000000000${10 + n}`),
   "barul-vechi": [3, 4, 5, 6, 7].map((n) => `d0000000-0000-0000-0002-0000000000${10 + n}`),
 } as const;
@@ -24,8 +24,8 @@ export const bistroTable = (n: 1 | 2 | 3 | 4) => E2E_TABLES.bistro[n - 1]!;
 export const barulTable = (n: 1 | 2 | 3 | 4) => E2E_TABLES["barul-vechi"][n - 1]!;
 /** The stool `E2E-S1` of the "E2E" area. */
 export const E2E_STOOL = {
-  bistro: "d0000000-0000-0000-0001-000000000015",
-  "barul-vechi": "d0000000-0000-0000-0002-000000000017",
+  bistro: E2E_TABLES.bistro[4]!,
+  "barul-vechi": E2E_TABLES["barul-vechi"][4]!,
 } as const;
 
 /** Two available menu items per tenant, from the seed (never Papanasi, which is sold out). */

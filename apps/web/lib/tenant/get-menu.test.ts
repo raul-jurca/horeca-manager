@@ -28,6 +28,7 @@ const cat = (id: string, name: string, sort_order: number) => ({
   tenant_id: T,
   name,
   sort_order,
+  station: "kitchen",
   created_at: ts,
   updated_at: ts,
 });

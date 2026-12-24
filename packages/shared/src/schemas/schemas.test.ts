@@ -111,10 +111,11 @@ describe("floor schemas", () => {
 
 describe("menu schemas", () => {
   it("category", () => {
-    expect(menuCategorySchema.safeParse({ ...base, name: "Ciorbe", sort_order: 1 }).success).toBe(
-      true,
-    );
-    expect(menuCategorySchema.safeParse({ ...base, name: "", sort_order: 1 }).success).toBe(false);
+    const ok = { ...base, name: "Ciorbe", sort_order: 1, station: "kitchen" };
+    expect(menuCategorySchema.safeParse(ok).success).toBe(true);
+    expect(menuCategorySchema.safeParse({ ...ok, station: "bar" }).success).toBe(true);
+    expect(menuCategorySchema.safeParse({ ...ok, station: "patio" }).success).toBe(false);
+    expect(menuCategorySchema.safeParse({ ...ok, name: "" }).success).toBe(false);
   });
   const item = {
     ...base,

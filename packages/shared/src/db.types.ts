@@ -117,6 +117,7 @@ export type Database = {
           id: string;
           name: string;
           sort_order: number;
+          station: string;
           tenant_id: string;
           updated_at: string;
         };
@@ -126,6 +127,7 @@ export type Database = {
           id?: string;
           name: string;
           sort_order?: number;
+          station?: string;
           tenant_id: string;
           updated_at?: string;
         };
@@ -134,6 +136,7 @@ export type Database = {
           id?: string;
           name?: string;
           sort_order?: number;
+          station?: string;
           tenant_id?: string;
           updated_at?: string;
         };
@@ -250,6 +253,226 @@ export type Database = {
           },
         ];
       };
+      order_lines: {
+        Row: {
+          bumped_at: string | null;
+          client_key: string;
+          created_at: string;
+          currency: string;
+          id: string;
+          menu_item_id: string | null;
+          name: string;
+          note: string | null;
+          order_id: string;
+          quantity: number;
+          ready_at: string | null;
+          send_batch: number | null;
+          sent_at: string | null;
+          served_at: string | null;
+          station: string;
+          status: string;
+          tenant_id: string;
+          unit_price_minor: number;
+          updated_at: string;
+          void_reason: string | null;
+          voided_at: string | null;
+          voided_by: string | null;
+        };
+        ComputedFields: never;
+        Insert: {
+          bumped_at?: string | null;
+          client_key: string;
+          created_at?: string;
+          currency: string;
+          id?: string;
+          menu_item_id?: string | null;
+          name: string;
+          note?: string | null;
+          order_id: string;
+          quantity: number;
+          ready_at?: string | null;
+          send_batch?: number | null;
+          sent_at?: string | null;
+          served_at?: string | null;
+          station: string;
+          status?: string;
+          tenant_id: string;
+          unit_price_minor: number;
+          updated_at?: string;
+          void_reason?: string | null;
+          voided_at?: string | null;
+          voided_by?: string | null;
+        };
+        Update: {
+          bumped_at?: string | null;
+          client_key?: string;
+          created_at?: string;
+          currency?: string;
+          id?: string;
+          menu_item_id?: string | null;
+          name?: string;
+          note?: string | null;
+          order_id?: string;
+          quantity?: number;
+          ready_at?: string | null;
+          send_batch?: number | null;
+          sent_at?: string | null;
+          served_at?: string | null;
+          station?: string;
+          status?: string;
+          tenant_id?: string;
+          unit_price_minor?: number;
+          updated_at?: string;
+          void_reason?: string | null;
+          voided_at?: string | null;
+          voided_by?: string | null;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "order_lines_tenant_id_fkey";
+            columns: ["tenant_id"];
+            isOneToOne: false;
+            referencedRelation: "tenants";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "order_lines_tenant_id_menu_item_id_fkey";
+            columns: ["tenant_id", "menu_item_id"];
+            isOneToOne: false;
+            referencedRelation: "menu_items";
+            referencedColumns: ["tenant_id", "id"];
+          },
+          {
+            foreignKeyName: "order_lines_tenant_id_order_id_fkey";
+            columns: ["tenant_id", "order_id"];
+            isOneToOne: false;
+            referencedRelation: "orders";
+            referencedColumns: ["tenant_id", "id"];
+          },
+        ];
+      };
+      orders: {
+        Row: {
+          bill_requested_at: string | null;
+          closed_at: string | null;
+          created_at: string;
+          guest_count: number;
+          id: string;
+          opened_at: string;
+          opened_by: string;
+          status: string;
+          table_id: string;
+          tenant_id: string;
+          updated_at: string;
+          version: number;
+        };
+        ComputedFields: never;
+        Insert: {
+          bill_requested_at?: string | null;
+          closed_at?: string | null;
+          created_at?: string;
+          guest_count: number;
+          id?: string;
+          opened_at?: string;
+          opened_by: string;
+          status?: string;
+          table_id: string;
+          tenant_id: string;
+          updated_at?: string;
+          version?: number;
+        };
+        Update: {
+          bill_requested_at?: string | null;
+          closed_at?: string | null;
+          created_at?: string;
+          guest_count?: number;
+          id?: string;
+          opened_at?: string;
+          opened_by?: string;
+          status?: string;
+          table_id?: string;
+          tenant_id?: string;
+          updated_at?: string;
+          version?: number;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "orders_tenant_id_fkey";
+            columns: ["tenant_id"];
+            isOneToOne: false;
+            referencedRelation: "tenants";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "orders_tenant_id_table_id_fkey";
+            columns: ["tenant_id", "table_id"];
+            isOneToOne: false;
+            referencedRelation: "dining_tables";
+            referencedColumns: ["tenant_id", "id"];
+          },
+        ];
+      };
+      payments: {
+        Row: {
+          amount_minor: number;
+          client_key: string;
+          created_at: string;
+          created_by: string;
+          id: string;
+          method: string;
+          order_id: string;
+          tenant_id: string;
+          updated_at: string;
+          void_reason: string | null;
+          voided_at: string | null;
+          voided_by: string | null;
+        };
+        ComputedFields: never;
+        Insert: {
+          amount_minor: number;
+          client_key: string;
+          created_at?: string;
+          created_by: string;
+          id?: string;
+          method: string;
+          order_id: string;
+          tenant_id: string;
+          updated_at?: string;
+          void_reason?: string | null;
+          voided_at?: string | null;
+          voided_by?: string | null;
+        };
+        Update: {
+          amount_minor?: number;
+          client_key?: string;
+          created_at?: string;
+          created_by?: string;
+          id?: string;
+          method?: string;
+          order_id?: string;
+          tenant_id?: string;
+          updated_at?: string;
+          void_reason?: string | null;
+          voided_at?: string | null;
+          voided_by?: string | null;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "payments_tenant_id_fkey";
+            columns: ["tenant_id"];
+            isOneToOne: false;
+            referencedRelation: "tenants";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "payments_tenant_id_order_id_fkey";
+            columns: ["tenant_id", "order_id"];
+            isOneToOne: false;
+            referencedRelation: "orders";
+            referencedColumns: ["tenant_id", "id"];
+          },
+        ];
+      };
       tenant_members: {
         Row: {
           created_at: string;
@@ -331,7 +554,507 @@ export type Database = {
       [_ in never]: never;
     };
     Functions: {
-      [_ in never]: never;
+      pos_add_line: {
+        Args: {
+          p_client_key: string;
+          p_menu_item_id: string;
+          p_note: string;
+          p_order_id: string;
+          p_quantity: number;
+          p_tenant_id: string;
+        };
+        Returns: {
+          bumped_at: string | null;
+          client_key: string;
+          created_at: string;
+          currency: string;
+          id: string;
+          menu_item_id: string | null;
+          name: string;
+          note: string | null;
+          order_id: string;
+          quantity: number;
+          ready_at: string | null;
+          send_batch: number | null;
+          sent_at: string | null;
+          served_at: string | null;
+          station: string;
+          status: string;
+          tenant_id: string;
+          unit_price_minor: number;
+          updated_at: string;
+          void_reason: string | null;
+          voided_at: string | null;
+          voided_by: string | null;
+        };
+        SetofOptions: {
+          from: "*";
+          to: "order_lines";
+          isOneToOne: true;
+          isSetofReturn: false;
+        };
+      };
+      pos_bump_ticket: {
+        Args: { p_order_id: string; p_send_batch: number; p_station: string; p_tenant_id: string };
+        Returns: {
+          bumped_at: string | null;
+          client_key: string;
+          created_at: string;
+          currency: string;
+          id: string;
+          menu_item_id: string | null;
+          name: string;
+          note: string | null;
+          order_id: string;
+          quantity: number;
+          ready_at: string | null;
+          send_batch: number | null;
+          sent_at: string | null;
+          served_at: string | null;
+          station: string;
+          status: string;
+          tenant_id: string;
+          unit_price_minor: number;
+          updated_at: string;
+          void_reason: string | null;
+          voided_at: string | null;
+          voided_by: string | null;
+        }[];
+        SetofOptions: {
+          from: "*";
+          to: "order_lines";
+          isOneToOne: false;
+          isSetofReturn: true;
+        };
+      };
+      pos_cancel_order: {
+        Args: { p_expected_version: number; p_order_id: string; p_tenant_id: string };
+        Returns: {
+          bill_requested_at: string | null;
+          closed_at: string | null;
+          created_at: string;
+          guest_count: number;
+          id: string;
+          opened_at: string;
+          opened_by: string;
+          status: string;
+          table_id: string;
+          tenant_id: string;
+          updated_at: string;
+          version: number;
+        };
+        SetofOptions: {
+          from: "*";
+          to: "orders";
+          isOneToOne: true;
+          isSetofReturn: false;
+        };
+      };
+      pos_close_order: {
+        Args: { p_expected_version: number; p_order_id: string; p_tenant_id: string };
+        Returns: {
+          bill_requested_at: string | null;
+          closed_at: string | null;
+          created_at: string;
+          guest_count: number;
+          id: string;
+          opened_at: string;
+          opened_by: string;
+          status: string;
+          table_id: string;
+          tenant_id: string;
+          updated_at: string;
+          version: number;
+        };
+        SetofOptions: {
+          from: "*";
+          to: "orders";
+          isOneToOne: true;
+          isSetofReturn: false;
+        };
+      };
+      pos_edit_line: {
+        Args: { p_line_id: string; p_note: string; p_quantity: number; p_tenant_id: string };
+        Returns: {
+          bumped_at: string | null;
+          client_key: string;
+          created_at: string;
+          currency: string;
+          id: string;
+          menu_item_id: string | null;
+          name: string;
+          note: string | null;
+          order_id: string;
+          quantity: number;
+          ready_at: string | null;
+          send_batch: number | null;
+          sent_at: string | null;
+          served_at: string | null;
+          station: string;
+          status: string;
+          tenant_id: string;
+          unit_price_minor: number;
+          updated_at: string;
+          void_reason: string | null;
+          voided_at: string | null;
+          voided_by: string | null;
+        };
+        SetofOptions: {
+          from: "*";
+          to: "order_lines";
+          isOneToOne: true;
+          isSetofReturn: false;
+        };
+      };
+      pos_open_order: {
+        Args: { p_guest_count?: number; p_table_id: string; p_tenant_id: string };
+        Returns: {
+          bill_requested_at: string | null;
+          closed_at: string | null;
+          created_at: string;
+          guest_count: number;
+          id: string;
+          opened_at: string;
+          opened_by: string;
+          status: string;
+          table_id: string;
+          tenant_id: string;
+          updated_at: string;
+          version: number;
+        };
+        SetofOptions: {
+          from: "*";
+          to: "orders";
+          isOneToOne: true;
+          isSetofReturn: false;
+        };
+      };
+      pos_record_payment: {
+        Args: {
+          p_amount_minor: number;
+          p_client_key: string;
+          p_method: string;
+          p_order_id: string;
+          p_tenant_id: string;
+        };
+        Returns: {
+          amount_minor: number;
+          client_key: string;
+          created_at: string;
+          created_by: string;
+          id: string;
+          method: string;
+          order_id: string;
+          tenant_id: string;
+          updated_at: string;
+          void_reason: string | null;
+          voided_at: string | null;
+          voided_by: string | null;
+        };
+        SetofOptions: {
+          from: "*";
+          to: "payments";
+          isOneToOne: true;
+          isSetofReturn: false;
+        };
+      };
+      pos_remove_line: {
+        Args: { p_line_id: string; p_tenant_id: string };
+        Returns: {
+          bumped_at: string | null;
+          client_key: string;
+          created_at: string;
+          currency: string;
+          id: string;
+          menu_item_id: string | null;
+          name: string;
+          note: string | null;
+          order_id: string;
+          quantity: number;
+          ready_at: string | null;
+          send_batch: number | null;
+          sent_at: string | null;
+          served_at: string | null;
+          station: string;
+          status: string;
+          tenant_id: string;
+          unit_price_minor: number;
+          updated_at: string;
+          void_reason: string | null;
+          voided_at: string | null;
+          voided_by: string | null;
+        };
+        SetofOptions: {
+          from: "*";
+          to: "order_lines";
+          isOneToOne: true;
+          isSetofReturn: false;
+        };
+      };
+      pos_send_order: {
+        Args: { p_expected_version: number; p_order_id: string; p_tenant_id: string };
+        Returns: {
+          bill_requested_at: string | null;
+          closed_at: string | null;
+          created_at: string;
+          guest_count: number;
+          id: string;
+          opened_at: string;
+          opened_by: string;
+          status: string;
+          table_id: string;
+          tenant_id: string;
+          updated_at: string;
+          version: number;
+        };
+        SetofOptions: {
+          from: "*";
+          to: "orders";
+          isOneToOne: true;
+          isSetofReturn: false;
+        };
+      };
+      pos_set_bill_requested: {
+        Args: {
+          p_expected_version: number;
+          p_order_id: string;
+          p_requested: boolean;
+          p_tenant_id: string;
+        };
+        Returns: {
+          bill_requested_at: string | null;
+          closed_at: string | null;
+          created_at: string;
+          guest_count: number;
+          id: string;
+          opened_at: string;
+          opened_by: string;
+          status: string;
+          table_id: string;
+          tenant_id: string;
+          updated_at: string;
+          version: number;
+        };
+        SetofOptions: {
+          from: "*";
+          to: "orders";
+          isOneToOne: true;
+          isSetofReturn: false;
+        };
+      };
+      pos_set_guest_count: {
+        Args: {
+          p_expected_version: number;
+          p_guest_count: number;
+          p_order_id: string;
+          p_tenant_id: string;
+        };
+        Returns: {
+          bill_requested_at: string | null;
+          closed_at: string | null;
+          created_at: string;
+          guest_count: number;
+          id: string;
+          opened_at: string;
+          opened_by: string;
+          status: string;
+          table_id: string;
+          tenant_id: string;
+          updated_at: string;
+          version: number;
+        };
+        SetofOptions: {
+          from: "*";
+          to: "orders";
+          isOneToOne: true;
+          isSetofReturn: false;
+        };
+      };
+      pos_set_line_status: {
+        Args: { p_line_id: string; p_status: string; p_tenant_id: string };
+        Returns: {
+          bumped_at: string | null;
+          client_key: string;
+          created_at: string;
+          currency: string;
+          id: string;
+          menu_item_id: string | null;
+          name: string;
+          note: string | null;
+          order_id: string;
+          quantity: number;
+          ready_at: string | null;
+          send_batch: number | null;
+          sent_at: string | null;
+          served_at: string | null;
+          station: string;
+          status: string;
+          tenant_id: string;
+          unit_price_minor: number;
+          updated_at: string;
+          void_reason: string | null;
+          voided_at: string | null;
+          voided_by: string | null;
+        };
+        SetofOptions: {
+          from: "*";
+          to: "order_lines";
+          isOneToOne: true;
+          isSetofReturn: false;
+        };
+      };
+      pos_set_ticket_status: {
+        Args: {
+          p_order_id: string;
+          p_send_batch: number;
+          p_station: string;
+          p_status: string;
+          p_tenant_id: string;
+        };
+        Returns: {
+          bumped_at: string | null;
+          client_key: string;
+          created_at: string;
+          currency: string;
+          id: string;
+          menu_item_id: string | null;
+          name: string;
+          note: string | null;
+          order_id: string;
+          quantity: number;
+          ready_at: string | null;
+          send_batch: number | null;
+          sent_at: string | null;
+          served_at: string | null;
+          station: string;
+          status: string;
+          tenant_id: string;
+          unit_price_minor: number;
+          updated_at: string;
+          void_reason: string | null;
+          voided_at: string | null;
+          voided_by: string | null;
+        }[];
+        SetofOptions: {
+          from: "*";
+          to: "order_lines";
+          isOneToOne: false;
+          isSetofReturn: true;
+        };
+      };
+      pos_unbump_ticket: {
+        Args: { p_order_id: string; p_send_batch: number; p_station: string; p_tenant_id: string };
+        Returns: {
+          bumped_at: string | null;
+          client_key: string;
+          created_at: string;
+          currency: string;
+          id: string;
+          menu_item_id: string | null;
+          name: string;
+          note: string | null;
+          order_id: string;
+          quantity: number;
+          ready_at: string | null;
+          send_batch: number | null;
+          sent_at: string | null;
+          served_at: string | null;
+          station: string;
+          status: string;
+          tenant_id: string;
+          unit_price_minor: number;
+          updated_at: string;
+          void_reason: string | null;
+          voided_at: string | null;
+          voided_by: string | null;
+        }[];
+        SetofOptions: {
+          from: "*";
+          to: "order_lines";
+          isOneToOne: false;
+          isSetofReturn: true;
+        };
+      };
+      pos_void_line: {
+        Args: { p_line_id: string; p_reason: string; p_tenant_id: string };
+        Returns: {
+          bumped_at: string | null;
+          client_key: string;
+          created_at: string;
+          currency: string;
+          id: string;
+          menu_item_id: string | null;
+          name: string;
+          note: string | null;
+          order_id: string;
+          quantity: number;
+          ready_at: string | null;
+          send_batch: number | null;
+          sent_at: string | null;
+          served_at: string | null;
+          station: string;
+          status: string;
+          tenant_id: string;
+          unit_price_minor: number;
+          updated_at: string;
+          void_reason: string | null;
+          voided_at: string | null;
+          voided_by: string | null;
+        };
+        SetofOptions: {
+          from: "*";
+          to: "order_lines";
+          isOneToOne: true;
+          isSetofReturn: false;
+        };
+      };
+      pos_void_payment: {
+        Args: { p_payment_id: string; p_reason: string; p_tenant_id: string };
+        Returns: {
+          amount_minor: number;
+          client_key: string;
+          created_at: string;
+          created_by: string;
+          id: string;
+          method: string;
+          order_id: string;
+          tenant_id: string;
+          updated_at: string;
+          void_reason: string | null;
+          voided_at: string | null;
+          voided_by: string | null;
+        };
+        SetofOptions: {
+          from: "*";
+          to: "payments";
+          isOneToOne: true;
+          isSetofReturn: false;
+        };
+      };
+      set_menu_item_available: {
+        Args: { p_available: boolean; p_item_id: string };
+        Returns: {
+          allergens: string[];
+          available: boolean;
+          category_id: string;
+          created_at: string;
+          currency: string;
+          description: string | null;
+          dietary: string[];
+          id: string;
+          name: string;
+          price_minor: number;
+          sort_order: number;
+          tenant_id: string;
+          updated_at: string;
+        };
+        SetofOptions: {
+          from: "*";
+          to: "menu_items";
+          isOneToOne: true;
+          isSetofReturn: false;
+        };
+      };
     };
     Enums: {
       tenant_role: "owner" | "manager" | "waiter" | "host";

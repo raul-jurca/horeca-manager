@@ -254,6 +254,26 @@ insert into public.tenant_members (tenant_id, user_id, role) values
   ('10000000-0000-0000-0000-000000000002', '11111111-0000-0000-0000-000000000007', 'waiter')
 on conflict do nothing;
 
+-- Read-only demo users (role host) so /pos read-only behaviour is provable (spec 003 AC 2, AC 35).
+insert into auth.users (instance_id, id, aud, role, email, encrypted_password, email_confirmed_at,
+  raw_app_meta_data, raw_user_meta_data, created_at, updated_at,
+  confirmation_token, recovery_token, email_change, email_change_token_new, email_change_token_current, phone_change, phone_change_token, reauthentication_token) values
+  ('00000000-0000-0000-0000-000000000000', '11111111-0000-0000-0000-000000000008', 'authenticated', 'authenticated', 'host@bistro.demo', crypt('Password@123!', gen_salt('bf')), now(),
+   '{"provider":"email","providers":["email"]}', '{}', now(), now(), '', '', '', '', '', '', '', ''),
+  ('00000000-0000-0000-0000-000000000000', '11111111-0000-0000-0000-000000000009', 'authenticated', 'authenticated', 'host@barul-vechi.demo', crypt('Password@123!', gen_salt('bf')), now(),
+   '{"provider":"email","providers":["email"]}', '{}', now(), now(), '', '', '', '', '', '', '', '')
+on conflict do nothing;
+
+insert into auth.identities (id, user_id, provider, provider_id, identity_data, last_sign_in_at, created_at, updated_at) values
+  ('11111111-0000-0000-0000-000000000008', '11111111-0000-0000-0000-000000000008', 'email', '11111111-0000-0000-0000-000000000008', jsonb_build_object('sub', '11111111-0000-0000-0000-000000000008', 'email', 'host@bistro.demo', 'email_verified', true, 'phone_verified', false), now(), now(), now()),
+  ('11111111-0000-0000-0000-000000000009', '11111111-0000-0000-0000-000000000009', 'email', '11111111-0000-0000-0000-000000000009', jsonb_build_object('sub', '11111111-0000-0000-0000-000000000009', 'email', 'host@barul-vechi.demo', 'email_verified', true, 'phone_verified', false), now(), now(), now())
+on conflict do nothing;
+
+insert into public.tenant_members (tenant_id, user_id, role) values
+  ('10000000-0000-0000-0000-000000000001', '11111111-0000-0000-0000-000000000008', 'host'),
+  ('10000000-0000-0000-0000-000000000002', '11111111-0000-0000-0000-000000000009', 'host')
+on conflict do nothing;
+
 -- "E2E" area: four tables per tenant that the seed never gives an order. The POS Playwright
 -- project owns them and cleans their orders before each run (spec AC 34).
 insert into public.areas (id, tenant_id, name, sort_order) values

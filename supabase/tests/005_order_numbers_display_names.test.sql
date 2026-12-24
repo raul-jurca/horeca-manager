@@ -10,9 +10,9 @@ insert into auth.users (id, instance_id, aud, role, email) values
   ('00000000-0000-0000-0000-0000000000a4', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', repeat('x', 80) || '@test.local'),
   ('00000000-0000-0000-0000-0000000000a5', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', '@test.local'),
   ('00000000-0000-0000-0000-0000000000b2', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'waiter-b@test.local');
-insert into public.tenants (id, slug, name) values
-  ('aaaaaaaa-0000-0000-0000-000000000001', 'tenant-a', 'Tenant A'),
-  ('bbbbbbbb-0000-0000-0000-000000000001', 'tenant-b', 'Tenant B');
+insert into public.tenants (id, slug, name, plan_code) values
+  ('aaaaaaaa-0000-0000-0000-000000000001', 'tenant-a', 'Tenant A', 'full'),
+  ('bbbbbbbb-0000-0000-0000-000000000001', 'tenant-b', 'Tenant B', 'full');
 insert into public.tenant_members (tenant_id, user_id, role, display_name) values
   ('aaaaaaaa-0000-0000-0000-000000000001', '00000000-0000-0000-0000-0000000000a1', 'manager', 'Ana Maria Pop');
 insert into public.tenant_members (tenant_id, user_id, role) values

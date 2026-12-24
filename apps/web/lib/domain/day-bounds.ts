@@ -45,7 +45,11 @@ function offsetAt(instant: number, timeZone: string): number {
   return asUtc - Math.floor(instant / 1000) * 1000;
 }
 
-/** The instant at which the wall clock of `timeZone` first reads 00:00 on that calendar day. */
+/**
+ * The instant at which the wall clock of `timeZone` first reads 00:00 on that calendar day. Known
+ * limitation: a zone whose DST change happens exactly at local midnight (Havana, Beirut) may be an
+ * hour off; Europe/Bucharest and the zones a tenant can pick in practice change at 02:00-04:00.
+ */
 function startOfDay(year: number, month: number, day: number, timeZone: string): number {
   const guess = Date.UTC(year, month - 1, day);
   const first = guess - offsetAt(guess, timeZone);

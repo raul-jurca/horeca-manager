@@ -54,7 +54,7 @@ function formatNumber(
 export function formatMoney(minor: number, format: TenantMoneyFormat, currency?: string): string {
   const code = currency ?? format.currency;
   const symbol = code === format.currency ? format.currency_symbol : code;
-  const whole = Math.round(Math.abs(minor));
+  const whole = Math.round(Math.abs(minor)); // minor is an integer; rounding only guards a bad caller
   const number = formatNumber(whole, currencyDecimals(code), format);
   const gap = format.symbol_space ? NBSP : "";
   const text =
@@ -78,7 +78,8 @@ export type ParsedMoney = { ok: true; minor: number } | { ok: false };
  * separators and the currency's decimals. Returns minor units, or `{ ok: false }` for anything else:
  * empty, a minus sign, letters, two decimal separators, more decimals than the currency has,
  * a decimal separator for a 0-decimal currency, or a thousands separator in the wrong place.
- * Spaces around the text are ignored. Range limits (tip cap, int4) are the caller's.
+ * Spaces around the text are ignored. It is meant for submit time (a trailing separator, "14,", is
+ * rejected), not for every keystroke. Range limits (tip cap, int4) are the caller's.
  */
 export function parseMoneyInput(
   text: string,

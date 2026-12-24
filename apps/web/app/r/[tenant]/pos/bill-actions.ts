@@ -194,6 +194,8 @@ async function readAction<T>(load: () => Promise<T>): Promise<PosActionResult<T>
   }
 }
 
+// The loaders gate again with `requireFeature`: `requireMember` reads role, plan and features in one
+// `member_context` RPC that React caches per request, so the second call costs no query.
 async function gateRead(slug: string, roles?: readonly ("owner" | "manager")[]) {
   const parsed = tenantSlugSchema.safeParse(slug);
   if (!parsed.success) return { ok: false as const, error: posError("invalid_input") };

@@ -60,22 +60,32 @@ export function OrderScreen({
   const [confirmCancel, setConfirmCancel] = useState(false);
   const latest = useRef(initial);
   const queue = useRef<Promise<unknown>>(Promise.resolve());
-  const requestId = useRef(0);
 
-  const reload = useCallback(async () => {
-    const id = ++requestId.current;
-    const res = await getOrderDetailAction(slug, tableId);
-    if (id !== requestId.current) return;
-    if (!res.ok) {
-      setError(res.error.message);
-      return;
-    }
-    if (res.data === null) {
-      setError("This table is no longer available.");
-      return;
-    }
-    latest.current = res.data;
-    setDetail(res.data);
+  // Reloads run one after another, so the last one to finish is the newest and `latest` is never
+  // left behind by a superseded response. A queued write awaits its own reload.
+  const reloads = useRef<Promise<void>>(Promise.resolve());
+  const reload = useCallback((): Promise<void> => {
+    const load = async () => {
+      try {
+        const res = await getOrderDetailAction(slug, tableId);
+        if (!res.ok) {
+          setError(res.error.message);
+          return;
+        }
+        if (res.data === null) {
+          setError("This table is no longer available.");
+          return;
+        }
+        latest.current = res.data;
+        setDetail(res.data);
+        setError(null);
+      } catch {
+        setError(posError("internal").message);
+      }
+    };
+    const next = reloads.current.then(load);
+    reloads.current = next;
+    return next;
   }, [slug, tableId]);
 
   const status = useTenantChannel({
@@ -145,10 +155,20 @@ export function OrderScreen({
         : Promise.resolve({ ok: false as const, error: posError("order_not_open") });
 
   const handlers = {
-    onQuantity: (line: OrderLine, quantity: number) =>
-      void run(() => editLine(slug, { line_id: line.id, quantity, note: line.note })),
+    // Values are resolved from the latest detail inside the queued op, so two quick taps add up.
+    onQuantity: (line: OrderLine, delta: number) =>
+      void run((d) => {
+        const cur = d.lines.find((l) => l.id === line.id);
+        if (!cur) return Promise.resolve({ ok: false, error: posError("not_found") });
+        const quantity = Math.min(99, Math.max(1, cur.quantity + delta));
+        return editLine(slug, { line_id: cur.id, quantity, note: cur.note });
+      }),
     onNote: (line: OrderLine, note: string | null) =>
-      void run(() => editLine(slug, { line_id: line.id, quantity: line.quantity, note })),
+      void run((d) => {
+        const cur = d.lines.find((l) => l.id === line.id);
+        if (!cur) return Promise.resolve({ ok: false, error: posError("not_found") });
+        return editLine(slug, { line_id: cur.id, quantity: cur.quantity, note });
+      }),
     onRemove: (line: OrderLine) => void run(() => removeLine(slug, { line_id: line.id })),
     onServed: (line: OrderLine) =>
       void run(() => setLineStatus(slug, { line_id: line.id, status: "served" })),
@@ -156,21 +176,25 @@ export function OrderScreen({
     onSend: () =>
       void run(onOrder((id, v) => sendOrder(slug, { order_id: id, expected_version: v }))),
     onToggleBill: () =>
-      void run(
-        onOrder((id, v) =>
-          setBillRequested(slug, {
-            order_id: id,
-            requested: !controls.billRequested,
-            expected_version: v,
-          }),
-        ),
+      void run((d) =>
+        d.order
+          ? setBillRequested(slug, {
+              order_id: d.order.id,
+              requested: !d.order.bill_requested_at,
+              expected_version: d.order.version,
+            })
+          : Promise.resolve({ ok: false as const, error: posError("order_not_open") }),
       ),
     onCancel: () => setConfirmCancel(true),
-    onGuests: (guestCount: number) =>
-      void run(
-        onOrder((id, v) =>
-          setGuestCount(slug, { order_id: id, guest_count: guestCount, expected_version: v }),
-        ),
+    onGuests: (delta: number) =>
+      void run((d) =>
+        d.order
+          ? setGuestCount(slug, {
+              order_id: d.order.id,
+              guest_count: Math.min(99, Math.max(1, d.order.guest_count + delta)),
+              expected_version: d.order.version,
+            })
+          : Promise.resolve({ ok: false as const, error: posError("order_not_open") }),
       ),
   };
 

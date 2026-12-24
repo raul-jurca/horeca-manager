@@ -40,9 +40,9 @@ describe("OrderLineRow", () => {
   it("lets a waiter edit a draft: stepper, note, remove", () => {
     const h = setup(makeLine({ status: "draft", quantity: 2 }), "waiter");
     fireEvent.click(screen.getByRole("button", { name: /Increase quantity/ }));
-    expect(h.onQuantity).toHaveBeenCalledWith(expect.objectContaining({ quantity: 2 }), 3);
+    expect(h.onQuantity).toHaveBeenCalledWith(expect.objectContaining({ quantity: 2 }), 1);
     fireEvent.click(screen.getByRole("button", { name: /Decrease quantity/ }));
-    expect(h.onQuantity).toHaveBeenCalledWith(expect.anything(), 1);
+    expect(h.onQuantity).toHaveBeenCalledWith(expect.anything(), -1);
     const note = screen.getByLabelText("Note for Ciorbă de burtă") as HTMLInputElement;
     expect(note.maxLength).toBe(140);
     fireEvent.change(note, { target: { value: "  no onions " } });

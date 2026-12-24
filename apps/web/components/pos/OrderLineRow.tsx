@@ -17,7 +17,8 @@ const STATUS_TONES: Record<OrderLine["status"], BadgeTone> = {
 };
 
 export type OrderLineHandlers = {
-  onQuantity: (line: OrderLine, quantity: number) => void;
+  /** `delta` is +1 or -1; the screen resolves it against the latest line. */
+  onQuantity: (line: OrderLine, delta: number) => void;
   onNote: (line: OrderLine, note: string | null) => void;
   onRemove: (line: OrderLine) => void;
   onServed: (line: OrderLine) => void;
@@ -90,7 +91,7 @@ export function OrderLineRow({
               size="icon"
               aria-label={`Decrease quantity of ${line.name}`}
               disabled={line.quantity <= 1}
-              onClick={() => handlers.onQuantity(line, line.quantity - 1)}
+              onClick={() => handlers.onQuantity(line, -1)}
             >
               −
             </Button>
@@ -102,7 +103,7 @@ export function OrderLineRow({
               size="icon"
               aria-label={`Increase quantity of ${line.name}`}
               disabled={line.quantity >= 99}
-              onClick={() => handlers.onQuantity(line, line.quantity + 1)}
+              onClick={() => handlers.onQuantity(line, 1)}
             >
               +
             </Button>
@@ -113,6 +114,7 @@ export function OrderLineRow({
             </label>
             <input
               id={noteId}
+              key={line.note ?? ""}
               type="text"
               maxLength={140}
               defaultValue={line.note ?? ""}

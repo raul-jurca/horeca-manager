@@ -21,11 +21,13 @@ export function TableMap({
   slug,
   initial,
   tablesHref,
+  readOnly = false,
 }: {
   slug: string;
   initial: PosSnapshot;
   /** Tenant-aware base URL of the order screens, e.g. `/r/bistro/pos/tables`. */
   tablesHref: string;
+  readOnly?: boolean;
 }) {
   const [snapshot, setSnapshot] = useState(initial);
   const [offset, setOffset] = useState(() => clockOffset(initial.serverTime, Date.now()));
@@ -37,7 +39,13 @@ export function TableMap({
 
   const reload = useCallback(async () => {
     const id = ++requestId.current;
-    const res = await getPosSnapshotAction(slug);
+    let res: Awaited<ReturnType<typeof getPosSnapshotAction>>;
+    try {
+      res = await getPosSnapshotAction(slug);
+    } catch {
+      if (id === requestId.current) setError("Something went wrong. Try again.");
+      return;
+    }
     if (id !== requestId.current) return; // a newer reload is in flight or done
     if (res.ok) {
       setSnapshot(res.data);
@@ -140,6 +148,7 @@ export function TableMap({
             state={selected ? stateOfMapTable(selected) : null}
             elapsed={selected ? elapsedLabel(selected) : null}
             orderHref={selected ? `${tablesHref}/${selected.id}` : null}
+            readOnly={readOnly}
             onClose={() => setSelectedId(null)}
           />
         </div>

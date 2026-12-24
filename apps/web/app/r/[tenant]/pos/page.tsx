@@ -3,6 +3,8 @@ import { connection } from "next/server";
 import { Suspense } from "react";
 import { TableMap } from "@/components/pos/TableMap";
 import { PosMapSkeleton } from "@/components/pos/Skeletons";
+import { roleMayWrite } from "@/components/pos/order-rules";
+import { requireMember } from "@/lib/auth/require-member";
 import { getPosSnapshot } from "@/lib/pos/get-pos-snapshot";
 import { tenantHref } from "@/lib/routing/tenant-path.server";
 
@@ -25,9 +27,17 @@ async function PosMap({ params }: { params: PageProps<"/r/[tenant]/pos">["params
   // Supabase's session check reads Date.now(); wait for a real request first (as the layout does).
   await connection();
   const { tenant: slug } = await params;
-  const [snapshot, tablesHref] = await Promise.all([
+  const [snapshot, tablesHref, { role }] = await Promise.all([
     getPosSnapshot(slug),
     tenantHref(slug, "/pos/tables"),
+    requireMember(slug),
   ]);
-  return <TableMap slug={slug} initial={snapshot} tablesHref={tablesHref} />;
+  return (
+    <TableMap
+      slug={slug}
+      initial={snapshot}
+      tablesHref={tablesHref}
+      readOnly={!roleMayWrite(role)}
+    />
+  );
 }

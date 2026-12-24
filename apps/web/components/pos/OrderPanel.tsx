@@ -10,7 +10,8 @@ export type OrderPanelHandlers = OrderLineHandlers & {
   onSend: () => void;
   onToggleBill: () => void;
   onCancel: () => void;
-  onGuests: (guestCount: number) => void;
+  /** `delta` is +1 or -1; the screen resolves it against the latest order. */
+  onGuests: (delta: number) => void;
 };
 
 /**
@@ -46,7 +47,7 @@ export function OrderPanel({
                 size="icon"
                 aria-label="Fewer guests"
                 disabled={order.guest_count <= 1}
-                onClick={() => handlers.onGuests(order.guest_count - 1)}
+                onClick={() => handlers.onGuests(-1)}
               >
                 −
               </Button>
@@ -58,7 +59,7 @@ export function OrderPanel({
                 size="icon"
                 aria-label="More guests"
                 disabled={order.guest_count >= 99}
-                onClick={() => handlers.onGuests(order.guest_count + 1)}
+                onClick={() => handlers.onGuests(1)}
               >
                 +
               </Button>
@@ -109,7 +110,7 @@ export function OrderPanel({
             Send
           </Button>
           <div className="flex flex-wrap gap-2">
-            <Button variant="outline" size="sm" onClick={handlers.onToggleBill}>
+            <Button variant="outline" size="sm" disabled={busy} onClick={handlers.onToggleBill}>
               {c.billRequested ? "Undo bill request" : "Bill requested"}
             </Button>
             {c.canCancel ? (

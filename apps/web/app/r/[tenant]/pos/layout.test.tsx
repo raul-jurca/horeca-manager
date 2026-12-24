@@ -14,6 +14,7 @@ const m = vi.hoisted(() => ({
 vi.mock("next/server", () => ({ connection: m.connection }));
 vi.mock("@/lib/auth/require-member", () => ({ requireMember: m.requireMember }));
 vi.mock("@/components/pos/TableMap", () => ({ TableMap: () => null }));
+vi.mock("@/components/pos/order-rules", () => ({ roleMayWrite: () => true }));
 vi.mock("@/lib/pos/get-pos-snapshot", () => ({ getPosSnapshot: vi.fn() }));
 vi.mock("@/lib/routing/tenant-path.server", () => ({ tenantHref: vi.fn() }));
 vi.mock("@/components/staff/StaffHeader", () => ({

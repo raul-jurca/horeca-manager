@@ -20,12 +20,15 @@ export function TableSummary({
   state,
   elapsed,
   orderHref,
+  readOnly = false,
   onClose,
 }: {
   table: PosMapTable | null;
   state: TableState | null;
   elapsed: string | null;
   orderHref: string | null;
+  /** A role that cannot open orders (host): the link only views the table. */
+  readOnly?: boolean;
   onClose: () => void;
 }) {
   const base =
@@ -89,7 +92,7 @@ export function TableSummary({
       )}
       {orderHref ? (
         <Link href={orderHref} className={buttonClasses({ size: "md", className: "mt-4 w-full" })}>
-          {order ? "Continue order" : "Open order"}
+          {readOnly ? "View table" : order ? "Continue order" : "Open order"}
         </Link>
       ) : null}
     </aside>

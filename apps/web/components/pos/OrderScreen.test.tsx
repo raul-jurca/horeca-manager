@@ -23,6 +23,7 @@ vi.mock("@/app/r/[tenant]/pos/actions", () => ({
   setLineStatus: vi.fn(),
   voidLine: vi.fn(),
 }));
+vi.mock("@/app/r/[tenant]/pos/bill-actions", () => ({ setMenuItemAvailable: vi.fn() }));
 vi.mock("@/lib/realtime/use-tenant-channel", () => ({ useTenantChannel: () => "live" }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }) }));
 

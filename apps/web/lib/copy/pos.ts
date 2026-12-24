@@ -124,6 +124,13 @@ export function stationSummaryText(summary: StationSummary): string {
   return `${count} · ${waiting}`;
 }
 
+/** Time of day for staff in the tenant's timezone: "14:05" (en-GB, 24 h). */
+export function formatStaffTime(iso: string, timeZone: string): string {
+  return new Intl.DateTimeFormat("en-GB", { timeZone, timeStyle: "short", hour12: false }).format(
+    new Date(iso),
+  );
+}
+
 /** Date and time for staff: "24/12/2026, 14:05" (en-GB, 24 h). */
 export function formatStaffDateTime(iso: string, timeZone: string): string {
   return new Intl.DateTimeFormat("en-GB", {
@@ -154,6 +161,21 @@ export const ORDERS_COPY = {
   nothingWaiting: "—",
   header: (count: number, total: string) => `${plural(count, "open order")} · ${total}`,
   filterCount: (name: string, n: number) => `${name} ${n}`,
+  filtersLabel: "Filter by state",
+  tabsLabel: "Orders",
+  columns: {
+    order: "Order",
+    items: "Items",
+    waiter: "Waiter",
+    state: "State",
+    waiting: "Waiting",
+    total: "Total",
+  },
+  opened: (time: string) => `Opened ${time}`,
+  closedEmpty: "No orders were closed today.",
+  closedColumns: { order: "Order", closed: "Closed", methods: "Paid with", total: "Total" },
+  refreshFailed: "Could not refresh the orders. Showing the last known state.",
+  errorTitle: "The orders could not load",
   /** "2 × Soup, 1 × Beer and 3 more". */
   summary: (s: { first: { quantity: number; name: string }[]; more: number }) => {
     if (s.first.length === 0) return "No items";
@@ -196,6 +218,55 @@ export const BILL_COPY = {
     unserved_lines: "Every item must be served or voided.",
     balance: "The balance must be 0.",
   },
+  busyTryAgain: "Another change is in progress. Try again.",
+  markSoldOut: "Mark sold out",
+  markAvailable: "Mark available",
+  openBill: "Bill",
+  unitsOutput: (name: string, count: number, open: number) => `${name} ${count} of ${open}`,
+  fiscalHint: "The fiscal receipt is issued from the cash register.",
+  backToTables: "Tables",
+  backToOrder: "Order",
+  forTable: (label: string) => `Table ${label}`,
+  live: "Live",
+  connecting: "Connecting…",
+  offline: "Offline, reconnecting",
+  linesTitle: "Items",
+  noLines: "Nothing is on the bill yet. Send items to the kitchen first.",
+  modeLabel: "How to pay",
+  modes: { rest: "Pay the rest", split: "Equal split", items: "By item" },
+  splitLocked: "The bill is split, so pay it part by part.",
+  pickItems: "Select the items to pay for.",
+  selectedItems: (n: number) => `${n} ${n === 1 ? "unit" : "units"} selected`,
+  itemUnits: (name: string) => `Units of ${name} to pay`,
+  moreUnits: (name: string) => `One more ${name}`,
+  fewerUnits: (name: string) => `One less ${name}`,
+  partsLabel: "Number of parts",
+  moreParts: "More parts",
+  fewerParts: "Fewer parts",
+  splitNothing: "There is nothing left to split.",
+  splitTooSmall: "The balance is too small for that many parts.",
+  partTitle: (n: number) => `Part ${n}`,
+  payPart: (n: number) => `Pay part ${n}`,
+  partsTitle: "Parts",
+  splitFinished: (left: string) => `Split finished, ${left} left to pay`,
+  splitPartPaid: "A part is already paid. Void it or pay the rest",
+  splitRefreshed: "The split changed, refreshed",
+  amountToPay: "Amount",
+  method: "Paid with",
+  tipFor: "Tip",
+  receivedHint: "Optional. Shows the change to give back.",
+  paymentsTitle: "Payments",
+  noPayments: "No payments yet.",
+  paymentKinds: { items: "Items", equal_part: "Equal part", amount: "The rest" },
+  voidReason: "Reason (required)",
+  voidReasonMissing: "Enter a reason.",
+  voidTitle: "Void payment",
+  voidKeep: "Keep payment",
+  voidBody: (amount: string) => `${amount} goes back to the balance. Its tip is voided with it.`,
+  closeDone: "Order closed.",
+  nothingToPay: "Nothing left to pay.",
+  readOnly: "Your role can view the bill but not change it.",
+  closedElsewhere: "This order was closed. Going back to the tables.",
   /** Closed orders list: the tips beside the total. */
   totalWithTips: (total: string, tips: string) => `${total} + tip ${tips}`,
 } as const;

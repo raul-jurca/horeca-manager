@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="ro">
+<head>
+<meta charset="utf-8">
+<title>Landing restaurant — mobil</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&amp;family=Instrument+Serif&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+.hm{--canvas:#F7F5F2;--surface:#FFFFFF;--sunken:#EFECE7;--line:#E6E1DA;--line-strong:#8C847A;--ink:#1C1917;--muted:#5A544D;--subtle:#6F6860;--brand:#8A1F3D;--brand-soft:#F7E8EC;--accent:#AD7F32;--accent-ink:#85611F;--success:#2E7A58;--success-ink:#1F6647;--warning-ink:#8A5200;--danger:#BF3A2C;--danger-ink:#A42A1E;--info:#2F62B5;--info-ink:#24519C}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer}
+a{color:inherit}
+button:focus-visible,a:focus-visible,input:focus-visible{outline:2px solid var(--brand);outline-offset:2px}
+.serif{font-family:'Instrument Serif',ui-serif,Georgia,serif;font-weight:400}
+.tn{font-variant-numeric:tabular-nums}
+.wrap{padding:0 20px}
+.d1{font-size:54px;line-height:.98;letter-spacing:-.02em}
+.d2{font-size:36px;line-height:1.06;letter-spacing:-.01em}
+</style>
+</helmet>
+<div class="hm" style="width:390px;height:2770px;display:flex;flex-direction:column;box-sizing:border-box;background:var(--canvas);color:var(--ink);font-family:'Geist',ui-sans-serif,system-ui,sans-serif;font-size:15px;line-height:22px;overflow:hidden"><div style="width:390px"><div class="wrap">
+<header style="display:flex;flex-wrap:wrap;align-items:center;gap:8px 20px;padding:20px 0">
+<span class="serif" style="font-size:30px;line-height:36px">Bistro Central</span>
+<div style="flex:1"></div>
+<a href="Rezervare.dc.html" style="min-height:44px;padding:0 16px;border-radius:9999px;box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center;text-decoration:none;font-size:16px;font-weight:600;background:var(--brand);color:#FFFFFF;border:1px solid var(--brand)">Rezervă o masă</a>
+</header>
+<section style="display:flex;flex-wrap:wrap;align-items:stretch;gap:40px;padding:40px 0 72px">
+<div style="flex:1 1 440px;min-width:0;display:flex;flex-direction:column;justify-content:center">
+<span style="font-weight:600;color:var(--success-ink)">Deschis acum, până la 24:00</span>
+<h1 class="serif d1" style="margin:10px 0 0">Bistro Central</h1>
+<p style="margin:20px 0 28px;max-width:480px;font-size:19px;line-height:30px;color:var(--muted)">[O FRAZĂ DESPRE RESTAURANT: CE GĂTIȚI ȘI UNDE SUNTEȚI]</p>
+<div style="display:flex;flex-wrap:wrap;gap:10px"><a href="Rezervare.dc.html" style="min-height:56px;padding:0 26px;border-radius:9999px;box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center;text-decoration:none;font-size:16px;font-weight:600;background:var(--brand);color:#FFFFFF;border:1px solid var(--brand)">Rezervă o masă</a><a href="Meniu.dc.html" style="min-height:56px;padding:0 26px;border-radius:9999px;box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center;text-decoration:none;font-size:16px;font-weight:600;background:var(--surface);color:var(--ink);border:1px solid var(--line)">Vezi meniul</a></div>
+<div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:14px 24px;margin-top:32px;padding:18px 22px;background:var(--surface);border:1px solid var(--line);border-radius:24px;box-sizing:border-box">
+<div><div style="font-size:13px;line-height:18px;color:var(--muted)">Coadă acum</div><div class="serif tn" style="font-size:44px;line-height:46px">~18 min</div><div style="color:var(--muted)">5 grupuri așteaptă o masă</div></div>
+<a href="CoadaIntra.dc.html" style="min-height:56px;padding:0 26px;border-radius:9999px;box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center;text-decoration:none;font-size:16px;font-weight:600;background:var(--ink);color:#FFFFFF;border:1px solid var(--ink)">Intră la coadă</a>
+</div>
+</div>
+<div data-picture-slot style="flex:1 1 400px;min-width:0;min-height:420px;aspect-ratio:4 / 5;max-height:620px;border-radius:32px;background:var(--sunken);display:flex;align-items:center;justify-content:center;color:var(--muted)">Fotografie din restaurant</div>
+</section>
+<section style="padding:0 0 72px">
+<div style="display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:8px 24px;margin-bottom:26px"><h2 class="serif d2" style="margin:0">Din meniu</h2><a href="Meniu.dc.html" style="min-height:44px;display:inline-flex;align-items:center;font-weight:600">Tot meniul</a></div>
+<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(230px,100%),1fr));gap:16px"><div style="padding:22px 22px 20px;background:var(--surface);border:1px solid var(--line);border-radius:24px;box-sizing:border-box;display:flex;flex-direction:column;min-height:150px"><h3 style="margin:0 0 4px;font-size:20px;line-height:26px;font-weight:600">Salată cu burrata</h3><p style="margin:0;color:var(--muted)">Roșii, busuioc, ulei de măsline</p><div style="flex:1"></div><span class="serif tn" style="font-size:30px;line-height:34px">48 lei</span></div><div style="padding:22px 22px 20px;background:var(--surface);border:1px solid var(--line);border-radius:24px;box-sizing:border-box;display:flex;flex-direction:column;min-height:150px"><h3 style="margin:0 0 4px;font-size:20px;line-height:26px;font-weight:600">Piept de rață</h3><p style="margin:0;color:var(--muted)">Cu piure de țelină</p><div style="flex:1"></div><span class="serif tn" style="font-size:30px;line-height:34px">89 lei</span></div><div style="padding:22px 22px 20px;background:var(--surface);border:1px solid var(--line);border-radius:24px;box-sizing:border-box;display:flex;flex-direction:column;min-height:150px"><h3 style="margin:0 0 4px;font-size:20px;line-height:26px;font-weight:600">Paste carbonara</h3><p style="margin:0;color:var(--muted)">Guanciale, pecorino</p><div style="flex:1"></div><span class="serif tn" style="font-size:30px;line-height:34px">46 lei</span></div><div style="padding:22px 22px 20px;background:var(--surface);border:1px solid var(--line);border-radius:24px;box-sizing:border-box;display:flex;flex-direction:column;min-height:150px"><h3 style="margin:0 0 4px;font-size:20px;line-height:26px;font-weight:600">Tiramisu</h3><p style="margin:0;color:var(--muted)">Mascarpone, espresso, cacao</p><div style="flex:1"></div><span class="serif tn" style="font-size:30px;line-height:34px">28 lei</span></div></div>
+</section>
+<section id="contact" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(260px,100%),1fr));gap:16px;gap:40px;padding:0 0 72px">
+<div><h3 style="margin:0 0 10px;padding-bottom:10px;border-bottom:1px solid var(--line);font-size:20px;font-weight:600">Program</h3><div style="display:flex;justify-content:space-between;gap:16px;line-height:30px"><span>Luni – joi</span><span class="tn" style="color:var(--muted)">12:00 – 23:00</span></div><div style="display:flex;justify-content:space-between;gap:16px;line-height:30px"><span>Vineri – sâmbătă</span><span class="tn" style="color:var(--muted)">12:00 – 24:00</span></div><div style="display:flex;justify-content:space-between;gap:16px;line-height:30px"><span>Duminică</span><span class="tn" style="color:var(--muted)">12:00 – 22:00</span></div></div>
+<div><h3 style="margin:0 0 10px;padding-bottom:10px;border-bottom:1px solid var(--line);font-size:20px;font-weight:600">Adresă</h3><p style="margin:0 0 6px;line-height:30px">[ADRESA RESTAURANTULUI]</p><a href="#" style="min-height:44px;display:inline-flex;align-items:center;font-weight:600">Deschide în hartă</a></div>
+<div><h3 style="margin:0 0 10px;padding-bottom:10px;border-bottom:1px solid var(--line);font-size:20px;font-weight:600">Contact</h3><p style="margin:0;line-height:30px">[TELEFON]</p><p style="margin:0;line-height:30px">[E-MAIL]</p></div>
+</section>
+<section style="padding:30px 24px 32px;border-radius:28px;background:var(--brand);color:#FFFFFF">
+<h2 class="serif d2" style="margin:0 0 10px">Ești deja la masă?</h2>
+<p style="margin:0;max-width:560px;font-size:19px;line-height:30px">Scanează codul QR de pe masă ca să vezi meniul, să chemi ospătarul sau să ceri nota.</p>
+</section>
+<footer style="display:flex;flex-wrap:wrap;justify-content:space-between;gap:12px 32px;padding:32px 0 40px;font-size:13px;line-height:18px;color:var(--muted)"><span>Bistro Central</span><span>Pagină făcută cu Horeca Manager</span></footer>
+</div></div></div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":2770}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

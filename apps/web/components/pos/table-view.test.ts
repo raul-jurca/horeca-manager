@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { TABLE_STATE_LABELS, TABLE_STATE_TOKENS, type TableState } from "@/lib/domain/table-state";
 import type { LineCounts, PosMapTable } from "@/lib/pos/types";
-import { TABLE_STATE_CLASSES, formatElapsed, stateOfMapTable } from "./table-view";
+import { TABLE_STATE_CLASSES, stateOfMapTable } from "./table-view";
 
 const STATES = Object.keys(TABLE_STATE_TOKENS) as TableState[];
 const zero: LineCounts = { draft: 0, sent: 0, preparing: 0, ready: 0, served: 0, voided: 0 };
@@ -46,14 +46,5 @@ describe("stateOfMapTable", () => {
     expect(
       stateOfMapTable(table({ bill_requested_at: "2026-12-24T11:00:00Z" }, { ready: 1 })),
     ).toBe("attention");
-  });
-});
-
-describe("formatElapsed", () => {
-  it("formats minutes and hours", () => {
-    expect(formatElapsed(10_000)).toBe("<1 min");
-    expect(formatElapsed(12 * 60_000)).toBe("12 min");
-    expect(formatElapsed(65 * 60_000)).toBe("1 h 05 min");
-    expect(formatElapsed(-5)).toBe("<1 min");
   });
 });

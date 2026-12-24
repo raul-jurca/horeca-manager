@@ -31,14 +31,6 @@ export function stateOfMapTable(table: Pick<PosMapTable, "order">): TableState {
   });
 }
 
-/** "<1 min", "12 min", "1 h 05 min". Display only; the time itself comes from the server. */
-export function formatElapsed(ms: number): string {
-  const minutes = Math.floor(Math.max(0, ms) / 60_000);
-  if (minutes < 1) return "<1 min";
-  if (minutes < 60) return `${minutes} min`;
-  return `${Math.floor(minutes / 60)} h ${String(minutes % 60).padStart(2, "0")} min`;
-}
-
 export function pluralize(count: number, one: string, many = `${one}s`): string {
   return `${count} ${count === 1 ? one : many}`;
 }

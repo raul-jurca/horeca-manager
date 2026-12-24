@@ -1,8 +1,8 @@
 import Link from "next/link";
 import { Badge, Button, CloseIcon, buttonClasses, type BadgeTone } from "@/components/ui";
 import { TABLE_STATE_LABELS, type TableState } from "@/lib/domain/table-state";
+import { posCopy } from "@/lib/copy/pos";
 import type { PosMapTable } from "@/lib/pos/types";
-import { pluralize } from "./table-view";
 
 const STATE_TONES: Record<TableState, BadgeTone> = {
   free: "success",
@@ -35,42 +35,36 @@ export function TableSummary({
     "rounded-t-card border-t border-line bg-surface-raised p-4 shadow-lg lg:sticky lg:top-4 lg:self-start lg:rounded-card lg:border lg:shadow-none";
   if (!table || !state) {
     return (
-      <aside aria-label="Table summary" className={`${base} hidden lg:block`}>
-        <p className="text-body text-ink-muted">Select a table to see its order.</p>
+      <aside aria-label={posCopy.summary.label} className={`${base} hidden lg:block`}>
+        <p className="text-body text-ink-muted">{posCopy.summary.selectPrompt}</p>
       </aside>
     );
   }
   const { order } = table;
   const counts = order?.lineCounts;
+  const words = posCopy.summary.itemWords;
   const parts = counts
-    ? (
-        [
-          ["draft", "draft"],
-          ["sent", "sent"],
-          ["preparing", "preparing"],
-          ["ready", "ready"],
-          ["served", "served"],
-        ] as const
-      )
-        .filter(([key]) => counts[key] > 0)
-        .map(([key, word]) => `${counts[key]} ${word}`)
+    ? (Object.keys(words) as (keyof typeof words)[])
+        .filter((key) => counts[key] > 0)
+        .map((key) => `${counts[key]} ${words[key]}`)
     : [];
+  const name = posCopy.tableName(table.label, table.shape);
   return (
     <aside
-      aria-label={`Table ${table.label} summary`}
+      aria-label={posCopy.summary.forTable(name)}
       className={`${base} fixed inset-x-0 bottom-0 z-30 max-h-[60dvh] overflow-y-auto lg:max-h-none`}
     >
       <div className="flex items-start justify-between gap-3">
         <div>
-          <h2 className="text-title font-semibold text-ink">Table {table.label}</h2>
-          <p className="text-body-sm text-ink-muted">{pluralize(table.seats, "seat")}</p>
+          <h2 className="text-title font-semibold text-ink">{name}</h2>
+          <p className="text-body-sm text-ink-muted">{posCopy.seats(table.seats)}</p>
         </div>
         <div className="flex items-center gap-2">
           <Badge tone={STATE_TONES[state]}>{TABLE_STATE_LABELS[state]}</Badge>
           <Button
             variant="ghost"
             size="icon"
-            aria-label="Close summary"
+            aria-label={posCopy.summary.close}
             className="lg:hidden"
             onClick={onClose}
           >
@@ -80,19 +74,23 @@ export function TableSummary({
       </div>
       {order ? (
         <dl className="tn mt-3 grid grid-cols-2 gap-x-4 gap-y-1 text-body">
-          <dt className="text-ink-muted">Guests</dt>
+          <dt className="text-ink-muted">{posCopy.summary.guests}</dt>
           <dd>{order.guest_count}</dd>
-          <dt className="text-ink-muted">Seated for</dt>
+          <dt className="text-ink-muted">{posCopy.summary.seatedFor}</dt>
           <dd>{elapsed ?? "…"}</dd>
-          <dt className="text-ink-muted">Items</dt>
-          <dd>{parts.length ? parts.join(", ") : "None yet"}</dd>
+          <dt className="text-ink-muted">{posCopy.summary.items}</dt>
+          <dd>{parts.length ? parts.join(", ") : posCopy.summary.noItems}</dd>
         </dl>
       ) : (
-        <p className="mt-3 text-body text-ink-muted">No open order.</p>
+        <p className="mt-3 text-body text-ink-muted">{posCopy.summary.noOrder}</p>
       )}
       {orderHref ? (
         <Link href={orderHref} className={buttonClasses({ size: "md", className: "mt-4 w-full" })}>
-          {readOnly ? "View table" : order ? "Continue order" : "Open order"}
+          {readOnly
+            ? posCopy.summary.view
+            : order
+              ? posCopy.summary.continue
+              : posCopy.summary.open}
         </Link>
       ) : null}
     </aside>

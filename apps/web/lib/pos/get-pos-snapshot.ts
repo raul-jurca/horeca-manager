@@ -4,6 +4,7 @@ import {
   areaSchema,
   diningTableSchema,
   lineStatusSchema,
+  mapElementSchema,
   orderSchema,
   type LineStatus,
 } from "@repo/shared";
@@ -12,14 +13,27 @@ import { requireMember } from "@/lib/auth/require-member";
 import { createClient } from "@/lib/supabase/server";
 import type { LineCounts, PosMapArea, PosSnapshot } from "./types";
 
-const areaRow = areaSchema.pick({ id: true, name: true });
+const areaRow = areaSchema.pick({ id: true, name: true, grid_width: true, grid_height: true });
 const tableRow = diningTableSchema.pick({
   id: true,
   area_id: true,
   label: true,
   seats: true,
+  shape: true,
+  width: true,
+  height: true,
   pos_x: true,
   pos_y: true,
+});
+const elementRow = mapElementSchema.pick({
+  id: true,
+  area_id: true,
+  kind: true,
+  pos_x: true,
+  pos_y: true,
+  width: true,
+  height: true,
+  label: true,
 });
 const orderRow = orderSchema
   .pick({
@@ -44,7 +58,8 @@ export function countLines(lines: readonly { status: LineStatus }[]): LineCounts
 }
 
 /**
- * Everything the table map needs: areas with their tables, each table's open order (if any)
+ * Everything the table map needs: areas with their canvas size, tables (shape, size, position),
+ * map elements, each table's open order (if any)
  * with line counts by status, and the server time for clock correction (spec AC 15).
  *
  * Request-time, with the signed-in user's client (RLS applies). Never cached. The tenant comes
@@ -54,18 +69,23 @@ export async function getPosSnapshot(slug: string): Promise<PosSnapshot> {
   const { tenant } = await requireMember(slug);
   const supabase = await createClient();
 
-  const [areas, tables, orders] = await Promise.all([
+  const [areas, tables, elements, orders] = await Promise.all([
     supabase
       .from("areas")
-      .select("id,name")
+      .select("id,name,grid_width,grid_height")
       .eq("tenant_id", tenant.id)
       .order("sort_order")
       .order("name"),
     supabase
       .from("dining_tables")
-      .select("id,area_id,label,seats,pos_x,pos_y")
+      .select("id,area_id,label,seats,shape,width,height,pos_x,pos_y")
       .eq("tenant_id", tenant.id)
       .order("label"),
+    supabase
+      .from("map_elements")
+      .select("id,area_id,kind,pos_x,pos_y,width,height,label")
+      .eq("tenant_id", tenant.id)
+      .order("id"),
     supabase
       .from("orders")
       .select(
@@ -74,7 +94,7 @@ export async function getPosSnapshot(slug: string): Promise<PosSnapshot> {
       .eq("tenant_id", tenant.id)
       .eq("status", "open"),
   ]);
-  for (const r of [areas, tables, orders]) {
+  for (const r of [areas, tables, elements, orders]) {
     if (r.error) throw new Error(`Failed to load the POS snapshot: ${r.error.message}`);
   }
 
@@ -92,6 +112,9 @@ export async function getPosSnapshot(slug: string): Promise<PosSnapshot> {
       id: t.id,
       label: t.label,
       seats: t.seats,
+      shape: t.shape,
+      width: t.width,
+      height: t.height,
       pos_x: t.pos_x,
       pos_y: t.pos_y,
       order: open
@@ -109,6 +132,11 @@ export async function getPosSnapshot(slug: string): Promise<PosSnapshot> {
     tablesByArea.set(t.area_id, list);
   }
 
+  const elementsByArea = new Map<string, PosMapArea["elements"]>();
+  for (const { area_id, ...el } of elementRow.array().parse(elements.data)) {
+    elementsByArea.set(area_id, [...(elementsByArea.get(area_id) ?? []), el]);
+  }
+
   return {
     tenantId: tenant.id,
     serverTime: new Date().toISOString(),
@@ -118,7 +146,10 @@ export async function getPosSnapshot(slug: string): Promise<PosSnapshot> {
       .map((a) => ({
         id: a.id,
         name: a.name,
+        grid_width: a.grid_width,
+        grid_height: a.grid_height,
         tables: tablesByArea.get(a.id) ?? [],
+        elements: elementsByArea.get(a.id) ?? [],
       })),
   };
 }

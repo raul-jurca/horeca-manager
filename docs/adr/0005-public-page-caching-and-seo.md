@@ -116,6 +116,20 @@ without a call to a third-party service (spec 002, AC 18).
   open/closed line and the "Today" marker, and their fallback is the static hours
   table.
 
+## Update (2026-12-25): revalidateTag forms
+
+Next.js 16 deprecates the one-argument `revalidateTag(tag)`. It behaves like
+`{ expire: 0 }` and may be removed later. Use these forms instead:
+
+- In a Server Action, `updateTag(tag)`. It also refreshes the client cache. The POS
+  sold-out action (spec 003, AC 27) uses it.
+- In a Route Handler, or anywhere outside a Server Action, `revalidateTag(tag, { expire: 0 })`.
+  The data expires at once.
+- `revalidateTag('tenants', 'max')` stays valid. A profile argument is not deprecated.
+
+The `revalidateTag` calls listed under "Decision" are written in the old form. Use the
+forms above when they are implemented.
+
 ## Alternatives considered
 
 - **Cache the whole page, status included, for a few minutes.** The status would be

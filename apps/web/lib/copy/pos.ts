@@ -42,6 +42,7 @@ export const STATION_COPY = {
   retry: "Try again",
   columnCount: (name: string, n: number) => `${name}, ${n}`,
   stationRegion: (station: string) => `${station} display`,
+  ticketLabel: (table: string, byline: string) => `Table ${table}, ${byline}`,
   startLine: (name: string) => `Start ${name}`,
   readyLine: (name: string) => `Ready ${name}`,
   startTicket: (table: string) => `Start ticket, table ${table}`,

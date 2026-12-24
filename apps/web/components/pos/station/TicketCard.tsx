@@ -58,7 +58,10 @@ export function TicketCard({
       data-ticket-key={ticket.key}
       data-column={column}
       data-late={late ? "true" : "false"}
-      aria-label={`Table ${ticket.tableLabel}, ${ticketByline(ticket.number, ticket.openerName)}`}
+      aria-label={STATION_COPY.ticketLabel(
+        ticket.tableLabel,
+        ticketByline(ticket.number, ticket.openerName),
+      )}
       className={cn(
         "flex flex-col gap-3 rounded-ticket border-2 bg-surface p-4 [--focus-gap:var(--hm-surface)]",
         late ? "border-danger" : "border-line",

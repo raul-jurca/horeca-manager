@@ -143,7 +143,7 @@ export function StationDisplay({
     <section className="flex flex-col gap-4" aria-label={STATION_COPY.stationRegion(title)}>
       <div className="flex flex-wrap items-center gap-3">
         <h1 className="text-display-lg font-semibold text-ink">{title}</h1>
-        <p role="status" data-testid="station-summary" className="text-heading text-ink-muted tn">
+        <p aria-live="off" data-testid="station-summary" className="text-heading text-ink-muted tn">
           {stationSummaryText(summary)}
         </p>
         <div className="ml-auto flex flex-wrap items-center gap-2">

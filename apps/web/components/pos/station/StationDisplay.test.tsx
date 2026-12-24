@@ -366,6 +366,16 @@ describe("StationDisplay", () => {
     expect(screen.getByRole("alert").textContent).toContain("Not allowed");
   });
 
+  it("shows a message and keeps the tickets when a reload throws", async () => {
+    setup([ticket({ lines: [line("sent")] })]);
+    m.getStationSnapshotAction.mockRejectedValueOnce(new Error("offline"));
+    await act(async () => {
+      m.channel.onChange();
+    });
+    expect(screen.getByRole("alert").textContent).toContain("Could not refresh");
+    expect(screen.getAllByTestId("ticket")).toHaveLength(1);
+  });
+
   it("links back to the table map", () => {
     setup([]);
     expect(screen.getByRole("link", { name: "Table map" }).getAttribute("href")).toBe(

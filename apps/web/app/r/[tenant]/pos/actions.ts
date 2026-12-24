@@ -183,6 +183,8 @@ export async function setLineStatus(
     input,
     schema: setLineStatusInputSchema,
     roles: POS_WRITE_ROLES,
+    // preparing/ready are station moves (kds); served is the waiter's (pos). Same split as the database.
+    feature: (input) => (input.status === "served" ? "pos" : "kds"),
     row: orderLineSchema,
     call: ({ supabase, tenantId, input }) =>
       supabase.rpc("pos_set_line_status", {

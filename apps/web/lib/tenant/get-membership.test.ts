@@ -61,7 +61,9 @@ describe("getMembership", () => {
   it("surfaces a database error instead of treating it as no membership", async () => {
     getUser.mockResolvedValue({ data: { user }, error: null });
     maybeSingle.mockResolvedValue({ data: null, error: { message: "boom" } });
-    await expect(getMembership(T)).rejects.toThrow("boom");
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const err = await getMembership(T).catch((e: Error) => e);
+    expect((err as Error).message).toBe("Failed to load membership"); // database text stays out of the exception
   });
 
   it("rejects an unknown role value", async () => {

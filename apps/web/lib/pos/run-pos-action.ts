@@ -29,7 +29,7 @@ export async function runPosAction<S extends z.ZodType, T>(opts: {
   schema: S;
   roles: readonly TenantRole[];
   /** Plan feature the action needs. Default `pos`; station actions pass `kds`. */
-  feature?: Feature;
+  feature?: Feature | ((input: z.output<S>) => Feature);
   call: (ctx: { supabase: Supabase; tenantId: string; input: z.output<S> }) => RpcResult;
   /** Schema of the row the function returns. */
   row: z.ZodType<T>;
@@ -39,7 +39,9 @@ export async function runPosAction<S extends z.ZodType, T>(opts: {
   if (!slug.success || !input.success) return { ok: false, error: posError("invalid_input") };
 
   // Role and plan in one fresh read; a plan that changed under an in-flight action is a value.
-  const gate = await requireFeatureResult(slug.data, opts.feature ?? "pos", opts.roles);
+  const feature =
+    typeof opts.feature === "function" ? opts.feature(input.data) : (opts.feature ?? "pos");
+  const gate = await requireFeatureResult(slug.data, feature, opts.roles);
   if (!gate.ok) return { ok: false, error: posError("feature_not_in_plan", gate.denied.feature) };
   const { tenant } = gate.gate;
   const supabase = await createClient();

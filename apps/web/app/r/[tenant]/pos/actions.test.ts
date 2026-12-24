@@ -348,6 +348,19 @@ describe("a locked plan, seen by an action in flight", () => {
   });
 });
 
+describe("setLineStatus feature", () => {
+  it("needs kds for preparing and ready, pos for served", async () => {
+    m.rpc.mockResolvedValue({ data: lineRow, error: null });
+    // The default test member has only `pos`.
+    await expect(
+      setLineStatus("bistro", { line_id: LINE, status: "ready" }),
+    ).resolves.toMatchObject({ ok: false, error: { code: "feature_not_in_plan", detail: "kds" } });
+    await expect(
+      setLineStatus("bistro", { line_id: LINE, status: "served" }),
+    ).resolves.toMatchObject({ ok: true });
+  });
+});
+
 describe("reload actions", () => {
   it("returns the snapshot of the route tenant", async () => {
     const snap = { tenantId: TENANT, serverTime: ts, areas: [] };

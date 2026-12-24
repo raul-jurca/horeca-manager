@@ -33,7 +33,10 @@ export const getMembership = cache(async (tenantId: string): Promise<Membership 
   if (authError || !auth.user) return null;
 
   const { data, error } = await supabase.rpc("member_context", { p_tenant_id: id }).maybeSingle();
-  if (error) throw new Error(`Failed to load membership: ${error.message}`);
+  if (error) {
+    console.error("member_context failed", error.code);
+    throw new Error("Failed to load membership");
+  }
   if (!data) return null; // zero rows: not a member of this tenant
 
   const ctx = memberContextSchema.parse(data);

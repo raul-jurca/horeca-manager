@@ -47,7 +47,9 @@ export async function setDemoPlan(
   }
 
   const notified = await supabase.rpc("notify_demo_plan", { p_tenant_id: tenant.id });
-  // The plan did change: report success, but say so when other devices will not refresh live.
+  // The plan did change, so this is still a success. A failed broadcast (including PL003 when the
+  // 10 s window after the change has passed) only means other devices refresh on their next
+  // navigation instead of live: logged, not surfaced.
   if (notified.error) console.error("notify_demo_plan failed", notified.error.message);
 
   return { ok: true, data: { plan_code: input.data.plan_code } };

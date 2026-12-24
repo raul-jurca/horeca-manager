@@ -18,6 +18,7 @@ import { canonicalPath } from "./tenant-host";
  */
 export const STAFF_AREAS = {
   // `routes`: first sub-segment -> feature, replacing the area's own `feature` for that route.
+  // `/manage/qr` is listed although it equals the default, so the map names every gated route.
   manage: { roles: ["owner", "manager"], feature: "menu_admin", routes: { qr: "menu_admin" } },
   pos: { roles: null, feature: "pos", routes: { kitchen: "kds", bar: "kds" } },
 } as const satisfies Record<
@@ -34,10 +35,6 @@ export type StaffAreaName = keyof typeof STAFF_AREAS;
 /** Roles for `requireMember(slug, roles)`: undefined means every member. */
 export function areaRoles(name: StaffAreaName): readonly TenantRole[] | undefined {
   return STAFF_AREAS[name].roles ?? undefined;
-}
-
-function firstSegment(path: string): string {
-  return canonicalPath(path).split("/")[1] ?? "";
 }
 
 function pathCandidates(relPath: string): string[] {
@@ -61,36 +58,63 @@ function bareSegment(segment: string): string {
   return /^[^.;]*/.exec(segment)?.[0] ?? "";
 }
 
-function areaOfCandidate(candidate: string): StaffAreaName | null {
-  const name = bareSegment(firstSegment(candidate));
+/**
+ * The path as segments, in two readings, because Next.js and `canonicalPath` can disagree on
+ * dot segments hidden behind an encoded slash: `/pos/kitchen/..%2F..%2Fpos` is, for Next, a
+ * segment `../../pos` under `/pos/kitchen`, but `canonicalPath` resolves it to `/pos`.
+ * - resolved: `..` and `.` collapsed (what a browser or proxy would send);
+ * - literal: only empty and `.` segments dropped, `..` kept as text.
+ * Both readings are checked and any hit counts, so neither can hide a staff route.
+ */
+function segmentViews(candidate: string): string[][] {
+  const keep = (s: string) => s !== "";
+  const resolved = canonicalPath(candidate).split("/").filter(keep);
+  const literal = candidate
+    .replace(/\\/g, "/")
+    .split("/")
+    .filter((s) => keep(s) && s !== ".");
+  return [resolved, literal];
+}
+
+function areaOfSegments(segments: readonly string[]): StaffAreaName | null {
+  const name = bareSegment(segments[0] ?? "");
   return Object.hasOwn(STAFF_AREAS, name) ? (name as StaffAreaName) : null;
+}
+
+/** Every (area, segments) hit over all decoded forms and both readings. */
+function hits(relPath: string): { area: StaffAreaName; segments: string[] }[] {
+  const out: { area: StaffAreaName; segments: string[] }[] = [];
+  for (const candidate of pathCandidates(relPath)) {
+    for (const segments of segmentViews(candidate)) {
+      const area = areaOfSegments(segments);
+      if (area) out.push({ area, segments });
+    }
+  }
+  return out;
 }
 
 /**
  * Staff area a tenant-relative path belongs to (`/manage`, `/pos/tables`), or
  * null for public paths. Next.js percent-decodes a path before matching a
  * route, so `/%6Danage` reaches `/manage`: both the raw and the decoded forms
- * (up to two rounds) are checked, and any hit counts.
+ * (up to two rounds) are checked, and any hit counts. When readings disagree
+ * the area with a role restriction wins, so the stricter role check applies.
  */
 export function staffAreaOf(relPath: string): StaffAreaName | null {
-  for (const candidate of pathCandidates(relPath)) {
-    const area = areaOfCandidate(candidate);
-    if (area) return area;
-  }
-  return null;
+  const found = hits(relPath).map((h) => h.area);
+  return found.find((a) => STAFF_AREAS[a].roles !== null) ?? found[0] ?? null;
 }
 
 /**
  * Plan features a tenant-relative path needs, deduplicated; empty for public
- * paths. Every decoded form of the path is checked and all features found are
- * required together, so an encoding trick can only make the gate stricter.
+ * paths. Every decoded form and both segment readings are checked and all
+ * features found are required together, so an encoding trick can only make the
+ * gate stricter.
  */
 export function featuresForPath(relPath: string): Feature[] {
   const out = new Set<Feature>();
-  for (const candidate of pathCandidates(relPath)) {
-    const area = areaOfCandidate(candidate);
-    if (!area) continue;
-    const sub = bareSegment(canonicalPath(candidate).split("/")[2] ?? "");
+  for (const { area, segments } of hits(relPath)) {
+    const sub = bareSegment(segments[1] ?? "");
     const config = STAFF_AREAS[area];
     const routes: Readonly<Record<string, Feature>> = config.routes;
     out.add(Object.hasOwn(routes, sub) ? (routes[sub] as Feature) : config.feature);

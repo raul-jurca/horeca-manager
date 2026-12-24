@@ -16,6 +16,12 @@ describe("staffAreaOf", () => {
     ["/manage.segments/__PAGE__.segment", "manage"],
     ["/pos.rsc", "pos"],
     ["/manage;x", "manage"],
+    ["/manage/qr/..%2F..%2F..%2Fmenu", "manage"],
+    ["/pos/tables/..%2F..%2F..%2Fmenu", "pos"],
+    ["/pos%5C..%5Cmenu", "pos"],
+    ["/manage/qr/..%2F..%2F..%2Fmenu", "manage"],
+    ["/pos/tables/..%2F..%2F..%2Fmenu", "pos"],
+    ["/pos%5C..%5Cmenu", "pos"],
   ])("%s -> %s", (path, area) => expect(staffAreaOf(path)).toBe(area));
 
   it.each(["/", "/login", "/menu", "/managed", "/posts", "/Manage", "/x/manage", "/__proto__"])(
@@ -76,12 +82,23 @@ describe("featuresForPath", () => {
     "/%2570os/kitchen",
     "//pos//kitchen",
     "/pos/./kitchen",
-    "/pos/tables/../kitchen",
     "/pos/kitchen.rsc",
     "/pos/kitchen;x",
     "/pos.rsc/kitchen",
   ])("%s still needs kds, and not pos", (path) => {
     expect(featuresForPath(path)).toEqual(["kds"]);
+  });
+
+  it("a dot-dot path is checked as written and as resolved (stricter: both features)", () => {
+    expect(featuresForPath("/pos/tables/../kitchen")).toEqual(expect.arrayContaining(["kds"]));
+  });
+
+  it("an encoded slash with dot segments cannot hide a station or a staff route", () => {
+    expect(featuresForPath("/pos/kitchen/..%2F..%2Fpos")).toEqual(expect.arrayContaining(["kds"]));
+    expect(featuresForPath("/pos/kitchen/..%2F..%2Fpos")).toContain("pos");
+    expect(featuresForPath("/manage/qr/..%2F..%2F..%2Fmenu")).toEqual(["menu_admin"]);
+    expect(featuresForPath("/pos/tables/..%2F..%2F..%2Fmenu")).toEqual(["pos"]);
+    expect(staffAreaOf("/manage/qr/..%2F..%2F..%2Fmenu")).toBe("manage");
   });
 
   it("does not treat inherited object keys as routes", () => {

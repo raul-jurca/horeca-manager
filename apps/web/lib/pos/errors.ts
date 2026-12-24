@@ -21,7 +21,7 @@ export const POS_ERROR_MESSAGES: Record<PosActionErrorCode, string> = {
   not_found: "Not found.",
   // Plan guards (spec 013). feature_not_in_plan is refined with the plan name by `posError`.
   feature_not_in_plan: "Not in your plan.",
-  limit_reached: "Your plan's limit is reached.",
+  limit_reached: "Your plan's limit is reached.", // TODO: refine when phases 5 and 9 raise PL002
   demo_plan_rate_limited: PLAN_COPY.rateLimited,
   not_demo_tenant: PLAN_COPY.notDemoTenant,
   internal: "Something went wrong. Try again.",

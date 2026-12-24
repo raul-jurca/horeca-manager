@@ -5,7 +5,10 @@ import { requireMember, type RequiredMember } from "@/lib/auth/require-member";
 
 export type FeatureGate = RequiredMember;
 
-/** A feature, or a list of which any one is enough (an area whose layout serves several features). */
+/**
+ * A feature, or a list of which ANY ONE is enough (an area whose layout serves several features).
+ * Not the same as `featuresForPath`, whose result must ALL be present.
+ */
 export type FeatureNeed = Feature | readonly Feature[];
 
 /** The features of `need` that the member's plan lacks, or `[]` when the plan covers it. */

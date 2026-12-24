@@ -6,10 +6,6 @@ import { getTenantBySlug } from "@/lib/tenant/get-tenant";
 import { notInPlanHtml } from "@/lib/routing/not-in-plan-html";
 import { tenantHref } from "@/lib/routing/tenant-path.server";
 
-// Internal target of proxy.ts for a locked plan feature (rewritten to, never linked). A route
-// handler is the documented way to answer with a status from a rewrite (see access-denied).
-// It reveals nothing private: the feature key comes from the proxy, and the page only names
-// the lowest plan for it, which is public (plans are reference data).
 // A screen the signed-in member's plan includes, for the second link. Best effort: any failure
 // (signed out, not a member, database down) just leaves the public-page link.
 async function alternativeFor(slug: string) {
@@ -27,6 +23,10 @@ async function alternativeFor(slug: string) {
   }
 }
 
+// Internal target of proxy.ts for a locked plan feature (rewritten to, never linked). A route
+// handler is the documented way to answer with a status from a rewrite (see access-denied).
+// It reveals nothing private: the feature key comes from the proxy, and the page names only
+// the lowest plan for it (public reference data) plus a link the caller's own plan includes.
 async function respond(request: Request, { params }: RouteContext<"/r/[tenant]/not-in-plan">) {
   const slug = tenantSlugSchema.safeParse((await params).tenant);
   const feature = featureSchema.safeParse(new URL(request.url).searchParams.get("feature"));

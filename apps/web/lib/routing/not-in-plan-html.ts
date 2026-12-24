@@ -8,7 +8,7 @@ const STYLE = `
 :root{--canvas:#f7f5f2;--surface:#fff;--line:#e6e1da;--line-strong:#8c847a;--ink:#1c1917;--ink-muted:#5a544d;--brand:#8a1f3d;--brand-hover:#721832;--on-brand:#fff;--brand-soft:#f7e8ec;--brand-ink:#8a1f3d;--focus:#8a1f3d}
 @media (prefers-color-scheme:dark){:root{--canvas:#0e0d0c;--surface:#171513;--line:#2a2622;--line-strong:#6e665e;--ink:#f4f1ec;--ink-muted:#aba399;--brand:#be6577;--brand-hover:#cc7b8b;--on-brand:#1a0a10;--brand-soft:#341a20;--brand-ink:#de97a6;--focus:#de97a6}}
 *{box-sizing:border-box}
-body{margin:0;min-height:100vh;display:flex;font-family:Geist,system-ui,-apple-system,"Segoe UI",sans-serif;font-size:15px;line-height:22px;background:var(--canvas);color:var(--ink)}
+body{margin:0;min-height:100vh;min-height:100dvh;display:flex;font-family:Geist,system-ui,-apple-system,"Segoe UI",sans-serif;font-size:15px;line-height:22px;background:var(--canvas);color:var(--ink)}
 main{margin:auto;width:100%;max-width:28rem;padding:24px}
 .card{display:flex;flex-direction:column;gap:16px;padding:32px 24px;border:1px solid var(--line);border-radius:20px;background:var(--surface);text-align:center}
 h1{margin:0;font-family:"Instrument Serif",Georgia,serif;font-size:2.5rem;line-height:1.08;font-weight:400;letter-spacing:-.01em}

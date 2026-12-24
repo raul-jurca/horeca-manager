@@ -1,14 +1,17 @@
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("server-only", () => ({}));
 vi.mock("@/lib/routing/tenant-path.server", () => ({
   tenantHref: async (slug: string, path: string) => `/r/${slug}${path === "/" ? "" : path}`,
 }));
 
-const membership = vi.hoisted(() => ({ features: null as string[] | null }));
+const membership = vi.hoisted(() => ({ features: null as string[] | null, fail: false }));
 vi.mock("@/lib/tenant/get-tenant", () => ({ getTenantBySlug: async () => ({ id: "t1" }) }));
 vi.mock("@/lib/tenant/get-membership", () => ({
-  getMembership: async () => (membership.features ? { features: membership.features } : null),
+  getMembership: async () => {
+    if (membership.fail) throw new Error("db down");
+    return membership.features ? { features: membership.features } : null;
+  },
 }));
 
 import { GET } from "./route";
@@ -19,6 +22,11 @@ const call = (slug: string, query: string) =>
   } as never);
 
 describe("not-in-plan route", () => {
+  afterEach(() => {
+    membership.features = null;
+    membership.fail = false;
+  });
+
   it("answers 403, uncached, naming the plan", async () => {
     const res = await call("bistro", "?feature=kds");
     expect(res.status).toBe(403);
@@ -33,7 +41,22 @@ describe("not-in-plan route", () => {
     const html = await (await call("bistro", "?feature=pos")).text();
     expect(html).toContain('href="/r/bistro/pos/kitchen"');
     expect(html).toContain('href="/r/bistro"');
-    membership.features = null;
+  });
+
+  it("offers the POS link when the plan has the POS", async () => {
+    membership.features = ["pos", "kds"];
+    const html = await (await call("bistro", "?feature=reservations")).text();
+    expect(html).toContain('href="/r/bistro/pos"');
+    expect(html).toContain(">Open the POS<");
+  });
+
+  it("still answers 403 with only the public link when the lookup fails", async () => {
+    membership.fail = true;
+    const res = await call("bistro", "?feature=pos");
+    expect(res.status).toBe(403);
+    const html = await res.text();
+    expect(html).toContain('href="/r/bistro"');
+    expect(html).not.toContain("Open the");
   });
 
   it("offers only the public page when signed out", async () => {

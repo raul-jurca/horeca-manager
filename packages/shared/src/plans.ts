@@ -84,6 +84,7 @@ export type PlanErrorCode = keyof typeof PLAN_ERROR_CODES;
 /** What `public.member_context(tenant_id)` returns for a member (zero rows for anyone else). */
 export const memberContextSchema = z.object({
   role: z.enum(["owner", "manager", "waiter", "host"]),
+  display_name: z.string(),
   plan_code: planCodeSchema,
   features: z.array(featureSchema),
 });

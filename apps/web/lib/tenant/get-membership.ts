@@ -12,6 +12,8 @@ import { createClient } from "@/lib/supabase/server";
 export type Membership = {
   user: { id: string; email: string | null };
   role: TenantRole;
+  /** The member's display name (amendment 1); the header shows it instead of the email. */
+  displayName: string;
   /** The tenant's plan and its feature keys, read in the same call as the role (spec 013 AC 11). */
   planCode: PlanCode;
   features: readonly Feature[];
@@ -43,6 +45,7 @@ export const getMembership = cache(async (tenantId: string): Promise<Membership 
   return {
     user: { id: auth.user.id, email: auth.user.email ?? null },
     role: ctx.role,
+    displayName: ctx.display_name,
     planCode: ctx.plan_code,
     features: ctx.features,
   };

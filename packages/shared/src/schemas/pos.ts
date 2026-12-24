@@ -41,6 +41,8 @@ export const orderSchema = z.object({
   id: idSchema,
   tenant_id: idSchema,
   table_id: idSchema,
+  /** Per-tenant order number (#58), assigned by the database. */
+  number: z.number().int().min(1).max(INT4_MAX),
   status: orderStatusSchema,
   guest_count: guestCountSchema,
   bill_requested_at: timestampSchema.nullable(),

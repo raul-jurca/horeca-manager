@@ -7,11 +7,14 @@ import {
   orderLineSchema,
   orderSchema,
 } from "@repo/shared";
+import { z } from "zod";
+import { shortName } from "@/lib/domain/short-name";
 import { requireFeature } from "@/lib/plans/require-feature";
 import { createClient } from "@/lib/supabase/server";
 import type { PosMenuCategory, PosOrderDetail } from "./types";
 
 const tableRow = diningTableSchema.pick({ id: true, label: true, seats: true, area_id: true });
+const memberRow = z.object({ display_name: z.string() });
 const categoryRow = menuCategorySchema.pick({ id: true, name: true, station: true });
 const itemRow = menuItemSchema.pick({
   id: true,
@@ -88,6 +91,19 @@ export async function getOrderDetail(
     lines = orderLineSchema.array().parse(res.data);
   }
 
+  // `orders.opened_by` points at auth.users, so the name is a second query (RLS: same tenant).
+  let openerName: string | null = null;
+  if (openOrder) {
+    const res = await supabase
+      .from("tenant_members")
+      .select("display_name")
+      .eq("tenant_id", tenant.id)
+      .eq("user_id", openOrder.opened_by)
+      .maybeSingle();
+    if (res.error) throw new Error(`Failed to load the order opener: ${res.error.message}`);
+    openerName = shortName(res.data ? memberRow.parse(res.data).display_name : null);
+  }
+
   const parsedItems = itemRow.array().parse(items.data);
   const menu: PosMenuCategory[] = categoryRow
     .array()
@@ -111,6 +127,7 @@ export async function getOrderDetail(
     serverTime: new Date().toISOString(),
     table: tableRow.parse(table.data),
     order: openOrder,
+    openerName,
     lines,
     menu,
   };

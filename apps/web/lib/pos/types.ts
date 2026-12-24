@@ -1,6 +1,7 @@
 import type {
   DiningTable,
   LineStatus,
+  MapElement,
   MenuCategory,
   MenuItem,
   Order,
@@ -35,11 +36,29 @@ export type PosOrderSummary = Pick<
   "id" | "status" | "guest_count" | "bill_requested_at" | "opened_at" | "version"
 > & { lineCounts: LineCounts };
 
-export type PosMapTable = Pick<DiningTable, "id" | "label" | "seats" | "pos_x" | "pos_y"> & {
+/** Positions and sizes are in grid units; `pos_x` / `pos_y` is the top-left corner. */
+export type PosMapTable = Pick<
+  DiningTable,
+  "id" | "label" | "seats" | "shape" | "width" | "height" | "pos_x" | "pos_y"
+> & {
   order: PosOrderSummary | null;
 };
 
-export type PosMapArea = { id: string; name: string; tables: PosMapTable[] };
+/** Scenery drawn under the tables (bar counter, wall, entrance). Never holds an order. */
+export type PosMapElement = Pick<
+  MapElement,
+  "id" | "kind" | "pos_x" | "pos_y" | "width" | "height" | "label"
+>;
+
+export type PosMapArea = {
+  id: string;
+  name: string;
+  /** Canvas size in grid units. */
+  grid_width: number;
+  grid_height: number;
+  tables: PosMapTable[];
+  elements: PosMapElement[];
+};
 
 export type PosSnapshot = {
   tenantId: string;
@@ -62,6 +81,8 @@ export type PosOrderDetail = {
   serverTime: string;
   table: Pick<DiningTable, "id" | "label" | "seats" | "area_id">;
   order: Order | null;
+  /** Short display name of whoever opened the order (`shortName`), "—" when no longer a member. */
+  openerName: string | null;
   /** Every line of the open order, voided ones included, oldest first. */
   lines: OrderLine[];
   menu: PosMenuCategory[];

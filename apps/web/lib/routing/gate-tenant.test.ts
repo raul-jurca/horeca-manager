@@ -42,6 +42,7 @@ function session({
           data: role
             ? {
                 role,
+                display_name: "Test Member",
                 plan_code: plan,
                 features: features ?? FEATURES.filter((f) => planIncludes(plan, f)),
               }

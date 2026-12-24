@@ -31,12 +31,12 @@ insert into auth.identities (id, user_id, provider, provider_id, identity_data, 
   ('11111111-0000-0000-0000-000000000005', '11111111-0000-0000-0000-000000000005', 'email', '11111111-0000-0000-0000-000000000005', jsonb_build_object('sub', '11111111-0000-0000-0000-000000000005', 'email', 'staff@barul-vechi.demo', 'email_verified', true, 'phone_verified', false), now(), now(), now())
 on conflict do nothing;
 
-insert into public.tenant_members (tenant_id, user_id, role) values
-  ('10000000-0000-0000-0000-000000000001', '11111111-0000-0000-0000-000000000001', 'manager'),
-  ('10000000-0000-0000-0000-000000000001', '11111111-0000-0000-0000-000000000002', 'waiter'),
-  ('10000000-0000-0000-0000-000000000002', '11111111-0000-0000-0000-000000000003', 'manager'),
-  ('10000000-0000-0000-0000-000000000002', '11111111-0000-0000-0000-000000000004', 'waiter'),
-  ('10000000-0000-0000-0000-000000000002', '11111111-0000-0000-0000-000000000005', 'host')
+insert into public.tenant_members (tenant_id, user_id, role, display_name) values
+  ('10000000-0000-0000-0000-000000000001', '11111111-0000-0000-0000-000000000001', 'manager', 'Andrei Popa'),
+  ('10000000-0000-0000-0000-000000000001', '11111111-0000-0000-0000-000000000002', 'waiter', 'Ioana Marin'),
+  ('10000000-0000-0000-0000-000000000002', '11111111-0000-0000-0000-000000000003', 'manager', 'Elena Dumitrescu'),
+  ('10000000-0000-0000-0000-000000000002', '11111111-0000-0000-0000-000000000004', 'waiter', 'Mihai Stan'),
+  ('10000000-0000-0000-0000-000000000002', '11111111-0000-0000-0000-000000000005', 'host', 'Corina Radu')
 on conflict do nothing;
 
 insert into public.areas (id, tenant_id, name, sort_order, grid_width, grid_height) values
@@ -251,9 +251,9 @@ insert into auth.identities (id, user_id, provider, provider_id, identity_data, 
   ('11111111-0000-0000-0000-000000000007', '11111111-0000-0000-0000-000000000007', 'email', '11111111-0000-0000-0000-000000000007', jsonb_build_object('sub', '11111111-0000-0000-0000-000000000007', 'email', 'kitchen@barul-vechi.demo', 'email_verified', true, 'phone_verified', false), now(), now(), now())
 on conflict do nothing;
 
-insert into public.tenant_members (tenant_id, user_id, role) values
-  ('10000000-0000-0000-0000-000000000001', '11111111-0000-0000-0000-000000000006', 'waiter'),
-  ('10000000-0000-0000-0000-000000000002', '11111111-0000-0000-0000-000000000007', 'waiter')
+insert into public.tenant_members (tenant_id, user_id, role, display_name) values
+  ('10000000-0000-0000-0000-000000000001', '11111111-0000-0000-0000-000000000006', 'waiter', 'Vlad Constantin'),
+  ('10000000-0000-0000-0000-000000000002', '11111111-0000-0000-0000-000000000007', 'waiter', 'Radu Ionescu')
 on conflict do nothing;
 
 -- Read-only demo users (role host) so /pos read-only behaviour is provable (spec 003 AC 2, AC 35).
@@ -271,9 +271,9 @@ insert into auth.identities (id, user_id, provider, provider_id, identity_data, 
   ('11111111-0000-0000-0000-000000000009', '11111111-0000-0000-0000-000000000009', 'email', '11111111-0000-0000-0000-000000000009', jsonb_build_object('sub', '11111111-0000-0000-0000-000000000009', 'email', 'host@barul-vechi.demo', 'email_verified', true, 'phone_verified', false), now(), now(), now())
 on conflict do nothing;
 
-insert into public.tenant_members (tenant_id, user_id, role) values
-  ('10000000-0000-0000-0000-000000000001', '11111111-0000-0000-0000-000000000008', 'host'),
-  ('10000000-0000-0000-0000-000000000002', '11111111-0000-0000-0000-000000000009', 'host')
+insert into public.tenant_members (tenant_id, user_id, role, display_name) values
+  ('10000000-0000-0000-0000-000000000001', '11111111-0000-0000-0000-000000000008', 'host', 'Daria Neagu'),
+  ('10000000-0000-0000-0000-000000000002', '11111111-0000-0000-0000-000000000009', 'host', 'Sorin Matei')
 on conflict do nothing;
 
 -- "E2E" area: four tables per tenant that the seed never gives an order. The POS Playwright

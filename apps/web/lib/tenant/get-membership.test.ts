@@ -28,12 +28,18 @@ describe("getMembership", () => {
   it("returns user, role, plan and features from one member_context call", async () => {
     getUser.mockResolvedValue({ data: { user }, error: null });
     maybeSingle.mockResolvedValue({
-      data: { role: "waiter", plan_code: "service", features: ["pos", "kds"] },
+      data: {
+        role: "waiter",
+        display_name: "Andrei Popa",
+        plan_code: "service",
+        features: ["pos", "kds"],
+      },
       error: null,
     });
     await expect(getMembership(T)).resolves.toEqual({
       user,
       role: "waiter",
+      displayName: "Andrei Popa",
       planCode: "service",
       features: ["pos", "kds"],
     });
@@ -69,7 +75,7 @@ describe("getMembership", () => {
   it("rejects an unknown role value", async () => {
     getUser.mockResolvedValue({ data: { user }, error: null });
     maybeSingle.mockResolvedValue({
-      data: { role: "janitor", plan_code: "full", features: [] },
+      data: { role: "janitor", display_name: "X", plan_code: "full", features: [] },
       error: null,
     });
     await expect(getMembership(T)).rejects.toThrow();

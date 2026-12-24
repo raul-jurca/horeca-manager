@@ -3,6 +3,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const T = "11111111-1111-4111-8111-111111111111";
 const TABLE = "22222222-2222-4222-8222-222222222222";
 const AREA = "33333333-3333-4333-8333-333333333333";
+const EL = "66666666-6666-4666-8666-666666666666";
+const OTHER_AREA = "77777777-7777-4777-8777-777777777777";
 const ORDER = "44444444-4444-4444-8444-444444444444";
 const ts = "2026-12-24T10:00:00+00:00";
 
@@ -37,6 +39,9 @@ const table = (id: string, area_id: string, label: string) => ({
   area_id,
   label,
   seats: 4,
+  shape: "square",
+  width: 2,
+  height: 2,
   pos_x: 1,
   pos_y: 2,
 });
@@ -92,7 +97,29 @@ describe("countLines", () => {
 describe("getPosSnapshot", () => {
   it("groups tables by area, attaches open orders with line counts and adds the server time", async () => {
     const T2 = "55555555-5555-4555-8555-555555555555";
-    h.results.areas = ok([{ id: AREA, name: "Main" }]);
+    h.results.areas = ok([{ id: AREA, name: "Main", grid_width: 20, grid_height: 14 }]);
+    h.results.map_elements = ok([
+      {
+        id: EL,
+        area_id: AREA,
+        kind: "bar",
+        pos_x: 16,
+        pos_y: 2,
+        width: 2,
+        height: 10,
+        label: "Bar",
+      },
+      {
+        id: EL,
+        area_id: OTHER_AREA,
+        kind: "wall",
+        pos_x: 0,
+        pos_y: 0,
+        width: 4,
+        height: 1,
+        label: null,
+      },
+    ]);
     h.results.dining_tables = ok([table(TABLE, AREA, "T1"), table(T2, AREA, "T2")]);
     h.results.orders = ok([
       {
@@ -113,12 +140,26 @@ describe("getPosSnapshot", () => {
     expect(Number.isNaN(Date.parse(snap.serverTime))).toBe(false);
     expect(snap.areas).toHaveLength(1);
     const [t1, t2] = snap.areas[0]!.tables;
-    expect(t1).toMatchObject({ id: TABLE, label: "T1", seats: 4, pos_x: 1, pos_y: 2 });
+    expect(t1).toMatchObject({
+      id: TABLE,
+      label: "T1",
+      seats: 4,
+      shape: "square",
+      width: 2,
+      height: 2,
+      pos_x: 1,
+      pos_y: 2,
+    });
+    expect(snap.areas[0]).toMatchObject({ grid_width: 20, grid_height: 14 });
+    // elements are grouped by area and carry no tenant or area ids
+    expect(snap.areas[0]!.elements).toEqual([
+      { id: EL, kind: "bar", pos_x: 16, pos_y: 2, width: 2, height: 10, label: "Bar" },
+    ]);
     expect(t1!.order).toMatchObject({ id: ORDER, version: 3, guest_count: 4 });
     expect(t1!.order!.lineCounts).toMatchObject({ sent: 1, ready: 1, draft: 0 });
     expect(t2!.order).toBeNull();
     // every query is scoped to the route tenant
-    for (const t of ["areas", "dining_tables", "orders"]) {
+    for (const t of ["areas", "dining_tables", "map_elements", "orders"]) {
       expect(h.filters).toContainEqual({ table: t, col: "tenant_id", val: T });
     }
     expect(h.filters).toContainEqual({ table: "orders", col: "status", val: "open" });
@@ -127,6 +168,7 @@ describe("getPosSnapshot", () => {
   it("returns empty areas for a tenant without a floor plan", async () => {
     h.results.areas = ok([]);
     h.results.dining_tables = ok([]);
+    h.results.map_elements = ok([]);
     h.results.orders = ok([]);
     await expect(getPosSnapshot("bistro")).resolves.toMatchObject({ areas: [] });
   });
@@ -136,6 +178,14 @@ describe("getPosSnapshot", () => {
     h.results.dining_tables = ok([]);
     h.results.orders = ok([]);
     await expect(getPosSnapshot("bistro")).rejects.toThrow("boom");
+  });
+
+  it("throws when the map elements query fails", async () => {
+    h.results.areas = ok([]);
+    h.results.dining_tables = ok([]);
+    h.results.map_elements = { data: null, error: { message: "no elements" } };
+    h.results.orders = ok([]);
+    await expect(getPosSnapshot("bistro")).rejects.toThrow("no elements");
   });
 });
 
@@ -159,6 +209,7 @@ describe("getOrderDetail", () => {
       id: ORDER,
       tenant_id: T,
       table_id: TABLE,
+      number: 58,
       status: "open",
       guest_count: 4,
       bill_requested_at: null,
@@ -169,6 +220,7 @@ describe("getOrderDetail", () => {
       created_at: ts,
       updated_at: ts,
     });
+    h.results.tenant_members = ok({ display_name: "Andrei Popa" });
     h.results.order_lines = ok([
       line("99999999-9999-4999-8999-999999999991", "draft"),
       line("99999999-9999-4999-8999-999999999992", "sent"),
@@ -189,6 +241,14 @@ describe("getOrderDetail", () => {
     const d = await getOrderDetail("bistro", TABLE);
     expect(d!.table).toEqual({ id: TABLE, label: "T1", seats: 4, area_id: AREA });
     expect(d!.order!.version).toBe(2);
+    expect(d!.order!.number).toBe(58);
+    expect(d!.openerName).toBe("Andrei P.");
+    expect(h.filters).toContainEqual({ table: "tenant_members", col: "tenant_id", val: T });
+    expect(h.filters).toContainEqual({
+      table: "tenant_members",
+      col: "user_id",
+      val: "88888888-8888-4888-8888-888888888888",
+    });
     expect(d!.lines.map((l) => l.status)).toEqual(["draft", "sent"]);
     expect(d!.menu).toEqual([
       {
@@ -216,6 +276,31 @@ describe("getOrderDetail", () => {
     h.results.menu_categories = ok([]);
     h.results.menu_items = ok([]);
     const d = await getOrderDetail("bistro", TABLE);
-    expect(d).toMatchObject({ order: null, lines: [], menu: [] });
+    expect(d).toMatchObject({ order: null, openerName: null, lines: [], menu: [] });
+  });
+
+  it("shows a dash when the opener is no longer a member", async () => {
+    h.results.dining_tables = ok({ id: TABLE, label: "T1", seats: 4, area_id: AREA });
+    h.results.orders = ok({
+      id: ORDER,
+      tenant_id: T,
+      table_id: TABLE,
+      number: 7,
+      status: "open",
+      guest_count: 2,
+      bill_requested_at: null,
+      opened_by: "88888888-8888-4888-8888-888888888888",
+      opened_at: ts,
+      closed_at: null,
+      version: 1,
+      created_at: ts,
+      updated_at: ts,
+    });
+    h.results.tenant_members = ok(null);
+    h.results.order_lines = ok([]);
+    h.results.menu_categories = ok([]);
+    h.results.menu_items = ok([]);
+    const d = await getOrderDetail("bistro", TABLE);
+    expect(d!.openerName).toBe("—");
   });
 });

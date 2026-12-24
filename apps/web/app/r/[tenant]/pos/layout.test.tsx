@@ -1,9 +1,9 @@
 // Tests for the /pos section (issue #10). See Appendix A of docs/plans/001-foundation.md.
 //
 // The layout is loaded with a dynamic import through a variable.
-import type { ReactElement, ReactNode } from "react";
+import { Suspense, type ReactElement, type ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const m = vi.hoisted(() => ({
   calls: [] as string[],
@@ -19,6 +19,10 @@ vi.mock("next/navigation", () => ({
 }));
 vi.mock("next/server", () => ({ connection: m.connection }));
 vi.mock("@/lib/auth/require-member", () => ({ requireMember: m.requireMember }));
+vi.mock("@/components/pos/TableMap", () => ({ TableMap: () => null }));
+vi.mock("@/components/pos/order-rules", () => ({ roleMayWrite: () => true }));
+vi.mock("@/lib/pos/get-pos-snapshot", () => ({ getPosSnapshot: vi.fn() }));
+vi.mock("@/lib/routing/tenant-path.server", () => ({ tenantHref: vi.fn() }));
 vi.mock("@/components/staff/StaffHeader", () => ({
   StaffHeader: function StaffHeader() {
     return null;
@@ -40,6 +44,7 @@ const loadLayout = () => import(/* @vite-ignore */ layoutPath) as Promise<Layout
 
 const tenant = { id: "t-1", slug: "bistro", name: "Bistro", timezone: "Europe/Bucharest" };
 const user = { id: "u-1", email: "waiter@bistro.demo" };
+const displayName = "Andrei Popa";
 
 const child = <p>child content</p>;
 
@@ -62,7 +67,7 @@ describe("PosLayout", () => {
     });
     m.requireMember.mockImplementation(async () => {
       m.calls.push("requireMember");
-      return { tenant, user, role: "waiter", planCode: "service", features: ["pos"] };
+      return { tenant, user, displayName, role: "waiter", planCode: "service", features: ["pos"] };
     });
   });
 
@@ -82,18 +87,39 @@ describe("PosLayout", () => {
   });
 
   it("admits a plan with either pos or kds (the stations share this layout) and 403s without both", async () => {
-    m.requireMember.mockResolvedValue({ tenant, user, role: "waiter", features: ["kds"] });
+    m.requireMember.mockResolvedValue({
+      tenant,
+      user,
+      displayName,
+      role: "waiter",
+      features: ["kds"],
+    });
     await expect(render()).resolves.toBeDefined();
-    m.requireMember.mockResolvedValue({ tenant, user, role: "waiter", features: ["menu_admin"] });
+    m.requireMember.mockResolvedValue({
+      tenant,
+      user,
+      displayName,
+      role: "waiter",
+      features: ["menu_admin"],
+    });
     await expect(render()).rejects.toThrow("FORBIDDEN");
   });
 
   it("the page needs pos itself: a kds-only plan gets a 403", async () => {
-    m.requireMember.mockResolvedValue({ tenant, user, role: "waiter", features: ["kds"] });
+    m.requireMember.mockResolvedValue({
+      tenant,
+      user,
+      displayName,
+      role: "waiter",
+      features: ["kds"],
+    });
     const { default: Page } = await import("./page");
-    await expect(Page({ params: Promise.resolve({ tenant: "bistro" }) } as never)).rejects.toThrow(
-      "FORBIDDEN",
-    );
+    // The page is a Suspense shell; the gate runs in the child that loads the private data.
+    const shell = Page({ params: Promise.resolve({ tenant: "bistro" }) }) as ReactElement<{
+      children: ReactElement<{ params: Promise<{ tenant: string }> }>;
+    }>;
+    const Child = shell.props.children.type as (p: object) => Promise<unknown>;
+    await expect(Child(shell.props.children.props)).rejects.toThrow("FORBIDDEN");
   });
 
   it("passes the slug from params, not a hard-coded one", async () => {
@@ -106,26 +132,15 @@ describe("PosLayout", () => {
     expect(m.requireMember.mock.calls[0]?.[1]).toBeUndefined();
   });
 
-  it("renders StaffHeader with tenant name, slug, user email and role", async () => {
+  it("renders StaffHeader with tenant name, slug, display name and role", async () => {
     const { header } = parts(await render());
     expect(header.type).toBe(StaffHeader);
     expect(header.props).toEqual({
       tenantName: "Bistro",
       tenantSlug: "bistro",
-      userEmail: "waiter@bistro.demo",
+      displayName: "Andrei Popa",
       role: "waiter",
     });
-  });
-
-  it("accepts a user without an email (userEmail null)", async () => {
-    m.requireMember.mockResolvedValue({
-      tenant,
-      user: { id: "u-1", email: null },
-      role: "staff",
-      features: ["pos"],
-    });
-    const { header } = parts(await render());
-    expect(header.props).toMatchObject({ userEmail: null, role: "staff" });
   });
 
   it("renders the children inside a <main>", async () => {
@@ -154,24 +169,17 @@ describe("PosLayout", () => {
   });
 });
 
-import PosPage, { metadata as pageMetadata } from "./page";
+import PosPage, { instant as pageInstant, metadata as pageMetadata } from "./page";
 import PosLoading from "./loading";
 
 describe("/pos page.tsx", () => {
-  let html = "";
-  beforeAll(async () => {
-    m.requireMember.mockResolvedValue({ tenant, user, role: "waiter", features: ["pos"] });
-    html = renderToStaticMarkup(
-      await PosPage({ params: Promise.resolve({ tenant: "bistro" }) } as never),
-    );
+  it("reads private data behind <Suspense> (plan 003, L3)", () => {
+    const el = PosPage({ params: Promise.resolve({ tenant: "bistro" }) }) as ReactElement;
+    expect(el.type).toBe(Suspense);
   });
 
-  it("renders an <h1> with the text 'POS'", () => {
-    expect(html).toMatch(/<h1[^>]*>POS<\/h1>/);
-  });
-
-  it("renders the placeholder paragraph", () => {
-    expect(html).toMatch(/<p[^>]*>Table map, orders and bills arrive in phase 3\.<\/p>/);
+  it("opts out of instant validation like the layout", () => {
+    expect(pageInstant).toBe(false);
   });
 
   it("exports noindex metadata with title 'POS'", () => {
@@ -180,9 +188,10 @@ describe("/pos page.tsx", () => {
 });
 
 describe("/pos loading.tsx", () => {
-  it("renders a loading indicator with aria-busy='true'", () => {
-    const el = PosLoading() as ReactElement<{ "aria-busy": string; role: string }>;
-    expect(el.props["aria-busy"]).toBe("true");
-    expect(el.props.role).toBe("status");
+  it("renders a loading indicator with aria-busy='true' and the POS heading", () => {
+    const html = renderToStaticMarkup(PosLoading());
+    expect(html).toMatch(/role="status"/);
+    expect(html).toMatch(/aria-busy="true"/);
+    expect(html).toMatch(/<h1[^>]*>POS<\/h1>/);
   });
 });

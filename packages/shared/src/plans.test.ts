@@ -69,7 +69,12 @@ describe("plans", () => {
 
   it("parses a member context and a tenant with its plan", () => {
     expect(
-      memberContextSchema.parse({ role: "waiter", plan_code: "menu", features: ["public_page"] }),
+      memberContextSchema.parse({
+        role: "waiter",
+        display_name: "Ana Pop",
+        plan_code: "menu",
+        features: ["public_page"],
+      }),
     ).toBeTruthy();
     expect(
       memberContextSchema.safeParse({ role: "waiter", plan_code: "gold", features: [] }).success,

@@ -138,11 +138,11 @@ grant execute on function private.tenant_has_feature(uuid, text) to authenticate
 
 -- The gate's one call per request (proxy and requireMember): the caller's role on the tenant plus the
 -- tenant's plan and feature keys. Zero rows when the caller is anonymous or not a member. Never cache it.
--- A display_name column joins this result when members get display names (phase 6).
+-- display_name is the member's display name (spec 003 amendment 1).
 create function public.member_context(p_tenant_id uuid)
-returns table (role public.tenant_role, plan_code text, features text[])
+returns table (role public.tenant_role, display_name text, plan_code text, features text[])
 language sql stable security definer set search_path = '' as $$
-  select m.role, t.plan_code,
+  select m.role, m.display_name, t.plan_code,
     coalesce((select array_agg(f.feature order by f.feature) from public.plan_features f where f.plan_code = t.plan_code),
              '{}'::text[])
   from public.tenant_members m
@@ -397,24 +397,42 @@ begin
 
   -- Tables that arrive in later migrations must be handled here before they are created, so a
   -- reset can never silently leave their rows behind. 003c adds payment_lines (delete it before
-  -- payments) and the per-tenant order counter (restore it to its seeded value); extend this
-  -- function in the same migration that creates them. Until then, fail loudly.
+  -- payments); extend this function in the same migration that creates it. Until then, fail loudly.
   if to_regclass('public.payment_lines') is not null then
     raise exception 'reset_demo_tenant must be extended for public.payment_lines';
-  end if;
-  if to_regclass('private.order_counters') is not null then
-    raise exception 'reset_demo_tenant must be extended for private.order_counters';
   end if;
 
   delete from public.payments where tenant_id = p_tenant_id;
   delete from public.order_lines where tenant_id = p_tenant_id;
   delete from public.orders where tenant_id = p_tenant_id;
+  -- Every order is gone, so order numbers start again at 1 (pos_open_order recreates a missing row).
+  update private.order_counters set last_number = 0 where tenant_id = p_tenant_id;
   delete from private.demo_plan_changes where tenant_id = p_tenant_id;
 
   update public.tenants set plan_code = 'full' where id = p_tenant_id;
   update public.menu_items set available = true where tenant_id = p_tenant_id and not available;
-  -- Money display fields (phase 6, spec 006) and members' display names (phase 6) do not exist yet:
-  -- restore them here when they do.
+  -- Money display fields (phase 6, spec 006) do not exist yet: restore them here when they do.
+
+  -- Members' display names: back to the names in supabase/seed.sql (keyed by the fixed demo user ids).
+  -- Same guard as the passwords: a user who also belongs to a real tenant is left alone.
+  update public.tenant_members m
+  set display_name = d.display_name
+  from (values
+    ('11111111-0000-0000-0000-000000000001'::uuid, 'Andrei Popa'),
+    ('11111111-0000-0000-0000-000000000002'::uuid, 'Ioana Marin'),
+    ('11111111-0000-0000-0000-000000000003'::uuid, 'Elena Dumitrescu'),
+    ('11111111-0000-0000-0000-000000000004'::uuid, 'Mihai Stan'),
+    ('11111111-0000-0000-0000-000000000005'::uuid, 'Corina Radu'),
+    ('11111111-0000-0000-0000-000000000006'::uuid, 'Vlad Constantin'),
+    ('11111111-0000-0000-0000-000000000007'::uuid, 'Radu Ionescu'),
+    ('11111111-0000-0000-0000-000000000008'::uuid, 'Daria Neagu'),
+    ('11111111-0000-0000-0000-000000000009'::uuid, 'Sorin Matei')
+  ) as d(user_id, display_name)
+  where m.tenant_id = p_tenant_id and m.user_id = d.user_id and m.display_name <> d.display_name
+    and not exists (
+      select 1 from public.tenant_members m2
+      join public.tenants t2 on t2.id = m2.tenant_id
+      where m2.user_id = m.user_id and not t2.is_demo);
 
   -- Demo accounts' passwords: the demo seed password (see supabase/seed.sql). Assumes every member of a
 -- demo tenant is a demo-only account: never add a real person, or a user of another tenant, to it.

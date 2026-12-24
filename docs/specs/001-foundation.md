@@ -76,7 +76,7 @@ the tooling that lets the agent team work safely. Everything later builds on thi
     (header with restaurant name, user, role, sign out). No POS features yet.
 
 ### Demo mode
-18. With `DEMO_MODE=true`, the login page shows "Log in as manager" and
+18. (Superseded by spec 013: the demo is the `is_demo` tenant, not `DEMO_MODE`.) With `DEMO_MODE=true`, the login page shows "Log in as manager" and
     "Log in as waiter" buttons for that tenant, and every page shows a slim
     banner: "Demo — data resets every night".
 19. The nightly reset itself is phase 7; only the flag and the UI belong here.

@@ -2,9 +2,10 @@
 -- Fixed UUIDs: tenants 1000..-N, users 1111..-N, areas aN.., tables dN.., categories cN.., items eN.. (N = tenant number).
 -- Idempotent: db reset starts from an empty schema; ON CONFLICT DO NOTHING keeps a manual re-run harmless.
 
-insert into public.tenants (id, slug, name, timezone) values
-  ('10000000-0000-0000-0000-000000000001', 'bistro', 'Bistro Central', 'Europe/Bucharest'),
-  ('10000000-0000-0000-0000-000000000002', 'barul-vechi', 'Barul Vechi', 'Europe/Bucharest')
+-- bistro is the demo tenant (spec 013: is_demo replaces DEMO_MODE). Both demo restaurants are on the Full plan.
+insert into public.tenants (id, slug, name, timezone, is_demo, plan_code) values
+  ('10000000-0000-0000-0000-000000000001', 'bistro', 'Bistro Central', 'Europe/Bucharest', true, 'full'),
+  ('10000000-0000-0000-0000-000000000002', 'barul-vechi', 'Barul Vechi', 'Europe/Bucharest', false, 'full')
 on conflict do nothing;
 
 insert into auth.users (instance_id, id, aud, role, email, encrypted_password, email_confirmed_at,
@@ -403,4 +404,54 @@ on conflict do nothing;
 insert into public.payments (id, tenant_id, order_id, amount_minor, method, client_key, created_by, created_at) values
   ('b2000000-0000-0000-0001-000000000001', '10000000-0000-0000-0000-000000000001', 'b0000000-0000-0000-0001-000000000003', 5000, 'cash', gen_random_uuid(), '11111111-0000-0000-0000-000000000002', now() - interval '3 minutes'),
   ('b2000000-0000-0000-0002-000000000001', '10000000-0000-0000-0000-000000000002', 'b0000000-0000-0000-0002-000000000003', 4000, 'card', gen_random_uuid(), '11111111-0000-0000-0000-000000000004', now() - interval '4 minutes')
+on conflict do nothing;
+
+-- ------------------------------------------------- plan test tenants (spec 013)
+-- e2e-menu (plan Menu) and e2e-service (plan Service) have fixed plans, so e2e tests of plan guards
+-- never depend on the demo tenant's plan. Each has one waiter (Password@123!), one area, two tables,
+-- one category and one item, so /pos can be requested. N = 91 (e2e-menu), 92 (e2e-service).
+insert into public.tenants (id, slug, name, timezone, is_demo, plan_code) values
+  ('10000000-0000-0000-0000-000000000091', 'e2e-menu', 'E2E Menu Plan', 'Europe/Bucharest', false, 'menu'),
+  ('10000000-0000-0000-0000-000000000092', 'e2e-service', 'E2E Service Plan', 'Europe/Bucharest', false, 'service')
+on conflict do nothing;
+
+insert into auth.users (instance_id, id, aud, role, email, encrypted_password, email_confirmed_at,
+  raw_app_meta_data, raw_user_meta_data, created_at, updated_at,
+  confirmation_token, recovery_token, email_change, email_change_token_new, email_change_token_current, phone_change, phone_change_token, reauthentication_token) values
+  ('00000000-0000-0000-0000-000000000000', '11111111-0000-0000-0000-000000000091', 'authenticated', 'authenticated', 'waiter@e2e-menu.test', crypt('Password@123!', gen_salt('bf')), now(),
+   '{"provider":"email","providers":["email"]}', '{}', now(), now(), '', '', '', '', '', '', '', ''),
+  ('00000000-0000-0000-0000-000000000000', '11111111-0000-0000-0000-000000000092', 'authenticated', 'authenticated', 'waiter@e2e-service.test', crypt('Password@123!', gen_salt('bf')), now(),
+   '{"provider":"email","providers":["email"]}', '{}', now(), now(), '', '', '', '', '', '', '', '')
+on conflict do nothing;
+
+insert into auth.identities (id, user_id, provider, provider_id, identity_data, last_sign_in_at, created_at, updated_at) values
+  ('11111111-0000-0000-0000-000000000091', '11111111-0000-0000-0000-000000000091', 'email', '11111111-0000-0000-0000-000000000091', jsonb_build_object('sub', '11111111-0000-0000-0000-000000000091', 'email', 'waiter@e2e-menu.test', 'email_verified', true, 'phone_verified', false), now(), now(), now()),
+  ('11111111-0000-0000-0000-000000000092', '11111111-0000-0000-0000-000000000092', 'email', '11111111-0000-0000-0000-000000000092', jsonb_build_object('sub', '11111111-0000-0000-0000-000000000092', 'email', 'waiter@e2e-service.test', 'email_verified', true, 'phone_verified', false), now(), now(), now())
+on conflict do nothing;
+
+insert into public.tenant_members (tenant_id, user_id, role) values
+  ('10000000-0000-0000-0000-000000000091', '11111111-0000-0000-0000-000000000091', 'waiter'),
+  ('10000000-0000-0000-0000-000000000092', '11111111-0000-0000-0000-000000000092', 'waiter')
+on conflict do nothing;
+
+insert into public.areas (id, tenant_id, name, sort_order, grid_width, grid_height) values
+  ('a0000000-0000-0000-0091-000000000001', '10000000-0000-0000-0000-000000000091', 'Main room', 1, 10, 6),
+  ('a0000000-0000-0000-0092-000000000001', '10000000-0000-0000-0000-000000000092', 'Main room', 1, 10, 6)
+on conflict do nothing;
+
+insert into public.dining_tables (id, tenant_id, area_id, label, seats, shape, width, height, pos_x, pos_y) values
+  ('d0000000-0000-0000-0091-000000000001', '10000000-0000-0000-0000-000000000091', 'a0000000-0000-0000-0091-000000000001', 'M1', 4, 'square', 2, 2, 1, 1),
+  ('d0000000-0000-0000-0091-000000000002', '10000000-0000-0000-0000-000000000091', 'a0000000-0000-0000-0091-000000000001', 'M2', 4, 'square', 2, 2, 4, 1),
+  ('d0000000-0000-0000-0092-000000000001', '10000000-0000-0000-0000-000000000092', 'a0000000-0000-0000-0092-000000000001', 'S1', 4, 'square', 2, 2, 1, 1),
+  ('d0000000-0000-0000-0092-000000000002', '10000000-0000-0000-0000-000000000092', 'a0000000-0000-0000-0092-000000000001', 'S2', 4, 'square', 2, 2, 4, 1)
+on conflict do nothing;
+
+insert into public.menu_categories (id, tenant_id, name, sort_order) values
+  ('c0000000-0000-0000-0091-000000000001', '10000000-0000-0000-0000-000000000091', 'Mains', 1),
+  ('c0000000-0000-0000-0092-000000000001', '10000000-0000-0000-0000-000000000092', 'Mains', 1)
+on conflict do nothing;
+
+insert into public.menu_items (id, tenant_id, category_id, name, description, price_minor, currency, available, sort_order) values
+  ('e0000000-0000-0000-0091-000000000001', '10000000-0000-0000-0000-000000000091', 'c0000000-0000-0000-0091-000000000001', 'Test schnitzel', 'Fixture item', 4500, 'RON', true, 1),
+  ('e0000000-0000-0000-0092-000000000001', '10000000-0000-0000-0000-000000000092', 'c0000000-0000-0000-0092-000000000001', 'Test schnitzel', 'Fixture item', 4500, 'RON', true, 1)
 on conflict do nothing;

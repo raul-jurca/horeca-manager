@@ -546,6 +546,55 @@ export type Database = {
           },
         ];
       };
+      plan_features: {
+        Row: {
+          feature: string;
+          max_areas: number | null;
+          max_staff: number | null;
+          plan_code: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          feature: string;
+          max_areas?: number | null;
+          max_staff?: number | null;
+          plan_code: string;
+        };
+        Update: {
+          feature?: string;
+          max_areas?: number | null;
+          max_staff?: number | null;
+          plan_code?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "plan_features_plan_code_fkey";
+            columns: ["plan_code"];
+            isOneToOne: false;
+            referencedRelation: "plans";
+            referencedColumns: ["code"];
+          },
+        ];
+      };
+      plans: {
+        Row: {
+          code: string;
+          name: string;
+          sort_order: number;
+        };
+        ComputedFields: never;
+        Insert: {
+          code: string;
+          name: string;
+          sort_order: number;
+        };
+        Update: {
+          code?: string;
+          name?: string;
+          sort_order?: number;
+        };
+        Relationships: [];
+      };
       tenant_members: {
         Row: {
           created_at: string;
@@ -588,9 +637,11 @@ export type Database = {
           created_at: string;
           description: string | null;
           id: string;
+          is_demo: boolean;
           name: string;
           og_image_url: string | null;
           phone: string | null;
+          plan_code: string;
           slug: string;
           timezone: string;
           updated_at: string;
@@ -601,9 +652,11 @@ export type Database = {
           created_at?: string;
           description?: string | null;
           id?: string;
+          is_demo?: boolean;
           name: string;
           og_image_url?: string | null;
           phone?: string | null;
+          plan_code?: string;
           slug: string;
           timezone?: string;
           updated_at?: string;
@@ -613,20 +666,39 @@ export type Database = {
           created_at?: string;
           description?: string | null;
           id?: string;
+          is_demo?: boolean;
           name?: string;
           og_image_url?: string | null;
           phone?: string | null;
+          plan_code?: string;
           slug?: string;
           timezone?: string;
           updated_at?: string;
         };
-        Relationships: [];
+        Relationships: [
+          {
+            foreignKeyName: "tenants_plan_code_fkey";
+            columns: ["plan_code"];
+            isOneToOne: false;
+            referencedRelation: "plans";
+            referencedColumns: ["code"];
+          },
+        ];
       };
     };
     Views: {
       [_ in never]: never;
     };
     Functions: {
+      member_context: {
+        Args: { p_tenant_id: string };
+        Returns: {
+          features: string[];
+          plan_code: string;
+          role: Database["public"]["Enums"]["tenant_role"];
+        }[];
+      };
+      notify_demo_plan: { Args: { p_tenant_id: string }; Returns: undefined };
       pos_add_line: {
         Args: {
           p_client_key: string;
@@ -1104,6 +1176,7 @@ export type Database = {
           isSetofReturn: false;
         };
       };
+      set_demo_plan: { Args: { p_plan_code: string; p_tenant_id: string }; Returns: string };
       set_menu_item_available: {
         Args: { p_available: boolean; p_item_id: string };
         Returns: {

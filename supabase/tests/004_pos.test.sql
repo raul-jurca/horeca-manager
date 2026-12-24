@@ -10,9 +10,10 @@ insert into auth.users (id, instance_id, aud, role, email) values
   ('00000000-0000-0000-0000-0000000000a3', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'host-a@test.local'),
   ('00000000-0000-0000-0000-0000000000b1', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'mgr-b@test.local'),
   ('00000000-0000-0000-0000-0000000000b2', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'waiter-b@test.local');
-insert into public.tenants (id, slug, name) values
-  ('aaaaaaaa-0000-0000-0000-000000000001', 'tenant-a', 'Tenant A'),
-  ('bbbbbbbb-0000-0000-0000-000000000001', 'tenant-b', 'Tenant B');
+-- Both tenants are on the Full plan: the POS functions and read policies check the plan (spec 013).
+insert into public.tenants (id, slug, name, plan_code) values
+  ('aaaaaaaa-0000-0000-0000-000000000001', 'tenant-a', 'Tenant A', 'full'),
+  ('bbbbbbbb-0000-0000-0000-000000000001', 'tenant-b', 'Tenant B', 'full');
 insert into public.tenant_members (tenant_id, user_id, role) values
   ('aaaaaaaa-0000-0000-0000-000000000001', '00000000-0000-0000-0000-0000000000c1', 'owner'),
   ('aaaaaaaa-0000-0000-0000-000000000001', '00000000-0000-0000-0000-0000000000a1', 'manager'),

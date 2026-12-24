@@ -20,7 +20,7 @@
 --   invalid_split         POS14     no split, stale split_seq, part outside 1..N, or a balance that
 --                                   cannot be split (0, or smaller than N); detail: remaining_minor=<n>
 --   invalid_amount        POS15     "pay the rest" amount below the whole remaining balance
---                                   (detail: remaining_minor=<n>), or an item payment of 0
+--                                   (detail: remaining_minor=<n>), or an item payment of 0 (detail: zero_amount)
 --   part_amount_changed   POS16     the displayed part amount differs from the server's (detail:
 --                                   amount_minor=<n>, the current amount of that part)
 --
@@ -298,7 +298,7 @@ begin
         end if;
         v_amount := v_amount + v_item.qty::bigint * v_line.unit_price_minor;
       end loop;
-      if v_amount <= 0 then perform private.pos_raise('invalid_amount', 'remaining_minor=' || greatest(v_remaining, 0)); end if;
+      if v_amount <= 0 then perform private.pos_raise('invalid_amount', 'zero_amount'); end if;
       if v_amount > v_remaining then perform private.pos_raise('overpayment', 'remaining_minor=' || greatest(v_remaining, 0)); end if;
     else
       if p_amount_minor > v_remaining then perform private.pos_raise('overpayment', 'remaining_minor=' || greatest(v_remaining, 0)); end if;
@@ -509,6 +509,15 @@ alter table public.tenants
 -- fields by an owner/manager function (phase 6). Until then only migrations and the seed write them.
 grant select (currency, currency_symbol, symbol_position, symbol_space, decimal_separator, thousands_separator)
   on public.tenants to anon, authenticated;
+
+-- Every tenant starts on RON, so existing menu items must be RON too (the trigger below would otherwise
+-- make them impossible to order). Fail the migration loudly instead of locking a real menu.
+do $$
+begin
+  if exists (select 1 from public.menu_items where currency <> 'RON') then
+    raise exception 'menu_items in a currency other than RON exist: set tenants.currency for those tenants first';
+  end if;
+end $$;
 
 -- Managers can no longer change a menu item's currency (insert stays, the trigger checks it).
 revoke update (currency) on public.menu_items from authenticated;

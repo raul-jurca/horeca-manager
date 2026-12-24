@@ -45,6 +45,12 @@
   --hm-info-ink: #24519c;
   --hm-on-info: #ffffff;
   --hm-scrim: rgba(28, 25, 23, 0.48);
+  /* Table map states (tokens.json: aliases of status and brand colours). */
+  --hm-table-free: #2e7a58;
+  --hm-table-seated: #8a1f3d;
+  --hm-table-reserved: #2f62b5;
+  --hm-table-bill: #ad7f32;
+  --hm-table-attention: #bf3a2c;
 }
 
 [data-theme="dark"] {
@@ -83,6 +89,11 @@
   --hm-info-ink: #92b3ef;
   --hm-on-info: #0a1222;
   --hm-scrim: rgba(0, 0, 0, 0.64);
+  --hm-table-free: #4fb487;
+  --hm-table-seated: #be6577;
+  --hm-table-reserved: #6f9ce8;
+  --hm-table-bill: #d2ac66;
+  --hm-table-attention: #ee6b5c;
 }
 
 @theme inline {
@@ -125,6 +136,11 @@
   --color-info-ink: var(--hm-info-ink);
   --color-on-info: var(--hm-on-info);
   --color-scrim: var(--hm-scrim);
+  --color-table-free: var(--hm-table-free);
+  --color-table-seated: var(--hm-table-seated);
+  --color-table-reserved: var(--hm-table-reserved);
+  --color-table-bill: var(--hm-table-bill);
+  --color-table-attention: var(--hm-table-attention);
 
   --font-sans: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
   --font-serif: var(--font-instrument-serif), ui-serif, Georgia, serif;

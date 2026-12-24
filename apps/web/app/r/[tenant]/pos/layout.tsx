@@ -25,7 +25,7 @@ export default async function PosLayout({ children, params }: LayoutProps<"/r/[t
         displayName={displayName}
         role={role}
       />
-      <main className="mx-auto w-full max-w-7xl flex-1 p-4 sm:p-6">{children}</main>
+      <main className="mx-auto w-full max-w-7xl flex-1 px-4 pb-3 pt-3 sm:px-6">{children}</main>
     </>
   );
 }

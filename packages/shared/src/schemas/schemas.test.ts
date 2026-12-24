@@ -4,6 +4,7 @@ import {
   demoSignInSchema,
   signInSchema,
   diningTableSchema,
+  mapElementSchema,
   menuCategorySchema,
   menuItemInputSchema,
   menuItemSchema,
@@ -102,20 +103,73 @@ describe("tenant schemas", () => {
 
 describe("floor schemas", () => {
   it("area: valid, blank name, 121-char name", () => {
-    const ok = { ...base, name: "Salon", sort_order: 1 };
+    const ok = { ...base, name: "Salon", sort_order: 1, grid_width: 20, grid_height: 14 };
     expect(areaSchema.safeParse(ok).success).toBe(true);
     expect(areaSchema.safeParse({ ...ok, name: "   " }).success).toBe(false);
     expect(areaSchema.safeParse({ ...ok, name: "x".repeat(121) }).success).toBe(false);
     expect(areaSchema.safeParse({ ...ok, name: "x".repeat(120) }).success).toBe(true);
   });
+  it("area: canvas size 4-200", () => {
+    const ok = { ...base, name: "Salon", sort_order: 1, grid_width: 4, grid_height: 200 };
+    expect(areaSchema.safeParse(ok).success).toBe(true);
+    expect(areaSchema.safeParse({ ...ok, grid_width: 3 }).success).toBe(false);
+    expect(areaSchema.safeParse({ ...ok, grid_height: 201 }).success).toBe(false);
+  });
   it("dining table: seats, label, positions", () => {
-    const ok = { ...base, area_id: id, label: "S1", seats: 4, pos_x: 0, pos_y: 0 };
+    const ok = {
+      ...base,
+      area_id: id,
+      label: "S1",
+      seats: 4,
+      pos_x: 0,
+      pos_y: 0,
+      shape: "square",
+      width: 2,
+      height: 2,
+    };
     expect(diningTableSchema.safeParse(ok).success).toBe(true);
     expect(diningTableSchema.safeParse({ ...ok, seats: 0 }).success).toBe(false);
     expect(diningTableSchema.safeParse({ ...ok, seats: 2.5 }).success).toBe(false);
     expect(diningTableSchema.safeParse({ ...ok, label: "x".repeat(41) }).success).toBe(false);
     expect(diningTableSchema.safeParse({ ...ok, label: "x".repeat(40) }).success).toBe(true);
     expect(diningTableSchema.safeParse({ ...ok, pos_x: 1.5 }).success).toBe(false);
+  });
+  it("dining table: shape and size", () => {
+    const ok = {
+      ...base,
+      area_id: id,
+      label: "B1",
+      seats: 1,
+      pos_x: 0,
+      pos_y: 0,
+      shape: "stool",
+      width: 1,
+      height: 1,
+    };
+    expect(diningTableSchema.safeParse(ok).success).toBe(true);
+    expect(diningTableSchema.safeParse({ ...ok, shape: "rectangle", width: 4 }).success).toBe(true);
+    expect(diningTableSchema.safeParse({ ...ok, shape: "round" }).success).toBe(false);
+    expect(diningTableSchema.safeParse({ ...ok, width: 0 }).success).toBe(false);
+    expect(diningTableSchema.safeParse({ ...ok, height: 21 }).success).toBe(false);
+  });
+  it("map element: kind, bounds, label", () => {
+    const ok = {
+      ...base,
+      area_id: id,
+      kind: "bar",
+      pos_x: 0,
+      pos_y: 0,
+      width: 4,
+      height: 1,
+      label: "Bar",
+    };
+    expect(mapElementSchema.safeParse(ok).success).toBe(true);
+    expect(mapElementSchema.safeParse({ ...ok, label: null }).success).toBe(true);
+    expect(mapElementSchema.safeParse({ ...ok, kind: "door" }).success).toBe(false);
+    expect(mapElementSchema.safeParse({ ...ok, pos_x: -1 }).success).toBe(false);
+    expect(mapElementSchema.safeParse({ ...ok, width: 201 }).success).toBe(false);
+    expect(mapElementSchema.safeParse({ ...ok, label: "" }).success).toBe(false);
+    expect(mapElementSchema.safeParse({ ...ok, label: "x".repeat(41) }).success).toBe(false);
   });
 });
 

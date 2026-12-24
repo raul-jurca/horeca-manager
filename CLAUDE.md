@@ -108,6 +108,22 @@ variables prefixed `--hm-` (light on `:root`, dark on `[data-theme="dark"]`) map
 v4 with `@theme inline`. Never use raw hex values or Tailwind's default palette
 in components. Status is never shown by colour alone.
 
+### Screen index
+
+`docs/design/SCREENS.md` lists every screen in the design canvas: the role it is
+for (waiter, host, kitchen, manager, guest), its device, route, status and the
+spec that covers it. The source of each screen is in `docs/design/screens/`.
+Read the index, then the screen's source, before building or changing a page.
+
+- The spec decides **what** is built; the screen shows **how** it looks and who
+  it is for. Where a screen disagrees with a spec or with
+  `docs/design/README.md`, stop and report it to your caller; do not pick one.
+- Never build a screen whose status is `prototype` unless an approved spec asks
+  for it.
+- The files in `docs/design/screens/` are references, not code: do not import
+  them or copy their inline styles. Do not edit them or the index by hand; both
+  are a synced copy of the canvas and are replaced at every sync.
+
 ## Demo mode
 
 `DEMO_MODE=true` enables one-click logins (waiter, manager, guest) on fictional

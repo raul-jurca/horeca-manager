@@ -1,0 +1,165 @@
+<!doctype html>
+<html lang="ro">
+<head>
+<meta charset="utf-8">
+<title>Varianta D — navigare sus, mese rotunde</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&amp;family=Instrument+Serif&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+.hm{--canvas:#F7F5F2;--surface:#FFFFFF;--sunken:#EFECE7;--line:#E6E1DA;--line-strong:#8C847A;--ink:#1C1917;--muted:#5A544D;--subtle:#6F6860;--brand:#8A1F3D;--accent:#AD7F32;--success-ink:#1F6647;--warning-ink:#8A5200;--danger:#BF3A2C;--info:#2F62B5;--info-ink:#24519C}
+button{font:inherit;color:inherit;cursor:pointer}
+button:focus-visible,a:focus-visible{outline:2px solid var(--brand);outline-offset:2px}
+.serif{font-family:'Instrument Serif',ui-serif,Georgia,serif;font-weight:400}
+.tn{font-variant-numeric:tabular-nums}
+</style>
+</helmet>
+<div class="hm" style="width: 1280px; height: 800px; display: flex; flex-direction: column; background: var(--canvas); color: var(--ink); font-family: 'Geist', ui-sans-serif, system-ui, sans-serif; font-size: 15px; line-height: 22px; overflow: hidden">
+
+<header style="position: relative; height: 80px; flex: none; display: flex; align-items: center; gap: 12px; padding: 0 28px 0 32px; box-sizing: border-box">
+<span class="serif" style="font-size: 32px; line-height: 40px; letter-spacing: -.01em">Bistro Central</span>
+<nav aria-label="Navigare principală" style="position: absolute; left: 50%; top: 11px; transform: translateX(-50%); display: flex; gap: 2px; padding: 6px; border: 1px solid var(--line); border-radius: 9999px; background: var(--surface)">
+<a href="#" aria-current="page" style="height: 44px; padding: 0 18px; border-radius: 9999px; display: flex; align-items: center; gap: 8px; text-decoration: none; background: var(--ink); color: #FFFFFF; font-weight: 600"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="5"></circle><path d="M12 3v1.5M12 19.5V21M3 12h1.5M19.5 12H21"></path></svg>Mese</a>
+<a href="#" style="height: 44px; padding: 0 16px; border-radius: 9999px; display: flex; align-items: center; gap: 8px; text-decoration: none; color: var(--muted); font-weight: 500"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 2h12v20l-3-2-3 2-3-2-3 2zM9 7h6M9 11h6M9 15h4"></path></svg>Comenzi</a>
+<a href="#" style="height: 44px; padding: 0 16px; border-radius: 9999px; display: flex; align-items: center; gap: 8px; text-decoration: none; color: var(--muted); font-weight: 500"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 13.9A4 4 0 1 1 8 6a5 5 0 0 1 8 0 4 4 0 1 1 2 7.9V20H6zM6 17h12"></path></svg>Bucătărie</a>
+<a href="#" style="height: 44px; padding: 0 16px; border-radius: 9999px; display: flex; align-items: center; gap: 8px; text-decoration: none; color: var(--muted); font-weight: 500"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="5" width="16" height="16" rx="3"></rect><path d="M4 10h16M9 3v4M15 3v4"></path></svg>Rezervări</a>
+<a href="#" style="height: 44px; padding: 0 16px; border-radius: 9999px; display: flex; align-items: center; gap: 8px; text-decoration: none; color: var(--muted); font-weight: 500"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" aria-hidden="true"><circle cx="9" cy="8" r="3"></circle><path d="M3 20a6 6 0 0 1 12 0"></path><circle cx="17.5" cy="10" r="2.5"></circle><path d="M16.5 15.1a5 5 0 0 1 5 4.9"></path></svg>Coadă</a>
+<a href="#" style="height: 44px; padding: 0 16px; border-radius: 9999px; display: flex; align-items: center; gap: 8px; text-decoration: none; color: var(--muted); font-weight: 500"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2.5"></rect><path d="M8 11V7a4 4 0 0 1 8 0v4"></path></svg>Admin</a>
+</nav>
+<div style="flex: 1"></div>
+<button aria-label="Caută masă sau produs" style="width: 48px; height: 48px; border: 1px solid var(--line); border-radius: 9999px; background: var(--surface); display: flex; align-items: center; justify-content: center"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="m20 20-3.5-3.5"></path></svg></button>
+<button aria-label="Andrei P., ospătar. Schimbă utilizatorul" style="height: 48px; padding: 0 7px 0 16px; border: 1px solid var(--line); border-radius: 9999px; background: var(--surface); display: flex; align-items: center; gap: 10px; font-weight: 500">Andrei<span aria-hidden="true" style="width: 34px; height: 34px; border-radius: 9999px; background: var(--ink); color: #FFFFFF; font-size: 13px; font-weight: 600; display: flex; align-items: center; justify-content: center">AP</span></button>
+</header>
+
+<div style="flex: 1; min-height: 0; display: flex">
+<main style="flex: 1; min-width: 0; display: flex; flex-direction: column; padding: 4px 32px 0; box-sizing: border-box">
+<div style="display: flex; align-items: center; gap: 12px; height: 48px">
+<div role="tablist" aria-label="Zone" style="display: flex; align-items: baseline; gap: 22px">
+<button role="tab" aria-selected="true" class="serif" style="height: 44px; padding: 0; border: 0; background: none; font-size: 36px; line-height: 44px">Salon</button>
+<button role="tab" aria-selected="false" class="serif" style="height: 44px; padding: 0; border: 0; background: none; font-size: 36px; line-height: 44px; color: var(--subtle)">Terasă</button>
+<button role="tab" aria-selected="false" class="serif" style="height: 44px; padding: 0; border: 0; background: none; font-size: 36px; line-height: 44px; color: var(--subtle)">Bar</button>
+</div>
+<div style="flex: 1"></div>
+<button style="height: 44px; padding: 0 16px 0 8px; border: 1px solid var(--line); border-radius: 9999px; background: var(--surface); display: flex; align-items: center; gap: 10px; font-weight: 500"><span class="tn" style="width: 28px; height: 28px; border-radius: 9999px; background: var(--danger); color: #FFFFFF; font-size: 13px; font-weight: 600; display: flex; align-items: center; justify-content: center">3</span>de rezolvat</button>
+<div role="group" aria-label="Vizualizare" style="display:flex;gap:2px;padding:3px;border:1px solid var(--line);border-radius:9999px;background:var(--surface)"><a href="D-Inele-sus.dc.html" aria-current="true" style="height:36px;padding:0 16px;display:flex;align-items:center;text-decoration:none;border:0;border-radius:9999px;background:var(--ink);color:#FFFFFF;font-weight:500">Grilă</a><a href="MeseHarta.dc.html" style="height:36px;padding:0 16px;border-radius:9999px;display:flex;align-items:center;text-decoration:none;color:var(--muted);font-weight:500">Hartă</a><a href="Mese3D.dc.html" style="height:36px;padding:0 16px;border-radius:9999px;display:flex;align-items:center;text-decoration:none;color:var(--muted);font-weight:500">3D</a></div>
+</div>
+
+<div style="display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); row-gap: 26px; margin-top: 24px">
+<sc-for list="{{tables}}" as="t" hint-placeholder-count="18">
+<button aria-label="{{t.aria}}" aria-pressed="{{t.selected}}" style="padding: 0; border: 0; background: none; display: flex; flex-direction: column; align-items: center">
+<span style="{{t.wrap}}">
+<svg width="112" height="112" viewBox="0 0 112 112" aria-hidden="true" style="display: block">
+<circle cx="56" cy="56" r="52" style="{{t.trackStyle}}"></circle>
+<circle cx="56" cy="56" r="52" transform="rotate(-90 56 56)" style="{{t.arcStyle}}"></circle>
+</svg>
+<span style="position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center">
+<span class="serif tn" style="{{t.numStyle}}">{{t.no}}</span>
+<sc-if value="{{t.hasGuests}}" hint-placeholder-val="{{false}}"><span class="tn" style="{{t.guestStyle}}"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="8" r="4"></circle><path d="M4 21a8 8 0 0 1 16 0"></path></svg>{{t.guests}}</span></sc-if>
+</span>
+</span>
+<span style="{{t.l1Style}}">{{t.l1}}</span>
+<span class="tn" style="font-size: 13px; line-height: 18px; color: var(--muted); white-space: nowrap">{{t.l2}}</span>
+</button>
+</sc-for>
+</div>
+
+<p style="margin: 22px 0 0; font-size: 13px; line-height: 18px; color: var(--muted)">În cerc: numărul mesei și câte persoane sunt la masă. Inelul arată de cât timp e ocupată; un cerc complet înseamnă 90 de minute.</p>
+</main>
+
+<aside aria-label="Comanda mesei 7" style="width: 400px; flex: none; display: flex; flex-direction: column; margin: 0 20px 20px 0; padding: 20px 24px 22px; box-sizing: border-box; background: var(--surface); border: 1px solid var(--line); border-radius: 24px">
+<div style="display: flex; align-items: baseline; justify-content: space-between">
+<h1 class="serif" style="margin: 0; font-size: 44px; line-height: 46px; letter-spacing: -.01em">Masa 7</h1>
+<span style="font-size: 13px; line-height: 18px; color: var(--muted)">ocupată de 52 min</span>
+</div>
+<p style="margin: 2px 0 14px; font-size: 13px; line-height: 18px; color: var(--muted)">4 persoane · Andrei P.</p>
+
+<div style="padding: 10px 8px 8px 14px; border-radius: 16px; background: var(--canvas)">
+<div style="display: flex; justify-content: space-between; padding-right: 6px; font-size: 13px; line-height: 18px"><span style="font-weight: 600; color: var(--brand)">De trimis</span><span style="color: var(--muted)">Desert</span></div>
+<div style="display: flex; align-items: center; gap: 10px; height: 50px">
+<span style="flex: 1; font-weight: 500">Tiramisu</span>
+<span style="display: inline-flex; align-items: center; border: 1px solid var(--line); border-radius: 9999px; background: var(--surface)">
+<button aria-label="Scade cantitatea" style="width: 44px; height: 42px; border: 0; border-radius: 9999px; background: transparent; font-size: 20px">−</button>
+<span class="tn" style="width: 18px; text-align: center; font-weight: 500">2</span>
+<button aria-label="Crește cantitatea" style="width: 44px; height: 42px; border: 0; border-radius: 9999px; background: transparent; font-size: 20px">+</button>
+</span>
+<span class="tn" style="width: 50px; text-align: right; padding-right: 6px">56,00</span>
+</div>
+</div>
+
+<div style="flex: 1; min-height: 0; overflow: hidden; display: flex; flex-direction: column; gap: 8px; padding-top: 12px">
+<sc-for list="{{courses}}" as="c" hint-placeholder-count="3">
+<div>
+<div style="display: flex; justify-content: space-between; font-size: 13px; line-height: 20px; padding-bottom: 2px; border-bottom: 1px solid var(--line)"><span style="font-weight: 600">{{c.name}}</span><span style="{{c.statusStyle}}">{{c.status}}</span></div>
+<sc-for list="{{c.items}}" as="i" hint-placeholder-count="2">
+<div style="display: flex; align-items: baseline; gap: 10px; padding-top: 6px">
+<span class="tn" style="width: 22px; color: var(--muted)">{{i.qty}}×</span>
+<span style="flex: 1; min-width: 0">{{i.name}}<sc-if value="{{i.hasNote}}" hint-placeholder-val="{{false}}"><span style="display: block; font-size: 13px; line-height: 16px; color: var(--muted)">{{i.note}}</span></sc-if></span>
+<span class="tn">{{i.price}}</span>
+</div>
+</sc-for>
+</div>
+</sc-for>
+</div>
+
+<div style="display: flex; align-items: baseline; justify-content: space-between; padding: 8px 0 10px; border-top: 1px solid var(--line)">
+<span style="color: var(--muted)">Total · 9 produse</span>
+<span class="serif tn" style="font-size: 38px; line-height: 42px">558,00 lei</span>
+</div>
+<button style="height: 58px; flex: none; border: 0; border-radius: 16px; background: var(--brand); color: #FFFFFF; font-size: 16px; font-weight: 600">Trimite la bucătărie · 2 produse</button>
+<div style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin-top: 8px">
+<button style="height: 50px; padding: 0; border: 0; border-radius: 16px; background: var(--canvas); font-weight: 500; white-space: nowrap">+ Produse</button>
+<button style="height: 50px; padding: 0; border: 0; border-radius: 16px; background: var(--canvas); font-weight: 500; white-space: nowrap">Nota</button>
+<button style="height: 50px; padding: 0; border: 0; border-radius: 16px; background: var(--canvas); font-weight: 500; white-space: nowrap">Împarte</button>
+<button style="height: 50px; padding: 0; border: 0; border-radius: 16px; background: var(--canvas); font-weight: 500; white-space: nowrap">Mută</button>
+</div>
+</aside>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":800}}'>
+class Component extends DCLogic {
+  renderVals() {
+    // Each table is a ring. Inside: table number and guests at the table. Below: what matters for its state.
+    const C = 2 * Math.PI * 52;
+    // [no, seats, state, line 1, line 2, minutes seated, guests at the table]
+    const raw = [
+      [1,2,'free','Liberă','2 locuri'],[2,4,'seated','38 min','214 lei',38,3],[3,4,'reserved','Rezervată 20:30','Ionescu'],[4,6,'free','Liberă','6 locuri'],[5,2,'bill','Cere nota','186 lei',0,2],[6,2,'seated','12 min','64 lei',12,2],
+      [7,4,'seated','52 min','558 lei',52,4],[8,4,'attention','Te cheamă','de 2 min',0,4],[9,4,'free','Liberă','4 locuri'],[10,6,'seated','1 h 20','642 lei',80,5],[11,2,'reserved','Rezervată 21:00','Pop'],[12,2,'free','Liberă','2 locuri'],
+      [14,4,'seated','24 min','132 lei',24,4],[15,4,'free','Liberă','4 locuri'],[16,2,'free','Liberă','2 locuri'],[17,2,'seated','8 min','36 lei',8,2],[18,4,'free','Liberă','4 locuri'],[19,4,'seated','31 min','178 lei',31,3]
+    ];
+    const track = { free: 'fill: none; stroke: var(--line-strong); stroke-width: 1.5', seated: 'fill: var(--surface); stroke: var(--line); stroke-width: 7',
+      reserved: 'fill: none; stroke: var(--info); stroke-width: 2.5; stroke-dasharray: 0.1 8; stroke-linecap: round', bill: 'fill: var(--accent); stroke: var(--accent); stroke-width: 7', attention: 'fill: var(--danger); stroke: var(--danger); stroke-width: 7' };
+    const numColor = { free: 'var(--subtle)', seated: 'var(--ink)', reserved: 'var(--ink)', bill: 'var(--ink)', attention: '#FFFFFF' };
+    const guestColor = { seated: 'var(--muted)', bill: 'var(--ink)', attention: '#FFFFFF' };
+    const l1Color = { free: 'var(--subtle)', seated: 'var(--ink)', reserved: 'var(--info-ink)', bill: 'var(--ink)', attention: 'var(--ink)' };
+    const tables = raw.map(([no, seats, st, l1, l2, mins, guests]) => {
+      const sel = no === 7, on = mins ? Math.min(mins / 90, 1) * C : 0;
+      return { no, l1, l2, guests, hasGuests: !!guests, selected: sel ? 'true' : 'false',
+        aria: 'Masa ' + no + ', ' + (guests ? guests + ' persoane la masă, ' : seats + ' locuri, ') + l1 + ', ' + l2,
+        wrap: 'position: relative; width: 112px; height: 112px; border-radius: 9999px; margin-bottom: 8px;' + (sel ? ' box-shadow: 0 0 0 4px var(--canvas), 0 0 0 7px var(--brand);' : ''),
+        trackStyle: track[st],
+        arcStyle: mins ? 'fill: none; stroke: var(--ink); stroke-width: 7; stroke-linecap: round; stroke-dasharray: ' + on.toFixed(1) + ' ' + C.toFixed(1) : 'display: none',
+        numStyle: 'font-size: 40px; line-height: 38px; color: ' + numColor[st],
+        guestStyle: 'display: inline-flex; align-items: center; gap: 3px; font-size: 13px; line-height: 16px; font-weight: 500; color: ' + (guestColor[st] || 'var(--muted)'),
+        l1Style: 'font-size: 15px; line-height: 20px; font-weight: 500; white-space: nowrap; font-variant-numeric: tabular-nums; color: ' + l1Color[st] };
+    });
+    const status = (c) => 'font-weight: 500; color: ' + c;
+    const courses = [
+      { name: 'Felul 1', status: 'Servit', statusStyle: status('var(--success-ink)'), items: [
+        { qty: 1, name: 'Salată cu burrata', price: '48,00' }, { qty: 1, name: 'Tartar de vită', price: '62,00' }] },
+      { name: 'Felul 2', status: 'În preparare · 14 min', statusStyle: status('var(--warning-ink)'), items: [
+        { qty: 1, name: 'Risotto cu ciuperci', price: '58,00' }, { qty: 2, name: 'Piept de rață', note: 'Medium, fără sos', hasNote: true, price: '178,00' }] },
+      { name: 'Băuturi', status: 'Servit', statusStyle: status('var(--success-ink)'), items: [
+        { qty: 2, name: 'Limonadă cu mentă', price: '36,00' }, { qty: 1, name: 'Fetească Neagră 0,75 l', price: '120,00' }] }
+    ];
+    return { tables, courses };
+  }
+}
+</script>
+</body>
+</html>

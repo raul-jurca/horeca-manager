@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="ro">
+<head>
+<meta charset="utf-8">
+<title>La masă — cheamă ospătarul, cere nota</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&amp;family=Instrument+Serif&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+.hm{--canvas:#F7F5F2;--surface:#FFFFFF;--sunken:#EFECE7;--line:#E6E1DA;--line-strong:#8C847A;--ink:#1C1917;--muted:#5A544D;--subtle:#6F6860;--brand:#8A1F3D;--brand-soft:#F7E8EC;--accent:#AD7F32;--accent-ink:#85611F;--success:#2E7A58;--success-ink:#1F6647;--warning-ink:#8A5200;--danger:#BF3A2C;--danger-ink:#A42A1E;--info:#2F62B5;--info-ink:#24519C}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer}
+a{color:inherit}
+button:focus-visible,a:focus-visible,input:focus-visible{outline:2px solid var(--brand);outline-offset:2px}
+.serif{font-family:'Instrument Serif',ui-serif,Georgia,serif;font-weight:400}
+.tn{font-variant-numeric:tabular-nums}
+</style>
+</helmet>
+<div class="hm" style="width:390px;height:844px;display:flex;flex-direction:column;box-sizing:border-box;background:var(--canvas);color:var(--ink);font-family:'Geist',ui-sans-serif,system-ui,sans-serif;font-size:15px;line-height:22px;overflow:hidden"><div style="position:relative;flex:1;min-height:0;display:flex;flex-direction:column"><header style="padding:24px 20px 0"><h1 class="serif" style="margin:0;font-size:52px;line-height:54px">Masa 7</h1><span style="font-size:13px;line-height:18px;color:var(--muted)">Bistro Central · te servește Andrei</span></header><div style="padding:18px 20px 0;display:flex;flex-direction:column;gap:12px"><button aria-pressed="{{calledOn}}" onClick="{{toggleCall}}" style="{{callStyle}}"><span style="{{callIcon}}"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 1 1 12 0c0 7 3 8 3 8H3s3-1 3-8"></path><path d="M10 20a2 2 0 0 0 4 0"></path></svg></span><span style="flex:1;text-align:left"><span style="display:block;font-size:20px;line-height:26px;font-weight:600">{{callTitle}}</span><span style="display:block;font-size:13px;line-height:18px">{{callSub}}</span></span></button><div style="padding:16px 18px 18px;background:var(--surface);border:1px solid var(--line);border-radius:24px;box-sizing:border-box"><div style="display:flex;align-items:center;gap:14px"><span style="width:52px;height:52px;flex:none;border-radius:9999px;background:var(--canvas);display:flex;align-items:center;justify-content:center"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 2h12v20l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6"></path></svg></span><span><span style="display:block;font-size:20px;line-height:26px;font-weight:600">{{billTitle}}</span><span style="display:block;font-size:13px;line-height:18px;color:var(--muted)">{{billSub}}</span></span></div><sc-if value="{{billOpen}}" hint-placeholder-val="{{true}}"><div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:14px"><button aria-pressed="{{cardOn}}" onClick="{{payCard}}" style="{{cardStyle}}"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="6" width="18" height="13" rx="3"></rect><path d="M3 10h18"></path></svg>Card</button><button aria-pressed="{{cashOn}}" onClick="{{payCash}}" style="{{cashStyle}}"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="7" width="18" height="11" rx="2"></rect><circle cx="12" cy="12.5" r="2.5"></circle></svg>Numerar</button></div><label style="display:flex;align-items:center;gap:10px;min-height:48px;margin-top:4px"><input type="checkbox" style="width:20px;height:20px;margin:0;accent-color:var(--brand)">Plătim separat</label><button onClick="{{askBill}}" style="width:100%;height:56px;border:0;border-radius:16px;background:var(--brand);color:#FFFFFF;font-size:16px;font-weight:600">Cere nota</button></sc-if></div><div style="padding:16px 18px 18px;background:var(--surface);border:1px solid var(--line);border-radius:24px;box-sizing:border-box"><div style="font-size:17px;font-weight:600;margin-bottom:10px">Mai avem nevoie de</div><div style="display:flex;flex-wrap:wrap;gap:8px"><button style="height:44px;padding:0 16px;border:1px solid var(--line);border-radius:9999px;background:var(--surface);font-weight:500">Apă</button><button style="height:44px;padding:0 16px;border:1px solid var(--line);border-radius:9999px;background:var(--surface);font-weight:500">Tacâmuri</button><button style="height:44px;padding:0 16px;border:1px solid var(--line);border-radius:9999px;background:var(--surface);font-weight:500">Șervețele</button><button style="height:44px;padding:0 16px;border:1px solid var(--line);border-radius:9999px;background:var(--surface);font-weight:500">Scaun pentru copil</button><button style="height:44px;padding:0 16px;border:1px solid var(--line);border-radius:9999px;background:var(--surface);font-weight:500">Altceva</button></div></div><a href="Meniu.dc.html" style="height:52px;border:1px solid var(--line);border-radius:9999px;background:var(--surface);font-weight:500;border-radius:16px;display:flex;align-items:center;justify-content:center;text-decoration:none">Vezi meniul</a></div></div></div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  constructor(p) { super(p); this.state = { called: false, bill: false, pay: 'card' }; }
+  renderVals() {
+    const s = this.state;
+    const base = 'width: 100%; padding: 16px 18px; border-radius: 24px; box-sizing: border-box; display: flex; align-items: center; gap: 14px; ';
+    const opt = (on) => 'height: 56px; border-radius: 16px; background: var(--surface); display: flex; align-items: center; justify-content: center; gap: 8px; ' + (on ? 'border: 2px solid var(--ink); font-weight: 600' : 'border: 1px solid var(--line); font-weight: 500');
+    return {
+      calledOn: s.called ? 'true' : 'false', toggleCall: () => this.setState({ called: !s.called }),
+      callStyle: base + (s.called ? 'border: 1px solid var(--ink); background: var(--ink); color: #FFFFFF' : 'border: 1px solid var(--line); background: var(--surface); color: var(--ink)'),
+      callIcon: 'width: 52px; height: 52px; flex: none; border-radius: 9999px; display: flex; align-items: center; justify-content: center; ' + (s.called ? 'background: #FFFFFF; color: var(--ink)' : 'background: var(--canvas)'),
+      callTitle: s.called ? 'Andrei a fost anunțat' : 'Cheamă ospătarul',
+      callSub: s.called ? 'Vine la masă. Atinge ca să anulezi.' : 'Andrei vine la masa voastră',
+      billOpen: !s.bill, billTitle: s.bill ? 'Nota e pe drum' : 'Cere nota',
+      billSub: s.bill ? (s.pay === 'card' ? 'Andrei vine cu POS-ul de card.' : 'Andrei vine cu nota.') : 'Alege cum plătiți',
+      cardOn: s.pay === 'card' ? 'true' : 'false', cashOn: s.pay === 'cash' ? 'true' : 'false',
+      cardStyle: opt(s.pay === 'card'), cashStyle: opt(s.pay === 'cash'),
+      payCard: () => this.setState({ pay: 'card' }), payCash: () => this.setState({ pay: 'cash' }), askBill: () => this.setState({ bill: true })
+    };
+  }
+}
+</script>
+</body>
+</html>

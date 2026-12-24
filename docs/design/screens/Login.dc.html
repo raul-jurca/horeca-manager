@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="ro">
+<head>
+<meta charset="utf-8">
+<title>Login</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&amp;family=Instrument+Serif&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+.hm{--canvas:#F7F5F2;--surface:#FFFFFF;--sunken:#EFECE7;--line:#E6E1DA;--line-strong:#8C847A;--ink:#1C1917;--muted:#5A544D;--subtle:#6F6860;--brand:#8A1F3D;--brand-soft:#F7E8EC;--accent:#AD7F32;--accent-ink:#85611F;--success:#2E7A58;--success-ink:#1F6647;--warning-ink:#8A5200;--danger:#BF3A2C;--danger-ink:#A42A1E;--info:#2F62B5;--info-ink:#24519C}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer}
+a{color:inherit}
+button:focus-visible,a:focus-visible,input:focus-visible{outline:2px solid var(--brand);outline-offset:2px}
+.serif{font-family:'Instrument Serif',ui-serif,Georgia,serif;font-weight:400}
+.tn{font-variant-numeric:tabular-nums}
+</style>
+</helmet>
+<div class="hm" style="width:1280px;height:800px;display:flex;flex-direction:row;box-sizing:border-box;background:var(--canvas);color:var(--ink);font-family:'Geist',ui-sans-serif,system-ui,sans-serif;font-size:15px;line-height:22px;overflow:hidden"><div style="position:relative;width:560px;flex:none;display:flex;flex-direction:column;justify-content:space-between;padding:44px 48px;box-sizing:border-box;background:var(--brand);color:#FFFFFF;overflow:hidden">
+<svg aria-hidden="true" width="560" height="800" viewBox="0 0 560 800" style="position:absolute;left:0;top:0"><circle cx="452" cy="144" r="176" fill="none" stroke="#FFFFFF" stroke-opacity=".2" stroke-width="2"></circle><circle cx="452" cy="144" r="176" fill="none" stroke="#FFFFFF" stroke-opacity=".75" stroke-width="10" stroke-linecap="round" stroke-dasharray="390 1106" transform="rotate(-90 452 144)"></circle><circle cx="548" cy="812" r="128" fill="none" stroke="#FFFFFF" stroke-opacity=".2" stroke-width="2"></circle><circle cx="404" cy="610" r="64" fill="none" stroke="#FFFFFF" stroke-opacity=".55" stroke-width="3" stroke-linecap="round" stroke-dasharray="0.1 10"></circle></svg>
+<span style="position:relative;font-weight:600">Horeca Manager</span>
+<div style="position:relative">
+<p class="serif" style="margin:0;font-size:104px;line-height:100px;letter-spacing:-.02em">Bună seara.</p>
+<p style="margin:16px 0 0;font-size:17px;line-height:26px">Bistro Central · tura de seară</p>
+</div>
+<p style="position:relative;margin:0;font-size:13px;line-height:18px;max-width:300px">Mod demo. Datele sunt fictive și se resetează în fiecare noapte.</p>
+</div><div style="flex:1;display:flex;align-items:center;justify-content:center">
+<div style="width:400px;display:flex;flex-direction:column">
+<h1 class="serif" style="margin:0;font-size:52px;line-height:56px;letter-spacing:-.01em">Intră în cont</h1>
+<p style="margin:6px 0 28px;color:var(--muted)">Folosește contul primit de la manager.</p>
+<label for="email" style="display:block;font-size:13px;line-height:18px;font-weight:500;margin-bottom:6px">E-mail</label>
+<input id="email" type="email" value="andrei@bistro.example" style="height:52px;width:100%;padding:0 16px;box-sizing:border-box;border:1px solid var(--line-strong);border-radius:14px;background:var(--surface);font-size:16px;margin-bottom:16px">
+<label for="pass" style="display:block;font-size:13px;line-height:18px;font-weight:500;margin-bottom:6px">Parolă</label>
+<input id="pass" type="password" value="parola-demo" style="height:52px;width:100%;padding:0 16px;box-sizing:border-box;border:1px solid var(--line-strong);border-radius:14px;background:var(--surface);font-size:16px">
+<div style="display:flex;align-items:center;justify-content:space-between;margin:14px 0 22px">
+<label style="display:flex;align-items:center;gap:10px;min-height:44px"><input type="checkbox" checked style="width:20px;height:20px;margin:0;accent-color:var(--brand)">Ține-mă minte pe această tabletă</label>
+<a href="#" style="font-weight:500">Am uitat parola</a>
+</div>
+<button style="height:58px;border:0;border-radius:16px;background:var(--brand);color:#FFFFFF;font-size:16px;font-weight:600">Intră</button>
+<div style="display:flex;align-items:center;gap:12px;margin:24px 0 16px;font-size:13px;line-height:18px;color:var(--muted)"><span style="flex:1;height:1px;background:var(--line)"></span>sau încearcă demo-ul<span style="flex:1;height:1px;background:var(--line)"></span></div>
+<div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px">
+<button style="height:52px;border:1px solid var(--line);border-radius:9999px;background:var(--surface);font-weight:500">Intră ca ospătar</button>
+<button style="height:52px;border:1px solid var(--line);border-radius:9999px;background:var(--surface);font-weight:500">Intră ca manager</button>
+</div>
+<a href="#" style="margin-top:22px;text-align:center;font-weight:500;min-height:44px;display:flex;align-items:center;justify-content:center">Ai PIN pe această tabletă? Intră cu PIN</a>
+</div>
+</div></div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":800}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

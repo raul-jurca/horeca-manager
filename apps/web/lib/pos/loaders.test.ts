@@ -154,6 +154,7 @@ describe("getOrderDetail", () => {
       id: ORDER,
       tenant_id: T,
       table_id: TABLE,
+      number: 58,
       status: "open",
       guest_count: 4,
       bill_requested_at: null,

@@ -76,11 +76,16 @@ export const tenantUpdateSchema = z.object({
   timezone: timezoneSchema,
 }) satisfies z.ZodType<Pick<Tables["tenants"]["Update"], "name" | "timezone">>;
 
+/** A member's display name: trimmed length 1 to 60 (the table's check constraint). */
+export const displayNameSchema = z.string().trim().min(1).max(60);
+
 export const tenantMemberSchema = z.object({
   id: idSchema,
   tenant_id: idSchema,
   user_id: idSchema,
   role: tenantRoleSchema,
+  /** Shown instead of the email; 1-60 characters, set by the database (seed or default from the email). */
+  display_name: displayNameSchema,
   created_at: timestampSchema,
   updated_at: timestampSchema,
 }) satisfies z.ZodType<Tables["tenant_members"]["Row"]>;

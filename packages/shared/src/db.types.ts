@@ -358,6 +358,7 @@ export type Database = {
           created_at: string;
           guest_count: number;
           id: string;
+          number: number;
           opened_at: string;
           opened_by: string;
           status: string;
@@ -373,6 +374,7 @@ export type Database = {
           created_at?: string;
           guest_count: number;
           id?: string;
+          number: number;
           opened_at?: string;
           opened_by: string;
           status?: string;
@@ -387,6 +389,7 @@ export type Database = {
           created_at?: string;
           guest_count?: number;
           id?: string;
+          number?: number;
           opened_at?: string;
           opened_by?: string;
           status?: string;
@@ -476,6 +479,7 @@ export type Database = {
       tenant_members: {
         Row: {
           created_at: string;
+          display_name: string;
           id: string;
           role: Database["public"]["Enums"]["tenant_role"];
           tenant_id: string;
@@ -485,6 +489,7 @@ export type Database = {
         ComputedFields: never;
         Insert: {
           created_at?: string;
+          display_name: string;
           id?: string;
           role: Database["public"]["Enums"]["tenant_role"];
           tenant_id: string;
@@ -493,6 +498,7 @@ export type Database = {
         };
         Update: {
           created_at?: string;
+          display_name?: string;
           id?: string;
           role?: Database["public"]["Enums"]["tenant_role"];
           tenant_id?: string;
@@ -635,6 +641,7 @@ export type Database = {
           created_at: string;
           guest_count: number;
           id: string;
+          number: number;
           opened_at: string;
           opened_by: string;
           status: string;
@@ -658,6 +665,7 @@ export type Database = {
           created_at: string;
           guest_count: number;
           id: string;
+          number: number;
           opened_at: string;
           opened_by: string;
           status: string;
@@ -714,6 +722,7 @@ export type Database = {
           created_at: string;
           guest_count: number;
           id: string;
+          number: number;
           opened_at: string;
           opened_by: string;
           status: string;
@@ -799,6 +808,7 @@ export type Database = {
           created_at: string;
           guest_count: number;
           id: string;
+          number: number;
           opened_at: string;
           opened_by: string;
           status: string;
@@ -827,6 +837,7 @@ export type Database = {
           created_at: string;
           guest_count: number;
           id: string;
+          number: number;
           opened_at: string;
           opened_by: string;
           status: string;
@@ -855,6 +866,7 @@ export type Database = {
           created_at: string;
           guest_count: number;
           id: string;
+          number: number;
           opened_at: string;
           opened_by: string;
           status: string;

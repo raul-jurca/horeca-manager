@@ -51,6 +51,11 @@ export const STATION_COPY = {
   unbumpTicket: (table: string) => `Put back ticket, table ${table}`,
 } as const;
 
+/** Order screen heading detail: "#58 · opened by Andrei P." (amendment 1, AC 3). */
+export function orderByline(number: number, openerName: string | null): string {
+  return openerName === null ? `#${number}` : `#${number} · opened by ${openerName}`;
+}
+
 /** "#58 · Andrei P." (amendment 1, AC 7). */
 export function ticketByline(number: number, openerName: string): string {
   return `#${number} · ${openerName}`;

@@ -434,6 +434,9 @@ export type Database = {
           number: number;
           opened_at: string;
           opened_by: string;
+          split_base_minor: number | null;
+          split_parts: number | null;
+          split_seq: number;
           status: string;
           table_id: string;
           tenant_id: string;
@@ -450,6 +453,9 @@ export type Database = {
           number: number;
           opened_at?: string;
           opened_by: string;
+          split_base_minor?: number | null;
+          split_parts?: number | null;
+          split_seq?: number;
           status?: string;
           table_id: string;
           tenant_id: string;
@@ -465,6 +471,9 @@ export type Database = {
           number?: number;
           opened_at?: string;
           opened_by?: string;
+          split_base_minor?: number | null;
+          split_parts?: number | null;
+          split_seq?: number;
           status?: string;
           table_id?: string;
           tenant_id?: string;
@@ -488,6 +497,59 @@ export type Database = {
           },
         ];
       };
+      payment_lines: {
+        Row: {
+          created_at: string;
+          id: string;
+          order_line_id: string;
+          payment_id: string;
+          quantity: number;
+          tenant_id: string;
+          updated_at: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          created_at?: string;
+          id?: string;
+          order_line_id: string;
+          payment_id: string;
+          quantity: number;
+          tenant_id: string;
+          updated_at?: string;
+        };
+        Update: {
+          created_at?: string;
+          id?: string;
+          order_line_id?: string;
+          payment_id?: string;
+          quantity?: number;
+          tenant_id?: string;
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "payment_lines_tenant_id_fkey";
+            columns: ["tenant_id"];
+            isOneToOne: false;
+            referencedRelation: "tenants";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "payment_lines_tenant_id_order_line_id_fkey";
+            columns: ["tenant_id", "order_line_id"];
+            isOneToOne: false;
+            referencedRelation: "order_lines";
+            referencedColumns: ["tenant_id", "id"];
+          },
+          {
+            foreignKeyName: "payment_lines_tenant_id_payment_id_fkey";
+            columns: ["tenant_id", "payment_id"];
+            isOneToOne: false;
+            referencedRelation: "payments";
+            referencedColumns: ["tenant_id", "id"];
+          },
+        ];
+      };
       payments: {
         Row: {
           amount_minor: number;
@@ -495,9 +557,13 @@ export type Database = {
           created_at: string;
           created_by: string;
           id: string;
+          kind: string;
           method: string;
           order_id: string;
+          split_part: number | null;
+          split_seq: number | null;
           tenant_id: string;
+          tip_minor: number;
           updated_at: string;
           void_reason: string | null;
           voided_at: string | null;
@@ -510,9 +576,13 @@ export type Database = {
           created_at?: string;
           created_by: string;
           id?: string;
+          kind?: string;
           method: string;
           order_id: string;
+          split_part?: number | null;
+          split_seq?: number | null;
           tenant_id: string;
+          tip_minor?: number;
           updated_at?: string;
           void_reason?: string | null;
           voided_at?: string | null;
@@ -524,9 +594,13 @@ export type Database = {
           created_at?: string;
           created_by?: string;
           id?: string;
+          kind?: string;
           method?: string;
           order_id?: string;
+          split_part?: number | null;
+          split_seq?: number | null;
           tenant_id?: string;
+          tip_minor?: number;
           updated_at?: string;
           void_reason?: string | null;
           voided_at?: string | null;
@@ -641,6 +715,9 @@ export type Database = {
         Row: {
           address: string | null;
           created_at: string;
+          currency: string;
+          currency_symbol: string;
+          decimal_separator: string;
           description: string | null;
           id: string;
           is_demo: boolean;
@@ -649,6 +726,9 @@ export type Database = {
           phone: string | null;
           plan_code: string;
           slug: string;
+          symbol_position: string;
+          symbol_space: boolean;
+          thousands_separator: string;
           timezone: string;
           updated_at: string;
         };
@@ -656,6 +736,9 @@ export type Database = {
         Insert: {
           address?: string | null;
           created_at?: string;
+          currency?: string;
+          currency_symbol?: string;
+          decimal_separator?: string;
           description?: string | null;
           id?: string;
           is_demo?: boolean;
@@ -664,12 +747,18 @@ export type Database = {
           phone?: string | null;
           plan_code?: string;
           slug: string;
+          symbol_position?: string;
+          symbol_space?: boolean;
+          thousands_separator?: string;
           timezone?: string;
           updated_at?: string;
         };
         Update: {
           address?: string | null;
           created_at?: string;
+          currency?: string;
+          currency_symbol?: string;
+          decimal_separator?: string;
           description?: string | null;
           id?: string;
           is_demo?: boolean;
@@ -678,6 +767,9 @@ export type Database = {
           phone?: string | null;
           plan_code?: string;
           slug?: string;
+          symbol_position?: string;
+          symbol_space?: boolean;
+          thousands_separator?: string;
           timezone?: string;
           updated_at?: string;
         };
@@ -790,6 +882,36 @@ export type Database = {
           number: number;
           opened_at: string;
           opened_by: string;
+          split_base_minor: number | null;
+          split_parts: number | null;
+          split_seq: number;
+          status: string;
+          table_id: string;
+          tenant_id: string;
+          updated_at: string;
+          version: number;
+        };
+        SetofOptions: {
+          from: "*";
+          to: "orders";
+          isOneToOne: true;
+          isSetofReturn: false;
+        };
+      };
+      pos_clear_split: {
+        Args: { p_expected_version: number; p_order_id: string; p_tenant_id: string };
+        Returns: {
+          bill_requested_at: string | null;
+          closed_at: string | null;
+          created_at: string;
+          guest_count: number;
+          id: string;
+          number: number;
+          opened_at: string;
+          opened_by: string;
+          split_base_minor: number | null;
+          split_parts: number | null;
+          split_seq: number;
           status: string;
           table_id: string;
           tenant_id: string;
@@ -814,6 +936,9 @@ export type Database = {
           number: number;
           opened_at: string;
           opened_by: string;
+          split_base_minor: number | null;
+          split_parts: number | null;
+          split_seq: number;
           status: string;
           table_id: string;
           tenant_id: string;
@@ -871,6 +996,9 @@ export type Database = {
           number: number;
           opened_at: string;
           opened_by: string;
+          split_base_minor: number | null;
+          split_parts: number | null;
+          split_seq: number;
           status: string;
           table_id: string;
           tenant_id: string;
@@ -886,11 +1014,16 @@ export type Database = {
       };
       pos_record_payment: {
         Args: {
-          p_amount_minor: number;
+          p_amount_minor?: number;
           p_client_key: string;
+          p_kind: string;
+          p_lines?: Json;
           p_method: string;
           p_order_id: string;
+          p_split_part?: number;
+          p_split_seq?: number;
           p_tenant_id: string;
+          p_tip_minor: number;
         };
         Returns: {
           amount_minor: number;
@@ -898,9 +1031,13 @@ export type Database = {
           created_at: string;
           created_by: string;
           id: string;
+          kind: string;
           method: string;
           order_id: string;
+          split_part: number | null;
+          split_seq: number | null;
           tenant_id: string;
+          tip_minor: number;
           updated_at: string;
           void_reason: string | null;
           voided_at: string | null;
@@ -957,6 +1094,9 @@ export type Database = {
           number: number;
           opened_at: string;
           opened_by: string;
+          split_base_minor: number | null;
+          split_parts: number | null;
+          split_seq: number;
           status: string;
           table_id: string;
           tenant_id: string;
@@ -986,6 +1126,9 @@ export type Database = {
           number: number;
           opened_at: string;
           opened_by: string;
+          split_base_minor: number | null;
+          split_parts: number | null;
+          split_seq: number;
           status: string;
           table_id: string;
           tenant_id: string;
@@ -1015,6 +1158,9 @@ export type Database = {
           number: number;
           opened_at: string;
           opened_by: string;
+          split_base_minor: number | null;
+          split_parts: number | null;
+          split_seq: number;
           status: string;
           table_id: string;
           tenant_id: string;
@@ -1057,6 +1203,38 @@ export type Database = {
         SetofOptions: {
           from: "*";
           to: "order_lines";
+          isOneToOne: true;
+          isSetofReturn: false;
+        };
+      };
+      pos_set_split: {
+        Args: {
+          p_expected_version: number;
+          p_order_id: string;
+          p_parts: number;
+          p_tenant_id: string;
+        };
+        Returns: {
+          bill_requested_at: string | null;
+          closed_at: string | null;
+          created_at: string;
+          guest_count: number;
+          id: string;
+          number: number;
+          opened_at: string;
+          opened_by: string;
+          split_base_minor: number | null;
+          split_parts: number | null;
+          split_seq: number;
+          status: string;
+          table_id: string;
+          tenant_id: string;
+          updated_at: string;
+          version: number;
+        };
+        SetofOptions: {
+          from: "*";
+          to: "orders";
           isOneToOne: true;
           isSetofReturn: false;
         };
@@ -1174,9 +1352,13 @@ export type Database = {
           created_at: string;
           created_by: string;
           id: string;
+          kind: string;
           method: string;
           order_id: string;
+          split_part: number | null;
+          split_seq: number | null;
           tenant_id: string;
+          tip_minor: number;
           updated_at: string;
           void_reason: string | null;
           voided_at: string | null;

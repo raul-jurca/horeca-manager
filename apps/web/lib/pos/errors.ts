@@ -18,6 +18,12 @@ export const POS_ERROR_MESSAGES: Record<PosActionErrorCode, string> = {
   unavailable_item: "This item is sold out.",
   order_not_open: "This order is already closed or cancelled.",
   not_found: "Not found.",
+  already_paid: "Some of those items are already paid.",
+  part_already_paid: "That part is already paid.",
+  split_active: "The bill is split. Use the parts, or clear the split first.",
+  invalid_split: "The bill cannot be split that way.",
+  invalid_amount: "The amount must be the whole remaining balance.",
+  part_amount_changed: "The split changed, refreshed.",
   internal: "Something went wrong. Try again.",
 };
 

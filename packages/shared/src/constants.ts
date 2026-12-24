@@ -56,6 +56,10 @@ export type OrderStatus = (typeof ORDER_STATUSES)[number];
 export const PAYMENT_METHODS = ["cash", "card", "other"] as const;
 export type PaymentMethod = (typeof PAYMENT_METHODS)[number];
 
+/** `payments.kind` (`payments_kind_valid`): pay the rest, selected items, or one part of an equal split. */
+export const PAYMENT_KINDS = ["amount", "items", "equal_part"] as const;
+export type PaymentKind = (typeof PAYMENT_KINDS)[number];
+
 /** Statuses a station display or a waiter can move a line to (`pos_set_line_status`). */
 export const LINE_TARGET_STATUSES = ["preparing", "ready", "served"] as const;
 /** Statuses a whole ticket can be moved to (`pos_set_ticket_status`). */
@@ -65,7 +69,9 @@ export const TICKET_TARGET_STATUSES = ["preparing", "ready"] as const;
  * Errors raised by the POS database functions: `message` is the code, `code` the SQLSTATE
  * (PostgREST returns both). `detail` carries a machine-readable reason where noted in the
  * migration header (cannot_close: comma list of drafts, unserved_lines, balance; overpayment:
- * `remaining_minor=<n>`; order_not_open: the order status). Must match `private.pos_raise`.
+ * `remaining_minor=<n>`; order_not_open: the order status; invalid_split and invalid_amount:
+ * `remaining_minor=<n>`; part_amount_changed: `amount_minor=<n>`, the part's current amount).
+ * Must match `private.pos_raise` as last redefined in 20261227000000_split_payments_money_format.sql.
  */
 export const POS_ERROR_CODES = {
   forbidden: "42501",
@@ -80,6 +86,12 @@ export const POS_ERROR_CODES = {
   unavailable_item: "POS08",
   order_not_open: "POS09",
   not_found: "POS10",
+  already_paid: "POS11",
+  part_already_paid: "POS12",
+  split_active: "POS13",
+  invalid_split: "POS14",
+  invalid_amount: "POS15",
+  part_amount_changed: "POS16",
 } as const;
 export type PosErrorCode = keyof typeof POS_ERROR_CODES;
 
@@ -88,3 +100,24 @@ export const MAX_LINE_QUANTITY = 99;
 export const MAX_GUEST_COUNT = 99;
 export const MAX_NOTE_LENGTH = 140;
 export const MAX_VOID_REASON_LENGTH = 200;
+
+/** `check (tip_minor between 0 and 1000000)` on payments (a sanity cap). */
+export const MAX_TIP_MINOR = 1_000_000;
+/** Equal split: `orders_split_parts_valid` (2 to 20 parts) and `payments_split_part_valid` (1 to 20). */
+export const MIN_SPLIT_PARTS = 2;
+export const MAX_SPLIT_PARTS = 20;
+/** `pos_record_payment` accepts at most this many lines in one item payment. */
+export const MAX_PAYMENT_LINES = 100;
+
+/**
+ * Money format of a tenant (spec 009a). Each list mirrors a check on `tenants` in
+ * 20261227000000_split_payments_money_format.sql. The thousands separator may also be none ("").
+ */
+export const SYMBOL_POSITIONS = ["prefix", "suffix"] as const;
+export type SymbolPosition = (typeof SYMBOL_POSITIONS)[number];
+export const DECIMAL_SEPARATORS = [",", "."] as const;
+export type DecimalSeparator = (typeof DECIMAL_SEPARATORS)[number];
+/** A dot, a comma, a non-breaking space (U+00A0) or none. */
+export const THOUSANDS_SEPARATORS = [".", ",", "\u00a0", ""] as const;
+export type ThousandsSeparator = (typeof THOUSANDS_SEPARATORS)[number];
+export const MAX_CURRENCY_SYMBOL_LENGTH = 8;

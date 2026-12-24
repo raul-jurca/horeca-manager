@@ -41,7 +41,7 @@ select is(
 
 select is(
   (select count(*)::int from pg_tables where schemaname = 'public'),
-  13, 'thirteen tables exist in public');
+  14, 'fourteen tables exist in public');
 
 select throws_ok($$insert into public.tenants (slug, name) values ('www', 'x')$$, '23514', null, 'reserved slug www rejected');
 select throws_ok($$insert into public.tenants (slug, name) values ('admin', 'x')$$, '23514', null, 'reserved slug admin rejected');

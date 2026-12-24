@@ -1,0 +1,234 @@
+"use server";
+
+import {
+  addLineInputSchema,
+  cancelOrderInputSchema,
+  editLineInputSchema,
+  idSchema,
+  openOrderInputSchema,
+  orderLineSchema,
+  orderSchema,
+  removeLineInputSchema,
+  sendOrderInputSchema,
+  setBillRequestedInputSchema,
+  setGuestCountInputSchema,
+  setLineStatusInputSchema,
+  tenantSlugSchema,
+  voidLineInputSchema,
+  type Order,
+  type OrderLine,
+} from "@repo/shared";
+import { getOrderDetail } from "@/lib/pos/get-order-detail";
+import { getPosSnapshot } from "@/lib/pos/get-pos-snapshot";
+import { posError } from "@/lib/pos/errors";
+import { POS_VOID_ROLES, POS_WRITE_ROLES, runPosAction } from "@/lib/pos/run-pos-action";
+import type { PosActionResult, PosOrderDetail, PosSnapshot } from "@/lib/pos/types";
+
+/*
+ * Server Actions of the POS (spec 003, 003a writes). Each takes the tenant slug of the route and
+ * an input object, never a tenant id. Writes call one security definer function and return the
+ * changed row; the client reloads its snapshot rather than patching local state. POS data is not
+ * cached, so there is nothing to revalidate.
+ */
+
+const parseOrder = (row: unknown): Order => orderSchema.parse(row);
+const parseLine = (row: unknown): OrderLine => orderLineSchema.parse(row);
+
+export async function openOrder(slug: string, input: unknown): Promise<PosActionResult<Order>> {
+  return runPosAction({
+    slug,
+    input,
+    schema: openOrderInputSchema,
+    roles: POS_WRITE_ROLES,
+    parse: parseOrder,
+    call: ({ supabase, tenantId, input }) =>
+      supabase.rpc("pos_open_order", {
+        p_tenant_id: tenantId,
+        p_table_id: input.table_id,
+        ...(input.guest_count === undefined ? {} : { p_guest_count: input.guest_count }),
+      }),
+  });
+}
+
+export async function setGuestCount(slug: string, input: unknown): Promise<PosActionResult<Order>> {
+  return runPosAction({
+    slug,
+    input,
+    schema: setGuestCountInputSchema,
+    roles: POS_WRITE_ROLES,
+    parse: parseOrder,
+    call: ({ supabase, tenantId, input }) =>
+      supabase.rpc("pos_set_guest_count", {
+        p_tenant_id: tenantId,
+        p_order_id: input.order_id,
+        p_guest_count: input.guest_count,
+        p_expected_version: input.expected_version,
+      }),
+  });
+}
+
+/** Set (`requested: true`) or undo (`false`) "bill requested". */
+export async function setBillRequested(
+  slug: string,
+  input: unknown,
+): Promise<PosActionResult<Order>> {
+  return runPosAction({
+    slug,
+    input,
+    schema: setBillRequestedInputSchema,
+    roles: POS_WRITE_ROLES,
+    parse: parseOrder,
+    call: ({ supabase, tenantId, input }) =>
+      supabase.rpc("pos_set_bill_requested", {
+        p_tenant_id: tenantId,
+        p_order_id: input.order_id,
+        p_requested: input.requested,
+        p_expected_version: input.expected_version,
+      }),
+  });
+}
+
+export async function cancelOrder(slug: string, input: unknown): Promise<PosActionResult<Order>> {
+  return runPosAction({
+    slug,
+    input,
+    schema: cancelOrderInputSchema,
+    roles: POS_WRITE_ROLES,
+    parse: parseOrder,
+    call: ({ supabase, tenantId, input }) =>
+      supabase.rpc("pos_cancel_order", {
+        p_tenant_id: tenantId,
+        p_order_id: input.order_id,
+        p_expected_version: input.expected_version,
+      }),
+  });
+}
+
+/** Add a draft line. Safe to repeat with the same `client_key` (double submit, retry). */
+export async function addLine(slug: string, input: unknown): Promise<PosActionResult<OrderLine>> {
+  return runPosAction({
+    slug,
+    input,
+    schema: addLineInputSchema,
+    roles: POS_WRITE_ROLES,
+    parse: parseLine,
+    call: ({ supabase, tenantId, input }) =>
+      supabase.rpc("pos_add_line", {
+        p_tenant_id: tenantId,
+        p_order_id: input.order_id,
+        p_menu_item_id: input.menu_item_id,
+        p_quantity: input.quantity,
+        p_note: input.note ?? "", // the function stores a blank note as null
+        p_client_key: input.client_key,
+      }),
+  });
+}
+
+export async function editLine(slug: string, input: unknown): Promise<PosActionResult<OrderLine>> {
+  return runPosAction({
+    slug,
+    input,
+    schema: editLineInputSchema,
+    roles: POS_WRITE_ROLES,
+    parse: parseLine,
+    call: ({ supabase, tenantId, input }) =>
+      supabase.rpc("pos_edit_line", {
+        p_tenant_id: tenantId,
+        p_line_id: input.line_id,
+        p_quantity: input.quantity,
+        p_note: input.note ?? "",
+      }),
+  });
+}
+
+/** Remove a draft line; returns the deleted row. */
+export async function removeLine(
+  slug: string,
+  input: unknown,
+): Promise<PosActionResult<OrderLine>> {
+  return runPosAction({
+    slug,
+    input,
+    schema: removeLineInputSchema,
+    roles: POS_WRITE_ROLES,
+    parse: parseLine,
+    call: ({ supabase, tenantId, input }) =>
+      supabase.rpc("pos_remove_line", { p_tenant_id: tenantId, p_line_id: input.line_id }),
+  });
+}
+
+/** Send every draft line of the order to its station. */
+export async function sendOrder(slug: string, input: unknown): Promise<PosActionResult<Order>> {
+  return runPosAction({
+    slug,
+    input,
+    schema: sendOrderInputSchema,
+    roles: POS_WRITE_ROLES,
+    parse: parseOrder,
+    call: ({ supabase, tenantId, input }) =>
+      supabase.rpc("pos_send_order", {
+        p_tenant_id: tenantId,
+        p_order_id: input.order_id,
+        p_expected_version: input.expected_version,
+      }),
+  });
+}
+
+/** preparing / ready (station displays, 003b) and served (waiter). Checks the line's status only. */
+export async function setLineStatus(
+  slug: string,
+  input: unknown,
+): Promise<PosActionResult<OrderLine>> {
+  return runPosAction({
+    slug,
+    input,
+    schema: setLineStatusInputSchema,
+    roles: POS_WRITE_ROLES,
+    parse: parseLine,
+    call: ({ supabase, tenantId, input }) =>
+      supabase.rpc("pos_set_line_status", {
+        p_tenant_id: tenantId,
+        p_line_id: input.line_id,
+        p_status: input.status,
+      }),
+  });
+}
+
+/** Void a sent, preparing or ready line. Owner and manager only. */
+export async function voidLine(slug: string, input: unknown): Promise<PosActionResult<OrderLine>> {
+  return runPosAction({
+    slug,
+    input,
+    schema: voidLineInputSchema,
+    roles: POS_VOID_ROLES,
+    parse: parseLine,
+    call: ({ supabase, tenantId, input }) =>
+      supabase.rpc("pos_void_line", {
+        p_tenant_id: tenantId,
+        p_line_id: input.line_id,
+        p_reason: input.reason,
+      }),
+  });
+}
+
+// ---------------------------------------------------------------- reloads
+// Any member (host included) may read. A reload has no input to validate beyond the slug and id.
+
+export async function getPosSnapshotAction(slug: string): Promise<PosActionResult<PosSnapshot>> {
+  const parsed = tenantSlugSchema.safeParse(slug);
+  if (!parsed.success) return { ok: false, error: posError("invalid_input") };
+  return { ok: true, data: await getPosSnapshot(parsed.data) };
+}
+
+/** `data` is null when the table is unknown or belongs to another tenant. */
+export async function getOrderDetailAction(
+  slug: string,
+  tableId: string,
+): Promise<PosActionResult<PosOrderDetail | null>> {
+  const parsedSlug = tenantSlugSchema.safeParse(slug);
+  const parsedId = idSchema.safeParse(tableId);
+  if (!parsedSlug.success || !parsedId.success) {
+    return { ok: false, error: posError("invalid_input") };
+  }
+  return { ok: true, data: await getOrderDetail(parsedSlug.data, parsedId.data) };
+}

@@ -1,6 +1,6 @@
-import type { TenantRole } from "@repo/shared";
+import type { Feature, TenantRole } from "@repo/shared";
 import { signOut } from "@/app/r/[tenant]/login/actions";
-import { roleMayOpen } from "@/lib/domain/staff-areas";
+import { featuresForPath, roleMayOpen } from "@/lib/domain/staff-areas";
 import { tenantHref } from "@/lib/routing/tenant-path.server";
 import {
   Badge,
@@ -22,38 +22,45 @@ import { StaffNavLinks } from "./StaffNavLinks";
  * - `tenantSlug`: tenant slug, sent as hidden `tenant` to the sign-out action.
  * - `displayName`: the member's display name (amendment 1), shown with the role.
  * - `role`: the user's role at this tenant, shown as a text badge.
+ * - `features`: the plan's feature keys; a link shows only when the plan has the feature its
+ *   route needs (`featuresForPath`, the same map the proxy uses). Convenience only: the
+ *   proxy and `requireFeature` are the guards.
  *
- * Get all four from `requireMember(slug, roles)`:
- * `{ tenant, displayName, role }` -> `tenant.name`, `tenant.slug`, `displayName`, `role`.
+ * Get them from `requireFeature(slug, need, roles)` (or `requireMember`):
+ * `{ tenant, displayName, role, features }`.
  */
 export async function StaffHeader({
   tenantName,
   tenantSlug,
   displayName,
   role,
+  features,
 }: {
   tenantName: string;
   tenantSlug: string;
   displayName: string;
   role: TenantRole;
+  features: readonly Feature[];
 }) {
-  const items = [
-    { href: await tenantHref(tenantSlug, "/pos"), label: "POS", icon: <GridIcon /> },
-    { href: await tenantHref(tenantSlug, "/pos/kitchen"), label: "Kitchen", icon: <ChefIcon /> },
-    { href: await tenantHref(tenantSlug, "/pos/bar"), label: "Bar", icon: <ChefIcon /> },
-  ];
-  if (roleMayOpen("manage", role)) {
-    items.push({
-      href: await tenantHref(tenantSlug, "/manage"),
-      label: "Manage",
-      icon: <ListIcon />,
-    });
-    items.push({
-      href: await tenantHref(tenantSlug, "/manage/qr"),
+  const candidates = [
+    { path: "/pos", label: "POS", icon: <GridIcon />, show: true },
+    { path: "/pos/kitchen", label: "Kitchen", icon: <ChefIcon />, show: true },
+    { path: "/pos/bar", label: "Bar", icon: <ChefIcon />, show: true },
+    { path: "/manage", label: "Manage", icon: <ListIcon />, show: roleMayOpen("manage", role) },
+    {
+      path: "/manage/qr",
       label: "QR code",
       icon: <ReceiptIcon />,
-    });
-  }
+      show: roleMayOpen("manage", role),
+    },
+  ].filter((c) => c.show && featuresForPath(c.path).every((f) => features.includes(f)));
+  const items = await Promise.all(
+    candidates.map(async (c) => ({
+      href: await tenantHref(tenantSlug, c.path),
+      label: c.label,
+      icon: c.icon,
+    })),
+  );
   return (
     <TopBar
       title={tenantName}

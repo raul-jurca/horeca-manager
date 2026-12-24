@@ -332,7 +332,8 @@ using (
 -- ------------------------------------------------------------- demo plan switch
 create table private.demo_plan_changes (
   tenant_id uuid primary key references public.tenants(id) on delete cascade,
-  changed_at timestamptz not null default now()
+  changed_at timestamptz not null default now(),
+  notified_at timestamptz  -- the broadcast for the change at changed_at; null until sent
 );
 revoke all on private.demo_plan_changes from public, anon, authenticated;
 alter table private.demo_plan_changes enable row level security; -- no policies: definer functions only
@@ -352,7 +353,7 @@ begin
   end if;
 
   insert into private.demo_plan_changes as d (tenant_id, changed_at) values (p_tenant_id, now())
-  on conflict (tenant_id) do update set changed_at = now()
+  on conflict (tenant_id) do update set changed_at = now(), notified_at = null
     where d.changed_at < now() - interval '5 seconds'
   returning d.tenant_id into v_slot;
   if v_slot is null then perform private.plan_raise('demo_plan_rate_limited'); end if;
@@ -371,11 +372,11 @@ begin
   if p_tenant_id is null or not private.is_member(p_tenant_id) then perform private.plan_raise('forbidden'); end if;
   select plan_code into v_plan from public.tenants where id = p_tenant_id and is_demo;
   if not found then perform private.plan_raise('not_demo_tenant'); end if;
-  -- A broadcast only follows a plan change: at most 10 seconds after one (stops refresh storms).
-  if not exists (select 1 from private.demo_plan_changes
-                 where tenant_id = p_tenant_id and changed_at > now() - interval '10 seconds') then
-    perform private.plan_raise('demo_plan_rate_limited');
-  end if;
+  -- One broadcast per plan change, at most 10 seconds after it (stops refresh storms). The update is
+  -- atomic: of two concurrent calls only one finds notified_at null and gets a row back.
+  update private.demo_plan_changes set notified_at = now()
+  where tenant_id = p_tenant_id and notified_at is null and changed_at > now() - interval '10 seconds';
+  if not found then perform private.plan_raise('demo_plan_rate_limited'); end if;
   perform realtime.send(jsonb_build_object('plan_code', v_plan), 'plan', 'tenant:' || p_tenant_id || ':plan', true);
 end $$;
 

@@ -1,5 +1,5 @@
 begin;
-select plan(121);
+select plan(122);
 
 -- ================================================================== fixtures
 -- Runs as postgres. demo = a demo tenant, real = a normal tenant (both Full), mnu = Menu plan,
@@ -233,6 +233,7 @@ select throws_ok($$select public.set_demo_plan('dddddddd-0000-0000-0000-00000000
 select is((select plan_code from public.tenants where id = 'dddddddd-0000-0000-0000-000000000001'), 'menu', 'and changed nothing');
 select is((select count(*)::int from public.orders), 0, 'the demo tenant''s orders are locked while on Menu');
 select lives_ok($$select public.notify_demo_plan('dddddddd-0000-0000-0000-000000000001')$$, 'a demo member can notify');
+select throws_ok($$select public.notify_demo_plan('dddddddd-0000-0000-0000-000000000001')$$, 'PL003', 'demo_plan_rate_limited', 'a second notify for the same plan change is refused');
 select set_config('realtime.topic', 'tenant:dddddddd-0000-0000-0000-000000000001:plan', true);
 select is((select payload->>'plan_code' from realtime.messages where event = 'plan' order by inserted_at desc limit 1), 'menu', 'a demo member reads the :plan message with the current plan');
 select throws_ok($$insert into realtime.messages (topic, extension, payload, event, private) values ('tenant:dddddddd-0000-0000-0000-000000000001:plan', 'broadcast', '{}', 'x', true)$$, '42501', null, 'a member cannot publish on :plan');

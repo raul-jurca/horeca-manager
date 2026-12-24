@@ -22,6 +22,7 @@ import { deriveTableState, TABLE_STATE_LABELS } from "@/lib/domain/table-state";
 import { posError } from "@/lib/pos/errors";
 import type { PosActionResult, PosMenuItem, PosOrderDetail } from "@/lib/pos/types";
 import { useTenantChannel } from "@/lib/realtime/use-tenant-channel";
+import { setMenuItemAvailable } from "@/app/r/[tenant]/pos/bill-actions";
 import { MenuPicker } from "./MenuPicker";
 import { orderByline } from "@/lib/copy/pos";
 import { OpenOrderForm } from "./OpenOrderForm";
@@ -288,6 +289,12 @@ export function OrderScreen({
                 format={detail.format}
                 readOnly={!controls.canWrite}
                 onAdd={addItem}
+                canToggleAvailable={roleMayWrite(role)}
+                onToggleAvailable={(item) =>
+                  void run(() =>
+                    setMenuItemAvailable(slug, { item_id: item.id, available: !item.available }),
+                  )
+                }
               />
             </div>
             <div
@@ -303,6 +310,7 @@ export function OrderScreen({
                 role={role}
                 busy={busy}
                 handlers={handlers}
+                billHref={`${mapHref}/tables/${tableId}/bill`}
               />
             </div>
           </div>

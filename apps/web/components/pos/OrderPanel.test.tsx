@@ -25,6 +25,7 @@ function setup(role: TenantRole, lines = [makeLine()], order = makeOrder(), busy
       role={role}
       busy={busy}
       handlers={handlers}
+      billHref="/pos/tables/tb/bill"
     />,
   );
   return handlers;
@@ -33,6 +34,13 @@ function setup(role: TenantRole, lines = [makeLine()], order = makeOrder(), busy
 const send = () => screen.getByRole("button", { name: "Send" }) as HTMLButtonElement;
 
 describe("OrderPanel", () => {
+  it("links to the bill for every role, host included", () => {
+    setup("host");
+    expect(screen.getByRole("link", { name: "Bill" }).getAttribute("href")).toBe(
+      "/pos/tables/tb/bill",
+    );
+  });
+
   it("enables Send with drafts and calls onSend", () => {
     const h = setup("waiter");
     expect(send().disabled).toBe(false);

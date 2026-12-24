@@ -12,11 +12,16 @@ export function MenuPicker({
   format,
   readOnly,
   onAdd,
+  canToggleAvailable = false,
+  onToggleAvailable,
 }: {
   menu: PosMenuCategory[];
   format: TenantMoneyFormat;
   readOnly: boolean;
   onAdd: (item: PosMenuItem) => void;
+  /** Waiter, manager and owner may switch an item sold out; the host sees no switch. */
+  canToggleAvailable?: boolean;
+  onToggleAvailable?: (item: PosMenuItem) => void;
 }) {
   const searchId = useId();
   const [categoryId, setCategoryId] = useState<string | null>(null);
@@ -101,8 +106,18 @@ export function MenuPicker({
             <h2 className="text-heading font-semibold text-ink">{c.name}</h2>
             <ul className="grid grid-cols-2 gap-2 sm:grid-cols-3">
               {c.items.map((item) => (
-                <li key={item.id} className="contents">
+                <li key={item.id} className="flex flex-col gap-1">
                   <ItemTile item={item} format={format} readOnly={readOnly} onAdd={onAdd} />
+                  {canToggleAvailable && onToggleAvailable ? (
+                    <button
+                      type="button"
+                      onClick={() => onToggleAvailable(item)}
+                      aria-label={`${item.available ? "Mark sold out" : "Mark available"}: ${item.name}`}
+                      className="inline-flex min-h-11 items-center justify-center rounded-pill border border-line-strong bg-surface px-3 text-body-sm font-medium text-ink hover:bg-surface-sunken focus-ring [--focus-gap:var(--hm-canvas)]"
+                    >
+                      {item.available ? "Mark sold out" : "Mark available"}
+                    </button>
+                  ) : null}
                 </li>
               ))}
             </ul>

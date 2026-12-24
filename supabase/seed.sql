@@ -229,3 +229,138 @@ from (values
   ('e0000000-0000-0000-0002-000000000026', '{}', '{vegetarian,vegan}')
 ) as v(id, allergens, dietary)
 where m.id = v.id::uuid;
+
+-- ---------------------------------------------------------------- POS (spec 003)
+-- Drinks go to the bar display, everything else to the kitchen (the column default).
+update public.menu_categories set station = 'bar' where name = 'Băuturi';
+
+-- Kitchen tablets log in with a waiter account (spec AC 1). Same password as the other demo users.
+insert into auth.users (instance_id, id, aud, role, email, encrypted_password, email_confirmed_at,
+  raw_app_meta_data, raw_user_meta_data, created_at, updated_at,
+  confirmation_token, recovery_token, email_change, email_change_token_new, email_change_token_current, phone_change, phone_change_token, reauthentication_token) values
+  ('00000000-0000-0000-0000-000000000000', '11111111-0000-0000-0000-000000000006', 'authenticated', 'authenticated', 'kitchen@bistro.demo', crypt('Password@123!', gen_salt('bf')), now(),
+   '{"provider":"email","providers":["email"]}', '{}', now(), now(), '', '', '', '', '', '', '', ''),
+  ('00000000-0000-0000-0000-000000000000', '11111111-0000-0000-0000-000000000007', 'authenticated', 'authenticated', 'kitchen@barul-vechi.demo', crypt('Password@123!', gen_salt('bf')), now(),
+   '{"provider":"email","providers":["email"]}', '{}', now(), now(), '', '', '', '', '', '', '', '')
+on conflict do nothing;
+
+insert into auth.identities (id, user_id, provider, provider_id, identity_data, last_sign_in_at, created_at, updated_at) values
+  ('11111111-0000-0000-0000-000000000006', '11111111-0000-0000-0000-000000000006', 'email', '11111111-0000-0000-0000-000000000006', jsonb_build_object('sub', '11111111-0000-0000-0000-000000000006', 'email', 'kitchen@bistro.demo', 'email_verified', true, 'phone_verified', false), now(), now(), now()),
+  ('11111111-0000-0000-0000-000000000007', '11111111-0000-0000-0000-000000000007', 'email', '11111111-0000-0000-0000-000000000007', jsonb_build_object('sub', '11111111-0000-0000-0000-000000000007', 'email', 'kitchen@barul-vechi.demo', 'email_verified', true, 'phone_verified', false), now(), now(), now())
+on conflict do nothing;
+
+insert into public.tenant_members (tenant_id, user_id, role) values
+  ('10000000-0000-0000-0000-000000000001', '11111111-0000-0000-0000-000000000006', 'waiter'),
+  ('10000000-0000-0000-0000-000000000002', '11111111-0000-0000-0000-000000000007', 'waiter')
+on conflict do nothing;
+
+-- Read-only demo users (role host) so /pos read-only behaviour is provable (spec 003 AC 2, AC 35).
+insert into auth.users (instance_id, id, aud, role, email, encrypted_password, email_confirmed_at,
+  raw_app_meta_data, raw_user_meta_data, created_at, updated_at,
+  confirmation_token, recovery_token, email_change, email_change_token_new, email_change_token_current, phone_change, phone_change_token, reauthentication_token) values
+  ('00000000-0000-0000-0000-000000000000', '11111111-0000-0000-0000-000000000008', 'authenticated', 'authenticated', 'host@bistro.demo', crypt('Password@123!', gen_salt('bf')), now(),
+   '{"provider":"email","providers":["email"]}', '{}', now(), now(), '', '', '', '', '', '', '', ''),
+  ('00000000-0000-0000-0000-000000000000', '11111111-0000-0000-0000-000000000009', 'authenticated', 'authenticated', 'host@barul-vechi.demo', crypt('Password@123!', gen_salt('bf')), now(),
+   '{"provider":"email","providers":["email"]}', '{}', now(), now(), '', '', '', '', '', '', '', '')
+on conflict do nothing;
+
+insert into auth.identities (id, user_id, provider, provider_id, identity_data, last_sign_in_at, created_at, updated_at) values
+  ('11111111-0000-0000-0000-000000000008', '11111111-0000-0000-0000-000000000008', 'email', '11111111-0000-0000-0000-000000000008', jsonb_build_object('sub', '11111111-0000-0000-0000-000000000008', 'email', 'host@bistro.demo', 'email_verified', true, 'phone_verified', false), now(), now(), now()),
+  ('11111111-0000-0000-0000-000000000009', '11111111-0000-0000-0000-000000000009', 'email', '11111111-0000-0000-0000-000000000009', jsonb_build_object('sub', '11111111-0000-0000-0000-000000000009', 'email', 'host@barul-vechi.demo', 'email_verified', true, 'phone_verified', false), now(), now(), now())
+on conflict do nothing;
+
+insert into public.tenant_members (tenant_id, user_id, role) values
+  ('10000000-0000-0000-0000-000000000001', '11111111-0000-0000-0000-000000000008', 'host'),
+  ('10000000-0000-0000-0000-000000000002', '11111111-0000-0000-0000-000000000009', 'host')
+on conflict do nothing;
+
+-- "E2E" area: four tables per tenant that the seed never gives an order. The POS Playwright
+-- project owns them and cleans their orders before each run (spec AC 34).
+insert into public.areas (id, tenant_id, name, sort_order) values
+  ('a0000000-0000-0000-0001-000000000003', '10000000-0000-0000-0000-000000000001', 'E2E', 99),
+  ('a0000000-0000-0000-0002-000000000003', '10000000-0000-0000-0000-000000000002', 'E2E', 99)
+on conflict do nothing;
+
+insert into public.dining_tables (id, tenant_id, area_id, label, seats, pos_x, pos_y) values
+  ('d0000000-0000-0000-0001-000000000011', '10000000-0000-0000-0000-000000000001', 'a0000000-0000-0000-0001-000000000003', 'E2E-1', 4, 0, 0),
+  ('d0000000-0000-0000-0001-000000000012', '10000000-0000-0000-0000-000000000001', 'a0000000-0000-0000-0001-000000000003', 'E2E-2', 4, 2, 0),
+  ('d0000000-0000-0000-0001-000000000013', '10000000-0000-0000-0000-000000000001', 'a0000000-0000-0000-0001-000000000003', 'E2E-3', 4, 4, 0),
+  ('d0000000-0000-0000-0001-000000000014', '10000000-0000-0000-0000-000000000001', 'a0000000-0000-0000-0001-000000000003', 'E2E-4', 4, 6, 0),
+  ('d0000000-0000-0000-0002-000000000013', '10000000-0000-0000-0000-000000000002', 'a0000000-0000-0000-0002-000000000003', 'E2E-1', 4, 0, 0),
+  ('d0000000-0000-0000-0002-000000000014', '10000000-0000-0000-0000-000000000002', 'a0000000-0000-0000-0002-000000000003', 'E2E-2', 4, 2, 0),
+  ('d0000000-0000-0000-0002-000000000015', '10000000-0000-0000-0000-000000000002', 'a0000000-0000-0000-0002-000000000003', 'E2E-3', 4, 4, 0),
+  ('d0000000-0000-0000-0002-000000000016', '10000000-0000-0000-0000-000000000002', 'a0000000-0000-0000-0002-000000000003', 'E2E-4', 4, 6, 0)
+on conflict do nothing;
+
+-- Demo orders (times are relative to the seed run). Per tenant:
+--   Seated (just sent), Attention (a ready line, one ticket late), Bill (requested, part paid),
+--   and a bigger Seated table with a second batch that was just sent.
+insert into public.orders (id, tenant_id, table_id, status, guest_count, bill_requested_at, opened_by, opened_at) values
+  ('b0000000-0000-0000-0001-000000000001', '10000000-0000-0000-0000-000000000001', 'd0000000-0000-0000-0001-000000000002', 'open', 2, null, '11111111-0000-0000-0000-000000000002', now() - interval '14 minutes'),
+  ('b0000000-0000-0000-0001-000000000002', '10000000-0000-0000-0000-000000000001', 'd0000000-0000-0000-0001-000000000004', 'open', 4, null, '11111111-0000-0000-0000-000000000002', now() - interval '50 minutes'),
+  ('b0000000-0000-0000-0001-000000000003', '10000000-0000-0000-0000-000000000001', 'd0000000-0000-0000-0001-000000000008', 'open', 3, now() - interval '5 minutes', '11111111-0000-0000-0000-000000000002', now() - interval '75 minutes'),
+  ('b0000000-0000-0000-0001-000000000004', '10000000-0000-0000-0000-000000000001', 'd0000000-0000-0000-0001-000000000010', 'open', 5, null, '11111111-0000-0000-0000-000000000002', now() - interval '40 minutes'),
+  ('b0000000-0000-0000-0002-000000000001', '10000000-0000-0000-0000-000000000002', 'd0000000-0000-0000-0002-000000000002', 'open', 2, null, '11111111-0000-0000-0000-000000000004', now() - interval '10 minutes'),
+  ('b0000000-0000-0000-0002-000000000002', '10000000-0000-0000-0000-000000000002', 'd0000000-0000-0000-0002-000000000005', 'open', 4, null, '11111111-0000-0000-0000-000000000004', now() - interval '45 minutes'),
+  ('b0000000-0000-0000-0002-000000000003', '10000000-0000-0000-0000-000000000002', 'd0000000-0000-0000-0002-000000000009', 'open', 3, now() - interval '6 minutes', '11111111-0000-0000-0000-000000000004', now() - interval '80 minutes')
+on conflict do nothing;
+
+-- Lines take name, price, currency and station from the menu, like pos_add_line does.
+-- Minutes columns are "minutes ago". A void is by the tenant's manager.
+insert into public.order_lines (id, tenant_id, order_id, menu_item_id, name, unit_price_minor, currency, station,
+  quantity, note, status, send_batch, client_key, sent_at, ready_at, served_at, voided_by, void_reason, voided_at)
+select v.id::uuid, i.tenant_id, v.order_id::uuid, i.id, i.name, i.price_minor, i.currency, c.station,
+  v.qty, v.note, v.status, v.batch, gen_random_uuid(),
+  now() - make_interval(mins => v.sent_min), now() - make_interval(mins => v.ready_min), now() - make_interval(mins => v.served_min),
+  case when v.status = 'voided' then
+    case i.tenant_id when '10000000-0000-0000-0000-000000000001' then '11111111-0000-0000-0000-000000000001'::uuid
+      else '11111111-0000-0000-0000-000000000003'::uuid end end,
+  v.void_reason,
+  case when v.status = 'voided' then now() - interval '20 minutes' end
+from (values
+  -- bistro, S2: seated, first batch sent 12 minutes ago, one draft on the screen
+  ('b1000000-0000-0000-0001-000000000001', 'b0000000-0000-0000-0001-000000000001', 'e0000000-0000-0000-0001-000000000001', 1, null, 'preparing', 1, 12, null, null, null),
+  ('b1000000-0000-0000-0001-000000000002', 'b0000000-0000-0000-0001-000000000001', 'e0000000-0000-0000-0001-000000000002', 1, null, 'sent', 1, 12, null, null, null),
+  ('b1000000-0000-0000-0001-000000000003', 'b0000000-0000-0000-0001-000000000001', 'e0000000-0000-0000-0001-000000000023', 2, null, 'sent', 1, 12, null, null, null),
+  ('b1000000-0000-0000-0001-000000000004', 'b0000000-0000-0000-0001-000000000001', 'e0000000-0000-0000-0001-000000000021', 1, null, 'draft', null, null, null, null, null),
+  -- bistro, S4: attention (ready lines), a late kitchen ticket, a served and a voided line
+  ('b1000000-0000-0000-0001-000000000005', 'b0000000-0000-0000-0001-000000000002', 'e0000000-0000-0000-0001-000000000007', 1, null, 'ready', 1, 25, 3, null, null),
+  ('b1000000-0000-0000-0001-000000000006', 'b0000000-0000-0000-0001-000000000002', 'e0000000-0000-0000-0001-000000000008', 2, 'fără muștar', 'preparing', 1, 25, null, null, null),
+  ('b1000000-0000-0000-0001-000000000007', 'b0000000-0000-0000-0001-000000000002', 'e0000000-0000-0000-0001-000000000026', 2, null, 'ready', 1, 25, 20, null, null),
+  ('b1000000-0000-0000-0001-000000000008', 'b0000000-0000-0000-0001-000000000002', 'e0000000-0000-0000-0001-000000000014', 1, null, 'served', 1, 25, 18, 12, null),
+  ('b1000000-0000-0000-0001-000000000009', 'b0000000-0000-0000-0001-000000000002', 'e0000000-0000-0000-0001-000000000009', 1, null, 'voided', 1, 25, null, null, 'Clientul s-a răzgândit'),
+  -- bistro, T2: bill requested, everything served, one cash payment
+  ('b1000000-0000-0000-0001-000000000010', 'b0000000-0000-0000-0001-000000000003', 'e0000000-0000-0000-0001-000000000012', 2, null, 'served', 1, 60, 50, 45, null),
+  ('b1000000-0000-0000-0001-000000000011', 'b0000000-0000-0000-0001-000000000003', 'e0000000-0000-0000-0001-000000000025', 2, null, 'served', 2, 20, 16, 14, null),
+  ('b1000000-0000-0000-0001-000000000012', 'b0000000-0000-0000-0001-000000000003', 'e0000000-0000-0000-0001-000000000017', 1, 'fără afine', 'served', 2, 20, 12, 10, null),
+  -- bistro, T4: first batch served, second batch (kitchen and bar) sent two minutes ago
+  ('b1000000-0000-0000-0001-000000000013', 'b0000000-0000-0000-0001-000000000004', 'e0000000-0000-0000-0001-000000000003', 2, null, 'served', 1, 35, 28, 26, null),
+  ('b1000000-0000-0000-0001-000000000014', 'b0000000-0000-0000-0001-000000000004', 'e0000000-0000-0000-0001-000000000004', 3, null, 'served', 1, 35, 28, 26, null),
+  ('b1000000-0000-0000-0001-000000000015', 'b0000000-0000-0000-0001-000000000004', 'e0000000-0000-0000-0001-000000000022', 2, null, 'served', 1, 35, 30, 27, null),
+  ('b1000000-0000-0000-0001-000000000016', 'b0000000-0000-0000-0001-000000000004', 'e0000000-0000-0000-0001-000000000011', 2, null, 'sent', 2, 2, null, null, null),
+  ('b1000000-0000-0000-0001-000000000017', 'b0000000-0000-0000-0001-000000000004', 'e0000000-0000-0000-0001-000000000006', 3, 'fără sos', 'sent', 2, 2, null, null, null),
+  ('b1000000-0000-0000-0001-000000000018', 'b0000000-0000-0000-0001-000000000004', 'e0000000-0000-0000-0001-000000000027', 4, null, 'sent', 2, 2, null, null, null),
+  -- barul-vechi, table 2: seated, one draft
+  ('b1000000-0000-0000-0002-000000000001', 'b0000000-0000-0000-0002-000000000001', 'e0000000-0000-0000-0002-000000000006', 2, null, 'sent', 1, 8, null, null, null),
+  ('b1000000-0000-0000-0002-000000000002', 'b0000000-0000-0000-0002-000000000001', 'e0000000-0000-0000-0002-000000000020', 2, null, 'sent', 1, 8, null, null, null),
+  ('b1000000-0000-0000-0002-000000000003', 'b0000000-0000-0000-0002-000000000001', 'e0000000-0000-0000-0002-000000000026', 1, null, 'draft', null, null, null, null, null),
+  -- barul-vechi, table 5: attention, a late ticket, a served and a voided line
+  ('b1000000-0000-0000-0002-000000000004', 'b0000000-0000-0000-0002-000000000002', 'e0000000-0000-0000-0002-000000000010', 2, null, 'ready', 1, 22, 2, null, null),
+  ('b1000000-0000-0000-0002-000000000005', 'b0000000-0000-0000-0002-000000000002', 'e0000000-0000-0000-0002-000000000011', 1, 'bine făcut', 'preparing', 1, 22, null, null, null),
+  ('b1000000-0000-0000-0002-000000000006', 'b0000000-0000-0000-0002-000000000002', 'e0000000-0000-0000-0002-000000000023', 4, null, 'ready', 1, 22, 15, null, null),
+  ('b1000000-0000-0000-0002-000000000007', 'b0000000-0000-0000-0002-000000000002', 'e0000000-0000-0000-0002-000000000002', 1, null, 'served', 1, 22, 18, 17, null),
+  ('b1000000-0000-0000-0002-000000000008', 'b0000000-0000-0000-0002-000000000002', 'e0000000-0000-0000-0002-000000000014', 1, null, 'voided', 1, 22, null, null, 'Epuizat'),
+  -- barul-vechi, G2: bill requested, everything served, one card payment
+  ('b1000000-0000-0000-0002-000000000009', 'b0000000-0000-0000-0002-000000000003', 'e0000000-0000-0000-0002-000000000013', 2, null, 'served', 1, 60, 48, 44, null),
+  ('b1000000-0000-0000-0002-000000000010', 'b0000000-0000-0000-0002-000000000003', 'e0000000-0000-0000-0002-000000000022', 3, null, 'served', 1, 60, 55, 50, null),
+  ('b1000000-0000-0000-0002-000000000011', 'b0000000-0000-0000-0002-000000000003', 'e0000000-0000-0000-0002-000000000019', 1, null, 'served', 2, 15, 10, 8, null)
+) as v(id, order_id, item_id, qty, note, status, batch, sent_min, ready_min, served_min, void_reason)
+join public.menu_items i on i.id = v.item_id::uuid
+join public.menu_categories c on c.tenant_id = i.tenant_id and c.id = i.category_id
+on conflict do nothing;
+
+-- Bistro T2 total 11800, paid 5000 cash. Barul Vechi G2 total 13200, paid 4000 by card.
+insert into public.payments (id, tenant_id, order_id, amount_minor, method, client_key, created_by, created_at) values
+  ('b2000000-0000-0000-0001-000000000001', '10000000-0000-0000-0000-000000000001', 'b0000000-0000-0000-0001-000000000003', 5000, 'cash', gen_random_uuid(), '11111111-0000-0000-0000-000000000002', now() - interval '3 minutes'),
+  ('b2000000-0000-0000-0002-000000000001', '10000000-0000-0000-0000-000000000002', 'b0000000-0000-0000-0002-000000000003', 4000, 'card', gen_random_uuid(), '11111111-0000-0000-0000-000000000004', now() - interval '4 minutes')
+on conflict do nothing;

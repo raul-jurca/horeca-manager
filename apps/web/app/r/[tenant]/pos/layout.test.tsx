@@ -38,6 +38,7 @@ const loadLayout = () => import(/* @vite-ignore */ layoutPath) as Promise<Layout
 
 const tenant = { id: "t-1", slug: "bistro", name: "Bistro", timezone: "Europe/Bucharest" };
 const user = { id: "u-1", email: "waiter@bistro.demo" };
+const displayName = "Andrei Popa";
 
 const child = <p>child content</p>;
 
@@ -60,7 +61,7 @@ describe("PosLayout", () => {
     });
     m.requireMember.mockImplementation(async () => {
       m.calls.push("requireMember");
-      return { tenant, user, role: "waiter" };
+      return { tenant, user, displayName, role: "waiter" };
     });
   });
 
@@ -89,21 +90,15 @@ describe("PosLayout", () => {
     expect(m.requireMember.mock.calls[0]?.[1]).toBeUndefined();
   });
 
-  it("renders StaffHeader with tenant name, slug, user email and role", async () => {
+  it("renders StaffHeader with tenant name, slug, display name and role", async () => {
     const { header } = parts(await render());
     expect(header.type).toBe(StaffHeader);
     expect(header.props).toEqual({
       tenantName: "Bistro",
       tenantSlug: "bistro",
-      userEmail: "waiter@bistro.demo",
+      displayName: "Andrei Popa",
       role: "waiter",
     });
-  });
-
-  it("accepts a user without an email (userEmail null)", async () => {
-    m.requireMember.mockResolvedValue({ tenant, user: { id: "u-1", email: null }, role: "staff" });
-    const { header } = parts(await render());
-    expect(header.props).toMatchObject({ userEmail: null, role: "staff" });
   });
 
   it("renders the children inside a <main>", async () => {

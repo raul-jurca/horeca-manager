@@ -80,6 +80,8 @@ export type PosOrderDetail = {
   serverTime: string;
   table: Pick<DiningTable, "id" | "label" | "seats" | "area_id">;
   order: Order | null;
+  /** Short display name of whoever opened the order (`shortName`), "—" when no longer a member. */
+  openerName: string | null;
   /** Every line of the open order, voided ones included, oldest first. */
   lines: OrderLine[];
   menu: PosMenuCategory[];

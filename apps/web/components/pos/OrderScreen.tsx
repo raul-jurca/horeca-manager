@@ -23,6 +23,7 @@ import { posError } from "@/lib/pos/errors";
 import type { PosActionResult, PosMenuItem, PosOrderDetail } from "@/lib/pos/types";
 import { useTenantChannel } from "@/lib/realtime/use-tenant-channel";
 import { MenuPicker } from "./MenuPicker";
+import { orderByline } from "@/lib/copy/pos";
 import { OpenOrderForm } from "./OpenOrderForm";
 import { OrderPanel } from "./OrderPanel";
 import { VoidDialog } from "./VoidDialog";
@@ -217,6 +218,11 @@ export function OrderScreen({
           <span aria-hidden="true">←</span> Tables
         </Link>
         <h1 className="text-title font-semibold text-ink">Table {table.label}</h1>
+        {order ? (
+          <span data-testid="order-byline" className="font-mono text-body text-ink-muted tn">
+            {orderByline(order.number, detail.openerName)}
+          </span>
+        ) : null}
         <span className="text-body text-ink-muted">{pluralize(table.seats, "seat")}</span>
         <Badge tone={order ? "brand" : "success"}>{TABLE_STATE_LABELS[state]}</Badge>
         <div className="ml-auto" role="status">

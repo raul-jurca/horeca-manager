@@ -47,7 +47,7 @@ describe("requireMember", () => {
   });
 
   it("looks membership up by the resolved tenant id, not anything client-sent", async () => {
-    m.getMembership.mockResolvedValue({ user, role: "waiter" });
+    m.getMembership.mockResolvedValue({ user, role: "waiter", displayName: "Andrei Popa" });
     await requireMember("bistro");
     expect(m.getMembership).toHaveBeenCalledWith(tenant.id);
   });
@@ -75,21 +75,22 @@ describe("requireMember", () => {
   });
 
   it("returns 403 when the role is not allowed", async () => {
-    m.getMembership.mockResolvedValue({ user, role: "waiter" });
+    m.getMembership.mockResolvedValue({ user, role: "waiter", displayName: "Andrei Popa" });
     await expect(requireMember("bistro", ["owner", "manager"])).rejects.toThrow("FORBIDDEN");
   });
 
   it("returns tenant, user and role when the role is allowed", async () => {
-    m.getMembership.mockResolvedValue({ user, role: "manager" });
+    m.getMembership.mockResolvedValue({ user, role: "manager", displayName: "Andrei Popa" });
     await expect(requireMember("bistro", ["owner", "manager"])).resolves.toEqual({
       tenant,
       user,
       role: "manager",
+      displayName: "Andrei Popa",
     });
   });
 
   it("allows any member when no roles are given", async () => {
-    m.getMembership.mockResolvedValue({ user, role: "host" });
+    m.getMembership.mockResolvedValue({ user, role: "host", displayName: "Andrei Popa" });
     await expect(requireMember("bistro")).resolves.toMatchObject({ role: "host" });
   });
 });

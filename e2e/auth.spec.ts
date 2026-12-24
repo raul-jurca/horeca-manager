@@ -55,7 +55,7 @@ test.describe("demo login", () => {
     await demoLogin(page, "bistro", "manager");
     await expect(page).toHaveURL(/\/r\/bistro\/manage$/);
     await expect(page.getByText("manager", { exact: true })).toBeVisible();
-    await expect(page.getByText("manager@bistro.demo")).toBeVisible();
+    await expect(page.getByText("Andrei Popa")).toBeVisible();
 
     await page.getByRole("button", { name: "Sign out" }).click();
     await expect(page).toHaveURL(/\/r\/bistro$/);
@@ -74,7 +74,7 @@ test.describe("demo login", () => {
   test("manager login on the subdomain lands on the subdomain /manage", async ({ page }) => {
     await demoLogin(page, "bistro", "manager", "subdomain");
     await expect(page).toHaveURL(`${subdomain("bistro")}/manage`);
-    await expect(page.getByText("manager@bistro.demo")).toBeVisible();
+    await expect(page.getByText("Andrei Popa")).toBeVisible();
   });
 
   test("wrong password shows an error and stays signed out", async ({ page }) => {

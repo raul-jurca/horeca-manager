@@ -82,10 +82,20 @@ describe("tenant schemas", () => {
     expect(tenantRoleSchema.safeParse("admin").success).toBe(false);
   });
   it("parses a member and rejects an unknown role", () => {
-    expect(tenantMemberSchema.safeParse({ ...base, user_id: id, role: "waiter" }).success).toBe(
+    const member = { ...base, user_id: id, role: "waiter", display_name: "Ioana Marin" };
+    expect(tenantMemberSchema.safeParse(member).success).toBe(true);
+    expect(tenantMemberSchema.safeParse({ ...member, role: "root" }).success).toBe(false);
+  });
+  it("requires a display name of 1 to 60 characters", () => {
+    const member = { ...base, user_id: id, role: "waiter", display_name: "Ioana Marin" };
+    expect(tenantMemberSchema.safeParse({ ...member, display_name: undefined }).success).toBe(
+      false,
+    );
+    expect(tenantMemberSchema.safeParse({ ...member, display_name: "   " }).success).toBe(false);
+    expect(tenantMemberSchema.safeParse({ ...member, display_name: "x".repeat(60) }).success).toBe(
       true,
     );
-    expect(tenantMemberSchema.safeParse({ ...base, user_id: id, role: "root" }).success).toBe(
+    expect(tenantMemberSchema.safeParse({ ...member, display_name: "x".repeat(61) }).success).toBe(
       false,
     );
   });

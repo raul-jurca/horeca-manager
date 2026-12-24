@@ -204,6 +204,7 @@ describe("getOrderDetail", () => {
       id: ORDER,
       tenant_id: T,
       table_id: TABLE,
+      number: 58,
       status: "open",
       guest_count: 4,
       bill_requested_at: null,
@@ -214,6 +215,7 @@ describe("getOrderDetail", () => {
       created_at: ts,
       updated_at: ts,
     });
+    h.results.tenant_members = ok({ display_name: "Andrei Popa" });
     h.results.order_lines = ok([
       line("99999999-9999-4999-8999-999999999991", "draft"),
       line("99999999-9999-4999-8999-999999999992", "sent"),
@@ -234,6 +236,14 @@ describe("getOrderDetail", () => {
     const d = await getOrderDetail("bistro", TABLE);
     expect(d!.table).toEqual({ id: TABLE, label: "T1", seats: 4, area_id: AREA });
     expect(d!.order!.version).toBe(2);
+    expect(d!.order!.number).toBe(58);
+    expect(d!.openerName).toBe("Andrei P.");
+    expect(h.filters).toContainEqual({ table: "tenant_members", col: "tenant_id", val: T });
+    expect(h.filters).toContainEqual({
+      table: "tenant_members",
+      col: "user_id",
+      val: "88888888-8888-4888-8888-888888888888",
+    });
     expect(d!.lines.map((l) => l.status)).toEqual(["draft", "sent"]);
     expect(d!.menu).toEqual([
       {
@@ -261,6 +271,31 @@ describe("getOrderDetail", () => {
     h.results.menu_categories = ok([]);
     h.results.menu_items = ok([]);
     const d = await getOrderDetail("bistro", TABLE);
-    expect(d).toMatchObject({ order: null, lines: [], menu: [] });
+    expect(d).toMatchObject({ order: null, openerName: null, lines: [], menu: [] });
+  });
+
+  it("shows a dash when the opener is no longer a member", async () => {
+    h.results.dining_tables = ok({ id: TABLE, label: "T1", seats: 4, area_id: AREA });
+    h.results.orders = ok({
+      id: ORDER,
+      tenant_id: T,
+      table_id: TABLE,
+      number: 7,
+      status: "open",
+      guest_count: 2,
+      bill_requested_at: null,
+      opened_by: "88888888-8888-4888-8888-888888888888",
+      opened_at: ts,
+      closed_at: null,
+      version: 1,
+      created_at: ts,
+      updated_at: ts,
+    });
+    h.results.tenant_members = ok(null);
+    h.results.order_lines = ok([]);
+    h.results.menu_categories = ok([]);
+    h.results.menu_items = ok([]);
+    const d = await getOrderDetail("bistro", TABLE);
+    expect(d!.openerName).toBe("—");
   });
 });

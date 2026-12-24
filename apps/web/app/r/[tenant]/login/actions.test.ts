@@ -44,7 +44,7 @@ beforeEach(() => {
   vi.stubEnv("DEMO_MODE", "true");
   m.getTenantBySlug.mockResolvedValue(tenant);
   m.signInWithPassword.mockResolvedValue({ data: {}, error: null });
-  m.getMembership.mockResolvedValue({ user, role: "waiter" });
+  m.getMembership.mockResolvedValue({ user, role: "waiter", displayName: "Andrei Popa" });
   m.tenantHref.mockImplementation(async (slug: string, path: string) => `/r/${slug}${path}`);
 });
 afterEach(() => vi.unstubAllEnvs());
@@ -100,14 +100,14 @@ describe("signIn", () => {
 
   it("sends a waiter to /pos and a host to /pos", async () => {
     await expect(signIn(null, form(creds))).rejects.toThrow("REDIRECT:/r/bistro/pos");
-    m.getMembership.mockResolvedValue({ user, role: "host" });
+    m.getMembership.mockResolvedValue({ user, role: "host", displayName: "Andrei Popa" });
     await expect(signIn(null, form(creds))).rejects.toThrow("REDIRECT:/r/bistro/pos");
   });
 
   it("sends a manager and an owner to /manage", async () => {
-    m.getMembership.mockResolvedValue({ user, role: "manager" });
+    m.getMembership.mockResolvedValue({ user, role: "manager", displayName: "Andrei Popa" });
     await expect(signIn(null, form(creds))).rejects.toThrow("REDIRECT:/r/bistro/manage");
-    m.getMembership.mockResolvedValue({ user, role: "owner" });
+    m.getMembership.mockResolvedValue({ user, role: "owner", displayName: "Andrei Popa" });
     await expect(signIn(null, form(creds))).rejects.toThrow("REDIRECT:/r/bistro/manage");
   });
 
@@ -172,7 +172,7 @@ describe("demoSignIn", () => {
   });
 
   it("sends the demo manager to /manage and works with useActionState args", async () => {
-    m.getMembership.mockResolvedValue({ user, role: "manager" });
+    m.getMembership.mockResolvedValue({ user, role: "manager", displayName: "Andrei Popa" });
     await expect(demoSignIn(null, form({ tenant: "bistro", role: "manager" }))).rejects.toThrow(
       "REDIRECT:/r/bistro/manage",
     );

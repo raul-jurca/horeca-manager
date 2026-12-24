@@ -3,7 +3,12 @@ import { cache } from "react";
 import { idSchema, tenantRoleSchema, type TenantRole } from "@repo/shared";
 import { createClient } from "@/lib/supabase/server";
 
-export type Membership = { user: { id: string; email: string | null }; role: TenantRole };
+export type Membership = {
+  user: { id: string; email: string | null };
+  role: TenantRole;
+  /** The member's display name (amendment 1); the header shows it instead of the email. */
+  displayName: string;
+};
 
 /**
  * The signed-in user's role in `tenantId`, or null when signed out or not a
@@ -21,7 +26,7 @@ export const getMembership = cache(async (tenantId: string): Promise<Membership 
   // RLS lets a member read all rows of their tenant, so filter on the user too.
   const { data, error } = await supabase
     .from("tenant_members")
-    .select("role")
+    .select("role,display_name")
     .eq("tenant_id", id)
     .eq("user_id", auth.user.id)
     .maybeSingle();
@@ -31,5 +36,6 @@ export const getMembership = cache(async (tenantId: string): Promise<Membership 
   return {
     user: { id: auth.user.id, email: auth.user.email ?? null },
     role: tenantRoleSchema.parse(data.role),
+    displayName: data.display_name,
   };
 });

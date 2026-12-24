@@ -23,8 +23,15 @@ beforeEach(() => vi.clearAllMocks());
 describe("getMembership", () => {
   it("returns user and role for a member", async () => {
     getUser.mockResolvedValue({ data: { user }, error: null });
-    maybeSingle.mockResolvedValue({ data: { role: "waiter" }, error: null });
-    await expect(getMembership(T)).resolves.toEqual({ user, role: "waiter" });
+    maybeSingle.mockResolvedValue({
+      data: { role: "waiter", display_name: "Andrei Popa" },
+      error: null,
+    });
+    await expect(getMembership(T)).resolves.toEqual({
+      user,
+      role: "waiter",
+      displayName: "Andrei Popa",
+    });
   });
 
   it("returns null when signed out", async () => {
@@ -52,7 +59,7 @@ describe("getMembership", () => {
 
   it("rejects an unknown role value", async () => {
     getUser.mockResolvedValue({ data: { user }, error: null });
-    maybeSingle.mockResolvedValue({ data: { role: "janitor" }, error: null });
+    maybeSingle.mockResolvedValue({ data: { role: "janitor", display_name: "X" }, error: null });
     await expect(getMembership(T)).rejects.toThrow();
   });
 });

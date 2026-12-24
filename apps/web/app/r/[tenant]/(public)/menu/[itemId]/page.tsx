@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getTenantProfile } from "@/lib/tenant/get-tenant-profile";
+import { getTenantBySlug } from "@/lib/tenant/get-tenant";
 import { getMenuItem } from "@/lib/tenant/get-menu-item";
 import { canonicalUrl } from "@/lib/seo/canonical";
 import { categoryAnchor } from "@/components/public/MenuSection";
@@ -43,6 +44,7 @@ export async function generateMetadata({
 export default async function MenuItemPage({ params }: PageProps<"/r/[tenant]/menu/[itemId]">) {
   const { tenant: slug, itemId } = await params;
   const profile = await getTenantProfile({ slug });
+  const { format } = await getTenantBySlug(slug);
   const item = await getMenuItem(profile.id, itemId);
   if (!item) notFound();
 
@@ -65,6 +67,7 @@ export default async function MenuItemPage({ params }: PageProps<"/r/[tenant]/me
             <Price
               minor={item.price_minor}
               currency={item.currency}
+              format={format}
               className={`text-heading ${item.available ? "text-ink" : "text-ink-muted"}`}
             />
             {item.available ? null : (

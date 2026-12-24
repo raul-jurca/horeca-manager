@@ -2,7 +2,7 @@
 import type { OrderLine, TenantRole } from "@repo/shared";
 import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
-import { makeLine } from "./fixtures";
+import { FORMAT, makeLine } from "./fixtures";
 import { OrderLineRow, type OrderLineHandlers } from "./OrderLineRow";
 
 function setup(line: OrderLine, role: TenantRole, orderOpen = true) {
@@ -15,7 +15,13 @@ function setup(line: OrderLine, role: TenantRole, orderOpen = true) {
   };
   render(
     <ul>
-      <OrderLineRow line={line} role={role} orderOpen={orderOpen} handlers={handlers} />
+      <OrderLineRow
+        line={line}
+        format={FORMAT}
+        role={role}
+        orderOpen={orderOpen}
+        handlers={handlers}
+      />
     </ul>,
   );
   return handlers;

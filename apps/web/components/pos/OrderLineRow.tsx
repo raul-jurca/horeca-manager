@@ -1,6 +1,6 @@
 "use client";
 
-import type { OrderLine, TenantRole } from "@repo/shared";
+import type { OrderLine, TenantMoneyFormat, TenantRole } from "@repo/shared";
 import { useId } from "react";
 import { Badge, Button, CheckIcon, ClockIcon, cn, type BadgeTone } from "@/components/ui";
 import { formatMoney } from "@/lib/format/money";
@@ -32,11 +32,13 @@ export type OrderLineHandlers = {
  */
 export function OrderLineRow({
   line,
+  format,
   role,
   orderOpen,
   handlers,
 }: {
   line: OrderLine;
+  format: TenantMoneyFormat;
   role: TenantRole;
   orderOpen: boolean;
   handlers: OrderLineHandlers;
@@ -58,7 +60,7 @@ export function OrderLineRow({
             <span className="tn">{line.quantity} ×</span> {line.name}
           </p>
           <p className={cn("tn font-mono text-body-sm text-ink-muted", voided && "line-through")}>
-            {formatMoney(line.unit_price_minor * line.quantity, line.currency)}
+            {formatMoney(line.unit_price_minor * line.quantity, format, line.currency)}
           </p>
         </div>
         <Badge

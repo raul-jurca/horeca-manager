@@ -6,9 +6,15 @@ import type {
   MenuItem,
   Order,
   OrderLine,
+  Payment,
+  PaymentLine,
+  PaymentMethod,
   PosErrorCode,
   PlanErrorCode,
+  TenantMoneyFormat,
 } from "@repo/shared";
+import type { BillSummary, SplitPart } from "@/lib/domain/bill";
+import type { ItemSummary, OrderFilter, OrderState } from "@/lib/domain/order-state";
 
 /** Codes the client may see: the database codes (POS and plan, PL001-PL004) plus `internal` (unexpected failure). */
 export type PosActionErrorCode = PosErrorCode | PlanErrorCode | "internal";
@@ -22,6 +28,12 @@ export type PosActionError = {
    * drafts, unserved_lines, balance; overpayment: `remaining_minor=<n>`; order_not_open: status).
    */
   detail?: string;
+  /**
+   * The amount in minor units that the detail carries: `remaining_minor=` (overpayment, invalid_amount,
+   * invalid_split) or `amount_minor=` (part_amount_changed, the part's new amount). The screen formats it
+   * with the tenant's format.
+   */
+  amountMinor?: number;
 };
 
 /** Server Action result: expected failures are values, not exceptions. */
@@ -78,6 +90,8 @@ export type PosMenuCategory = Pick<MenuCategory, "id" | "name" | "station"> & {
 
 export type PosOrderDetail = {
   tenantId: string;
+  /** The tenant's money format (spec 009a): every amount on the screen is shown with it. */
+  format: TenantMoneyFormat;
   serverTime: string;
   table: Pick<DiningTable, "id" | "label" | "seats" | "area_id">;
   order: Order | null;
@@ -86,4 +100,77 @@ export type PosOrderDetail = {
   /** Every line of the open order, voided ones included, oldest first. */
   lines: OrderLine[];
   menu: PosMenuCategory[];
+};
+
+// ----------------------------------------------------------------- open orders
+/** One row of the open-orders list (spec 003 amendment 2). Plain data: no totals are patched client side. */
+export type OpenOrderRow = {
+  id: string;
+  /** Per-tenant order number (#58). */
+  number: number;
+  tableId: string;
+  tableLabel: string;
+  openedAt: string;
+  /** Short display name of whoever opened the order, "—" when no longer a member. */
+  openerName: string;
+  state: OrderState;
+  summary: ItemSummary;
+  /** When the oldest unserved sent line was sent, null when nothing is waiting. */
+  waitingSince: string | null;
+  /** Total of the lines that are sent or later and not voided. */
+  totalMinor: number;
+};
+
+export type OpenOrdersSnapshot = {
+  tenantId: string;
+  format: TenantMoneyFormat;
+  /** ISO time on the server when the snapshot was read; feed it to `clockOffset`. */
+  serverTime: string;
+  /** In the default order (AC 6). */
+  orders: OpenOrderRow[];
+  /** Header (AC 4): how many orders are open and the sum of their totals. */
+  openCount: number;
+  openTotalMinor: number;
+  counts: Record<OrderFilter, number>;
+};
+
+/** One closed order of today (spec 003 AC 26), for owners and managers. */
+export type ClosedOrderRow = {
+  id: string;
+  number: number;
+  tableLabel: string;
+  closedAt: string;
+  /** Currency the order was taken in: format it with `formatMoney(minor, format, currency)`. */
+  currency: string;
+  totalMinor: number;
+  tipsMinor: number;
+  /** Distinct methods of the payments that are not voided, in the order of first use. */
+  methods: PaymentMethod[];
+};
+
+export type ClosedTodaySnapshot = {
+  tenantId: string;
+  format: TenantMoneyFormat;
+  serverTime: string;
+  /** The day shown, [from, to) in the tenant's timezone. */
+  day: { from: string; to: string; timezone: string };
+  /** Newest closed first. */
+  orders: ClosedOrderRow[];
+};
+
+// ----------------------------------------------------------------------- bill
+export type BillView = {
+  tenantId: string;
+  format: TenantMoneyFormat;
+  serverTime: string;
+  table: Pick<DiningTable, "id" | "label">;
+  order: Order;
+  /** The lines on the bill: sent, preparing, ready or served (no drafts, no voided). Oldest first. */
+  lines: OrderLine[];
+  /** Every payment, voided ones included (they stay visible), oldest first. */
+  payments: Payment[];
+  paymentLines: PaymentLine[];
+  summary: BillSummary;
+  /** The parts of the active equal split with their current amounts, null when there is no split. */
+  splitParts: SplitPart[] | null;
 };

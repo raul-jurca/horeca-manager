@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { getTenantProfile } from "@/lib/tenant/get-tenant-profile";
+import { getTenantBySlug } from "@/lib/tenant/get-tenant";
 import { getMenu } from "@/lib/tenant/get-menu";
 import { canonicalUrl } from "@/lib/seo/canonical";
 import { menuJsonLd } from "@/lib/seo/json-ld";
@@ -41,6 +42,7 @@ export async function generateMetadata({
 export default async function MenuPage({ params }: PageProps<"/r/[tenant]/menu">) {
   const { tenant: slug } = await params;
   const profile = await getTenantProfile({ slug });
+  const { format } = await getTenantBySlug(slug);
   const categories = (await getMenu(profile.id)).filter((c) => c.items.length > 0);
 
   if (categories.length === 0) {
@@ -63,7 +65,7 @@ export default async function MenuPage({ params }: PageProps<"/r/[tenant]/menu">
           Menu
         </h1>
         {categories.map((c) => (
-          <MenuSection key={c.id} category={c} itemHref={(id) => `menu/${id}`} />
+          <MenuSection key={c.id} category={c} itemHref={(id) => `menu/${id}`} format={format} />
         ))}
       </main>
     </>

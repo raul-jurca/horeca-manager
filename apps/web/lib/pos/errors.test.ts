@@ -26,6 +26,31 @@ describe("mapPosError", () => {
     );
   });
 
+  it.each([
+    ["overpayment", "remaining_minor=250", 250],
+    ["invalid_amount", "remaining_minor=18600", 18600],
+    ["invalid_split", "remaining_minor=0", 0],
+    ["part_amount_changed", "amount_minor=3333", 3333],
+  ] as const)("reads the amount of %s from %s", (code, details, amountMinor) => {
+    expect(mapPosError({ message: code, details })).toMatchObject({
+      code,
+      detail: details,
+      amountMinor,
+    });
+  });
+
+  it.each([
+    ["part_already_paid", ""],
+    ["already_paid", ""],
+    ["split_active", ""],
+    ["invalid_amount", "zero_amount"],
+    ["void_payment_first", "paid_units"],
+    ["part_amount_changed", "amount_minor=abc"],
+    ["overpayment", "remaining_minor=99999999999999"],
+  ] as const)("has no amount for %s with detail %j", (code, details) => {
+    expect(mapPosError({ message: code, details }).amountMinor).toBeUndefined();
+  });
+
   it("hides unknown and missing errors behind internal", () => {
     for (const err of [{ message: 'relation "x" does not exist' }, {}, null, undefined]) {
       expect(mapPosError(err)).toEqual({ code: "internal", message: POS_ERROR_MESSAGES.internal });

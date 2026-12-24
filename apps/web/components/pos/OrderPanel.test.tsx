@@ -2,7 +2,7 @@
 import type { TenantRole } from "@repo/shared";
 import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
-import { makeLine, makeOrder } from "./fixtures";
+import { FORMAT, makeLine, makeOrder } from "./fixtures";
 import { OrderPanel, type OrderPanelHandlers } from "./OrderPanel";
 
 function setup(role: TenantRole, lines = [makeLine()], order = makeOrder(), busy = false) {
@@ -17,7 +17,16 @@ function setup(role: TenantRole, lines = [makeLine()], order = makeOrder(), busy
     onCancel: vi.fn(),
     onGuests: vi.fn(),
   };
-  render(<OrderPanel order={order} lines={lines} role={role} busy={busy} handlers={handlers} />);
+  render(
+    <OrderPanel
+      order={order}
+      lines={lines}
+      format={FORMAT}
+      role={role}
+      busy={busy}
+      handlers={handlers}
+    />,
+  );
   return handlers;
 }
 

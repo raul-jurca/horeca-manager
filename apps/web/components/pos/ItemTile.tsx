@@ -1,3 +1,4 @@
+import type { TenantMoneyFormat } from "@repo/shared";
 import { cn } from "@/components/ui";
 import { formatMoney } from "@/lib/format/money";
 import type { PosMenuItem } from "@/lib/pos/types";
@@ -8,10 +9,12 @@ import type { PosMenuItem } from "@/lib/pos/types";
  */
 export function ItemTile({
   item,
+  format,
   readOnly = false,
   onAdd,
 }: {
   item: PosMenuItem;
+  format: TenantMoneyFormat;
   readOnly?: boolean;
   onAdd: (item: PosMenuItem) => void;
 }) {
@@ -31,7 +34,7 @@ export function ItemTile({
       <span className="text-body font-medium">{item.name}</span>
       <span className="flex items-center justify-between gap-2">
         <span className="tn font-mono text-price">
-          {formatMoney(item.price_minor, item.currency)}
+          {formatMoney(item.price_minor, format, item.currency)}
         </span>
         {soldOut ? <span className="text-label font-semibold">Sold out</span> : null}
       </span>

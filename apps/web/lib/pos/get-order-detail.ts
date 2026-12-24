@@ -124,6 +124,7 @@ export async function getOrderDetail(
 
   return {
     tenantId: tenant.id,
+    format: tenant.format,
     serverTime: new Date().toISOString(),
     table: tableRow.parse(table.data),
     order: openOrder,

@@ -34,7 +34,7 @@ create table public.map_elements (
   pos_y int not null check (pos_y >= 0),
   width int not null check (width between 1 and 200),
   height int not null check (height between 1 and 200),
-  label text check (length(label) between 1 and 40),
+  label text check (length(btrim(label)) between 1 and 40),
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now(),
   unique (tenant_id, id),
@@ -56,7 +56,8 @@ create policy map_elements_select on public.map_elements for select to authentic
 
 -- ------------------------------------------- no client writes of the new columns
 -- Update is already column-level (hardening) and does not list the new columns. Insert is
--- table-level, so narrow it to the old columns; the new ones take their defaults.
+-- table-level, so narrow it to the old columns; the new ones take their defaults. A column added
+-- later is not client-insertable until a migration grants it on purpose (phase 6 editor, S13).
 revoke insert on public.areas, public.dining_tables from authenticated;
 grant insert (id, tenant_id, name, sort_order, created_at, updated_at) on public.areas to authenticated;
 grant insert (id, tenant_id, area_id, label, seats, pos_x, pos_y, created_at, updated_at)

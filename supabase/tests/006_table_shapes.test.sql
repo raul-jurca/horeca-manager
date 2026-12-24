@@ -1,5 +1,5 @@
 begin;
-select plan(38);
+select plan(42);
 
 -- ================================================================== fixtures
 insert into auth.users (id, instance_id, aud, role, email) values
@@ -76,6 +76,8 @@ select is((select count(*)::int from public.map_elements), 1, 'manager B reads o
 reset role;
 
 -- ============================================================= no client writes
+select table_privs_are('public', 'map_elements', 'authenticated', array['SELECT'], 'authenticated holds select only on map_elements');
+select table_privs_are('public', 'map_elements', 'anon', array[]::text[], 'anon holds no privilege on map_elements');
 select pg_temp.act('00000000-0000-0000-0000-0000000006a1');
 select throws_ok($$insert into public.map_elements (tenant_id, area_id, kind, pos_x, pos_y, width, height)
   values ('aaaaaaaa-0000-0000-0000-000000000006', 'aaaaaaaa-0000-0000-0000-0000000006a1', 'wall', 0, 0, 1, 1)$$, '42501', null, 'manager cannot insert map elements');
@@ -104,7 +106,24 @@ select is((select count(*)::int from public.dining_tables p join public.dining_t
     and p.pos_x < q.pos_x + q.width and q.pos_x < p.pos_x + p.width
     and p.pos_y < q.pos_y + q.height and q.pos_y < p.pos_y + p.height),
   0, 'no two seeded tables in one area overlap');
-select cmp_ok((select count(*)::int from public.dining_tables where id::text like 'd0000000-%' and shape = 'stool'), '>=', 2, 'seed has stools');
+select is((select count(*)::int from public.dining_tables t join public.map_elements e
+    on e.tenant_id = t.tenant_id and e.area_id = t.area_id
+  where t.id::text like 'd0000000-%' and e.id::text like 'e0000000-%'
+    and t.pos_x < e.pos_x + e.width and e.pos_x < t.pos_x + t.width
+    and t.pos_y < e.pos_y + e.height and e.pos_y < t.pos_y + t.height),
+  0, 'no seeded table or stool overlaps a map element');
+select is((select count(*)::int from (
+    select tenant_id from public.dining_tables where id::text like 'd0000000-%' and area_id::text not like '%-000000000003'
+    group by tenant_id
+    having count(*) filter (where shape = 'square') >= 1 and count(*) filter (where shape = 'rectangle') >= 1
+      and count(*) filter (where shape = 'stool') between 4 and 6) x), 2,
+  'each seeded tenant has a square, a rectangle and 4-6 bar stools');
+select is((select count(*)::int from (
+    select tenant_id from public.map_elements where id::text like 'e0000000-%'
+    group by tenant_id
+    having count(*) filter (where kind = 'bar') >= 1 and count(*) filter (where kind = 'wall') >= 1
+      and count(*) filter (where kind = 'entrance') >= 1) x), 2,
+  'each seeded tenant has a bar, walls and an entrance');
 select cmp_ok((select count(*)::int from public.dining_tables where id::text like 'd0000000-%' and shape = 'rectangle'), '>=', 2, 'seed has rectangles');
 
 select * from finish();

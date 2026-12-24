@@ -1,5 +1,5 @@
 import Link from "next/link";
-import type { MenuItem } from "@repo/shared";
+import type { MenuItem, TenantMoneyFormat } from "@repo/shared";
 import { cn } from "@/components/ui";
 import { ItemLabels } from "./ItemLabels";
 import { Price } from "./Price";
@@ -10,7 +10,15 @@ import { Price } from "./Price";
  * matching item URL, so the cached page needs no host. Sold-out rows are muted
  * and carry a "Sold out" label (status is text, not colour).
  */
-export function MenuItemRow({ item, href }: { item: MenuItem; href: string }) {
+export function MenuItemRow({
+  item,
+  href,
+  format,
+}: {
+  item: MenuItem;
+  href: string;
+  format: TenantMoneyFormat;
+}) {
   return (
     <li>
       <Link
@@ -32,6 +40,7 @@ export function MenuItemRow({ item, href }: { item: MenuItem; href: string }) {
           <Price
             minor={item.price_minor}
             currency={item.currency}
+            format={format}
             className={item.available ? "text-ink" : "text-ink-muted"}
           />
         </span>

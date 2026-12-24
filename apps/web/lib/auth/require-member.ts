@@ -1,14 +1,14 @@
 import "server-only";
 import { forbidden, redirect } from "next/navigation";
-import type { TenantPublic, TenantRole } from "@repo/shared";
+import type { TenantRole } from "@repo/shared";
 import { createClient } from "@/lib/supabase/server";
 import { getMembership, type Membership } from "@/lib/tenant/get-membership";
-import { getTenantBySlug } from "@/lib/tenant/get-tenant";
+import { getTenantBySlug, type TenantWithFormat } from "@/lib/tenant/get-tenant";
 import { tenantHref } from "@/lib/routing/tenant-path.server";
 import { safeNext } from "./safe-next";
 
 /** Includes the plan and its features (same RPC as the role), so `requireFeature` costs no second call. */
-export type RequiredMember = { tenant: TenantPublic } & Membership;
+export type RequiredMember = { tenant: TenantWithFormat } & Membership;
 
 /**
  * Gate a staff route. The tenant comes from the route `slug` only.

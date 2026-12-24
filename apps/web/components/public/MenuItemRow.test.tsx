@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
-import type { MenuItem } from "@repo/shared";
+import { DEFAULT_MONEY_FORMAT, type MenuItem } from "@repo/shared";
 import { MenuItemRow } from "./MenuItemRow";
 
 const item: MenuItem = {
@@ -24,7 +24,7 @@ describe("MenuItemRow", () => {
   it("links to the item and shows name, price, description and labels", () => {
     render(
       <ul>
-        <MenuItemRow item={item} href="menu/e1" />
+        <MenuItemRow format={DEFAULT_MONEY_FORMAT} item={item} href="menu/e1" />
       </ul>,
     );
     const link = screen.getByRole("link");
@@ -40,7 +40,11 @@ describe("MenuItemRow", () => {
   it("labels an unavailable item as sold out", () => {
     render(
       <ul>
-        <MenuItemRow item={{ ...item, available: false }} href="menu/e1" />
+        <MenuItemRow
+          format={DEFAULT_MONEY_FORMAT}
+          item={{ ...item, available: false }}
+          href="menu/e1"
+        />
       </ul>,
     );
     expect(screen.getByText("Sold out")).toBeTruthy();

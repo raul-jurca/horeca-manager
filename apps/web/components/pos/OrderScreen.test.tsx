@@ -3,7 +3,7 @@ import type { OrderLine, TenantRole } from "@repo/shared";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { PosOrderDetail } from "@/lib/pos/types";
-import { makeLine, makeOrder } from "./fixtures";
+import { FORMAT, makeLine, makeOrder } from "./fixtures";
 
 const m = vi.hoisted(() => ({
   editLine: vi.fn(),
@@ -49,6 +49,7 @@ const menu = [
 function detail(lines: OrderLine[], version = 3, order = makeOrder({ version })): PosOrderDetail {
   return {
     tenantId: "t",
+    format: FORMAT,
     serverTime: "2026-12-24T10:00:00.000Z",
     table: { id: "tb", label: "S1", seats: 4, area_id: "a" },
     order,

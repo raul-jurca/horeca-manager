@@ -90,6 +90,22 @@ describe("menuJsonLd", () => {
     expect(items[2]?.offers).toMatchObject({ price: "0.00" });
   });
 
+  it("uses the currency's decimals and keeps the item's currency code", () => {
+    const out = menuJsonLd({ name: "Sushi" }, [
+      {
+        name: "Mains",
+        items: [
+          { name: "Set", description: null, price_minor: 1200, currency: "JPY", dietary: [] },
+        ],
+      },
+    ]) as unknown as typeof ld;
+    expect(out.hasMenuSection[0]!.hasMenuItem[0]?.offers).toEqual({
+      "@type": "Offer",
+      price: "1200",
+      priceCurrency: "JPY",
+    });
+  });
+
   it("maps dietary codes to schema.org diets and drops unmapped ones", () => {
     const items = ld.hasMenuSection[0]!.hasMenuItem;
     expect(items[0]?.suitableForDiet).toEqual([

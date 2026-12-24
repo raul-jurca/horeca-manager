@@ -1,3 +1,4 @@
+import { plainDecimal } from "@/lib/format/money";
 import type { DietaryCode, OpeningHours, TenantProfile } from "@repo/shared";
 
 type JsonLd = Record<string, unknown>;
@@ -31,12 +32,6 @@ export type MenuJsonLdCategory = {
 };
 
 const hhmm = (time: string) => time.slice(0, 5);
-
-/** 1234 -> "12.34" (minor units, two decimals). */
-function priceString(minor: number): string {
-  const whole = Math.floor(minor / 100);
-  return `${whole}.${String(minor % 100).padStart(2, "0")}`;
-}
 
 /**
  * schema.org Restaurant. A period that ends after midnight (closes_at <=
@@ -94,7 +89,7 @@ export function menuJsonLd(
       if (diets.length > 0) entry.suitableForDiet = diets;
       entry.offers = {
         "@type": "Offer",
-        price: priceString(item.price_minor),
+        price: plainDecimal(item.price_minor, item.currency),
         priceCurrency: item.currency,
       };
       return entry;

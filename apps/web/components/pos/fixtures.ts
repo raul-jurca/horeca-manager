@@ -1,9 +1,11 @@
-import type { Order, OrderLine } from "@repo/shared";
+import { DEFAULT_MONEY_FORMAT, type Order, type OrderLine } from "@repo/shared";
 
 const ID = "11111111-1111-4111-8111-111111111111";
 const TS = "2026-12-24T10:00:00.000Z";
 
 /** Test fixtures for the POS components. */
+export const FORMAT = DEFAULT_MONEY_FORMAT;
+
 export function makeLine(over: Partial<OrderLine> = {}): OrderLine {
   return {
     id: ID,

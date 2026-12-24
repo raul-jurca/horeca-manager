@@ -133,3 +133,113 @@ export function formatStaffDateTime(iso: string, timeZone: string): string {
     hour12: false,
   }).format(new Date(iso));
 }
+
+// ------------------------------------------------------------ open orders list
+/** English copy for `/pos/orders` (spec 003 amendment 2). */
+export const ORDERS_COPY = {
+  title: "Orders",
+  closedToday: "Closed today",
+  openTab: "Open",
+  searchLabel: "Search by table or order number",
+  searchPlaceholder: "Table or #order",
+  filters: {
+    all: "All",
+    preparing: "Preparing",
+    ready: "Ready",
+    bill_requested: "Bill requested",
+    served: "Served",
+  },
+  empty: "No open orders.",
+  noMatch: "No orders match.",
+  nothingWaiting: "—",
+  header: (count: number, total: string) => `${plural(count, "open order")} · ${total}`,
+  filterCount: (name: string, n: number) => `${name} ${n}`,
+  /** "2 × Soup, 1 × Beer and 3 more". */
+  summary: (s: { first: { quantity: number; name: string }[]; more: number }) => {
+    if (s.first.length === 0) return "No items";
+    const items = s.first.map((l) => `${l.quantity} × ${l.name}`).join(", ");
+    return s.more > 0 ? `${items} and ${s.more} more` : items;
+  },
+  orderLabel: (table: string, number: number) => `Table ${table} · #${number}`,
+} as const;
+
+// ------------------------------------------------------------------------ bill
+/** English copy for the bill screen and the payment actions (spec 003 AC 21-27, amendments 4 and 5). */
+export const BILL_COPY = {
+  title: "Bill",
+  total: "Total",
+  paid: "Paid",
+  balance: "Balance",
+  tips: "Tips",
+  tip: "Tip",
+  paidLine: "Paid",
+  unitsPaid: (paid: number, quantity: number) => `${paid} of ${quantity} paid`,
+  partPaid: (method: string) => `Paid · ${method}`,
+  partOpen: "Open",
+  methods: { cash: "Cash", card: "Card", other: "Other" },
+  payTheRest: "Pay the rest",
+  payButton: (amount: string) => `Pay ${amount}`,
+  tipShown: (amount: string) => `Tip ${amount}`,
+  tipChoices: { none: "None", five: "5%", ten: "10%", custom: "Custom" },
+  tipInvalid: "Enter a tip as an amount, for example 14,00.",
+  tipTooHigh: (max: string) => `A tip cannot be more than ${max}.`,
+  cashReceived: "Cash received",
+  cashChange: (amount: string) => `Change ${amount}`,
+  cashTooLow: "The cash received is less than the amount and the tip.",
+  voidPayment: "Void payment",
+  voided: "Voided",
+  close: "Close order",
+  splitInto: "Split equally",
+  clearSplit: "Clear split",
+  closeReasons: {
+    drafts: "Send or remove the draft items first.",
+    unserved_lines: "Every item must be served or voided.",
+    balance: "The balance must be 0.",
+  },
+  /** Closed orders list: the tips beside the total. */
+  totalWithTips: (total: string, tips: string) => `${total} + tip ${tips}`,
+} as const;
+
+/** The reasons an order cannot be closed, as text, in the database's order. */
+export function closeReasonsText(
+  reasons: readonly (keyof typeof BILL_COPY.closeReasons)[],
+): string[] {
+  return reasons.map((r) => BILL_COPY.closeReasons[r]);
+}
+
+/**
+ * Text for a failed bill action. The amounts come from the database's detail (`error.amountMinor`) and
+ * are formatted by the caller with the tenant's format, so the message names what is really left.
+ */
+export function billErrorText(
+  error: { code: string; message: string; detail?: string; amountMinor?: number },
+  money: (minor: number) => string,
+): string {
+  const amount = error.amountMinor;
+  switch (error.code) {
+    case "overpayment":
+      return amount === undefined
+        ? error.message
+        : `The amount is higher than the remaining balance (${money(amount)}).`;
+    case "invalid_amount":
+      if (error.detail === "zero_amount")
+        return "Those items cost nothing, so there is nothing to pay.";
+      return amount === undefined
+        ? error.message
+        : `Pay the rest must be the whole remaining balance: ${money(amount)}.`;
+    case "invalid_split":
+      return amount === undefined || amount === 0
+        ? "There is nothing left to split."
+        : `The bill cannot be split that way. ${money(amount)} is left.`;
+    case "part_amount_changed":
+      return amount === undefined
+        ? error.message
+        : `The split changed, refreshed. The part is now ${money(amount)}.`;
+    case "void_payment_first":
+      return error.detail === "paid_units"
+        ? "Some units of this item are paid. Void that payment first."
+        : error.message;
+    default:
+      return error.message;
+  }
+}

@@ -1,5 +1,6 @@
 "use client";
 
+import type { TenantMoneyFormat } from "@repo/shared";
 import { useId, useState } from "react";
 import { SearchIcon, cn } from "@/components/ui";
 import type { PosMenuCategory, PosMenuItem } from "@/lib/pos/types";
@@ -8,10 +9,12 @@ import { ItemTile } from "./ItemTile";
 /** Category chips, a search box and the item grid. Filtering is local; adding calls `onAdd`. */
 export function MenuPicker({
   menu,
+  format,
   readOnly,
   onAdd,
 }: {
   menu: PosMenuCategory[];
+  format: TenantMoneyFormat;
   readOnly: boolean;
   onAdd: (item: PosMenuItem) => void;
 }) {
@@ -99,7 +102,7 @@ export function MenuPicker({
             <ul className="grid grid-cols-2 gap-2 sm:grid-cols-3">
               {c.items.map((item) => (
                 <li key={item.id} className="contents">
-                  <ItemTile item={item} readOnly={readOnly} onAdd={onAdd} />
+                  <ItemTile item={item} format={format} readOnly={readOnly} onAdd={onAdd} />
                 </li>
               ))}
             </ul>

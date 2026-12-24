@@ -283,7 +283,12 @@ export function OrderScreen({
           </div>
           <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_24rem]">
             <div className={cn(view === "menu" ? "block" : "hidden", "lg:block")}>
-              <MenuPicker menu={detail.menu} readOnly={!controls.canWrite} onAdd={addItem} />
+              <MenuPicker
+                menu={detail.menu}
+                format={detail.format}
+                readOnly={!controls.canWrite}
+                onAdd={addItem}
+              />
             </div>
             <div
               className={cn(
@@ -291,7 +296,14 @@ export function OrderScreen({
                 "lg:sticky lg:top-4 lg:block lg:max-h-[calc(100dvh-2rem)] lg:self-start lg:overflow-y-auto",
               )}
             >
-              <OrderPanel order={order} lines={lines} role={role} busy={busy} handlers={handlers} />
+              <OrderPanel
+                order={order}
+                lines={lines}
+                format={detail.format}
+                role={role}
+                busy={busy}
+                handlers={handlers}
+              />
             </div>
           </div>
         </>

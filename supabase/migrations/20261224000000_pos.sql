@@ -253,8 +253,9 @@ begin
   end if;
   v_order := private.pos_lock_open_order(p_tenant_id, p_order_id);
   if p_expected_version is distinct from v_order.version then perform private.pos_raise('stale_version'); end if;
-  update public.orders set guest_count = p_guest_count where id = v_order.id;
-  return private.pos_bump_version(v_order.id);
+  update public.orders set guest_count = p_guest_count, version = version + 1
+  where id = v_order.id returning * into v_order;
+  return v_order;
 end $$;
 
 create function public.pos_set_bill_requested(p_tenant_id uuid, p_order_id uuid, p_requested boolean, p_expected_version int)
@@ -266,9 +267,10 @@ begin
   v_order := private.pos_lock_open_order(p_tenant_id, p_order_id);
   if p_expected_version is distinct from v_order.version then perform private.pos_raise('stale_version'); end if;
   update public.orders
-  set bill_requested_at = case when p_requested then coalesce(bill_requested_at, now()) else null end
-  where id = v_order.id;
-  return private.pos_bump_version(v_order.id);
+  set bill_requested_at = case when p_requested then coalesce(bill_requested_at, now()) else null end,
+      version = version + 1
+  where id = v_order.id returning * into v_order;
+  return v_order;
 end $$;
 
 -- Cancel: only while there are no sent lines and no non-voided payments. Idempotent when cancelled.
@@ -285,8 +287,9 @@ begin
      or exists (select 1 from public.payments where order_id = v_order.id and voided_at is null) then
     perform private.pos_raise('cannot_cancel');
   end if;
-  update public.orders set status = 'cancelled', closed_at = now() where id = v_order.id;
-  return private.pos_bump_version(v_order.id);
+  update public.orders set status = 'cancelled', closed_at = now(), version = version + 1
+  where id = v_order.id returning * into v_order;
+  return v_order;
 end $$;
 
 -- Close: no drafts, no sent/preparing/ready lines, paid = total. Idempotent when closed.
@@ -313,8 +316,9 @@ begin
   end if;
   if cardinality(v_reasons) > 0 then perform private.pos_raise('cannot_close', array_to_string(v_reasons, ',')); end if;
 
-  update public.orders set status = 'closed', closed_at = now() where id = v_order.id;
-  return private.pos_bump_version(v_order.id);
+  update public.orders set status = 'closed', closed_at = now(), version = version + 1
+  where id = v_order.id returning * into v_order;
+  return v_order;
 end $$;
 
 -- ---------------------------------------------------------- line functions
@@ -338,7 +342,9 @@ begin
 
   select * into v_line from public.order_lines where tenant_id = p_tenant_id and client_key = p_client_key;
   if found then
-    if v_line.order_id <> v_order.id or v_line.menu_item_id is distinct from p_menu_item_id
+    -- menu_item_id is null once the item was deleted: then compare the rest only
+    if v_line.order_id <> v_order.id
+       or (v_line.menu_item_id is not null and v_line.menu_item_id <> p_menu_item_id)
        or v_line.quantity <> p_quantity or v_line.note is distinct from v_note then
       perform private.pos_raise('idempotency_conflict');
     end if;
@@ -355,9 +361,14 @@ begin
   if not found then perform private.pos_raise('not_found'); end if;
   if not v_item.available then perform private.pos_raise('unavailable_item'); end if;
 
-  insert into public.order_lines (tenant_id, order_id, menu_item_id, name, unit_price_minor, currency, station, quantity, note, client_key)
-  values (v_order.tenant_id, v_order.id, v_item.id, v_item.name, v_item.price_minor, v_item.currency, v_item.station, p_quantity, v_note, p_client_key)
-  returning * into v_line;
+  begin
+    insert into public.order_lines (tenant_id, order_id, menu_item_id, name, unit_price_minor, currency, station, quantity, note, client_key)
+    values (v_order.tenant_id, v_order.id, v_item.id, v_item.name, v_item.price_minor, v_item.currency, v_item.station, p_quantity, v_note, p_client_key)
+    returning * into v_line;
+  exception when unique_violation then
+    -- the same key was used at the same moment on another order
+    perform private.pos_raise('idempotency_conflict');
+  end;
   perform private.pos_bump_version(v_order.id);
   return v_line;
 end $$;
@@ -489,12 +500,13 @@ begin
     order by created_at, id;
 end $$;
 
--- Bump: only when every line of the ticket is ready, served or voided. Idempotent.
+-- Bump: only when every line of the ticket is ready, served or voided. Idempotent. Allowed on a
+-- closed order as well: close never depends on Bump, and bumped_at is display state, not money.
 create function public.pos_bump_ticket(p_tenant_id uuid, p_order_id uuid, p_send_batch int, p_station text)
 returns setof public.order_lines language plpgsql security definer set search_path = '' as $$
 begin
   perform private.pos_require_role(p_tenant_id, array['owner','manager','waiter']::public.tenant_role[]);
-  perform private.pos_lock_open_order(p_tenant_id, p_order_id);
+  perform private.pos_lock_order(p_tenant_id, p_order_id);
   if not exists (select 1 from public.order_lines
                  where order_id = p_order_id and tenant_id = p_tenant_id and send_batch = p_send_batch and station = p_station) then
     perform private.pos_raise('not_found');
@@ -518,7 +530,7 @@ create function public.pos_unbump_ticket(p_tenant_id uuid, p_order_id uuid, p_se
 returns setof public.order_lines language plpgsql security definer set search_path = '' as $$
 begin
   perform private.pos_require_role(p_tenant_id, array['owner','manager','waiter']::public.tenant_role[]);
-  perform private.pos_lock_open_order(p_tenant_id, p_order_id);
+  perform private.pos_lock_order(p_tenant_id, p_order_id);
   if not exists (select 1 from public.order_lines
                  where order_id = p_order_id and tenant_id = p_tenant_id and send_batch = p_send_batch and station = p_station) then
     perform private.pos_raise('not_found');
@@ -599,9 +611,14 @@ begin
     perform private.pos_raise('overpayment', 'remaining_minor=' || greatest(v_remaining, 0));
   end if;
 
-  insert into public.payments (tenant_id, order_id, amount_minor, method, client_key, created_by)
-  values (v_order.tenant_id, v_order.id, p_amount_minor, p_method, p_client_key, (select auth.uid()))
-  returning * into v_payment;
+  begin
+    insert into public.payments (tenant_id, order_id, amount_minor, method, client_key, created_by)
+    values (v_order.tenant_id, v_order.id, p_amount_minor, p_method, p_client_key, (select auth.uid()))
+    returning * into v_payment;
+  exception when unique_violation then
+    -- the same key was used at the same moment on another order
+    perform private.pos_raise('idempotency_conflict');
+  end;
   perform private.pos_bump_version(v_order.id);
   return v_payment;
 end $$;
@@ -650,11 +667,21 @@ begin
 end $$;
 
 -- ------------------------------------------------------- execute privileges
-revoke all on all functions in schema private from public, anon, authenticated;
--- policies call these two as the signed-in user (same as in the foundation migration)
-grant execute on function private.is_member(uuid) to authenticated;
-grant execute on function private.has_role(uuid, public.tenant_role[]) to authenticated;
-revoke all on function private.set_updated_at() from public;
+-- Functions created in `private` later are not executable by anyone by default either
+-- (the hardening migration did the same for `public`). is_member / has_role keep their explicit grant.
+alter default privileges for role postgres in schema private revoke execute on functions from public;
+
+do $$
+declare r record;
+begin
+  for r in
+    select p.oid::regprocedure as sig from pg_proc p
+    where p.pronamespace = 'private'::regnamespace
+      and (p.proname like 'pos\_%' or p.proname like 'order\_%')
+  loop
+    execute format('revoke all on function %s from public, anon, authenticated', r.sig);
+  end loop;
+end $$;
 
 do $$
 declare r record;

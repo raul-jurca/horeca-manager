@@ -1,5 +1,5 @@
 begin;
-select plan(258);
+select plan(262);
 
 -- ================================================================== fixtures
 -- Runs as postgres (bypasses RLS). Tenant A has an owner, manager, waiter and host; tenant B a manager and a waiter.
@@ -327,6 +327,10 @@ select throws_ok($$select public.pos_set_line_status('aaaaaaaa-0000-0000-0000-00
 select is((public.pos_add_line('aaaaaaaa-0000-0000-0000-000000000001', current_setting('t.o1')::uuid, 'aaaaaaaa-0000-0000-0000-0000000000e1', 3, 'extra crispy', current_setting('t.k1')::uuid)).id, current_setting('t.l1')::uuid, 'a replayed line key still returns the original after close');
 select is((public.pos_record_payment('aaaaaaaa-0000-0000-0000-000000000001', current_setting('t.o1')::uuid, 20000, 'cash', current_setting('t.pk1')::uuid)).id, current_setting('t.p1')::uuid, 'a replayed payment key still returns the original after close');
 select isnt((public.pos_open_order('aaaaaaaa-0000-0000-0000-000000000001', 'aaaaaaaa-0000-0000-0000-0000000000d1')).id, current_setting('t.o1')::uuid, 'the table is free again: opening creates a new order');
+select throws_ok($$select * from public.pos_set_ticket_status('aaaaaaaa-0000-0000-0000-000000000001', current_setting('t.o1')::uuid, 1, 'kitchen', 'ready')$$, 'POS09', 'order_not_open', 'a closed order takes no ticket transition');
+select is((select count(*)::int from public.pos_bump_ticket('aaaaaaaa-0000-0000-0000-000000000001', current_setting('t.o1')::uuid, 1, 'kitchen') where bumped_at is not null), 1, 'a ticket of a closed order can still be bumped (close never depends on Bump)');
+select is((select count(*)::int from public.pos_unbump_ticket('aaaaaaaa-0000-0000-0000-000000000001', current_setting('t.o1')::uuid, 1, 'kitchen') where bumped_at is null), 1, 'and recalled');
+select throws_ok($$select * from public.pos_bump_ticket('aaaaaaaa-0000-0000-0000-000000000001', current_setting('t.o1')::uuid, 7, 'kitchen')$$, 'POS10', 'not_found', 'bumping an unknown ticket of a closed order is not found');
 reset role;
 
 -- manager: a void on a closed order is refused

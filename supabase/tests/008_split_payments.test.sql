@@ -1,5 +1,5 @@
 begin;
-select plan(199);
+select plan(225);
 
 -- ================================================================== fixtures
 -- Runs as postgres. Tenant A (Full): owner, manager, waiter, host. Tenant B (Full): manager.
@@ -35,6 +35,7 @@ insert into public.dining_tables (id, tenant_id, area_id, label, seats) values
   ('aaaaaaaa-0000-0000-0000-0000000000d4', 'aaaaaaaa-0000-0000-0000-000000000001', 'aaaaaaaa-0000-0000-0000-0000000000a1', 'T4', 4),
   ('aaaaaaaa-0000-0000-0000-0000000000d5', 'aaaaaaaa-0000-0000-0000-000000000001', 'aaaaaaaa-0000-0000-0000-0000000000a1', 'T5', 4),
   ('aaaaaaaa-0000-0000-0000-0000000000d6', 'aaaaaaaa-0000-0000-0000-000000000001', 'aaaaaaaa-0000-0000-0000-0000000000a1', 'T6', 4),
+  ('aaaaaaaa-0000-0000-0000-0000000000d7', 'aaaaaaaa-0000-0000-0000-000000000001', 'aaaaaaaa-0000-0000-0000-0000000000a1', 'T7', 4),
   ('bbbbbbbb-0000-0000-0000-0000000000d1', 'bbbbbbbb-0000-0000-0000-000000000001', 'bbbbbbbb-0000-0000-0000-0000000000a1', 'T1', 4),
   ('cccccccc-0000-0000-0000-0000000000d1', 'cccccccc-0000-0000-0000-000000000001', 'cccccccc-0000-0000-0000-0000000000a1', 'T1', 4),
   ('dddddddd-0000-0000-0000-0000000000d1', 'dddddddd-0000-0000-0000-000000000001', 'dddddddd-0000-0000-0000-0000000000a1', 'T1', 4);
@@ -221,6 +222,8 @@ select lives_ok($$select public.pos_remove_line('aaaaaaaa-0000-0000-0000-0000000
 select lives_ok($$select public.pos_set_line_status('aaaaaaaa-0000-0000-0000-000000000001', current_setting('t.l1b')::uuid, 'served')$$, 'the beers are served');
 select lives_ok($$select public.pos_set_line_status('aaaaaaaa-0000-0000-0000-000000000001', current_setting('t.l1s')::uuid, 'served')$$, 'the schnitzels are served');
 select results_eq($$select status from public.pos_close_order('aaaaaaaa-0000-0000-0000-000000000001', current_setting('t.o1')::uuid, pg_temp.ver(current_setting('t.o1')))$$, $$values ('closed')$$, 'Close works with tips on the payments: tips never count towards it');
+-- a waiter no longer reads the payments of a closed order: the manager checks the tips
+reset role; select pg_temp.act('00000000-0000-0000-0000-0000000000a1');
 select is((select sum(tip_minor)::int from public.payments where order_id = current_setting('t.o1')::uuid and voided_at is null), 1000500, 'the closed order keeps its tips (the voided payment''s tip is not counted)');
 select is((select tip_minor from public.payments where id = current_setting('t.p1')::uuid), 300, 'a voided payment keeps its tip on record, voided with it');
 reset role;
@@ -241,7 +244,7 @@ select results_eq($$select split_parts, split_base_minor, split_seq, version fro
 -- the modes never overlap
 select throws_ok($$select pg_temp.rp(current_setting('t.o3'), 'items', 'cash', 0, gen_random_uuid(), jsonb_build_array(pg_temp.ln(current_setting('t.l3b'), 1)))$$, 'POS13', 'split_active', 'an item payment during a split is rejected');
 select throws_ok($$select pg_temp.rp(current_setting('t.o3'), 'amount', 'cash', 0, gen_random_uuid(), null, null, null, 10000)$$, 'POS13', 'split_active', 'pay the rest during a split is rejected');
-select throws_ok($$select pg_temp.rp(current_setting('t.o3'), 'equal_part', 'cash', 0, gen_random_uuid(), null, 2, 1, 3334)$$, 'POS14', 'invalid_split', 'a stale split_seq is rejected');
+select throws_ok($$select pg_temp.rp(current_setting('t.o3'), 'equal_part', 'cash', 0, gen_random_uuid(), null, 2, 1, 3334)$$, 'POS14', 'invalid_split', 'a split_seq ahead of the order''s is rejected');
 select throws_ok($$select pg_temp.rp(current_setting('t.o3'), 'equal_part', 'cash', 0, gen_random_uuid(), null, 1, 0, 3334)$$, 'POS14', 'invalid_split', 'part 0 is rejected');
 select throws_ok($$select pg_temp.rp(current_setting('t.o3'), 'equal_part', 'cash', 0, gen_random_uuid(), null, 1, 4, 3334)$$, 'POS14', 'invalid_split', 'part 4 of 3 is rejected');
 select throws_ok($$select pg_temp.rp(current_setting('t.o3'), 'equal_part', 'cash', 0, gen_random_uuid(), null, 1, 25, 3334)$$, 'POS14', 'invalid_split', 'a part number above 20 is an invalid split, not a constraint error');
@@ -295,13 +298,17 @@ select lives_ok($$select public.pos_void_payment('aaaaaaaa-0000-0000-0000-000000
 reset role; select pg_temp.act('00000000-0000-0000-0000-0000000000a2');
 select is(pg_temp.detail_of($$select pg_temp.rp(current_setting('t.o3'), 'equal_part', 'cash', 0, gen_random_uuid(), null, 2, 2, 500)$$), 'amount_minor=3834', 'the balance rose: the open part of the current split takes it all');
 select throws_ok($$select pg_temp.rp(current_setting('t.o3'), 'equal_part', 'cash', 0, gen_random_uuid(), null, 2, 1, 500)$$, 'POS12', 'part_already_paid', 'it reopened no part of the current split');
-select throws_ok($$select pg_temp.rp(current_setting('t.o3'), 'equal_part', 'cash', 0, gen_random_uuid(), null, 1, 1, 3334)$$, 'POS14', 'invalid_split', 'and the first split''s part cannot be paid any more (stale split_seq)');
+select set_config('t.n3', (select count(*)::text from public.payments where order_id = current_setting('t.o3')::uuid), false);
+select throws_ok($$select pg_temp.rp(current_setting('t.o3'), 'equal_part', 'cash', 0, gen_random_uuid(), null, 1, 1, 3334)$$, 'POS16', 'part_amount_changed', 'and the first split''s part cannot be paid any more: a retry for the old split_seq is part_amount_changed');
+select is(pg_temp.detail_of($$select pg_temp.rp(current_setting('t.o3'), 'equal_part', 'cash', 0, gen_random_uuid(), null, 1, 1, 3334)$$), 'stale_split', 'with the detail stale_split');
+select is((select count(*)::text from public.payments where order_id = current_setting('t.o3')::uuid), current_setting('t.n3'), 'and no payment row was added');
 select lives_ok($$select pg_temp.rp(current_setting('t.o3'), 'equal_part', 'cash', 400, gen_random_uuid(), null, 2, 2, 3834)$$, 'the last part is paid with a tip');
 select is(pg_temp.balance(current_setting('t.o3')), 0::bigint, 'the balance is 0 again');
 select lives_ok($$select public.pos_set_line_status('aaaaaaaa-0000-0000-0000-000000000001', current_setting('t.l3s')::uuid, 'served')$$, 'serve the schnitzels');
 select lives_ok($$select public.pos_set_line_status('aaaaaaaa-0000-0000-0000-000000000001', current_setting('t.l3b')::uuid, 'served')$$, 'serve the first beer');
 select lives_ok($$select public.pos_set_line_status('aaaaaaaa-0000-0000-0000-000000000001', current_setting('t.l3m')::uuid, 'served')$$, 'serve the last beer');
 select results_eq($$select status from public.pos_close_order('aaaaaaaa-0000-0000-0000-000000000001', current_setting('t.o3')::uuid, pg_temp.ver(current_setting('t.o3')))$$, $$values ('closed')$$, 'a split order closes at balance 0');
+reset role; select pg_temp.act('00000000-0000-0000-0000-0000000000a1');
 select is((select sum(tip_minor)::int from public.payments where order_id = current_setting('t.o3')::uuid and voided_at is null), 400, 'its tips: only the last part''s');
 reset role;
 
@@ -323,6 +330,12 @@ select is((public.pos_clear_split('aaaaaaaa-0000-0000-0000-000000000001', curren
 reset role; select pg_temp.act('00000000-0000-0000-0000-0000000000a2');
 select lives_ok($$select public.pos_set_split('aaaaaaaa-0000-0000-0000-000000000001', current_setting('t.o4')::uuid, 2, pg_temp.ver(current_setting('t.o4')))$$, 'a waiter sets a split of 2 (the clear freed it)');
 select is((select split_seq from public.orders where id = current_setting('t.o4')::uuid), 2, 'a new split has a new split_seq');
+-- re-split before any part is paid: clear, then set, with a new split_seq
+select set_config('t.v4', pg_temp.ver(current_setting('t.o4'))::text, false);
+select results_eq($$select split_parts, split_seq, version from public.pos_set_split('aaaaaaaa-0000-0000-0000-000000000001', current_setting('t.o4')::uuid, 2, current_setting('t.v4')::int)$$, $$select 2, 3, current_setting('t.v4')::int + 1$$, 'a re-split with no part paid replaces the split with a new split_seq');
+-- a retry for the replaced split (seq 2) is stale: nothing is applied to the new split
+select throws_ok($$select pg_temp.rp(current_setting('t.o4'), 'equal_part', 'cash', 0, gen_random_uuid(), null, 2, 1, 1)$$, 'POS16', 'part_amount_changed', 'a payment for the replaced split_seq is part_amount_changed');
+select is((select count(*)::int from public.payments where order_id = current_setting('t.o4')::uuid), 0, 'nothing was applied: no payments row');
 reset role;
 
 -- ============================================================ order 5: voiding a payment clears a split that cannot hold
@@ -358,10 +371,54 @@ select results_eq($$select split_parts, split_base_minor, split_seq, version fro
 select is((select count(*)::int from public.payments where order_id = current_setting('t.o6')::uuid and kind = 'equal_part' and voided_at is null), 1, 'the paid part stays paid');
 reset role;
 
+-- ============================================================ order 7: a balance above 0 but below the unpaid parts
+reset role; select pg_temp.act('00000000-0000-0000-0000-0000000000a2');
+select set_config('t.o7', (public.pos_open_order('aaaaaaaa-0000-0000-0000-000000000001', 'aaaaaaaa-0000-0000-0000-0000000000d7')).id::text, false);
+select set_config('t.l7b', pg_temp.add(current_setting('t.o7'), 'aaaaaaaa-0000-0000-0000-0000000000e1', 1), false);
+select pg_temp.add(current_setting('t.o7'), 'aaaaaaaa-0000-0000-0000-0000000000e3', 99);
+select pg_temp.add(current_setting('t.o7'), 'aaaaaaaa-0000-0000-0000-0000000000e3', 99);
+select pg_temp.add(current_setting('t.o7'), 'aaaaaaaa-0000-0000-0000-0000000000e3', 53);
+select lives_ok($$select public.pos_send_order('aaaaaaaa-0000-0000-0000-000000000001', current_setting('t.o7')::uuid, pg_temp.ver(current_setting('t.o7')))$$, 'order 7: a beer and 251 mints (1502)');
+select lives_ok($$select public.pos_set_split('aaaaaaaa-0000-0000-0000-000000000001', current_setting('t.o7')::uuid, 3, pg_temp.ver(current_setting('t.o7')))$$, 'split in 3 (501, 501, 500)');
+select lives_ok($$select pg_temp.rp(current_setting('t.o7'), 'equal_part', 'cash', 0, gen_random_uuid(), null, 1, 1, 501)$$, 'part 1 paid (501)');
+select set_config('t.v7', pg_temp.ver(current_setting('t.o7'))::text, false);
+reset role; select pg_temp.act('00000000-0000-0000-0000-0000000000a1');
+select lives_ok($$select public.pos_void_line('aaaaaaaa-0000-0000-0000-000000000001', current_setting('t.l7b')::uuid, 'no beer')$$, 'the manager voids the beer: 1 left to pay for 2 open parts');
+select results_eq($$select split_parts, split_base_minor, split_seq, version from public.orders where id = current_setting('t.o7')::uuid$$, $$select null::int, null::int, 1, current_setting('t.v7')::int + 1$$, 'the split cleared itself (balance 1 is below the 2 unpaid parts), one version bump');
+select is(pg_temp.balance(current_setting('t.o7')), 1::bigint, 'and the balance is 1');
+reset role; select pg_temp.act('00000000-0000-0000-0000-0000000000a2');
+select is((pg_temp.rp(current_setting('t.o7'), 'amount', 'cash', 0, gen_random_uuid(), null, null, null, 1)).amount_minor, 1, 'pay the rest settles it');
+reset role;
+
+-- ============================================================ variant C: payments of closed orders are for owner and manager
+-- order 1 is closed (it has item payments and payment_lines), order 5 is open (it has payment_lines).
+select set_config('t.cl_p', (select count(*)::text from public.payments where order_id = current_setting('t.o1')::uuid), false);
+select set_config('t.cl_pl', (select count(*)::text from public.payment_lines pl join public.payments p on p.id = pl.payment_id where p.order_id = current_setting('t.o1')::uuid), false);
+select set_config('t.cl_ol', (select count(*)::text from public.order_lines where order_id = current_setting('t.o1')::uuid), false);
+select cmp_ok(current_setting('t.cl_p')::int, '>', 0, 'fixture: the closed order has payments');
+select cmp_ok(current_setting('t.cl_pl')::int, '>', 0, 'fixture: the closed order has payment_lines');
+reset role; select pg_temp.act('00000000-0000-0000-0000-0000000000a2');
+select is((select count(*)::int from public.payments where order_id = current_setting('t.o1')::uuid), 0, 'a waiter (also the kitchen role) reads no payments of a closed order');
+select is((select count(*)::int from public.payment_lines where payment_id in (select id from public.payments where tenant_id = 'aaaaaaaa-0000-0000-0000-000000000001')) - (select count(*)::int from public.payment_lines pl where pl.order_line_id in (select id from public.order_lines where order_id = current_setting('t.o5')::uuid)), 0, 'and no payment_lines of closed orders (only those of open orders are left)');
+select is((select count(*)::int from public.order_lines where order_id = current_setting('t.o1')::uuid), current_setting('t.cl_ol')::int, 'but reads the closed order''s order_lines');
+select is((select count(*)::int from public.orders where id = current_setting('t.o1')::uuid), 1, 'and the closed order itself');
+select cmp_ok((select count(*)::int from public.payments where order_id = current_setting('t.o7')::uuid), '>', 0, 'a waiter reads the payments of an open order');
+select cmp_ok((select count(*)::int from public.payment_lines pl join public.payments p on p.id = pl.payment_id where p.order_id = current_setting('t.o5')::uuid), '>', 0, 'and its payment_lines');
+reset role; select pg_temp.act('00000000-0000-0000-0000-0000000000a3');
+select is((select count(*)::int from public.payments where order_id = current_setting('t.o1')::uuid), 0, 'a host reads no payments of a closed order');
+select is((select count(*)::int from public.payment_lines pl where pl.order_line_id in (select id from public.order_lines where order_id = current_setting('t.o1')::uuid)), 0, 'and no payment_lines of it');
+select is((select count(*)::int from public.order_lines where order_id = current_setting('t.o1')::uuid), current_setting('t.cl_ol')::int, 'but reads its order_lines');
+reset role; select pg_temp.act('00000000-0000-0000-0000-0000000000a1');
+select is((select count(*)::text from public.payments where order_id = current_setting('t.o1')::uuid), current_setting('t.cl_p'), 'a manager reads the payments of a closed order');
+select is((select count(*)::text from public.payment_lines pl join public.payments p on p.id = pl.payment_id where p.order_id = current_setting('t.o1')::uuid), current_setting('t.cl_pl'), 'and its payment_lines');
+reset role; select pg_temp.act('00000000-0000-0000-0000-0000000000c1');
+select is((select count(*)::text from public.payments where order_id = current_setting('t.o1')::uuid), current_setting('t.cl_p'), 'the owner too');
+reset role;
+
 -- ============================================================ roles and tenants
 -- host: reads, never writes
 reset role; select pg_temp.act('00000000-0000-0000-0000-0000000000a3');
-select cmp_ok((select count(*)::int from public.payment_lines where tenant_id = 'aaaaaaaa-0000-0000-0000-000000000001'), '>=', 3, 'a host reads the tenant''s payment_lines');
+select cmp_ok((select count(*)::int from public.payment_lines where tenant_id = 'aaaaaaaa-0000-0000-0000-000000000001'), '>=', 2, 'a host reads the payment_lines of the tenant''s open orders');
 select throws_ok($$select public.pos_set_split('aaaaaaaa-0000-0000-0000-000000000001', current_setting('t.o4')::uuid, 2, 1)$$, '42501', 'forbidden', 'a host cannot set a split');
 select throws_ok($$select public.pos_clear_split('aaaaaaaa-0000-0000-0000-000000000001', current_setting('t.o4')::uuid, 1)$$, '42501', 'forbidden', 'a host cannot clear a split');
 select throws_ok($$select pg_temp.rp(current_setting('t.o4'), 'amount', 'cash', 0, gen_random_uuid(), null, null, null, 2)$$, '42501', 'forbidden', 'a host cannot record a payment');
@@ -403,7 +460,7 @@ reset role; select pg_temp.act('00000000-0000-0000-0000-0000000000a2');
 select throws_ok($$insert into public.payment_lines (tenant_id, payment_id, order_line_id, quantity) values ('aaaaaaaa-0000-0000-0000-000000000001', current_setting('t.p3')::uuid, current_setting('t.l1b')::uuid, 1)$$, '42501', null, 'waiter: direct insert into payment_lines');
 select throws_ok($$update public.payment_lines set quantity = 1$$, '42501', null, 'waiter: direct update of payment_lines');
 select throws_ok($$update public.payments set kind = 'amount'$$, '42501', null, 'waiter: direct update of a payment''s kind');
-select cmp_ok((select count(*)::int from public.payment_lines where tenant_id = 'aaaaaaaa-0000-0000-0000-000000000001'), '>=', 3, 'a waiter reads the tenant''s payment_lines');
+select cmp_ok((select count(*)::int from public.payment_lines where tenant_id = 'aaaaaaaa-0000-0000-0000-000000000001'), '>=', 2, 'a waiter reads the payment_lines of the tenant''s open orders');
 reset role;
 
 -- plan: Menu tenant M has no pos

@@ -413,7 +413,7 @@ reset role;
 reset role; select pg_temp.act('00000000-0000-0000-0000-0000000000a2');
 select cmp_ok((select count(*)::int from public.orders where tenant_id = 'aaaaaaaa-0000-0000-0000-000000000001'), '>=', 3, 'a waiter reads the tenant''s orders');
 select cmp_ok((select count(*)::int from public.order_lines where tenant_id = 'aaaaaaaa-0000-0000-0000-000000000001'), '>=', 5, 'a waiter reads the tenant''s lines');
-select cmp_ok((select count(*)::int from public.payments where tenant_id = 'aaaaaaaa-0000-0000-0000-000000000001'), '>=', 3, 'a waiter reads the tenant''s payments');
+select cmp_ok((select count(*)::int from public.payments where tenant_id = 'aaaaaaaa-0000-0000-0000-000000000001'), '>=', 1, 'a waiter reads the payments of the tenant''s open orders');
 select is((select count(*)::int from public.orders where tenant_id = 'bbbbbbbb-0000-0000-0000-000000000001'), 0, 'a waiter of A does not read B''s orders');
 reset role;
 

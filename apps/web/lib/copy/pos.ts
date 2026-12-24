@@ -23,8 +23,8 @@ export const posCopy = {
 
   seats: (n: number) => plural(n, "seat"),
   guests: (n: number) => plural(n, "guest"),
-  /** Compact guests count for narrow tables; the word stays for screen readers. */
-  guestsSrSuffix: (n: number) => (n === 1 ? " guest" : " guests"),
+  /** The bare word after a compact guests count; it stays for screen readers. */
+  guestWord: (n: number) => (n === 1 ? "guest" : "guests"),
   tableName: (label: string, shape: "square" | "rectangle" | "stool") =>
     `${shape === "stool" ? "Stool" : "Table"} ${label}`,
 

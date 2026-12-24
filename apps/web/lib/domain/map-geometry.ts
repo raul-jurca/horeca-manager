@@ -100,7 +100,11 @@ function inset(r: Rect, by: number): Rect {
   };
 }
 
-/** Grows a rect around its centre so that no side is shorter than `min`. */
+/**
+ * Grows a rect around its centre so that no side is shorter than `min`. With a unit of at least
+ * 44 px a 1x1 cell already qualifies, so today the hit rect equals the cell; this keeps the
+ * 44 px promise if the minimum unit ever drops.
+ */
 function atLeast(r: Rect, min: number): Rect {
   const width = Math.max(r.width, min);
   const height = Math.max(r.height, min);

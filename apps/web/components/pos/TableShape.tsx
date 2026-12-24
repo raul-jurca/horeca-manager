@@ -105,7 +105,7 @@ export function TableShape({
                 ) : (
                   <>
                     {order.guest_count}
-                    <span className="sr-only">{posCopy.guestsSrSuffix(order.guest_count)}</span>
+                    <span className="sr-only">{` ${posCopy.guestWord(order.guest_count)}`}</span>
                   </>
                 )}
                 {elapsed ? ` · ${elapsed}` : ""}

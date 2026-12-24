@@ -75,14 +75,16 @@ export function AreaCanvas({
         Math.floor(window.innerHeight - top - MAP_BOTTOM_GAP_PX),
       );
       const width = Math.floor(el.clientWidth);
-      el.style.height = `${height}px`;
       if (width > 0) {
         setViewport((v) => (v.width === width && v.height === height ? v : { width, height }));
       }
     };
     measure();
+    // The map's own width changes with the side panel; its top edge moves when anything above it
+    // changes height (banner, wrapped area tabs), which only the page body's size reflects.
     const observer = new ResizeObserver(measure);
     observer.observe(el);
+    observer.observe(document.body);
     window.addEventListener("resize", measure);
     return () => {
       observer.disconnect();

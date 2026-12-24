@@ -76,6 +76,7 @@ describe("allowedActions", () => {
         expect(actions.includes("served")).toBe(canTransition(status, "served", role));
         expect(actions.includes("void")).toBe(canTransition(status, "voided", role));
         expect(actions.includes("edit")).toBe(status === "draft" && role !== "host");
+        expect(actions.includes("remove")).toBe(status === "draft" && role !== "host");
       }
     }
   });

@@ -1,4 +1,4 @@
-import { LINE_STATUSES, ORDER_STATUSES } from "@repo/shared";
+import { LINE_STATUSES, ORDER_STATUSES, type LineStatus } from "@repo/shared";
 import { describe, expect, it } from "vitest";
 import {
   deriveTableState,
@@ -7,10 +7,10 @@ import {
   type TableStateOrder,
 } from "./table-state";
 
-const order = (over: Partial<TableStateOrder> = {}, lines: string[] = []): TableStateOrder => ({
+const order = (over: Partial<TableStateOrder> = {}, lines: LineStatus[] = []): TableStateOrder => ({
   status: "open",
   bill_requested_at: null,
-  lines: lines.map((status) => ({ status })) as TableStateOrder["lines"],
+  lines: lines.map((status) => ({ status })),
   ...over,
 });
 const BILL = "2026-12-24T18:00:00Z";

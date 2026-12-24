@@ -29,7 +29,10 @@ export const TABLE_STATE_LABELS: Record<TableState, string> = {
   attention: "Attention",
 };
 
-/** Design-token suffix (`docs/design/tokens.json`), e.g. `bg-table-bill`. */
+/**
+ * Design-token names (`docs/design/tokens.json`). Do not build Tailwind classes by concatenation;
+ * map to full class literals so Tailwind can see them.
+ */
 export const TABLE_STATE_TOKENS: Record<TableState, string> = {
   free: "table-free",
   seated: "table-seated",

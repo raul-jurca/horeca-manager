@@ -36,6 +36,7 @@ describe("StaffHeader", () => {
     await setup("waiter");
     const href = (name: string) => screen.getByRole("link", { name }).getAttribute("href");
     expect(href("POS")).toBe("/r/bistro/pos");
+    expect(href("Orders")).toBe("/r/bistro/pos/orders");
     expect(href("Kitchen")).toBe("/r/bistro/pos/kitchen");
     expect(href("Bar")).toBe("/r/bistro/pos/bar");
     expect(screen.queryByRole("link", { name: "Manage" })).toBeNull();
@@ -55,7 +56,7 @@ describe("StaffHeader", () => {
 
   it("service or full plan: manager sees everything", async () => {
     await setup("manager", [...FULL, "reservations", "queue"]);
-    expect(names()).toEqual(["POS", "Kitchen", "Bar", "Manage", "QR code"]);
+    expect(names()).toEqual(["POS", "Orders", "Kitchen", "Bar", "Manage", "QR code"]);
   });
 
   it("kds-only: stations only", async () => {

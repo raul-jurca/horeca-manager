@@ -6,11 +6,11 @@ online reservations and a queue that mixes online and walk-in guests. It is a
 portfolio project and a learning project for Next.js and for agent-driven
 development. All data is fictional.
 
-Status: phase 2 of 7 (public page and QR menu). See [docs/ROADMAP.md](docs/ROADMAP.md).
+Status: phase 3 of 13 (POS, in progress). See [docs/ROADMAP.md](docs/ROADMAP.md).
 
 ## Live demo
 
-Coming in phase 7. There is no public URL yet.
+Coming in phase 10. There is no public URL yet.
 
 Demo accounts. The password for every account is `Password@123!`.
 
@@ -18,21 +18,25 @@ Demo accounts. The password for every account is `Password@123!`.
 | -------------------------- | --------------------------- | ------- | ----------------- |
 | `manager@bistro.demo`      | Bistro Central (`bistro`)   | manager | Log in as manager |
 | `waiter@bistro.demo`       | Bistro Central (`bistro`)   | waiter  | Log in as waiter  |
+| `kitchen@bistro.demo`      | Bistro Central (`bistro`)   | waiter  | none              |
+| `host@bistro.demo`         | Bistro Central (`bistro`)   | host    | none              |
 | `manager@barul-vechi.demo` | Barul Vechi (`barul-vechi`) | manager | Log in as manager |
 | `waiter@barul-vechi.demo`  | Barul Vechi (`barul-vechi`) | waiter  | Log in as waiter  |
+| `kitchen@barul-vechi.demo` | Barul Vechi (`barul-vechi`) | waiter  | none              |
+| `host@barul-vechi.demo`    | Barul Vechi (`barul-vechi`) | host    | none              |
 | `staff@barul-vechi.demo`   | Barul Vechi (`barul-vechi`) | host    | none              |
 
 With `DEMO_MODE=true`, the login page at `/r/<tenant>/login` (for example
-`/r/bistro/login`) shows the one-click buttons. The `staff@barul-vechi.demo` account
+`/r/bistro/login`) shows the one-click buttons for the manager and the waiter. The kitchen, host and staff accounts sign in with the email form. The `staff@barul-vechi.demo` account
 has no button. It is a member of Barul Vechi only, so it is used to check that
 other restaurants stay closed to it.
 
-The demo banner already says the data resets every night. That reset job is part of
-phase 7. Until then, reset the local data with `pnpm db:reset`.
+The demo banner already says the data resets every night. That reset job is scheduled
+in phase 10. Until then, reset the local data with `pnpm db:reset`.
 
 ## Screenshots
 
-Coming in phase 7.
+Coming in phase 10.
 
 ## Features
 
@@ -47,7 +51,7 @@ Phase 1 (foundation):
 - Continuous integration: format, lint, types, unit tests, hook tests, build,
   database tests and end-to-end tests
 - Agent tooling: role-based agent definitions, guardrail hooks and a feature skill
-- `/pos` placeholder page (in progress)
+- `/pos` placeholder page (replaced by the POS in phase 3)
 
 Phase 2 (public page and QR menu):
 
@@ -62,13 +66,30 @@ Phase 2 (public page and QR menu):
 - QR code for the menu in `/manage`, downloadable as SVG and PNG, with a print view for an A6 card
 - Works by subdomain and by path
 
+Phase 3 (POS, in progress; see the POS section):
+
+- Table map by area. Each room is drawn from its data: square, rectangle and stool
+  tables, a bar, walls and an entrance. One state per table: Attention, Bill, Seated or Free
+- Order screen: open a table or a stool, add items with quantities and notes, send, serve,
+  void (owners and managers) and cancel
+- Kitchen and bar displays: tickets oldest first, with Start, Ready, Handed over,
+  Recall and Late
+- Order numbers per restaurant, and staff display names
+- Live updates through Realtime
+
 Later phases (see [docs/ROADMAP.md](docs/ROADMAP.md)):
 
-- Phase 3: POS (table map, orders, bills) and kitchen and bar display
-- Phase 4: online reservations with time slots, table assignment and no-shows
-- Phase 5: queue with live position and ETA, public queue screen, Web Push
-- Phase 6: `/manage` with password re-login, menu, tables and staff admin, basic stats
-- Phase 7: offline order queue (PWA), nightly demo reset, rate limiting, deploy
+- Phase 3, still to do (003c): bills with stored splits, equal split and item payments,
+  tips on every payment, the sold-out switch and the open orders list
+- Phase 4: product tenancy and plans (Menu, Service and Full)
+- Phase 5: platform admin, tenant list and currency
+- Phase 6: accounts: profile, password change and invites
+- Phase 7: online reservations with time slots, table assignment and no-shows
+- Phase 8: queue with live position and ETA, public queue screen, Web Push
+- Phase 9: `/manage` with password re-login, menu, tables editor, staff admin and stats
+- Phase 10: offline order queue (PWA), nightly demo reset, rate limiting, deploy
+- Phase 11 to 13: guest requests from table QR codes, floor and POS extras, and
+  multi-language UI (always last)
 
 ## Public page and QR menu
 
@@ -97,9 +118,98 @@ Notes:
   no third-party service is called.
 - Canonical links and JSON-LD use the path form on `NEXT_PUBLIC_SITE_URL`, not the subdomain.
 - In this phase the hours, the restaurant profile and the menu come from the seed only.
-  Editing them in `/manage` and dish photos are phase 6.
+  Editing them in `/manage` and dish photos are phase 9.
 - Public data is cached for minutes and refreshed by tag. The open or closed line is
   computed for each request. See [ADR 0005](docs/adr/0005-public-page-caching-and-seo.md).
+
+## POS (phase 3)
+
+The POS is the staff side of each restaurant. It runs at `/r/<tenant>/pos`, or at
+`<tenant>.<root>/pos` through the subdomain. Every member of the restaurant can open
+it. The `host` role reads only. The server refuses every write from a host.
+
+Built so far: the table map, orders, order numbers, the kitchen and bar displays and
+Realtime (003a and 003b). Not built yet: bills, splits, tips and payments (003c).
+
+- **Table map (`/pos`).** Each area is one room, drawn from its data. Tables are grouped
+  by area, with a tab for each area when there is more than one.
+  - Each table has a shape: square, rectangle or stool. Its size is in grid units, and it
+    sits at its position in the room (`pos_x`, `pos_y`). A stool is one unit, placed beside
+    the bar.
+  - The room also has map elements: the bar counter, walls and the entrance. They are
+    drawn under the tables, with neutral colours and labels. They cannot be tapped.
+  - Every table and stool shows one state, as a coloured ring, a label or icon, and text.
+    The state is the first one that applies, in this order: Attention (a line is ready),
+    Bill (the guest asked for the bill), Seated (the table has an open order) and Free
+    (nothing is open). A seated table also shows the time since it was seated, when the
+    tile has room. A stool shows only its label and its state icon. Its other details
+    are in the side panel.
+  - The room is scaled to fit the screen, but a grid unit is never drawn smaller than
+    44 px. A room that does not fit at that size pans, so on a phone the map scrolls
+    instead of shrinking. Every table and stool has a touch target of at least 44 px.
+  - The map updates live.
+  - The layout is set by the seed and by migrations. A manager editor comes in phase 9.
+- **Order (`/pos/tables/<tableId>`).** Tap a free table or stool to open its order. The
+  guest count starts at the table's seats and can be changed. The left side has the menu
+  by category, with search. The right side has the lines with their statuses, and the
+  actions Send, Bill requested, Served, Void and Cancel. Void is for owners and
+  managers, and it needs a reason. Cancel is for an order with no sent lines and no
+  payments. The screen shows the order number and the short name of the waiter who
+  opened the order.
+- **Kitchen and bar displays (`/pos/kitchen`, `/pos/bar`).** Each display shows one
+  station. A menu category belongs to a station, and the kitchen is the default. A
+  ticket is the lines of one order that were sent together to that station. Tickets
+  sit in three columns, New, Preparing and Ready, oldest first. A ticket header shows
+  the table label, the minutes since it was sent, and the order number and the waiter.
+  Start moves a ticket to Preparing, Ready moves it to Ready, and Handed over removes it
+  from every display. The waiter then marks its lines served. Recall lists the last 10
+  handed-over tickets of the day and puts one back. A ticket that waits more than 15
+  minutes without being ready shows Late. The displays update live.
+- **Order numbers and names.** Each order gets a number per restaurant (#1, #2 and so
+  on). A number is never reused, even after a cancel. Staff appear by their display
+  names, for example "Andrei P." for Andrei Popa.
+
+### POS demo accounts
+
+Each restaurant has the accounts below. Replace `<tenant>` with `bistro` or
+`barul-vechi`. The password for all of them is `Password@123!`.
+
+- `manager@<tenant>.demo` (manager): everything, including voids.
+- `waiter@<tenant>.demo` (waiter): takes orders, sends them, marks them served, asks
+  for the bill. A waiter cannot void.
+- `kitchen@<tenant>.demo` (waiter): for the kitchen or bar tablet. There is no kitchen
+  role yet, so the tablet signs in with a waiter account. A later phase may add one.
+- `host@<tenant>.demo` (host): views the map and the displays. Every write fails.
+- `staff@barul-vechi.demo` (host): a member of Barul Vechi only. The tests use it to
+  check that other restaurants stay closed to it.
+
+### The "E2E" area
+
+Each restaurant has an area called "E2E", a 10 by 4 unit room. It has four square tables,
+`E2E-1` to `E2E-4`, and one stool, `E2E-S1`. The seed gives these tables no orders. The POS
+Playwright tests use only these tables. Before each run, a global setup step deletes the
+orders on them. Do not use the E2E tables for a demo.
+
+### Run the POS tests locally
+
+The POS tests are in the `pos` project of `e2e/playwright.config.ts`. The desktop and
+tablet projects skip them. The `pos-setup` project runs first, and it deletes the orders
+on the E2E tables. Tests in one file run in order. Each test owns one E2E table, so files
+that run in parallel do not share rows.
+
+1. Start local Supabase and load the seed: `supabase start`, then `pnpm db:reset`.
+2. Copy the `SERVICE_ROLE_KEY` value from `supabase status -o env` and export it as
+   `SUPABASE_SERVICE_ROLE_KEY`. You can also put it in `apps/web/.env.local`. A value
+   exported in the shell wins over the file. The setup step uses it to delete the E2E
+   orders.
+3. Run `pnpm test:e2e --project=pos`. Playwright runs `pos-setup` before it. To run every
+   project, run `pnpm test:e2e`.
+
+To test a production build, as CI does, export
+`NEXT_PUBLIC_SITE_URL=http://localhost:3000` and run `CI=1 pnpm test:e2e`.
+
+The cleanup step refuses to run unless the Supabase URL is `127.0.0.1` or `localhost`.
+Never point these tests at a hosted project.
 
 ## Architecture
 
@@ -113,7 +223,8 @@ flowchart LR
   end
   subgraph supa ["Supabase"]
     auth["Auth<br/>email and password"]
-    db[("Postgres<br/>tenant_id on every table, RLS")]
+    db[("Postgres<br/>tenant_id on every table, RLS<br/>POS writes through functions only")]
+    rt["Realtime<br/>private topic tenant:id:orders"]
   end
   browser --> proxy
   proxy --> rsc
@@ -122,6 +233,8 @@ flowchart LR
   rsc --> db
   actions --> db
   actions --> auth
+  db -. "trigger sends ids and statuses" .-> rt
+  rt -. "reload signal" .-> browser
 ```
 
 - A subdomain (`bistro.example.com`) and a path (`localhost:3000/r/bistro`) both reach
@@ -129,19 +242,26 @@ flowchart LR
   ([ADR 0002](docs/adr/0002-tenant-resolution.md), [ADR 0004](docs/adr/0004-cache-components.md)).
 - The database enforces tenant isolation with RLS, even when app code does not
   ([ADR 0003](docs/adr/0003-rls-multi-tenancy.md)).
+- The POS writes go through database functions only. Realtime sends a reload signal on
+  a private channel, and clients reload their snapshot
+  ([ADR 0006](docs/adr/0006-pos-data-model-and-writes.md)).
+- The table map is drawn from data: table shapes and sizes, and map elements. The
+  geometry is pure code with tests. Stools are tables, so they take orders
+  ([ADR 0007](docs/adr/0007-pos-table-shapes-and-map-elements.md)).
 
 ## Tech stack
 
 - **Next.js 16**: App Router, TypeScript strict, React Server Components, Server
   Actions, Route Handlers, `cacheComponents`
-- **Supabase**: Postgres with Row-Level Security, Auth, and Realtime (later phase)
+- **Supabase**: Postgres with Row-Level Security, Auth, and Realtime (private Broadcast
+  for the POS)
 - **Zod**: every input that crosses a boundary (forms, actions, route handlers)
 - **Tailwind CSS v4** for styling
 - **Vitest** for unit tests, **Playwright** for end-to-end tests, **pgTAP** through
   `supabase test db` for the RLS tests
 - **pnpm workspaces** and **Turborepo**
 - **qrcode**: the menu QR code, made on the server with no third-party call
-- **Vercel** (Hobby) and **Supabase** (Free) for deploy (phase 7)
+- **Vercel** (Hobby) and **Supabase** (Free) for deploy (phase 10)
 
 ## How this was built with AI agents
 
@@ -226,6 +346,8 @@ Open:
   `http://bistro.localhost:3000/menu`
 - `http://localhost:3000/r/bistro/login`: the staff login with the demo buttons. After
   signing in as the manager, `http://localhost:3000/r/bistro/manage/qr` shows the QR code
+- `http://localhost:3000/r/bistro/pos`: the POS table map. Sign in first as
+  `waiter@bistro.demo` (see the POS demo accounts)
 
 If port 3000 is busy, run `pnpm --filter web exec next dev --port 3111` and set
 `ROOT_DOMAIN=localhost:3111` in `apps/web/.env.local`.
@@ -256,14 +378,17 @@ All scripts are in the root `package.json`.
 
 ### Tests
 
-- `pnpm test`: unit tests for domain logic, routing, auth helpers and Zod schemas.
+- `pnpm test`: unit tests for domain logic, routing, auth helpers, map geometry, the seed
+  layout and Zod schemas.
 - `pnpm test:hooks`: tests for the guardrail hook scripts.
 - `pnpm db:test`: database tests. They prove that one tenant cannot read or write
-  another tenant's rows. Needs `supabase start` and `pnpm db:reset`.
+  another tenant's rows, and that table shapes and map elements are checked. Needs
+  `supabase start` and `pnpm db:reset`.
 - `pnpm test:e2e`: Playwright tests in Chromium, for the desktop and 10-inch tablet
   viewports. The config starts its own dev server. Needs `supabase start` and
   `pnpm db:reset`. The first run may need `pnpm exec playwright install chromium`.
-  If port 3000 is busy, run `E2E_PORT=3111 pnpm test:e2e`.
+  If port 3000 is busy, run `E2E_PORT=3111 pnpm test:e2e`. The POS tests need the service
+  role key (see "Run the POS tests locally").
 
 ## Environment variables
 
@@ -276,10 +401,13 @@ server only.
 | `NEXT_PUBLIC_SUPABASE_URL`      | yes             | yes                 | Supabase API URL. Local: `http://127.0.0.1:54321`                                                                                                                         |
 | `NEXT_PUBLIC_SUPABASE_ANON_KEY` | yes             | yes                 | Supabase anon key. Safe in the browser, because RLS limits what it can read                                                                                               |
 | `SUPABASE_SERVICE_ROLE_KEY`     | no, server only | no                  | Bypasses RLS. The app does not read it in any request path today. It is reserved for seed and reset jobs. Never add a `NEXT_PUBLIC_` prefix                               |
-| `DEMO_MODE`                     | no              | no, default `false` | `true` turns on one-click demo logins and the demo banner. Rate limiting and the nightly reset come in phase 7                                                            |
+| `DEMO_MODE`                     | no              | no, default `false` | `true` turns on one-click demo logins and the demo banner. Rate limiting and the nightly reset come in phase 10                                                           |
 | `ROOT_DOMAIN`                   | no              | for subdomains      | Root domain for tenant subdomains, for example `localhost:3000` or `example.com`. When it is unset in production, subdomains are off and the `/r/<slug>` form still works |
 | `NEXT_PUBLIC_SITE_URL`          | yes             | yes, in production  | Public origin for canonical URLs, sitemap, robots.txt, JSON-LD and QR codes. Origin only, for example `https://example.com`. Unset in dev: `http://localhost:3000`        |
 | `E2E_PORT`                      | no              | no, tests only      | Port for Playwright and its dev server. Default `3000`                                                                                                                    |
+
+`SUPABASE_SERVICE_ROLE_KEY` is also read by the POS end-to-end cleanup. That is test code,
+not a request path. Use the local key only (see "Run the POS tests locally").
 
 `NEXT_PUBLIC_SITE_URL` must also be set in the Vercel project. A value that is not an
 origin (for example one with a path or a trailing slash) makes the pages, the sitemap and
@@ -301,6 +429,19 @@ Each one is **not part of this repository**.
 - **Payments through Stripe.** A Server Action would start a Checkout session. A
   signed webhook, verified in a Route Handler, would mark the bill paid. The handler
   would be idempotent.
+
+### Production notes
+
+- **Supabase Realtime.** On a hosted project, turn off "Allow public access" in the
+  Realtime settings. The POS channels are private and need a signed-in member. The
+  setting stays off, so no anonymous client can join a channel. This belongs in the
+  phase 10 deploy checklist.
+- **Realtime payloads.** The POS sends ids, statuses, order numbers and timestamps. It
+  never sends notes, names or amounts. Clients reload the snapshot on each signal
+  ([ADR 0006](docs/adr/0006-pos-data-model-and-writes.md)).
+- **Cache refresh.** Server Actions use `updateTag`. Route Handlers use
+  `revalidateTag(tag, { expire: 0 })`. The one-argument form is deprecated
+  ([ADR 0005](docs/adr/0005-public-page-caching-and-seo.md)).
 
 ## License
 

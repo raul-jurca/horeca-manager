@@ -197,3 +197,76 @@ export const menuTile = (page: Page, name: string) =>
 /** The row of an order line, by item name. */
 export const lineRow = (page: Page, name: string) =>
   page.getByRole("list", { name: "Order lines" }).getByRole("listitem").filter({ hasText: name });
+
+// ---- Station display specs (003b) -------------------------------------------------------------
+// pos-orders and pos-map already own E2E-1..4 and the stool of both tenants, and files of the
+// `pos` project can run in parallel workers. The station specs therefore get their own tables
+// (E2E-ST1..ST8) in the Barul Vechi "E2E" area, upserted by the spec itself (service role, local only).
+
+const BARUL_E2E_AREA = "a0000000-0000-0000-0002-000000000003";
+export const STATION_TABLES = Array.from({ length: 8 }, (_, i) => ({
+  id: `d0000000-0000-0000-0002-0000000000${40 + i + 1}`,
+  label: `E2E-ST${i + 1}`,
+}));
+/** Station table 1..8 (Barul Vechi). */
+export const stationTable = (n: number) => STATION_TABLES[n - 1]!;
+
+/** Create the station tables when missing, and clear their orders. */
+export async function ensureStationTables(): Promise<void> {
+  const db = serviceClient();
+  const res = await db.from("dining_tables").upsert(
+    STATION_TABLES.map((t, i) => ({
+      id: t.id,
+      tenant_id: TENANT_ID["barul-vechi"],
+      area_id: BARUL_E2E_AREA,
+      label: t.label,
+      seats: 4,
+      shape: "square",
+      width: 1,
+      height: 1,
+      pos_x: i,
+      pos_y: 2,
+    })),
+    { onConflict: "id", ignoreDuplicates: true },
+  );
+  if (res.error) throw new Error(`station tables: ${res.error.message}`);
+  await cleanTables(STATION_TABLES.map((t) => t.id));
+}
+
+/** Drinks of the Barul Vechi menu (the bar station), from the seed. */
+export const BAR_ITEMS = {
+  beer: { id: "e0000000-0000-0000-0002-000000000023", name: "Bere artizanală 0.5L" },
+  coffee: { id: "e0000000-0000-0000-0002-000000000025", name: "Cafea la ibric" },
+} as const;
+
+/** Pretend the order was sent `minutes` ago (service role, local only). Assertions on "Late". */
+export async function backdateSent(orderId: string, minutes: number): Promise<void> {
+  const sentAt = new Date(Date.now() - minutes * 60_000).toISOString();
+  const res = await serviceClient()
+    .from("order_lines")
+    .update({ sent_at: sentAt })
+    .eq("order_id", orderId)
+    .not("sent_at", "is", null);
+  if (res.error) throw new Error(`backdate: ${res.error.message}`);
+}
+
+/** The order number (amendment 1), read with the service role. */
+export async function orderNumber(orderId: string): Promise<number> {
+  const res = await serviceClient().from("orders").select("number").eq("id", orderId).single();
+  if (res.error) throw new Error(res.error.message);
+  return res.data.number as number;
+}
+
+/** Open an order on the table as the given demo user, without lines. Returns its id. */
+export async function openOrderAs(email: string, slug: Slug, tableId: string): Promise<string> {
+  const user = await signedIn(email);
+  const order = must(
+    await user.rpc("pos_open_order", {
+      p_tenant_id: TENANT_ID[slug],
+      p_table_id: tableId,
+      p_guest_count: 2,
+    }),
+    "open",
+  ) as { id: string };
+  return order.id;
+}

@@ -11,3 +11,5 @@ and are not rewritten. A new decision that replaces an old one gets a new number
 | [0003](0003-rls-multi-tenancy.md) | Row-Level Security for multi-tenancy, with checks in the app | Accepted |
 | [0004](0004-cache-components.md) | Keep cacheComponents on | Accepted |
 | [0005](0005-public-page-caching-and-seo.md) | Public page caching, request-time status and SEO | Accepted |
+| [0006](0006-pos-data-model-and-writes.md) | POS data model and writes | Accepted |
+| [0007](0007-pos-table-shapes-and-map-elements.md) | POS table shapes and map elements | Accepted |

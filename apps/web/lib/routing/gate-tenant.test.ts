@@ -1,5 +1,6 @@
 import { NextRequest } from "next/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { FEATURES, planIncludes, type PlanCode } from "@repo/shared";
 import { NOT_FOUND_PATH } from "@/lib/domain/tenant-host";
 
 const m = vi.hoisted(() => ({ lookupTenantId: vi.fn() }));
@@ -21,24 +22,40 @@ type Opts = {
   authError?: { status?: number } | null;
   role?: string | null;
   memberError?: boolean;
+  /** Plan of the tenant; its features are derived from the shared tier table. */
+  plan?: PlanCode;
+  /** Overrides the plan's features (e.g. a kds-only plan). */
+  features?: readonly string[];
 };
-function session({ user = null, authError = null, role = null, memberError = false }: Opts = {}) {
+function session({
+  user = null,
+  authError = null,
+  role = null,
+  memberError = false,
+  plan = "full",
+  features,
+}: Opts = {}) {
   const maybeSingle = vi.fn(async () =>
     memberError
       ? { data: null, error: { message: "boom" } }
-      : { data: role ? { role } : null, error: null },
+      : {
+          data: role
+            ? {
+                role,
+                display_name: "Test Member",
+                plan_code: plan,
+                features: features ?? FEATURES.filter((f) => planIncludes(plan, f)),
+              }
+            : null,
+          error: null,
+        },
   );
-  const eq2 = vi.fn(() => ({ maybeSingle }));
-  const eq1 = vi.fn(() => ({ eq: eq2 }));
+  const rpc = vi.fn(() => ({ maybeSingle }));
   const supabase = {
     auth: { getUser: vi.fn(async () => ({ data: { user }, error: authError })) },
-    from: vi.fn(() => ({ select: () => ({ eq: eq1 }) })),
+    rpc,
   };
-  return {
-    supabase: supabase as never,
-    requestHeaders: new Headers(),
-    spies: { supabase, eq1, eq2 },
-  };
+  return { supabase: supabase as never, requestHeaders: new Headers(), spies: { supabase, rpc } };
 }
 const noCookie = () => ({ supabase: null, requestHeaders: new Headers() });
 
@@ -212,11 +229,9 @@ describe("staff areas, signed in", () => {
     );
   });
 
-  it("403 on an unknown role value instead of crashing", async () => {
+  it("answers 503 on an unknown role value instead of guessing", async () => {
     const s = session({ user: { id: "u1" }, role: "janitor" });
-    expect(rewriteTo(await gateTenantRequest(req("/r/bistro/pos"), s))).toBe(
-      "/r/bistro/access-denied",
-    );
+    expect((await gateTenantRequest(req("/r/bistro/pos"), s))!.status).toBe(503);
   });
 
   it("lets members through: waiter on /pos, manager and owner on /manage", async () => {
@@ -230,16 +245,100 @@ describe("staff areas, signed in", () => {
     }
   });
 
-  it("looks the membership up by the route's tenant id and the verified user id", async () => {
+  it("reads role and plan in one member_context call, by the route's tenant id", async () => {
     const s = session({ user: { id: "user-9" }, role: "waiter" });
     await gateTenantRequest(req("/r/bistro/pos"), s);
-    expect(s.spies.supabase.from).toHaveBeenCalledWith("tenant_members");
-    expect(s.spies.eq1).toHaveBeenCalledWith("tenant_id", TENANT_ID);
-    expect(s.spies.eq2).toHaveBeenCalledWith("user_id", "user-9");
+    expect(s.spies.rpc).toHaveBeenCalledTimes(1);
+    expect(s.spies.rpc).toHaveBeenCalledWith("member_context", { p_tenant_id: TENANT_ID });
   });
 
   it("answers 503 when the membership query fails", async () => {
     const s = session({ user: { id: "u1" }, memberError: true });
     expect((await gateTenantRequest(req("/r/bistro/manage"), s))!.status).toBe(503);
+  });
+});
+
+describe("staff routes, locked plan feature -> 403 Not in your plan", () => {
+  const rewrite = (res: Response | null) => {
+    const raw = res?.headers.get("x-middleware-rewrite");
+    if (!raw) return null;
+    const url = new URL(raw);
+    return `${url.pathname}${url.search}`;
+  };
+  const gate = (path: string, opts: Opts, host?: string) =>
+    gateTenantRequest(req(path, host), session({ user: { id: "u1" }, ...opts }));
+
+  it("locks /pos on the Menu plan, naming the feature", async () => {
+    expect(rewrite(await gate("/r/bistro/pos", { role: "owner", plan: "menu" }))).toBe(
+      "/r/bistro/not-in-plan?feature=pos",
+    );
+    expect(
+      rewrite(
+        await gate("/pos/tables", { role: "waiter", plan: "menu" }, `bistro.localhost:${PORT}`),
+      ),
+    ).toBe("/r/bistro/not-in-plan?feature=pos");
+  });
+
+  it("locks the stations on a plan without kds, and lets kds-only tenants in", async () => {
+    const noKds = { role: "waiter", features: ["pos"] } as const;
+    expect(rewrite(await gate("/r/bistro/pos/kitchen", noKds))).toBe(
+      "/r/bistro/not-in-plan?feature=kds",
+    );
+    expect(rewrite(await gate("/r/bistro/pos/bar", noKds))).toBe(
+      "/r/bistro/not-in-plan?feature=kds",
+    );
+    const kdsOnly = { role: "waiter", features: ["kds"] } as const;
+    expect(await gate("/r/bistro/pos/kitchen", kdsOnly)).toBeNull();
+    expect(await gate("/r/bistro/pos/bar", kdsOnly)).toBeNull();
+    expect(rewrite(await gate("/r/bistro/pos", kdsOnly))).toBe("/r/bistro/not-in-plan?feature=pos");
+  });
+
+  it("keeps Menu-plan managers on /manage and /manage/qr", async () => {
+    expect(await gate("/r/bistro/manage", { role: "manager", plan: "menu" })).toBeNull();
+    expect(await gate("/r/bistro/manage/qr", { role: "manager", plan: "menu" })).toBeNull();
+  });
+
+  it("locks when menu_admin is missing", async () => {
+    expect(rewrite(await gate("/r/bistro/manage/qr", { role: "owner", features: ["pos"] }))).toBe(
+      "/r/bistro/not-in-plan?feature=menu_admin",
+    );
+  });
+
+  it("applies path normalisation: encoded, double-encoded, dotted and RSC variants stay locked", async () => {
+    for (const path of [
+      "/r/bistro/pos%2Fkitchen",
+      "/r/bistro/%70os/%6Bitchen",
+      "/r/bistro/%2570os/kitchen",
+      "/r/bistro//pos/./kitchen",
+      "/r/bistro/pos/kitchen.rsc",
+      "/r/bistro/pos/kitchen;x",
+      "/r/bistro/pos/tables/../kitchen",
+    ]) {
+      expect(rewrite(await gate(path, { role: "waiter", features: ["pos"] })), path).toBe(
+        "/r/bistro/not-in-plan?feature=kds",
+      );
+    }
+  });
+
+  it("checks the role before the plan: a waiter on /manage is access-denied, not not-in-plan", async () => {
+    expect(rewrite(await gate("/r/bistro/manage", { role: "waiter", plan: "menu" }))).toBe(
+      "/r/bistro/access-denied",
+    );
+  });
+
+  it("reads the plan fresh on every request (no cache between calls)", async () => {
+    const s = session({ user: { id: "u1" }, role: "waiter", plan: "menu" });
+    expect(rewrite(await gateTenantRequest(req("/r/bistro/pos"), s))).toBe(
+      "/r/bistro/not-in-plan?feature=pos",
+    );
+    const upgraded = session({ user: { id: "u1" }, role: "waiter", plan: "service" });
+    expect(await gateTenantRequest(req("/r/bistro/pos"), upgraded)).toBeNull();
+    expect(s.spies.rpc).toHaveBeenCalledTimes(1);
+    expect(upgraded.spies.rpc).toHaveBeenCalledTimes(1);
+  });
+
+  it("answers 503 for an unknown feature key or plan from the database", async () => {
+    const s = session({ user: { id: "u1" }, role: "waiter", features: ["pos", "teleport"] });
+    expect((await gateTenantRequest(req("/r/bistro/pos"), s))!.status).toBe(503);
   });
 });

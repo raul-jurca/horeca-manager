@@ -73,7 +73,12 @@ const line = (id: string, status: string) => ({
 beforeEach(() => {
   h.filters.length = 0;
   for (const k of Object.keys(h.results)) delete h.results[k];
-  h.requireMember.mockResolvedValue({ tenant: { id: T, slug: "bistro" }, role: "host" });
+  h.requireMember.mockResolvedValue({
+    tenant: { id: T, slug: "bistro" },
+    role: "host",
+    planCode: "service",
+    features: ["pos"],
+  });
 });
 
 describe("countLines", () => {
@@ -130,7 +135,7 @@ describe("getPosSnapshot", () => {
     ]);
 
     const snap = await getPosSnapshot("bistro");
-    expect(h.requireMember).toHaveBeenCalledWith("bistro");
+    expect(h.requireMember).toHaveBeenCalledWith("bistro", undefined, {});
     expect(snap.tenantId).toBe(T);
     expect(Number.isNaN(Date.parse(snap.serverTime))).toBe(false);
     expect(snap.areas).toHaveLength(1);

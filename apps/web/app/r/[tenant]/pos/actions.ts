@@ -19,6 +19,7 @@ import {
   type OrderLine,
 } from "@repo/shared";
 import { unstable_rethrow } from "next/navigation";
+import { requireFeatureResult } from "@/lib/plans/require-feature";
 import { getOrderDetail } from "@/lib/pos/get-order-detail";
 import { getPosSnapshot } from "@/lib/pos/get-pos-snapshot";
 import { posError } from "@/lib/pos/errors";
@@ -182,6 +183,8 @@ export async function setLineStatus(
     input,
     schema: setLineStatusInputSchema,
     roles: POS_WRITE_ROLES,
+    // preparing/ready are station moves (kds); served is the waiter's (pos). Same split as the database.
+    feature: (input) => (input.status === "served" ? "pos" : "kds"),
     row: orderLineSchema,
     call: ({ supabase, tenantId, input }) =>
       supabase.rpc("pos_set_line_status", {
@@ -228,6 +231,8 @@ async function readAction<T>(load: () => Promise<T>): Promise<PosActionResult<T>
 export async function getPosSnapshotAction(slug: string): Promise<PosActionResult<PosSnapshot>> {
   const parsed = tenantSlugSchema.safeParse(slug);
   if (!parsed.success) return { ok: false, error: posError("invalid_input") };
+  const gate = await requireFeatureResult(parsed.data, "pos");
+  if (!gate.ok) return { ok: false, error: posError("feature_not_in_plan", gate.denied.feature) };
   return readAction(() => getPosSnapshot(parsed.data));
 }
 
@@ -241,5 +246,7 @@ export async function getOrderDetailAction(
   if (!parsedSlug.success || !parsedId.success) {
     return { ok: false, error: posError("invalid_input") };
   }
+  const gate = await requireFeatureResult(parsedSlug.data, "pos");
+  if (!gate.ok) return { ok: false, error: posError("feature_not_in_plan", gate.denied.feature) };
   return readAction(() => getOrderDetail(parsedSlug.data, parsedId.data));
 }

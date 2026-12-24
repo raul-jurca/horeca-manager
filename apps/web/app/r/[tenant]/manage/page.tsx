@@ -1,10 +1,15 @@
+import { areaRoles } from "@/lib/domain/staff-areas";
+import { requireFeature } from "@/lib/plans/require-feature";
 import { Card, LockIcon } from "@/components/ui";
 
 // The layout redirects signed-out visitors, so instant validation cannot render
 // this segment (dev-only error). Opt this segment out; the layout is `false` too.
 export const instant = false;
 
-export default function ManagePage() {
+export default async function ManagePage({ params }: PageProps<"/r/[tenant]/manage">) {
+  await requireFeature((await params).tenant, "menu_admin", areaRoles("manage"), {
+    next: "/manage",
+  });
   return (
     <Card as="section" className="flex flex-col items-start gap-3 sm:px-8 sm:py-8">
       <span

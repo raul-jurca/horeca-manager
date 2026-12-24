@@ -10,6 +10,7 @@ import {
 } from "@repo/shared";
 import { z } from "zod";
 import { unstable_rethrow } from "next/navigation";
+import { requireFeatureResult } from "@/lib/plans/require-feature";
 import { getStationSnapshot, type StationSnapshot } from "@/lib/pos/get-station-snapshot";
 import { posError } from "@/lib/pos/errors";
 import { POS_WRITE_ROLES, runPosAction } from "@/lib/pos/run-pos-action";
@@ -56,6 +57,7 @@ export async function setTicketStatus(
     input,
     schema: setTicketStatusInputSchema,
     roles: POS_WRITE_ROLES,
+    feature: "kds",
     row: ticketLines,
     call: ({ supabase, tenantId, input }) =>
       supabase.rpc("pos_set_ticket_status", {
@@ -78,6 +80,7 @@ export async function bumpTicket(
     input,
     schema: bumpTicketInputSchema,
     roles: POS_WRITE_ROLES,
+    feature: "kds",
     row: ticketLines,
     call: ({ supabase, tenantId, input }) =>
       supabase.rpc("pos_bump_ticket", {
@@ -99,6 +102,7 @@ export async function unbumpTicket(
     input,
     schema: unbumpTicketInputSchema,
     roles: POS_WRITE_ROLES,
+    feature: "kds",
     row: ticketLines,
     call: ({ supabase, tenantId, input }) =>
       supabase.rpc("pos_unbump_ticket", {
@@ -120,6 +124,8 @@ export async function getStationSnapshotAction(
   if (!parsedSlug.success || !parsedStation.success) {
     return { ok: false, error: posError("invalid_input") };
   }
+  const gate = await requireFeatureResult(parsedSlug.data, "kds");
+  if (!gate.ok) return { ok: false, error: posError("feature_not_in_plan", gate.denied.feature) };
   try {
     return { ok: true, data: await getStationSnapshot(parsedSlug.data, parsedStation.data) };
   } catch (e) {

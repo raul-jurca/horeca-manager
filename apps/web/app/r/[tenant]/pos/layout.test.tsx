@@ -11,6 +11,12 @@ const m = vi.hoisted(() => ({
   requireMember: vi.fn(),
 }));
 
+vi.mock("server-only", () => ({}));
+vi.mock("next/navigation", () => ({
+  forbidden: () => {
+    throw new Error("FORBIDDEN");
+  },
+}));
 vi.mock("next/server", () => ({ connection: m.connection }));
 vi.mock("@/lib/auth/require-member", () => ({ requireMember: m.requireMember }));
 vi.mock("@/components/pos/TableMap", () => ({ TableMap: () => null }));
@@ -61,7 +67,7 @@ describe("PosLayout", () => {
     });
     m.requireMember.mockImplementation(async () => {
       m.calls.push("requireMember");
-      return { tenant, user, displayName, role: "waiter" };
+      return { tenant, user, displayName, role: "waiter", planCode: "service", features: ["pos"] };
     });
   });
 
@@ -74,10 +80,46 @@ describe("PosLayout", () => {
     expect(m.calls).toEqual(["connection", "requireMember"]);
   });
 
-  it("resolves params and calls requireMember(slug, undefined, { next: '/pos' })", async () => {
+  it("resolves params and calls requireMember(slug, undefined, { next: '/pos' }) through requireFeature", async () => {
     await render("bistro");
     expect(m.requireMember).toHaveBeenCalledTimes(1);
     expect(m.requireMember).toHaveBeenCalledWith("bistro", undefined, { next: "/pos" });
+  });
+
+  it("admits a plan with either pos or kds (the stations share this layout) and 403s without both", async () => {
+    m.requireMember.mockResolvedValue({
+      tenant,
+      user,
+      displayName,
+      role: "waiter",
+      features: ["kds"],
+    });
+    await expect(render()).resolves.toBeDefined();
+    m.requireMember.mockResolvedValue({
+      tenant,
+      user,
+      displayName,
+      role: "waiter",
+      features: ["menu_admin"],
+    });
+    await expect(render()).rejects.toThrow("FORBIDDEN");
+  });
+
+  it("the page needs pos itself: a kds-only plan gets a 403", async () => {
+    m.requireMember.mockResolvedValue({
+      tenant,
+      user,
+      displayName,
+      role: "waiter",
+      features: ["kds"],
+    });
+    const { default: Page } = await import("./page");
+    // The page is a Suspense shell; the gate runs in the child that loads the private data.
+    const shell = Page({ params: Promise.resolve({ tenant: "bistro" }) }) as ReactElement<{
+      children: ReactElement<{ params: Promise<{ tenant: string }> }>;
+    }>;
+    const Child = shell.props.children.type as (p: object) => Promise<unknown>;
+    await expect(Child(shell.props.children.props)).rejects.toThrow("FORBIDDEN");
   });
 
   it("passes the slug from params, not a hard-coded one", async () => {

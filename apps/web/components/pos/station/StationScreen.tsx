@@ -4,7 +4,7 @@ import type { Station } from "@repo/shared";
 import { StationDisplay } from "@/components/pos/station/StationDisplay";
 import { StationSkeleton } from "@/components/pos/station/StationSkeleton";
 import { roleMayWrite } from "@/components/pos/order-rules";
-import { requireMember } from "@/lib/auth/require-member";
+import { requireFeature } from "@/lib/plans/require-feature";
 import { getStationSnapshot } from "@/lib/pos/get-station-snapshot";
 import { tenantHref } from "@/lib/routing/tenant-path.server";
 
@@ -45,7 +45,7 @@ async function StationBody({
   const [snapshot, mapHref, { role }] = await Promise.all([
     getStationSnapshot(slug, station),
     tenantHref(slug, "/pos"),
-    requireMember(slug),
+    requireFeature(slug, "kds"),
   ]);
   return (
     <StationDisplay

@@ -99,10 +99,25 @@ beforeEach(() => {
     tenant: { id: TENANT, slug: "bistro", name: "Bistro", timezone: "Europe/Bucharest" },
     user: { id: "u", email: null },
     role: "waiter",
+    features: ["kds"],
   });
 });
 
 describe.each(cases)("$name", (c) => {
+  it("answers feature_not_in_plan without calling the database when the plan lacks kds", async () => {
+    m.requireMember.mockResolvedValue({
+      tenant: { id: TENANT, slug: "bistro", name: "Bistro", timezone: "Europe/Bucharest" },
+      user: { id: "u", email: null },
+      role: "waiter",
+      features: ["pos"],
+    });
+    await expect(c.run("bistro", c.input)).resolves.toMatchObject({
+      ok: false,
+      error: { code: "feature_not_in_plan" },
+    });
+    expect(m.rpc).not.toHaveBeenCalled();
+  });
+
   it("allows owner, manager and waiter only, never host, and returns the ticket's lines", async () => {
     m.rpc.mockResolvedValue({ data: [lineRow], error: null });
     await expect(c.run("bistro", c.input)).resolves.toMatchObject({ ok: true });
@@ -112,7 +127,7 @@ describe.each(cases)("$name", (c) => {
     for (const k of ["unit_price_minor", "voided_by", "client_key", "tenant_id"]) {
       expect(res.data[0]).not.toHaveProperty(k);
     }
-    expect(m.requireMember).toHaveBeenCalledWith("bistro", WRITE);
+    expect(m.requireMember).toHaveBeenCalledWith("bistro", WRITE, {});
     expect(m.rpc).toHaveBeenCalledWith(c.fn, { p_tenant_id: TENANT, ...c.args });
   });
 
@@ -179,6 +194,15 @@ describe("getStationSnapshotAction", () => {
       data: { tickets: [] },
     });
     expect(m.getStationSnapshot).toHaveBeenCalledWith("bistro", "bar");
+  });
+
+  it("answers feature_not_in_plan without loading when the plan lacks kds", async () => {
+    m.requireMember.mockResolvedValue({ role: "waiter", features: ["pos"] });
+    await expect(getStationSnapshotAction("bistro", "bar")).resolves.toMatchObject({
+      ok: false,
+      error: { code: "feature_not_in_plan" },
+    });
+    expect(m.getStationSnapshot).not.toHaveBeenCalled();
   });
 
   it("rejects a bad slug or station without loading", async () => {

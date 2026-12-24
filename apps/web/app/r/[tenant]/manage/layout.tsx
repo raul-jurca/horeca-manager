@@ -1,11 +1,11 @@
 import type { Metadata } from "next";
 import { connection } from "next/server";
 import { StaffHeader } from "@/components/staff/StaffHeader";
-import { requireMember } from "@/lib/auth/require-member";
 import { areaRoles } from "@/lib/domain/staff-areas";
+import { requireFeature } from "@/lib/plans/require-feature";
 
-// Reads cookies via requireMember, so it blocks. The real 307/403 statuses come from
-// proxy.ts (gate-tenant.ts); requireMember is the server-side authority behind it.
+// Reads cookies via requireFeature, so it blocks. The real 307/403 statuses come from
+// proxy.ts (gate-tenant.ts); requireFeature is the server-side authority behind it.
 export const instant = false;
 
 export const metadata: Metadata = { title: "Manage", robots: { index: false } };
@@ -17,9 +17,14 @@ export default async function ManageLayout({
   // Supabase's session check reads Date.now(); wait for a real request first.
   await connection();
   const { tenant: slug } = await params;
-  const { tenant, displayName, role } = await requireMember(slug, areaRoles("manage"), {
-    next: "/manage",
-  });
+  const { tenant, displayName, role } = await requireFeature(
+    slug,
+    "menu_admin",
+    areaRoles("manage"),
+    {
+      next: "/manage",
+    },
+  );
   return (
     <>
       <StaffHeader

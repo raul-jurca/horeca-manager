@@ -7,10 +7,11 @@ import type {
   Order,
   OrderLine,
   PosErrorCode,
+  PlanErrorCode,
 } from "@repo/shared";
 
-/** Codes the client may see: the database codes plus `internal` (unexpected failure). */
-export type PosActionErrorCode = PosErrorCode | "internal";
+/** Codes the client may see: the database codes (POS and plan, PL001-PL004) plus `internal` (unexpected failure). */
+export type PosActionErrorCode = PosErrorCode | PlanErrorCode | "internal";
 
 export type PosActionError = {
   code: PosActionErrorCode;

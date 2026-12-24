@@ -1,5 +1,6 @@
 import { z } from "zod";
 import type { Database } from "../db.types";
+import { ALLERGENS, DIETARY } from "../constants";
 import { INT4_MAX, idSchema, nameSchema, sortOrderSchema, timestampSchema } from "./common";
 
 type Tables = Database["public"]["Tables"];
@@ -20,6 +21,19 @@ export const menuCategoryInputSchema = z.object({
 });
 export type MenuCategoryInput = z.infer<typeof menuCategoryInputSchema>;
 
+const allergenCodes = ALLERGENS.map((a) => a.code) as [
+  (typeof ALLERGENS)[number]["code"],
+  ...(typeof ALLERGENS)[number]["code"][],
+];
+const dietaryCodes = DIETARY.map((d) => d.code) as [
+  (typeof DIETARY)[number]["code"],
+  ...(typeof DIETARY)[number]["code"][],
+];
+/** Mirrors `menu_items_allergens_valid`. */
+export const allergenSchema = z.enum(allergenCodes);
+/** Mirrors `menu_items_dietary_valid`. */
+export const dietarySchema = z.enum(dietaryCodes);
+
 /** Mirrors `check (length(description) <= 1000)`. */
 const descriptionSchema = z.string().max(1000);
 /** Mirrors `currency ~ '^[A-Z]{3}$'`. */
@@ -39,6 +53,8 @@ export const menuItemSchema = z.object({
   currency: currencySchema,
   available: z.boolean(),
   sort_order: sortOrderSchema,
+  allergens: z.array(allergenSchema),
+  dietary: z.array(dietarySchema),
   created_at: timestampSchema,
   updated_at: timestampSchema,
 }) satisfies z.ZodType<Tables["menu_items"]["Row"]>;
@@ -52,5 +68,7 @@ export const menuItemInputSchema = z.object({
   currency: currencySchema.default("RON"),
   available: z.boolean().default(true),
   sort_order: sortOrderSchema.default(0),
+  allergens: z.array(allergenSchema).default([]),
+  dietary: z.array(dietarySchema).default([]),
 });
 export type MenuItemInput = z.infer<typeof menuItemInputSchema>;

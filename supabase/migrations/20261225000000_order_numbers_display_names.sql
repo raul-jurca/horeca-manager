@@ -6,6 +6,8 @@
 --     down, and orders are never deleted by clients).
 --   * pos_open_order locks the counter row first, then re-checks for an open order, so returning an
 --     existing open order never uses up a number.
+--   * Every path that inserts orders must take the counter lock first (pos_open_order does): the
+--     number trigger runs before ON CONFLICT is checked, so a skipped insert would leave a gap.
 --   * tenant_members.display_name: 1-60 characters, filled from the email's local part when null.
 --     Clients keep SELECT only (no write grants), as before.
 
@@ -128,7 +130,7 @@ set display_name = private.default_display_name((select u.email from auth.users 
 
 alter table public.tenant_members alter column display_name set not null;
 alter table public.tenant_members add constraint tenant_members_display_name_valid
-  check (length(btrim(display_name)) between 1 and 60);
+  check (length(btrim(display_name)) between 1 and 60 and display_name = btrim(display_name));
 
 create function private.tenant_members_default_display_name() returns trigger
 language plpgsql security definer set search_path = '' as $$

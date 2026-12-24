@@ -1,6 +1,6 @@
 -- Spec 003 amendment 1 (S1): per-tenant order numbers and staff display names.
 begin;
-select plan(46);
+select plan(47);
 
 -- ================================================================== fixtures
 insert into auth.users (id, instance_id, aud, role, email) values
@@ -48,6 +48,7 @@ select is((select display_name from public.tenant_members where user_id = '00000
 select is((select length(display_name) from public.tenant_members where user_id = '00000000-0000-0000-0000-0000000000a4'), 60, 'a long local part is cut to 60 characters');
 select is((select display_name from public.tenant_members where user_id = '00000000-0000-0000-0000-0000000000a5'), 'Member', 'an empty local part falls back to Member');
 select throws_ok($$update public.tenant_members set display_name = '   ' where user_id = '00000000-0000-0000-0000-0000000000a2'$$, '23514', null, 'a blank display name is rejected');
+select throws_ok($$update public.tenant_members set display_name = ' padded ' where user_id = '00000000-0000-0000-0000-0000000000a2'$$, '23514', null, 'a display name with padding spaces is rejected');
 select throws_ok($$update public.tenant_members set display_name = repeat('y', 61) where user_id = '00000000-0000-0000-0000-0000000000a2'$$, '23514', null, 'a display name over 60 characters is rejected');
 select throws_ok($$update public.tenant_members set display_name = null where user_id = '00000000-0000-0000-0000-0000000000a2'$$, '23502', null, 'display_name cannot be set to null');
 
@@ -69,9 +70,8 @@ reset role; select pg_temp.act('00000000-0000-0000-0000-0000000000a2');
 select is((select number from public.pos_open_order('aaaaaaaa-0000-0000-0000-000000000001', 'aaaaaaaa-0000-0000-0000-0000000000d3')), 3, 'pos_open_order assigns the next number: #3');
 create temp table first_open as select id, number from public.pos_open_order('aaaaaaaa-0000-0000-0000-000000000001', 'aaaaaaaa-0000-0000-0000-0000000000d3');
 grant select on first_open to public;
--- Two opens of the same table (the second waits for the first one's counter lock when concurrent):
--- same order, no number used.
-select is((select count(*)::int from first_open f join public.pos_open_order('aaaaaaaa-0000-0000-0000-000000000001', 'aaaaaaaa-0000-0000-0000-0000000000d3') o using (id, number)), 1, 'a second open of the same table returns the same order and number');
+-- Sequential here (pgTAP has one session); real two-session concurrency was checked by hand with psql.
+select is((select count(*)::int from first_open f join public.pos_open_order('aaaaaaaa-0000-0000-0000-000000000001', 'aaaaaaaa-0000-0000-0000-0000000000d3') o using (id, number)), 1, 'a second open of the same table returns the same order and number (sequential)');
 reset role;
 select is(pg_temp.last_number('aaaaaaaa-0000-0000-0000-000000000001'), 3, 'an idempotent open does not use up a number');
 select is((select count(*)::int from public.orders where table_id = 'aaaaaaaa-0000-0000-0000-0000000000d3'), 1, 'only one order exists on the table');

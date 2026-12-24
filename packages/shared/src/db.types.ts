@@ -26,6 +26,8 @@ export type Database = {
       areas: {
         Row: {
           created_at: string;
+          grid_height: number;
+          grid_width: number;
           id: string;
           name: string;
           sort_order: number;
@@ -35,6 +37,8 @@ export type Database = {
         ComputedFields: never;
         Insert: {
           created_at?: string;
+          grid_height?: number;
+          grid_width?: number;
           id?: string;
           name: string;
           sort_order?: number;
@@ -43,6 +47,8 @@ export type Database = {
         };
         Update: {
           created_at?: string;
+          grid_height?: number;
+          grid_width?: number;
           id?: string;
           name?: string;
           sort_order?: number;
@@ -63,36 +69,45 @@ export type Database = {
         Row: {
           area_id: string;
           created_at: string;
+          height: number;
           id: string;
           label: string;
           pos_x: number;
           pos_y: number;
           seats: number;
+          shape: string;
           tenant_id: string;
           updated_at: string;
+          width: number;
         };
         ComputedFields: never;
         Insert: {
           area_id: string;
           created_at?: string;
+          height?: number;
           id?: string;
           label: string;
           pos_x?: number;
           pos_y?: number;
           seats: number;
+          shape?: string;
           tenant_id: string;
           updated_at?: string;
+          width?: number;
         };
         Update: {
           area_id?: string;
           created_at?: string;
+          height?: number;
           id?: string;
           label?: string;
           pos_x?: number;
           pos_y?: number;
           seats?: number;
+          shape?: string;
           tenant_id?: string;
           updated_at?: string;
+          width?: number;
         };
         Relationships: [
           {
@@ -104,6 +119,64 @@ export type Database = {
           },
           {
             foreignKeyName: "dining_tables_tenant_id_fkey";
+            columns: ["tenant_id"];
+            isOneToOne: false;
+            referencedRelation: "tenants";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      map_elements: {
+        Row: {
+          area_id: string;
+          created_at: string;
+          height: number;
+          id: string;
+          kind: string;
+          label: string | null;
+          pos_x: number;
+          pos_y: number;
+          tenant_id: string;
+          updated_at: string;
+          width: number;
+        };
+        ComputedFields: never;
+        Insert: {
+          area_id: string;
+          created_at?: string;
+          height: number;
+          id?: string;
+          kind: string;
+          label?: string | null;
+          pos_x: number;
+          pos_y: number;
+          tenant_id: string;
+          updated_at?: string;
+          width: number;
+        };
+        Update: {
+          area_id?: string;
+          created_at?: string;
+          height?: number;
+          id?: string;
+          kind?: string;
+          label?: string | null;
+          pos_x?: number;
+          pos_y?: number;
+          tenant_id?: string;
+          updated_at?: string;
+          width?: number;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "map_elements_tenant_id_area_id_fkey";
+            columns: ["tenant_id", "area_id"];
+            isOneToOne: false;
+            referencedRelation: "areas";
+            referencedColumns: ["tenant_id", "id"];
+          },
+          {
+            foreignKeyName: "map_elements_tenant_id_fkey";
             columns: ["tenant_id"];
             isOneToOne: false;
             referencedRelation: "tenants";

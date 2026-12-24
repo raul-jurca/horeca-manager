@@ -10,9 +10,10 @@ insert into auth.users (id, instance_id, aud, role, email) values
   ('00000000-0000-0000-0000-0000000000a3', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'host-a@test.local'),
   ('00000000-0000-0000-0000-0000000000b1', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'mgr-b@test.local'),
   ('00000000-0000-0000-0000-0000000000b2', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'waiter-b@test.local');
-insert into public.tenants (id, slug, name) values
-  ('aaaaaaaa-0000-0000-0000-000000000001', 'tenant-a', 'Tenant A'),
-  ('bbbbbbbb-0000-0000-0000-000000000001', 'tenant-b', 'Tenant B');
+-- Both tenants are on the Full plan: the POS functions and read policies check the plan (spec 013).
+insert into public.tenants (id, slug, name, plan_code) values
+  ('aaaaaaaa-0000-0000-0000-000000000001', 'tenant-a', 'Tenant A', 'full'),
+  ('bbbbbbbb-0000-0000-0000-000000000001', 'tenant-b', 'Tenant B', 'full');
 insert into public.tenant_members (tenant_id, user_id, role) values
   ('aaaaaaaa-0000-0000-0000-000000000001', '00000000-0000-0000-0000-0000000000c1', 'owner'),
   ('aaaaaaaa-0000-0000-0000-000000000001', '00000000-0000-0000-0000-0000000000a1', 'manager'),
@@ -370,7 +371,7 @@ select is_empty($$update public.menu_items set name = 'Hacked' where id = 'aaaaa
 select is_empty($$update public.menu_items set available = false returning 1$$, 'not even on `available`');
 select throws_ok($$insert into public.menu_items (tenant_id, category_id, name, price_minor) values ('aaaaaaaa-0000-0000-0000-000000000001', 'aaaaaaaa-0000-0000-0000-0000000000c1', 'X', 1)$$, '42501', null, 'a waiter cannot insert menu items');
 select is_empty($$delete from public.menu_items returning 1$$, 'a waiter cannot delete menu items');
-select throws_ok($$select public.set_menu_item_available(gen_random_uuid(), false)$$, 'POS10', 'not_found', 'an unknown item is not found');
+select throws_ok($$select public.set_menu_item_available(gen_random_uuid(), false)$$, '42501', 'forbidden', 'an unknown item is answered like a foreign one');
 reset role;
 
 reset role; select pg_temp.act('00000000-0000-0000-0000-0000000000a1');

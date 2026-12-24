@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { RESERVED_SUBDOMAINS } from "../constants";
 import type { Database } from "../db.types";
+import { planCodeSchema } from "../plans";
 import { idSchema, nameSchema, timestampSchema } from "./common";
 
 type Tables = Database["public"]["Tables"];
@@ -50,6 +51,18 @@ export const tenantPublicSchema = z.object({
   timezone: timezoneSchema,
 }) satisfies z.ZodType<Pick<Tables["tenants"]["Row"], "id" | "slug" | "name" | "timezone">>;
 export type TenantPublic = z.infer<typeof tenantPublicSchema>;
+
+/**
+ * `tenantPublicSchema` plus the plan columns (spec 013), readable by anon and authenticated.
+ * `plan_code` is public but, on staff routes, never read from a cached loader (spec AC 11).
+ */
+export const tenantWithPlanSchema = tenantPublicSchema.extend({
+  is_demo: z.boolean(),
+  plan_code: planCodeSchema,
+}) satisfies z.ZodType<
+  Pick<Tables["tenants"]["Row"], "id" | "slug" | "name" | "timezone" | "is_demo" | "plan_code">
+>;
+export type TenantWithPlan = z.infer<typeof tenantWithPlanSchema>;
 
 /** Mirrors `tenants_phone_format` (length <= 40). */
 export const TENANT_PHONE_FORMAT = /^\+?[0-9][0-9 ().-]{4,38}[0-9]$/;

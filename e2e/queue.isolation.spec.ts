@@ -59,6 +59,10 @@ test.describe("staff of one restaurant, another restaurant's queue", () => {
   test("direct calls with the staff's own session read nothing and change nothing of another restaurant", async () => {
     const waiter = await signIn(STAFF.waiter);
     const manager = await signIn(STAFF.manager);
+    // Barul Vechi's own manager counts its groups before and after, to prove that nothing was added or changed
+    const owner = await signIn("manager@barul-vechi.demo");
+    const before = await owner.from("queue_entries").select("id,status,position").order("position");
+    expect(before.data).toHaveLength(2);
 
     const rows = await waiter.from("queue_entries").select("id").eq("tenant_id", DOOR_TENANT_ID);
     expect(rows.error).toBeNull();
@@ -96,7 +100,9 @@ test.describe("staff of one restaurant, another restaurant's queue", () => {
     // and Daria's group is exactly as it was
     const live = await anonClient().rpc("queue_live", { p_slug: DOOR_SLUG, p_token: DARIA.token });
     expect(live.error).toBeNull();
-    expect(JSON.stringify(live.data)).toContain("waiting");
+    expect(live.data).toMatchObject([{ status: "waiting", queue_position: 1, party: 2 }]);
+    const after = await owner.from("queue_entries").select("id,status,position").order("position");
+    expect(after.data).toEqual(before.data);
   });
 
   test("an anonymous client cannot read the queue tables or call the staff functions", async () => {

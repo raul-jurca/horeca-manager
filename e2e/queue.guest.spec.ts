@@ -126,7 +126,8 @@ test.describe("join", () => {
     await expect(page.getByText("You are next")).toBeVisible();
     await expect(page.getByText("3 guests")).toBeVisible();
     await expect(page.getByText(/^Joined at \d\d:\d\d$|^\d\d:\d\d$/).first()).toBeVisible();
-    // no push keys on the server (CI sets none): no switch, only the plain advice
+    // no push keys on the server: no switch, only the plain advice. CI sets none; a local apps/web/.env.local with
+    // VAPID keys would show the switch and fail this and the next test.
     await expect(page.getByText("Keep this page open, we'll show it here")).toBeVisible();
     await expect(page.getByText("Notify me when it's my turn")).toHaveCount(0);
     // the phone is for staff only: it is nowhere on the guest's page
@@ -143,9 +144,7 @@ test.describe("join", () => {
     await expect(page.getByTestId(POSITION)).toHaveText("1");
   });
 
-  test("the join page and the live page have no Notify switch without VAPID keys", async ({
-    page,
-  }) => {
+  test("the join page has no Notify switch without VAPID keys", async ({ page }) => {
     await page.goto(`/r/${SLUG}/queue`);
     await expect(page.locator("#queue-name")).toBeVisible();
     await expect(page.getByRole("switch")).toHaveCount(0);

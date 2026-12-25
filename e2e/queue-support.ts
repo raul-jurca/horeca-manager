@@ -17,7 +17,10 @@ export const SLUG = "e2e-queue" as const;
 export const MENU_SLUG = "e2e-menu" as const;
 /** A normal restaurant with two waiting groups, read-only here. */
 export const DOOR_SLUG = "barul-vechi" as const;
-/** The first waiting group of barul-vechi (Daria Stanciu, +40 721 000 301) and its fixed private token. */
+/**
+ * The first waiting group of barul-vechi (Daria Stanciu, +40 721 000 301) and its fixed private token. Its two
+ * seeded groups expire 8 hours after the seed ran, so the tests that read them need a database seeded in the last
+ * 8 hours: run `pnpm db:reset` first on a local database that has been up for a day (CI always starts fresh). */
 export const DARIA = { token: "00000000000000000000000000000b01", phone: "+40721000301" } as const;
 export const TUDOR_TOKEN = "00000000000000000000000000000b02";
 
@@ -72,10 +75,8 @@ export const groupName = (tag: string) => `E2E-${tag}${randomBytes(2).toString("
 export async function cleanupQueue(slug: string = SLUG): Promise<void> {
   const res = await service().rpc("e2e_queue_cleanup", { p_slug: slug });
   if (res.error) throw new Error(`cleanup queue: ${res.error.message}`);
-  const tables = res.data as string[];
-  if (tables.length > 0) await cleanTables(tables);
-  // a table that a test seated and a host never opened an order on is cleaned above only when it was seated
-  await cleanTables(ALL_TABLES);
+  // the orders that Seat opened (a host's Seat opens none): only e2e-queue has tables of the e2e
+  if (slug === SLUG) await cleanTables(ALL_TABLES);
 }
 
 /** Open e2e-queue around the clock, or give it no opening hours at all (closed). */

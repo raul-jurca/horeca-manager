@@ -167,3 +167,116 @@ splits into a db PR and an app PR, the db PR first.
 - **Open periods across DST** need careful cases; the parity table covers both changes.
 - **Drag on touch** is the riskiest UI; check it on a real 10" viewport in Playwright.
 - **PR size.** 006b and 006c are near 50 files and may split into db and app PRs.
+
+### 006f: activity log (~40 files; may split db/app)
+
+Spec: `docs/specs/006-manage.md` amendment 1 (approved 2026-12-25). Goes to `main` after
+006d. Base branch: `feat/006-manage`. If F1 grows past ~25 files, the db PR (F1) goes first
+and F2–F5 follow in an app PR.
+
+#### Decisions (U)
+- **U17. Log by triggers, not by definers.** One `AFTER … FOR EACH STATEMENT` trigger per
+  source table per event (up to 21), each with `REFERENCING` transition tables and no column
+  list (Postgres refuses `REFERENCING` with several events or `UPDATE OF`). Each trigger
+  function is a security definer with `search_path ''`, not executable by clients; it returns
+  at once on an empty transition table and writes nothing when only unlogged fields changed
+  (`version`, `bumped_at`, `ready_at`/`served_at` alone). One shared
+  `private.activity_actor()` resolves the actor once per statement (AC 6). Fail closed.
+- **U18. No client access to the table.** `revoke all` on `tenant_activity` from `public`,
+  `anon`, `authenticated`, `service_role`; RLS on with no policy. Reads only through
+  `manage_activity_feed` and `manage_order_timeline`, called by the server after
+  `requireManagePage` (as stats). The database owner can still write: a documented limit.
+- **U19. Seeding mute.** `app.seeding` / `app.demo_reset` mute the triggers only when
+  `current_user not in ('anon', 'authenticated')`. No public function calls `set_config` on
+  them; a catalog pgTAP greps `pg_proc` bodies of `public` functions to prove it.
+- **U20. TRUNCATE.** Revoked on the seven source tables from `anon`, `authenticated`,
+  `service_role` (statement triggers don't fire on it), alongside the grant inventory of U12.
+- **U21. Feed keyset.** Key `(occurred_at desc, source, id::text desc)`, `source` in
+  `activity | reservation | queue`. The cursor is base64url JSON `{ t, s, id }`, parsed by a
+  Zod schema in `packages/shared` and passed as typed arguments, never as raw SQL. 50 rows a
+  page; every source limited to the last 12 months. New indexes
+  `(tenant_id, at desc, id desc)` on both event tables.
+- **U22. Details allowlist.** The feed builds reservation and queue `details` with
+  `jsonb_build_object` from the allowed keys only (`table_id`, `party`, `from`, `to`,
+  `direction`, `reason`, `order_id`), never by removing keys from the original.
+- **U23. Actor display.** Snapshot name and role; "(former staff)" when no longer active;
+  "Former staff" with no name; "Platform admin" for `actor_kind = 'admin'`; staff filter by
+  user id. Labels in `lib/domain/activity/labels.ts` (pure, with Vitest).
+- **U24. Errors.** Forbidden role → `42501` (`forbidden`); feature off → `PL001`
+  (`feature_not_in_plan`, detail `pos`). Two new codes in `MANAGE_ERROR_CODES`, after
+  rechecking every open branch's `constants.ts`: MG015 `activity_invalid_filter` (filter or
+  cursor), MG016 `activity_order_not_found` (unknown order). Note: edit 11 named codes from
+  MG015; the tech lead kept 42501/PL001 for consistency with every other manage function,
+  2026-12-25.
+- **U25. Timeline link.** `reservation_arrived` and `queue_seat` are recreated from their
+  latest bodies at implementation time and write `details.order_id`; older events aren't
+  linked.
+- **U26. Demo.** `reset_demo_tenant` recreated from its latest body at implementation time
+  (`20270106000100_kitchen_role.sql`, or 006b's `20270107000200` once PR #166 merges);
+  the log is deleted while `app.demo_reset` is on, then a fixed log is inserted after the
+  seeded orders and tables, with their ids.
+
+#### Tasks
+- **F1 · db-architect.**
+  - Migration: `tenant_activity` (AC 2 columns incl. `table_label`, the four indexes),
+    grants and RLS (U18), `private.activity_actor()`, the trigger functions and up to 21
+    triggers (U17, U19), TRUNCATE revokes (U20), indexes on the event tables (U21),
+    `manage_activity_feed` and `manage_order_timeline` (U21, U22, U24), recreated
+    `reservation_arrived` and `queue_seat` (U25), `private.tenant_has_rows` skipping
+    `tenant_activity`, `private.prune_tenant_activity()`, recreated `reset_demo_tenant`
+    (U26); `seed.sql` and `seed-fixtures.sql` set `app.seeding`.
+  - pgTAP: every AC 5 action through the real definers; empty and unlogged-field updates
+    write nothing; actor kinds (member, admin, other uid, system); direct select, insert,
+    update, delete and truncate fail for the three roles; TRUNCATE on the source tables
+    fails; `authenticated` with `app.seeding = on` still writes; no public function sets the
+    GUCs; isolation through the feed; waiter, host and kitchen get `42501`, no `pos` gets `PL001` (detail `pos`), bad filter or cursor MG015, unknown order MG016; allowlist; Service
+    without bookings and queue; timeline join on `order_id`; retention 13 vs 11 months; demo
+    reset; a log-only tenant deletes without AD005.
+  - **Measurement.** Time a 20-line `pos_send_order` (and `pos_add_line` ×20) with and
+    without the triggers (`explain analyze` or `clock_timestamp()` over 50 runs on the local
+    stack) and record the median and p95 overhead in this plan before the PR.
+  - `pnpm db:types`.
+- **F2 · backend.**
+  - Zod schemas in `packages/shared`: filters (table, order number, staff id, groups, range
+    ≤ 12 months) and the opaque cursor (U21); `ACTION_GROUPS` constant (Orders, Lines,
+    Kitchen, Payments, Tables, Bookings, Queue).
+  - `lib/manage/activity.ts`: server-only loaders for the feed and timeline, called after
+    `requireManagePage`, mapping `42501` → 403, `PL001` → "Not in your plan", MG015 → filter
+    reset, MG016 → 404.
+  - `lib/domain/activity/`: action-to-words, summary formatting (money via the money display),
+    actor labels (U23), with Vitest.
+- **F3 · frontend.**
+  - `/manage/activity`: filters (table with "(archived)", order number, staff, groups all on,
+    date range in tenant timezone, 7 days default), row list, "Load more" by cursor,
+    empty and error states, tablet-first.
+  - Order timeline page or panel; the bill link in the POS for owner and manager only.
+  - Admin nav entry shown only with `pos`; Menu-plan "Not in your plan".
+  - Read `docs/design/SCREENS.md` first; if no screen covers the log, stop and report.
+- **F4 · qa.** Playwright: each filter, groups, paging past 50; timeline from the log and from
+  the bill (owner sees the link, waiter doesn't); 403 for waiter, host and kitchen; Menu-plan
+  gating; a void on the POS appears in the log.
+- **F5 · docs-writer.** README (activity log, retention 12 months), ADR "Activity log by
+  statement triggers" (U17–U20, fail closed, owner-can-write limit, measured overhead),
+  ROADMAP phase 9 entry for 006f.
+
+#### Rough file count
+- F1: 1–2 migrations, 4–6 pgTAP files, seed files, types: ~12.
+- F2: schemas, constants, loaders, domain helpers and tests: ~10.
+- F3: page, components (filters, row, timeline), bill link, nav: ~10.
+- F4: 2–3 specs and fixtures. F5: 3.
+- **Total ~38–40**, under 50; split db/app only if F1's pgTAP grows.
+
+#### Risks
+- **Trigger count and correctness.** 21 triggers with per-field diffing are easy to get
+  subtly wrong; the AC 5 pgTAP through real definers is the guard.
+- **Hot-path overhead.** Measured in F1; if a 20-line send gains more than ~5 ms median,
+  revisit the batching before merging.
+- **Fail closed** turns a trigger bug into a POS outage; CI's full e2e on the POS runs before
+  the merge.
+- **Recreating shared definers** (`reservation_arrived`, `queue_seat`, `reset_demo_tenant`)
+  races with 006b and other open parts; copy the latest body at implementation time and diff
+  it in review.
+- **Error-code collisions** with open branches; recheck before the migration.
+- **Feed union performance** over three sources at 12 months; the keyset indexes and the
+  12-month bound keep it to index scans; check with `explain` on the demo data.
+- **No design screen** for the log may exist; F3 stops and reports rather than inventing one.

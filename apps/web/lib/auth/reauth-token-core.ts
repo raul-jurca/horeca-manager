@@ -30,14 +30,15 @@ export type ReauthSubject =
 export const IDLE_TIMEOUT_MS = 10 * 60 * 1000;
 /**
  * The idle window for a scope. Tests (and CI's e2e) may shorten the manage one with
- * `MANAGE_IDLE_MS_FOR_TESTS`; it is ignored unless `CI` or `NODE_ENV=test` is set, and never on Vercel
+ * `MANAGE_IDLE_MS_FOR_TESTS` (it can only shorten, never lengthen); it is ignored unless `CI` or `NODE_ENV=test` is set, and never on Vercel
  * production, so a stray variable cannot weaken a deployment.
  */
 export function idleTimeoutMs(scope: ReauthScope): number {
   const override = Number(process.env.MANAGE_IDLE_MS_FOR_TESTS);
   const allowed =
     (process.env.CI || process.env.NODE_ENV === "test") && process.env.VERCEL_ENV !== "production";
-  if (scope === "manage" && allowed && Number.isFinite(override) && override > 0) return override;
+  if (scope === "manage" && allowed && Number.isFinite(override) && override > 0)
+    return Math.min(override, IDLE_TIMEOUT_MS);
   return IDLE_TIMEOUT_MS;
 }
 /** A token that is used without a break still ends after this long. */

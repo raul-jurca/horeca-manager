@@ -1,5 +1,6 @@
 import type { NextRequest } from "next/server";
 import { REAUTH_COOKIES, reauthCookieOptions } from "@/lib/auth/reauth-token-core";
+import { managePageOf } from "@/lib/domain/manage-area";
 import { staffAreaOf } from "@/lib/domain/staff-areas";
 import { resolveTenantRoute } from "@/lib/domain/tenant-host";
 import { isRealNavigation } from "./real-navigation";
@@ -57,7 +58,7 @@ export function shouldRevokeManage(request: NextRequest, rootDomain: string): bo
   const relPath =
     route.source === "subdomain" ? pathname : pathname.slice(`/r/${route.slug}`.length) || "/";
   const area = staffAreaOf(relPath);
-  // `staffAreaOf` prefers `manage` whenever any reading of the path hits it, so an encoding trick
-  // cannot make a /manage request look like a revoking one.
-  return area !== null && area !== "manage";
+  // a path that any reading of which is `/manage` counts as /manage (`managePageOf`), so an
+  // encoding trick cannot make a /manage request look like a revoking one.
+  return area !== null && area !== "manage" && managePageOf(relPath) === null;
 }

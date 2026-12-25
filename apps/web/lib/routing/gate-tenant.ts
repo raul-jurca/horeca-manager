@@ -152,7 +152,7 @@ export async function gateTenantRequest(
     if (isServerActionRequest(request)) return null;
     return rewriteTo(request, init, `/r/${slug}/${NOT_IN_PLAN_SEGMENT}/${locked}`);
   }
-  if (area === "manage" && managePageOf(relPath) === "area") {
+  if (managePageOf(relPath) === "area") {
     let verified: ReturnType<typeof verifyReauthToken>;
     try {
       verified = verifyReauthToken(request.cookies.get(REAUTH_COOKIES.manage.name)?.value, {

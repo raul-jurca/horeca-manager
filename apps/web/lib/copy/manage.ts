@@ -34,6 +34,7 @@ export const MANAGE_COPY = {
     nav: {
       dashboard: "Dashboard",
       menu: "Menu",
+      tables: "Tables",
       settings: "Settings",
       staff: "Staff",
       qr: "QR code",

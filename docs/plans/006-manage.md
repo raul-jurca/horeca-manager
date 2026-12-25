@@ -181,6 +181,26 @@ splits into a db PR and an app PR, the db PR first.
   side panel.
 - **C4 · qa.** Playwright on the tablet: drag, limits, delete vs archive, in use, seats,
   live map.
+- **Deviations as built (2026-12-25).**
+  - A booking holds its table until `ends_at`, not only while it is in the future (AC 16). A late
+    guest keeps the table. Tech-lead decision: it protects a late guest.
+  - Fixed abuse caps: 20 areas, 100 active tables per restaurant and 100 map elements per area. The
+    spec had none. The plan's `max_areas` is still checked first (PL002).
+  - `dining_tables.area_id` is nullable, for an archived table whose area is deleted. An active table
+    always keeps its area.
+  - Two definers were added: `manage_move_area` (reorder) and `manage_move_map_element` (the drag of
+    a map element).
+  - An archived table is refused with detail `archived` in Seat, Call, `res_check_table`,
+    `reservation_arrived` and change.
+  - The `tenant:<id>:tables` topic is readable by every active member, with no feature check (U13).
+  - Design: screen 14 is a list with QR codes. The spec's drag editor follows prototype 14b. There is
+    no per-table QR code, because this spec does not ask for one.
+  - The schema has the shapes square, rectangle and stool, sized in whole grid cells. Prototype 14b
+    uses metres and round tables; this part does not.
+  - The editor also works on a phone. M16 says tablet and computer.
+  - In-use errors are generic per holder kind. They show no booking time and no party size.
+  - In-use copy is "This table is in use. <holder>.", with the table named in the dialog title,
+    instead of AC 16's "Table N is in use" (tech-lead decision).
 
 ### 006d: stats (~25 files)
 - **D1 · db-architect.** `stats_day`, `stats_range`, indexes, demo closed orders for today,

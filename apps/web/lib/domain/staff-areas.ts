@@ -24,7 +24,11 @@ import { canonicalPath } from "./tenant-host";
 export const STAFF_AREAS = {
   // `routes`: first sub-segment -> feature, replacing the area's own `feature` for that route.
   // `/manage/qr` is listed although it equals the default, so the map names every gated route.
-  manage: { roles: ["owner", "manager"], feature: "menu_admin", routes: { qr: "menu_admin" } },
+  manage: {
+    roles: ["owner", "manager"],
+    feature: "menu_admin",
+    routes: { qr: "menu_admin", tables: "tables_admin" },
+  },
   pos: {
     roles: null,
     feature: "pos",

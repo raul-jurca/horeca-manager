@@ -219,7 +219,7 @@ export function JoinForm({ slug, initial, areas, closesAt, demoName, publicKey }
         </p>
         <p className="text-body text-ink-muted">{copy.ahead(snap.status.groups)}</p>
       </section>
-      {pastClosing ? <Notice tone="warning">{copy.pastClosing}</Notice> : null}
+      {pastClosing ? <Notice tone="info">{copy.pastClosing}</Notice> : null}
 
       <div id="queue-party" tabIndex={-1} className="outline-none">
         <PartyStepper value={effectiveParty} max={maxParty} onChange={setParty} />

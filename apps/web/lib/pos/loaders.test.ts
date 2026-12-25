@@ -135,7 +135,11 @@ describe("getPosSnapshot", () => {
     ]);
 
     const snap = await getPosSnapshot("bistro");
-    expect(h.requireMember).toHaveBeenCalledWith("bistro", undefined, {});
+    expect(h.requireMember).toHaveBeenCalledWith(
+      "bistro",
+      ["owner", "manager", "host", "waiter"],
+      {},
+    );
     expect(snap.tenantId).toBe(T);
     expect(Number.isNaN(Date.parse(snap.serverTime))).toBe(false);
     expect(snap.areas).toHaveLength(1);

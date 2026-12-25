@@ -85,11 +85,12 @@ test.describe("an owner invites a waiter", () => {
     await clearMailTo(email);
   });
 
-  test("an owner is offered manager, host and waiter, and the invitation is mailed and listed", async () => {
+  test("an owner is offered manager, host, waiter and kitchen, and the invitation is mailed and listed", async () => {
     await expect(owner.getByLabel("Role", { exact: true }).locator("option")).toHaveText([
       "Manager",
       "Host",
       "Waiter",
+      "Kitchen",
     ]);
     await invite(owner, email, "Waiter");
     await expect(status(owner)).toContainText(`Done: Invitation sent to ${email}.`);
@@ -238,7 +239,7 @@ test.describe("a manager invites", () => {
       await loginAndUnlock(page, t, "manager");
       await page.goto(staffUrl(t));
       const roles = page.getByLabel("Role", { exact: true });
-      await expect(roles.locator("option")).toHaveText(["Host", "Waiter"]);
+      await expect(roles.locator("option")).toHaveText(["Host", "Waiter", "Kitchen"]);
       await invite(page, hostEmail, "Host");
       await expect(status(page)).toContainText(`Invitation sent to ${hostEmail}.`);
       await waitForMailTo(hostEmail);

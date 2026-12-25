@@ -3,7 +3,7 @@ import { Suspense } from "react";
 import type { Station } from "@repo/shared";
 import { StationDisplay } from "@/components/pos/station/StationDisplay";
 import { StationSkeleton } from "@/components/pos/station/StationSkeleton";
-import { roleMayWrite } from "@/components/pos/order-rules";
+import { roleMayWriteStation } from "@/components/pos/order-rules";
 import { requireFeature } from "@/lib/plans/require-feature";
 import { getStationSnapshot } from "@/lib/pos/get-station-snapshot";
 import { tenantHref } from "@/lib/routing/tenant-path.server";
@@ -53,8 +53,9 @@ async function StationBody({
       station={station}
       initial={snapshot}
       role={role}
-      readOnly={!roleMayWrite(role)}
-      mapHref={mapHref}
+      readOnly={!roleMayWriteStation(role)}
+      // kitchen has no table map to go back to (it is a 403 for that role)
+      mapHref={role === "kitchen" ? null : mapHref}
     />
   );
 }

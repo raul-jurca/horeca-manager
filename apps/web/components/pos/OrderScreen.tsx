@@ -28,7 +28,7 @@ import { orderByline } from "@/lib/copy/pos";
 import { OpenOrderForm } from "./OpenOrderForm";
 import { OrderPanel } from "./OrderPanel";
 import { VoidDialog } from "./VoidDialog";
-import { orderControls, roleMayWrite } from "./order-rules";
+import { orderControls, roleMayToggleAvailable, roleMayWrite } from "./order-rules";
 import { pluralize } from "./table-view";
 
 // After these, the screen is probably out of date: reload so the user sees the real state.
@@ -289,7 +289,7 @@ export function OrderScreen({
                 format={detail.format}
                 readOnly={!controls.canWrite}
                 onAdd={addItem}
-                canToggleAvailable={roleMayWrite(role)}
+                canToggleAvailable={roleMayToggleAvailable(role)}
                 busy={busy}
                 onToggleAvailable={(item) =>
                   void run(() =>

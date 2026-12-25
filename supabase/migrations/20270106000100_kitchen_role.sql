@@ -10,7 +10,7 @@
 --       p_status is 'preparing' or 'ready' (kds). Its other transition, 'served', stays owner, manager, waiter (pos).
 --   * Refuse kitchen (42501), unchanged lists: every other pos_* writer (open order, add/edit/remove line, send,
 --     cancel, close, bill requested, guest count, split, payment, void), set_menu_item_available (owner, manager,
---     waiter), the reservation_* and queue_* staff functions (owner, manager, host, waiter or owner, manager),
+--     host, waiter; host added here per spec 006 Q-X), the reservation_* and queue_* staff functions (owner, manager, host, waiter or owner, manager),
 --     every manage_* function (owner, manager) and the demo plan switch (changed below: it was is_member).
 --   * Reads: orders, order_lines and the :orders topic stay membership-based (the KDS). payments and payment_lines
 --     now exclude kitchen (a tip is not the kitchen's business); host keeps its spec 003 access. Reservation, queue
@@ -676,3 +676,21 @@ update public.tenant_members m set role = 'kitchen'
 from public.tenants t
 where t.id = m.tenant_id and t.is_demo and m.role = 'waiter'
   and m.user_id in ('11111111-0000-0000-0000-000000000006', '11111111-0000-0000-0000-000000000007');
+
+-- ============================================================ the sold-out switch: host too (spec 006 Q-X), never kitchen
+create or replace function public.set_menu_item_available(p_item_id uuid, p_available boolean)
+returns public.menu_items
+language plpgsql security definer set search_path = '' as $$
+declare
+  v_tenant_id uuid;
+  v_item public.menu_items;
+begin
+  select tenant_id into v_tenant_id from public.menu_items where id = p_item_id;
+  -- an unknown item is answered like a foreign one (forbidden), so the id cannot be probed
+  if not found then perform private.pos_raise('forbidden'); end if;
+  perform private.pos_require_role(v_tenant_id, array['owner','manager','host','waiter']::public.tenant_role[]);
+  if p_available is null then perform private.pos_raise('invalid_input', 'available'); end if;
+  update public.menu_items set available = p_available where id = p_item_id and tenant_id = v_tenant_id
+  returning * into v_item;
+  return v_item;
+end $$;

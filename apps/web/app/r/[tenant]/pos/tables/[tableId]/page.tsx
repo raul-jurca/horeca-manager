@@ -34,7 +34,7 @@ async function TableOrder({ params }: { params: Params }) {
   const { tenant: slug, tableId } = await params;
   const [detail, { role }, mapHref] = await Promise.all([
     getOrderDetail(slug, tableId),
-    requireFeature(slug, "pos", areaRoles("pos"), { next: "/pos" }),
+    requireFeature(slug, "pos", areaRoles("pos", "tables"), { next: "/pos" }),
     tenantHref(slug, "/pos"),
   ]);
   if (!detail) notFound();

@@ -365,6 +365,33 @@ describe("setLineStatus feature", () => {
   });
 });
 
+describe("setLineStatus roles (spec 006 AC 28)", () => {
+  it("accepts kitchen for preparing and ready, never for served", async () => {
+    m.rpc.mockResolvedValue({ data: lineRow, error: null });
+    m.requireMember.mockResolvedValue({
+      tenant: { id: TENANT, slug: "bistro", name: "Bistro", timezone: "Europe/Bucharest" },
+      user: { id: "u", email: null },
+      role: "kitchen",
+      planCode: "service",
+      features: ["pos", "kds"],
+    });
+    await setLineStatus("bistro", { line_id: LINE, status: "ready" });
+    expect(m.requireMember).toHaveBeenLastCalledWith(
+      "bistro",
+      ["owner", "manager", "waiter", "kitchen"],
+      {},
+    );
+    await setLineStatus("bistro", { line_id: LINE, status: "preparing" });
+    expect(m.requireMember).toHaveBeenLastCalledWith(
+      "bistro",
+      ["owner", "manager", "waiter", "kitchen"],
+      {},
+    );
+    await setLineStatus("bistro", { line_id: LINE, status: "served" });
+    expect(m.requireMember).toHaveBeenLastCalledWith("bistro", WRITE, {});
+  });
+});
+
 describe("reload actions", () => {
   it("returns the snapshot of the route tenant", async () => {
     const snap = { tenantId: TENANT, serverTime: ts, areas: [] };

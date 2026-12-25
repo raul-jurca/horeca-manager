@@ -211,6 +211,13 @@ select pg_temp.as_user('wtr');
 select is(pg_temp.try($$select * from public.pos_set_line_status(pg_temp.t('K'), '18110000-1111-0000-0000-000000000003', 'served')$$), 'ok', 'waiter: serves a line (unchanged)');
 reset role;
 
+-- the sold-out switch: host can (spec 006 Q-X), kitchen cannot
+select pg_temp.as_user('hst');
+select is(pg_temp.try($$select public.set_menu_item_available('18aa0000-0000-0000-0000-000000000001', false)$$), 'ok', 'host: can switch a dish sold out');
+select is((select available from public.menu_items where id = '18aa0000-0000-0000-0000-000000000001'), false, 'host: the dish is sold out');
+select is(pg_temp.try($$select public.set_menu_item_available('18aa0000-0000-0000-0000-000000000001', true)$$), 'ok', 'host: and back');
+reset role;
+
 -- ================================================================== reads
 select pg_temp.as_user('kit');
 select is((select count(*)::int from public.orders where tenant_id = pg_temp.t('K')), 2, 'kitchen: reads the tenant''s orders (the KDS needs them)');

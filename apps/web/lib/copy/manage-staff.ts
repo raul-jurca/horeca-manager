@@ -88,10 +88,13 @@ export const STAFF_COPY = {
     resent: (email: string) => `Invitation sent again to ${email}.`,
     revoked: (email: string) => `Invitation for ${email} revoked.`,
   },
-  roles: { owner: "Owner", manager: "Manager", host: "Host", waiter: "Waiter" } satisfies Record<
-    TenantRole,
-    string
-  >,
+  roles: {
+    owner: "Owner",
+    manager: "Manager",
+    host: "Host",
+    waiter: "Waiter",
+    kitchen: "Kitchen",
+  } satisfies Record<TenantRole, string>,
   errors: {
     invalid_input: "Check the details and try again.",
     signed_out: "Your session ended. Sign in again.",

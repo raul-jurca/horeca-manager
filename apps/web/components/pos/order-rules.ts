@@ -1,5 +1,5 @@
 import type { LineStatus, OrderStatus, TenantRole } from "@repo/shared";
-import { allowedActions } from "@/lib/domain/line-status";
+import { allowedActions, canTransition } from "@/lib/domain/line-status";
 
 /**
  * What the order screen may offer, derived from the role, the order and its lines. These only
@@ -26,6 +26,16 @@ export type OrderControls = {
 /** May this role change orders at all? Asks `allowedActions` whether a draft line is editable. */
 export function roleMayWrite(role: TenantRole): boolean {
   return allowedActions({ status: "draft" }, role).includes("edit");
+}
+
+/** May this role work a station display (start, ready, bump, recall)? Owner, manager, waiter and kitchen. */
+export function roleMayWriteStation(role: TenantRole): boolean {
+  return canTransition("sent", "preparing", role);
+}
+
+/** May this role switch a dish sold out? Owner, manager, host and waiter, not kitchen (`set_menu_item_available`). */
+export function roleMayToggleAvailable(role: TenantRole): boolean {
+  return role === "owner" || role === "manager" || role === "host" || role === "waiter";
 }
 
 export function orderControls(

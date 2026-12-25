@@ -96,3 +96,22 @@ describe("plans", () => {
     expect(tenantWithPlanSchema.safeParse({ ...t, is_demo: undefined }).success).toBe(false);
   });
 });
+
+describe("memberContextSchema roles", () => {
+  it("accepts every role of the database enum, kitchen included", () => {
+    for (const role of ["owner", "manager", "waiter", "host", "kitchen"]) {
+      expect(
+        memberContextSchema.safeParse({ role, display_name: "x", plan_code: "full", features: [] })
+          .success,
+      ).toBe(true);
+    }
+    expect(
+      memberContextSchema.safeParse({
+        role: "chef",
+        display_name: "x",
+        plan_code: "full",
+        features: [],
+      }).success,
+    ).toBe(false);
+  });
+});

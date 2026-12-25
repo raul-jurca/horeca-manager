@@ -1,7 +1,7 @@
 "use client";
 
 import { useId, useState, type FormEvent } from "react";
-import { Button, FieldError, Label } from "@/components/ui";
+import { FieldError, Label, PendingButton } from "@/components/ui";
 
 /** Free table: guest count (defaults to the table's seats) and "Open order". */
 export function OpenOrderForm({
@@ -50,9 +50,9 @@ export function OpenOrderForm({
         />
         <FieldError id={`${id}-error`}>{error}</FieldError>
       </div>
-      <Button type="submit" loading={busy}>
+      <PendingButton type="submit" pending={busy} pendingLabel="Opening…">
         Open order
-      </Button>
+      </PendingButton>
     </form>
   );
 }

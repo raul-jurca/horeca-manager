@@ -4,8 +4,7 @@ import { useState, useTransition } from "react";
 import { deleteMapElementAction, deleteTableAction } from "@/app/r/[tenant]/manage/tables/actions";
 import { TABLES_COPY as C, tablesErrorText } from "@/lib/copy/manage-tables";
 import type { TableHolderRef } from "@/lib/manage/tables-errors";
-import { Button, Modal, Notice } from "@/components/ui";
-import { PendingButton } from "../PendingButton";
+import { Button, Modal, Notice, PendingButton } from "@/components/ui";
 import type { EditorItem } from "./items";
 
 /**

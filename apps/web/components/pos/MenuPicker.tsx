@@ -2,7 +2,7 @@
 
 import type { TenantMoneyFormat } from "@repo/shared";
 import { useId, useState } from "react";
-import { SearchIcon, cn } from "@/components/ui";
+import { EmptyState, SearchIcon, cn } from "@/components/ui";
 import { BILL_COPY } from "@/lib/copy/pos";
 import type { PosMenuCategory, PosMenuItem } from "@/lib/pos/types";
 import { ItemTile } from "./ItemTile";
@@ -98,12 +98,9 @@ export function MenuPicker({
       </div>
 
       {visible.length === 0 ? (
-        <p
-          role="status"
-          className="rounded-card border border-line bg-surface p-6 text-body text-ink-muted"
-        >
-          No items match.
-        </p>
+        <div role="status">
+          <EmptyState title="No items match." as="p" />
+        </div>
       ) : (
         visible.map((c) => (
           <div key={c.id} className="flex flex-col gap-2">

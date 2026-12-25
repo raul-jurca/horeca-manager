@@ -30,15 +30,15 @@ import {
   Button,
   Card,
   CheckIcon,
+  cn,
   EmptyState,
   Input,
   Modal,
+  PendingButton,
   SearchIcon,
   Switch,
-  cn,
 } from "@/components/ui";
 import { FormNotice, notice, type FormNoticeValue } from "../FormNotice";
-import { PendingButton } from "../PendingButton";
 import { MenuTabs } from "./MenuTabs";
 import { useLeaveGuard } from "./useLeaveGuard";
 

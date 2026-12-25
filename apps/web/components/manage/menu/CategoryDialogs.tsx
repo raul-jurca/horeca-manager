@@ -5,9 +5,8 @@ import type { Station } from "@repo/shared";
 import { deleteCategoryAction, upsertCategoryAction } from "@/app/r/[tenant]/manage/menu/actions";
 import { MENU_COPY as C, settingsErrorText } from "@/lib/copy/manage-settings";
 import type { MenuAdminCategory } from "@/lib/manage/menu";
-import { Button, Input, Modal, Select } from "@/components/ui";
+import { Button, Input, Modal, PendingButton, Select } from "@/components/ui";
 import { FormNotice, notice, type FormNoticeValue } from "../FormNotice";
-import { PendingButton } from "../PendingButton";
 
 /** Create or edit a category: name and station. Closing and refreshing are the caller's (`onSaved`). */
 export function CategoryFormDialog({

@@ -201,6 +201,17 @@ export const BILL_COPY = {
   methods: { cash: "Cash", card: "Card", other: "Other" },
   payTheRest: "Pay the rest",
   payButton: (amount: string) => `Pay ${amount}`,
+  /** Pending labels of the bill buttons (spec 014 AC 7). */
+  pending: {
+    pay: "Paying…",
+    close: "Closing…",
+    split: "Splitting…",
+    clearSplit: "Clearing…",
+    voidPayment: "Voiding…",
+  },
+  /** Column headers of the lines and payments tables. */
+  linesColumns: { item: "Item", price: "Price", units: "Units to pay" },
+  paymentsColumns: { payment: "Payment", amount: "Amount", actions: "Actions" },
   tipShown: (amount: string) => `Tip ${amount}`,
   tipChoices: { none: "None", five: "5%", ten: "10%", custom: "Custom" },
   tipInvalid: "Enter a tip as an amount, for example 14,00.",

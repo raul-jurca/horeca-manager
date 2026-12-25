@@ -2,7 +2,7 @@
 
 import type { OrderLine } from "@repo/shared";
 import { useId, useState, type FormEvent } from "react";
-import { Button, FieldError, Label, Modal } from "@/components/ui";
+import { Button, FieldError, Label, Modal, PendingButton } from "@/components/ui";
 
 const MAX_REASON = 200; // mirrors MAX_VOID_REASON_LENGTH in packages/shared
 
@@ -67,9 +67,9 @@ export function VoidDialog({
           <Button variant="outline" onClick={close}>
             Keep item
           </Button>
-          <Button type="submit" variant="danger" loading={busy}>
+          <PendingButton type="submit" variant="danger" pending={busy} pendingLabel="Voiding…">
             Void item
-          </Button>
+          </PendingButton>
         </div>
       </form>
     </Modal>

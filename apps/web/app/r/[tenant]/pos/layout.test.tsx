@@ -1,7 +1,7 @@
 // Tests for the /pos section (issue #10). See Appendix A of docs/plans/001-foundation.md.
 //
 // The layout is loaded with a dynamic import through a variable.
-import { Suspense, type ReactElement, type ReactNode } from "react";
+import type { ReactElement, ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -118,12 +118,10 @@ describe("PosLayout", () => {
       features: ["kds"],
     });
     const { default: Page } = await import("./page");
-    // The page is a Suspense shell; the gate runs in the child that loads the private data.
-    const shell = Page({ params: Promise.resolve({ tenant: "bistro" }) }) as ReactElement<{
-      children: ReactElement<{ params: Promise<{ tenant: string }> }>;
-    }>;
-    const Child = shell.props.children.type as (p: object) => Promise<unknown>;
-    await expect(Child(shell.props.children.props)).rejects.toThrow("FORBIDDEN");
+    // The page has no Suspense of its own (`loading.tsx` is the placeholder), so the gate runs in the page.
+    await expect(Page({ params: Promise.resolve({ tenant: "bistro" }) })).rejects.toThrow(
+      "FORBIDDEN",
+    );
   });
 
   it("passes the slug from params, not a hard-coded one", async () => {
@@ -208,15 +206,10 @@ describe("PosLayout", () => {
   });
 });
 
-import PosPage, { instant as pageInstant, metadata as pageMetadata } from "./page";
+import { instant as pageInstant, metadata as pageMetadata } from "./page";
 import PosLoading from "./loading";
 
 describe("/pos page.tsx", () => {
-  it("reads private data behind <Suspense> (plan 003, L3)", () => {
-    const el = PosPage({ params: Promise.resolve({ tenant: "bistro" }) }) as ReactElement;
-    expect(el.type).toBe(Suspense);
-  });
-
   it("opts out of instant validation like the layout", () => {
     expect(pageInstant).toBe(false);
   });
@@ -227,10 +220,10 @@ describe("/pos page.tsx", () => {
 });
 
 describe("/pos loading.tsx", () => {
-  it("renders a loading indicator with aria-busy='true' and the POS heading", () => {
+  it("is the one placeholder: a busy region with a status label and the table map skeleton", () => {
     const html = renderToStaticMarkup(PosLoading());
-    expect(html).toMatch(/role="status"/);
     expect(html).toMatch(/aria-busy="true"/);
-    expect(html).toMatch(/<h1[^>]*>POS<\/h1>/);
+    expect(html).toMatch(/role="status"[^>]*>Loading tables…/);
+    expect(html).toMatch(/data-testid="skeleton-map-viewport"/);
   });
 });

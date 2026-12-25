@@ -17,7 +17,18 @@ import {
   setLineStatus,
   voidLine,
 } from "@/app/r/[tenant]/pos/actions";
-import { AlertIcon, Badge, Button, CheckIcon, Modal, buttonClasses, cn } from "@/components/ui";
+import {
+  AlertIcon,
+  Badge,
+  Button,
+  CheckIcon,
+  EmptyState,
+  Modal,
+  Notice,
+  PendingButton,
+  buttonClasses,
+  cn,
+} from "@/components/ui";
 import { deriveTableState, TABLE_STATE_LABELS } from "@/lib/domain/table-state";
 import { posError } from "@/lib/pos/errors";
 import type { PosActionResult, PosMenuItem, PosOrderDetail } from "@/lib/pos/types";
@@ -60,6 +71,8 @@ export function OrderScreen({
   const [view, setView] = useState<"menu" | "order">("menu");
   const [voidTarget, setVoidTarget] = useState<OrderLine | null>(null);
   const [confirmCancel, setConfirmCancel] = useState(false);
+  const [sending, setSending] = useState(false);
+  const [cancelling, setCancelling] = useState(false);
   const latest = useRef(initial);
   const queue = useRef<Promise<unknown>>(Promise.resolve());
 
@@ -175,8 +188,12 @@ export function OrderScreen({
     onServed: (line: OrderLine) =>
       void run(() => setLineStatus(slug, { line_id: line.id, status: "served" })),
     onVoid: (line: OrderLine) => setVoidTarget(line),
-    onSend: () =>
-      void run(onOrder((id, v) => sendOrder(slug, { order_id: id, expected_version: v }))),
+    onSend: () => {
+      setSending(true);
+      void run(onOrder((id, v) => sendOrder(slug, { order_id: id, expected_version: v }))).finally(
+        () => setSending(false),
+      );
+    },
     onToggleBill: () =>
       void run((d) =>
         d.order
@@ -201,9 +218,11 @@ export function OrderScreen({
   };
 
   async function confirmCancelOrder() {
+    setCancelling(true);
     const message = await run(
       onOrder((id, v) => cancelOrder(slug, { order_id: id, expected_version: v })),
     );
+    setCancelling(false);
     setConfirmCancel(false);
     if (!message) router.push(mapHref);
   }
@@ -239,12 +258,7 @@ export function OrderScreen({
         </div>
       </div>
 
-      {error ? (
-        <p role="alert" className="text-body font-medium text-danger-ink">
-          <span aria-hidden="true">! </span>
-          {error}
-        </p>
-      ) : null}
+      {error ? <Notice tone="danger">{error}</Notice> : null}
 
       {!order ? (
         roleMayWrite(role) ? (
@@ -256,9 +270,11 @@ export function OrderScreen({
             }
           />
         ) : (
-          <p className="rounded-card border border-line bg-surface p-6 text-body text-ink-muted">
-            No open order on this table. Your role can view orders but not open them.
-          </p>
+          <EmptyState
+            title="No open order on this table."
+            text="Your role can view orders but not open them."
+            as="p"
+          />
         )
       ) : (
         <>
@@ -310,6 +326,7 @@ export function OrderScreen({
                 format={detail.format}
                 role={role}
                 busy={busy}
+                sending={sending}
                 handlers={handlers}
                 billHref={`${mapHref}/tables/${tableId}/bill`}
               />
@@ -331,9 +348,15 @@ export function OrderScreen({
           <Button variant="outline" onClick={() => setConfirmCancel(false)}>
             Keep order
           </Button>
-          <Button variant="danger" loading={busy} onClick={() => void confirmCancelOrder()}>
+          <PendingButton
+            variant="danger"
+            pending={cancelling}
+            pendingLabel="Cancelling…"
+            disabled={busy}
+            onClick={() => void confirmCancelOrder()}
+          >
             Cancel order
-          </Button>
+          </PendingButton>
         </div>
       </Modal>
     </div>

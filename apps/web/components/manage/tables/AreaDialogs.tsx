@@ -9,9 +9,8 @@ import {
   tablesErrorText,
   type TablesErrorContext,
 } from "@/lib/copy/manage-tables";
-import { Button, Input, Modal } from "@/components/ui";
+import { Button, Input, Modal, PendingButton } from "@/components/ui";
 import { FormNotice, notice, type FormNoticeValue } from "../FormNotice";
-import { PendingButton } from "../PendingButton";
 
 const validSize = (v: string) => {
   const n = Number(v);

@@ -5,7 +5,7 @@ import { getPosSnapshotAction } from "@/app/r/[tenant]/pos/actions";
 import { getReservedBadgesAction } from "@/app/r/[tenant]/pos/reservations/actions";
 import { reservedTimes } from "@/lib/domain/reservations/staff-view";
 import { ReservedBadgeSync } from "./ReservedBadgeSync";
-import { AlertIcon, Badge, CheckIcon, cn } from "@/components/ui";
+import { AlertIcon, Badge, CheckIcon, EmptyState, Notice, cn } from "@/components/ui";
 import { formatElapsed } from "@/lib/format/duration";
 import { posCopy } from "@/lib/copy/pos";
 import { clockOffset, elapsedSince } from "@/lib/realtime/clock";
@@ -138,18 +138,10 @@ export function TableMap({
         </div>
       </div>
 
-      {error ? (
-        <p role="alert" className="text-body font-medium text-danger-ink">
-          <span aria-hidden="true">! </span>
-          {error}
-        </p>
-      ) : null}
+      {error ? <Notice tone="danger">{error}</Notice> : null}
 
       {tableCount === 0 ? (
-        <div className="rounded-card border border-line bg-surface p-6">
-          <p className="text-heading font-semibold text-ink">{posCopy.noTablesTitle}</p>
-          <p className="text-body text-ink-muted">{posCopy.noTablesBody}</p>
-        </div>
+        <EmptyState title={posCopy.noTablesTitle} text={posCopy.noTablesBody} as="p" />
       ) : (
         <div className="grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-[minmax(0,1fr)_20rem]">
           <section aria-label={area ? posCopy.areaTables(area.name) : posCopy.tablesFallback}>
@@ -162,9 +154,7 @@ export function TableMap({
                 reservedAt={reservedAt}
               />
             ) : (
-              <p className="rounded-card border border-line bg-surface p-6 text-body text-ink-muted">
-                {posCopy.noTablesInArea}
-              </p>
+              <EmptyState title={posCopy.noTablesInArea} as="p" />
             )}
           </section>
           <TableSummary

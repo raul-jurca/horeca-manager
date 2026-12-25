@@ -13,6 +13,7 @@ export * from "./ListRowsSkeleton";
 export * from "./LoadingRegion";
 export * from "./Modal";
 export * from "./Notice";
+export * from "./PendingButton";
 export * from "./Select";
 export * from "./Skeleton";
 export * from "./StatBlockSkeleton";

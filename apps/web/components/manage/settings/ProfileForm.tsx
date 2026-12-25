@@ -5,9 +5,16 @@ import { useEffect, useId, useState, useTransition } from "react";
 import type { ManageProfile, TenantRole } from "@repo/shared";
 import { updateProfileAction } from "@/app/r/[tenant]/manage/settings/actions";
 import { SETTINGS_COPY as C, settingsErrorText } from "@/lib/copy/manage-settings";
-import { Card, DescriptionList, Input, Notice, Select, Textarea } from "@/components/ui";
+import {
+  Card,
+  DescriptionList,
+  Input,
+  Notice,
+  PendingButton,
+  Select,
+  Textarea,
+} from "@/components/ui";
 import { FormNotice, notice, type FormNoticeValue } from "../FormNotice";
-import { PendingButton } from "../PendingButton";
 
 /** A read-only value with the note that only the owner changes it. */
 const ownerOnly = (value: string) => (

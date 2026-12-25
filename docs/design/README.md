@@ -183,6 +183,7 @@ components (render props) → `ui` primitives → `lib/domain` for the rules. Co
 | `CheckboxGroup` | Several related checkboxes under one legend, hint and error. |
 | `Switch` | A setting that is on or off and applies as a state (shows On/Off words). |
 | `Notice` | A message in the page: `info`, `success`, `warning`, `danger`; icon plus word, never colour alone. |
+| `PendingButton` | A submit or action button for a pending server call: shows its pending label ("Saving…"), stays disabled and keeps its width. No skeleton. |
 | `EmptyState` | A list or view with no data yet: icon, title, text, optional action. |
 | `DataTable` | Records in rows and columns (real `<table>`). Scrolls sideways on phones with a sticky first column; `hideBelow` drops minor columns. |
 | `DescriptionList` | Label and value pairs (a bill summary, a record's details). |

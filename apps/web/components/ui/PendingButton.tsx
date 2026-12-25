@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
-import { Button, cn, type ButtonProps } from "@/components/ui";
+import { Button, type ButtonProps } from "./Button";
+import { cn } from "./cn";
 
 /**
  * A submit or action button for a pending server call (spec 014 AC 7): while `pending` it shows `pendingLabel`, is

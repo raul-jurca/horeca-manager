@@ -4,6 +4,7 @@ import {
   Button,
   ClockIcon,
   CloseIcon,
+  DescriptionList,
   buttonClasses,
   type BadgeTone,
 } from "@/components/ui";
@@ -91,14 +92,20 @@ export function TableSummary({
         </p>
       ) : null}
       {order ? (
-        <dl className="tn mt-3 grid grid-cols-2 gap-x-4 gap-y-1 text-body">
-          <dt className="text-ink-muted">{posCopy.summary.guests}</dt>
-          <dd>{order.guest_count}</dd>
-          <dt className="text-ink-muted">{posCopy.summary.seatedFor}</dt>
-          <dd>{elapsed ?? "…"}</dd>
-          <dt className="text-ink-muted">{posCopy.summary.items}</dt>
-          <dd>{parts.length ? parts.join(", ") : posCopy.summary.noItems}</dd>
-        </dl>
+        <DescriptionList
+          layout="inline"
+          dense
+          className="tn mt-3"
+          items={[
+            { key: "guests", term: posCopy.summary.guests, details: order.guest_count },
+            { key: "seated", term: posCopy.summary.seatedFor, details: elapsed ?? "…" },
+            {
+              key: "items",
+              term: posCopy.summary.items,
+              details: parts.length ? parts.join(", ") : posCopy.summary.noItems,
+            },
+          ]}
+        />
       ) : (
         <p className="mt-3 text-body text-ink-muted">{posCopy.summary.noOrder}</p>
       )}

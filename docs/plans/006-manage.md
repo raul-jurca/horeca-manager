@@ -129,6 +129,24 @@ splits into a db PR and an app PR, the db PR first.
   with preview), menu admin (screens 13, M15).
 - **B4 · qa.** Playwright: settings, hours, "€ 42,00", menu, archive under an open order;
   the 004 and 005 all-day cases.
+- **Deviations as built (2026-12-25).**
+  - No `service_ends_at` column. The queue's `expires_at` holds the merged period end, computed
+    by `private.qu_service_end` (which calls `private.hours_period_end`). A whole week of touching
+    rows gives the 12-hour cap of the plan.
+  - The case table is `packages/shared/src/hours-cases.ts`, not `lib/domain/hours/cases.ts`. The
+    TypeScript `periodEnd` is in `apps/web/lib/domain/hours/periods.ts`, and the SQL twin is
+    `private.hours_period_end`. `supabase/tests/019_manage_settings_menu.test.sql` runs every case
+    against SQL, and `packages/shared/src/hours-cases.test.ts` checks its embedded copy against the file.
+  - Two definers were added to U10: `manage_get_profile` (owner and manager read the country,
+    which has no client select grant) and `manage_set_item_featured` (the star alone, so a tap
+    cannot overwrite a concurrent edit of name or price).
+  - A closed week on the public page shows "Opening hours are not available yet." (tech-lead
+    decision).
+  - Drag reorders categories only (AC 9). Items reorder with the up and down buttons.
+  - Design screens: the canvas has no settings screen, so the settings page follows the form
+    pattern of the spec. Availability is shown as a word ("Unavailable today"), not a colour. Prices
+    use the tenant's format.
+  - Recorded in [ADR 0015](../adr/0015-settings-and-menu-writes-through-definers.md).
 
 ### 006e: the menu on the public page (~20 files)
 - **E1 · db-architect.** `public_page_menu`, the publish definer (MG009, own non-archived ids),

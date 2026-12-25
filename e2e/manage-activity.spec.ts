@@ -26,7 +26,7 @@ import {
   runOrder,
   timelineUrl,
 } from "./support/manage-activity";
-import { WEEK_10_22, cancelOrder, setWeek } from "./support/manage-menu";
+import { WEEK_ALL_DAY, cancelOrder, setWeek } from "./support/manage-menu";
 import { stockMenu } from "./support/manage-stats";
 import { addTableDirect, mainAreaId, ownerClient } from "./support/manage-tables";
 import {
@@ -511,7 +511,7 @@ test.describe("bookings and the queue", () => {
   async function bookingsAndQueue() {
     const t = await full();
     const owner = await ownerClient(t);
-    await setWeek(owner, t, WEEK_10_22);
+    await setWeek(owner, t, WEEK_ALL_DAY);
     const r2 = await addTableDirect(owner, t, {
       areaId: await mainAreaId(t),
       label: "R2",

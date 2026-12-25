@@ -26,7 +26,7 @@ import {
   tableRows,
   tableTile,
 } from "./support/manage-tables";
-import { WEEK_10_22, setWeek, tenantWith } from "./support/manage-menu";
+import { WEEK_ALL_DAY, setWeek, tenantWith } from "./support/manage-menu";
 
 // Spec 006 AC 15-17: deleting a table (never used: deleted; with history: archived and out of every picker and map),
 // a table in use (open order, future booking, called or seated queue guest) cannot be deleted or moved to another
@@ -39,7 +39,7 @@ test.afterAll(async () => {
 });
 
 async function withHours(t: StaffTenant) {
-  await setWeek(await clientFor(t.user.owner!), t, WEEK_10_22);
+  await setWeek(await clientFor(t.user.owner!), t, WEEK_ALL_DAY);
 }
 
 async function deleteSelected(page: Page, label: string) {

@@ -99,6 +99,16 @@ export const WEEK_10_22: HourRow[] = Array.from({ length: 7 }, (_, weekday) => (
   closes_at: "22:00",
 }));
 
+/**
+ * Open around the clock, every day (two periods: 00:00-12:00 and 12:00-00:00), so the queue
+ * accepts walk-ins whatever time the suite runs. Use it where a test adds a queue guest:
+ * WEEK_10_22 closes the queue after 22:00 Bucharest time.
+ */
+export const WEEK_ALL_DAY: HourRow[] = Array.from({ length: 7 }, (_, weekday) => [
+  { weekday, opens_at: "00:00", closes_at: "12:00" },
+  { weekday, opens_at: "12:00", closes_at: "00:00" },
+]).flat();
+
 /** Open an order on the tenant's table as its waiter and add `itemIds` as lines. Returns the order id. */
 export async function openOrderWith(
   t: StaffTenant,

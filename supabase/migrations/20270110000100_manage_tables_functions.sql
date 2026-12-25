@@ -63,7 +63,8 @@ revoke all on function private.tables_begin(uuid, boolean) from public, anon, au
 -- ============================================================ in use, history, fit
 -- What holds a table (spec 006 AC 16, Q-W), or null when nothing does:
 --   * an open order,
---   * a `requested` or `booked` reservation that starts in the future,
+--   * a `requested` or `booked` reservation that has not ended (the spec says "starts in the future"; a guest who is
+--     late, booked and not yet arrived or no-show, still holds the table: Arrived would otherwise seat them on an archived one),
 --   * a `seated` reservation whose ends_at is in the future,
 --   * a `called` queue entry on it (not yet past its service end),
 --   * a queue entry seated on it in the current open period (not past its service end, expires_at), unless an
@@ -75,7 +76,7 @@ language sql stable set search_path = '' as $$
       where o.tenant_id = p_tenant_id and o.table_id = p_table_id and o.status = 'open' limit 1),
     (select 'booking:' || r.id from public.reservations r
       where r.tenant_id = p_tenant_id and r.table_id = p_table_id and r.status in ('requested', 'booked')
-        and r.starts_at > now() order by r.starts_at, r.id limit 1),
+        and r.ends_at > now() order by r.starts_at, r.id limit 1),
     (select 'seated:' || r.id from public.reservations r
       where r.tenant_id = p_tenant_id and r.table_id = p_table_id and r.status = 'seated' and r.ends_at > now()
       order by r.starts_at, r.id limit 1),
@@ -100,12 +101,12 @@ language sql stable set search_path = '' as $$
 $$;
 revoke all on function private.table_has_history(uuid, uuid) from public, anon, authenticated;
 
--- A future booking on the table that no longer fits with p_seats, or null.
+-- A booking that has not ended (future, or the guest is late) that no longer fits with p_seats, or null.
 create function private.table_booking_over(p_tenant_id uuid, p_table_id uuid, p_seats int) returns uuid
 language sql stable set search_path = '' as $$
   select r.id from public.reservations r
   where r.tenant_id = p_tenant_id and r.table_id = p_table_id and r.status in ('requested', 'booked')
-    and r.starts_at > now() and r.party > p_seats
+    and r.ends_at > now() and r.party > p_seats
   order by r.starts_at, r.id limit 1;
 $$;
 revoke all on function private.table_booking_over(uuid, uuid, int) from public, anon, authenticated;
@@ -181,7 +182,7 @@ begin
     perform private.tables_notify(p_tenant_id, v_row.id, 'area', 'created');
   else
     if p_version is null then perform private.manage_raise('invalid_input', 'version'); end if;
-    select * into v_old from public.areas a where a.id = p_area_id and a.tenant_id = p_tenant_id for update;
+    select * into v_old from public.areas a where a.id = p_area_id and a.tenant_id = p_tenant_id for no key update;
     if not found then perform private.manage_raise('not_found'); end if;
     if v_old.updated_at <> p_version then perform private.manage_raise('stale_version'); end if;
     if (p_grid_width < v_old.grid_width or p_grid_height < v_old.grid_height) and exists (
@@ -281,7 +282,7 @@ begin
   if p_table_id is not null then
     if p_version is null then perform private.manage_raise('invalid_input', 'version'); end if;
     select * into v_old from public.dining_tables d
-    where d.id = p_table_id and d.tenant_id = p_tenant_id and d.archived_at is null for update;
+    where d.id = p_table_id and d.tenant_id = p_tenant_id and d.archived_at is null for no key update;
     if not found then perform private.manage_raise('not_found'); end if;
     if v_old.updated_at <> p_version then perform private.manage_raise('stale_version'); end if;
     if p_area_id is distinct from v_old.area_id then
@@ -343,7 +344,7 @@ begin
   perform private.tables_begin(p_tenant_id, v_heavy);
 
   select * into v_old from public.dining_tables d
-  where d.id = p_table_id and d.tenant_id = p_tenant_id and d.archived_at is null for update;
+  where d.id = p_table_id and d.tenant_id = p_tenant_id and d.archived_at is null for no key update;
   if not found then perform private.manage_raise('not_found'); end if;
   if v_old.updated_at <> p_version then perform private.manage_raise('stale_version'); end if;
   v_area := coalesce(p_area_id, v_old.area_id);
@@ -410,7 +411,7 @@ begin
 
   if p_element_id is not null then
     if p_version is null then perform private.manage_raise('invalid_input', 'version'); end if;
-    select * into v_old from public.map_elements m where m.id = p_element_id and m.tenant_id = p_tenant_id for update;
+    select * into v_old from public.map_elements m where m.id = p_element_id and m.tenant_id = p_tenant_id for no key update;
     if not found then perform private.manage_raise('not_found'); end if;
     if v_old.updated_at <> p_version then perform private.manage_raise('stale_version'); end if;
   end if;
@@ -441,7 +442,7 @@ begin
   perform private.tables_begin(p_tenant_id);
   perform private.tables_check_position(p_pos_x, p_pos_y);
   if p_version is null then perform private.manage_raise('invalid_input', 'version'); end if;
-  select * into v_old from public.map_elements m where m.id = p_element_id and m.tenant_id = p_tenant_id for update;
+  select * into v_old from public.map_elements m where m.id = p_element_id and m.tenant_id = p_tenant_id for no key update;
   if not found then perform private.manage_raise('not_found'); end if;
   if v_old.updated_at <> p_version then perform private.manage_raise('stale_version'); end if;
   perform private.tables_check_fit(p_tenant_id, coalesce(p_area_id, v_old.area_id), p_element_id, p_pos_x, p_pos_y, v_old.width, v_old.height);

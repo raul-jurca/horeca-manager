@@ -299,16 +299,19 @@ begin
   if p_guest_count is not null and p_guest_count not between 1 and 99 then
     perform private.pos_raise('invalid_input', 'guest_count');
   end if;
-  select * into v_table from public.dining_tables where id = p_table_id and tenant_id = p_tenant_id;
-  if not found then perform private.pos_raise('not_found'); end if;
-  -- spec 003 amendment 6 AC 2: an archived table cannot take an order (past orders on it stay readable)
-  if v_table.archived_at is not null then perform private.pos_raise('not_found', 'archived'); end if;
 
   -- Serialize openers of this tenant: create the counter row if missing, and hold its lock until the
   -- end of the transaction. A second opener of the same table waits here, then finds the first
   -- one's order below and returns it without taking a number.
   insert into private.order_counters (tenant_id, last_number) values (p_tenant_id, 0)
   on conflict (tenant_id) do update set last_number = private.order_counters.last_number;
+
+  -- Read the table only now, under the counter lock: manage_delete_table archives or deletes a table holding this lock
+  -- (as queue_seat and the reservation writers do first), so an opener that waited here sees what it committed.
+  select * into v_table from public.dining_tables where id = p_table_id and tenant_id = p_tenant_id;
+  if not found then perform private.pos_raise('not_found'); end if;
+  -- spec 003 amendment 6 AC 2: an archived table cannot take an order (past orders on it stay readable)
+  if v_table.archived_at is not null then perform private.pos_raise('not_found', 'archived'); end if;
 
   for i in 1..3 loop
     select * into v_order from public.orders
@@ -322,4 +325,98 @@ begin
     if found then return v_order; end if;
   end loop;
   perform private.pos_raise('not_found');
+end $$;
+
+-- ------------------------------------------------------------ reservation_change (from 20270103000100_reservations_functions.sql)
+create or replace function public.reservation_change(p_tenant_id uuid, p_id uuid, p_starts_at timestamptz default null, p_party int default null)
+returns public.reservation_write_result
+language plpgsql security definer set search_path = '' as $$
+declare
+  v_res public.reservations;
+  v_old public.reservations;
+  v_start timestamptz;
+  v_party int;
+  v_ends timestamptz;
+  v_reason text;
+  v_table uuid;
+  v_nid uuid;
+begin
+  perform private.res_staff(p_tenant_id);
+  if p_starts_at is null and p_party is null then perform private.res_raise('invalid_input', 'starts_at'); end if;
+  if p_party is not null and p_party not between 1 and 99 then perform private.res_raise('invalid_input', 'party'); end if;
+  perform private.res_lock(p_tenant_id);
+  v_res := private.res_load(p_tenant_id, p_id);
+  if v_res.status not in ('requested', 'booked') then perform private.res_raise('invalid_transition', v_res.status); end if;
+  v_old := v_res;
+  v_start := coalesce(p_starts_at, v_res.starts_at);
+  v_party := coalesce(p_party, v_res.party);
+  if v_start = v_res.starts_at and v_party = v_res.party then return private.res_result(v_res); end if;
+
+  v_reason := private.res_slot_reason(p_tenant_id, v_start, v_party, now(), false, v_res.id);
+  if v_reason is not null then perform private.res_raise('slot_unavailable', v_reason); end if;
+  v_ends := v_start + make_interval(mins => (private.res_settings(p_tenant_id)).duration);
+
+  v_table := null;
+  if v_res.status = 'booked' then
+    if exists (select 1 from public.dining_tables d where d.id = v_res.table_id and d.tenant_id = p_tenant_id and d.archived_at is null and d.seats >= v_party)
+       and not exists (select 1 from public.reservations r
+          where r.tenant_id = p_tenant_id and r.table_id = v_res.table_id and r.status in ('booked', 'seated')
+            and r.id <> v_res.id and tstzrange(r.starts_at, r.ends_at) && tstzrange(v_start, v_ends)) then
+      v_table := v_res.table_id;
+    else
+      v_table := private.res_pick_table(p_tenant_id, v_start, v_ends, v_party, v_res.id);
+      if v_table is null then perform private.res_raise('slot_unavailable', 'full'); end if;
+    end if;
+  end if;
+
+  begin
+    update public.reservations r set starts_at = v_start, ends_at = v_ends, party = v_party, table_id = v_table
+    where r.id = v_res.id returning * into v_res;
+  exception when exclusion_violation then
+    perform private.res_raise('slot_taken');
+  end;
+  perform private.res_event(v_res, (select auth.uid())::text, 'changed', jsonb_build_object(
+    'from_starts_at', v_old.starts_at, 'to_starts_at', v_res.starts_at, 'from_party', v_old.party, 'to_party', v_res.party));
+  if v_res.starts_at <> v_old.starts_at then
+    v_nid := private.res_enqueue(v_res, 'reservation_changed',
+      jsonb_build_object('change', 'time', 'previous_starts_at', v_old.starts_at));
+  end if;
+  perform private.res_notify(v_res, 'changed');
+  return private.res_result(v_res, case when v_nid is null then '{}'::uuid[] else array[v_nid] end);
+end $$;
+
+-- ------------------------------------------------------------ reservation_arrived (from 20270103000100_reservations_functions.sql)
+create or replace function public.reservation_arrived(p_tenant_id uuid, p_id uuid)
+returns public.reservation_write_result
+language plpgsql security definer set search_path = '' as $$
+declare
+  v_res public.reservations;
+  v_label text;
+  v_archived timestamptz;
+  v_order public.orders;
+begin
+  perform private.res_staff(p_tenant_id);
+  perform private.res_lock(p_tenant_id);
+  v_res := private.res_load(p_tenant_id, p_id);
+  if v_res.status = 'seated' then return private.res_result(v_res); end if;
+  if v_res.status <> 'booked' then perform private.res_raise('invalid_transition', v_res.status); end if;
+
+  select d.label, d.archived_at into v_label, v_archived from public.dining_tables d where d.id = v_res.table_id and d.tenant_id = p_tenant_id;
+  -- an archived table seats nobody (spec 004 amendment 1); manage_delete_table refuses one that a booking still holds
+  if v_archived is not null then perform private.res_raise('table_unavailable', 'archived'); end if;
+  if exists (select 1 from public.orders o where o.tenant_id = p_tenant_id and o.table_id = v_res.table_id and o.status = 'open') then
+    perform private.res_raise('table_occupied', v_label);
+  end if;
+
+  update public.reservations r set status = 'seated' where r.id = v_res.id returning * into v_res;
+  if private.has_role(p_tenant_id, array['owner','manager','waiter']::public.tenant_role[]) then
+    v_order := public.pos_open_order(p_tenant_id, v_res.table_id, v_res.party);
+    -- an order that is not new (opened by someone between the check and here) is the previous guests': refuse,
+    -- which rolls the seating back
+    if v_order.opened_at <> now() then perform private.res_raise('table_occupied', v_label); end if;
+  end if;
+  perform private.res_event(v_res, (select auth.uid())::text, 'arrived',
+    jsonb_build_object('order_opened', v_order.id is not null));
+  perform private.res_notify(v_res, 'arrived');
+  return private.res_result(v_res);
 end $$;

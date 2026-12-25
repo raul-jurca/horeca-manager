@@ -70,7 +70,8 @@ insert into public.dining_tables (id, tenant_id, area_id, label, seats, pos_x, p
   ('22d00000-0000-0000-0000-000000000007', pg_temp.t('U'), '22a00000-0000-0000-0000-000000000001', 'U7', 4, 3, 3),
   ('22d00000-0000-0000-0000-000000000008', pg_temp.t('U'), '22a00000-0000-0000-0000-000000000001', 'U8', 4, 6, 3),
   ('22d00000-0000-0000-0000-000000000009', pg_temp.t('U'), '22a00000-0000-0000-0000-000000000001', 'U9', 4, 9, 3),
-  ('22d00000-0000-0000-0000-00000000000a', pg_temp.t('U'), '22a00000-0000-0000-0000-000000000001', 'U10', 4, 12, 3);
+  ('22d00000-0000-0000-0000-00000000000a', pg_temp.t('U'), '22a00000-0000-0000-0000-000000000001', 'U10', 4, 12, 3),
+  ('22d00000-0000-0000-0000-00000000000b', pg_temp.t('U'), '22a00000-0000-0000-0000-000000000001', 'U11', 6, 16, 0);
 create function pg_temp.ins_res(p_id uuid, p_table uuid, p_start timestamptz, p_end timestamptz, p_status text, p_party int)
 returns void language sql as $$
   insert into public.reservations (id, tenant_id, starts_at, ends_at, party, name, phone, email, notify_channel, status, table_id, source, manage_token_hash)
@@ -110,6 +111,9 @@ select pg_temp.ins_q('22e00000-0000-0000-0000-000000000009', '22d00000-0000-0000
 insert into public.orders (id, tenant_id, table_id, guest_count, opened_by, status, closed_at) values
   ('22b00000-0000-0000-0000-000000000009', pg_temp.t('U'), '22d00000-0000-0000-0000-000000000009', 2, pg_temp.u('ou'), 'closed', now() - interval '5 minutes');
 -- U10: nothing (spare, used to open an order through the POS)
+-- U11 (6 seats): a late guest: booked for 5 minutes ago, not arrived, not a no-show yet
+select pg_temp.ins_res('22c00000-0000-0000-0000-00000000000b', '22d00000-0000-0000-0000-00000000000b',
+  now() - interval '5 minutes', now() + interval '115 minutes', 'booked', 5);
 
 -- R: reservations. One 4-seat table and one ARCHIVED 10-seat table; open every day 10:00-22:00 (UTC)
 insert into public.areas (id, tenant_id, name) values ('22a00000-0000-0000-0000-0000000000a1', pg_temp.t('R'), 'Hall R');
@@ -529,6 +533,11 @@ select is(pg_temp.try(format($$select public.manage_delete_table(%L, %L)$$, pg_t
   'MG006/table_in_use/queue_seated:22e00000-0000-0000-0000-000000000005', 'a queue entry seated in the current period, no order: MG006 (queue_seated)');
 select is(pg_temp.try(format($$select public.manage_move_table(%L, %L, %L, 0, 0, %L)$$, pg_temp.t('U'), pg_temp.d('U', 'U5'), pg_temp.v_of('dining_tables', pg_temp.d('U', 'U5')), pg_temp.a('U', 'Annex'))),
   'MG006/table_in_use/queue_seated:22e00000-0000-0000-0000-000000000005', 'also for an area move');
+-- U11: the booking started 5 minutes ago and the guest has not arrived: the table is still held
+select is(pg_temp.try(format($$select public.manage_delete_table(%L, %L)$$, pg_temp.t('U'), pg_temp.d('U', 'U11'))),
+  'MG006/table_in_use/booking:22c00000-0000-0000-0000-00000000000b', 'a booking that started but has not ended: MG006 (booking), so Arrived can never meet an archived table');
+select is(pg_temp.try(format($$select public.manage_upsert_table(%L, %L, %L, %L, 'U11', 4, 'square', 2, 2, 16, 0)$$, pg_temp.t('U'), pg_temp.d('U', 'U11'), pg_temp.v_of('dining_tables', pg_temp.d('U', 'U11')), pg_temp.a('U', 'Hall'))),
+  'MG006/table_in_use/seats:22c00000-0000-0000-0000-00000000000b', 'and the seats cannot drop under its party of 5');
 -- not in use: archive or delete
 select is(pg_temp.try(format($$select public.manage_delete_table(%L, %L)$$, pg_temp.t('U'), pg_temp.d('U', 'U9'))), 'ok', 'a party seated by the queue that has paid and left does not hold the table');
 reset role;
@@ -586,6 +595,11 @@ select is((select string_agg(label, ',') from public.reservation_free_tables(pg_
 select is((select count(*)::int from public.reservation_free_tables(pg_temp.t('R'), now() + interval '3 days', 8)), 0, 'and none for a party of 8');
 reset role;
 select is((select biggest_table from public.reservation_public_config('mt-r')), 4, 'the public booking page''s biggest table ignores the archived one');
+-- Arrived on an archived table is refused too (a booking cannot normally be left on one: MG006 above)
+select pg_temp.ins_res('22c00000-0000-0000-0000-0000000000a1', '22d00000-0000-0000-0000-0000000000a2', now() - interval '5 minutes', now() + interval '115 minutes', 'booked', 2);
+select pg_temp.as_user('orr');
+select is(pg_temp.try(format($$select public.reservation_arrived(%L, '22c00000-0000-0000-0000-0000000000a1')$$, pg_temp.t('R'))), 'RS005/table_unavailable/archived', 'reservation_arrived on an archived table: table_unavailable (archived)');
+reset role;
 -- queue (spec 005 amendment 1)
 select is((select jsonb_array_length(tables) from public.queue_eta_inputs('mt-q')), 1, 'queue_eta_inputs: one table (the archived one is not counted)');
 select is((select (tables->0->>'capacity')::int from public.queue_eta_inputs('mt-q')), 4, 'its capacity is 4');
@@ -654,6 +668,9 @@ reset role;
 update public.tenant_members set active = true where tenant_id = pg_temp.t('A') and user_id = pg_temp.u('ha');
 
 -- ================================================================== lock order
+select is((select position('order_counters' in d) < position('from public.dining_tables' in d)
+           from (select pg_get_functiondef('public.pos_open_order(uuid,uuid,int)'::regprocedure) d) x), true,
+  'pos_open_order reads the table after it took the order-counter lock (so an archive made under that lock is seen)');
 select is((select position('private.qu_lock' in d) < position('private.res_lock' in d)
                   and position('private.res_lock' in d) < position('private.order_counters' in d)
                   and position('private.order_counters' in d) < position('''tables:''' in d)

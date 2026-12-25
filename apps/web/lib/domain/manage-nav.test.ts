@@ -1,0 +1,31 @@
+import { describe, expect, it } from "vitest";
+import type { Feature } from "@repo/shared";
+import { MANAGE_NAV, manageNavFor } from "./manage-nav";
+
+const paths = (features: Feature[]) => manageNavFor(features).map((e) => e.path);
+
+describe("manageNavFor", () => {
+  it("on the Menu plan shows only the pages without a POS feature", () => {
+    expect(paths(["menu_admin"])).toEqual(["/manage", "/manage/qr"]);
+  });
+
+  it("adds the reservation settings only with the reservations feature", () => {
+    expect(paths(["menu_admin", "pos", "reservations"])).toContain("/pos/reservations");
+    expect(paths(["menu_admin", "pos", "reservations"])).not.toContain("/pos/queue");
+  });
+
+  it("adds the queue settings only with the queue feature", () => {
+    expect(paths(["menu_admin", "pos", "queue"])).toContain("/pos/queue");
+    expect(paths(["menu_admin", "pos", "queue"])).not.toContain("/pos/reservations");
+  });
+
+  it("keeps the configured order", () => {
+    const all: Feature[] = ["menu_admin", "pos", "reservations", "queue"];
+    expect(paths(all)).toEqual(MANAGE_NAV.map((e) => e.path));
+  });
+
+  it("marks links out of Admin", () => {
+    const out = MANAGE_NAV.filter((e) => e.leavesAdmin).map((e) => e.path);
+    expect(out).toEqual(["/pos/reservations", "/pos/queue"]);
+  });
+});

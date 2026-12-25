@@ -1,5 +1,5 @@
 import { expect, test, type Browser, type Page } from "@playwright/test";
-import { emailLogin } from "./helpers";
+import { emailLogin, MANAGE_LANDING } from "./helpers";
 import {
   BAR_ITEMS,
   ITEMS,
@@ -193,7 +193,7 @@ test.describe("station display", () => {
     const ticket = ticketOf(kitchen, table.label);
     await expect(ticket).toBeVisible();
 
-    await emailLogin(page, SLUG, "manager@barul-vechi.demo", "path", /\/manage$/);
+    await emailLogin(page, SLUG, "manager@barul-vechi.demo", "path", MANAGE_LANDING);
     await page.goto(orderUrl(SLUG, table.id));
     const row = page
       .getByRole("list", { name: "Order lines" })
@@ -305,7 +305,7 @@ test.describe("station display: host and order numbers", () => {
       expect(numbers[1] - numbers[0]).toBe(1);
     }).toPass();
 
-    await emailLogin(page, SLUG, "manager@barul-vechi.demo", "path", /\/manage$/);
+    await emailLogin(page, SLUG, "manager@barul-vechi.demo", "path", MANAGE_LANDING);
     for (const [i, table] of [first, second].entries()) {
       await page.goto(orderUrl(SLUG, table.id));
       await expect(page.getByTestId("order-byline")).toHaveText(

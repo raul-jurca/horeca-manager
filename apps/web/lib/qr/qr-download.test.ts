@@ -8,8 +8,8 @@ vi.mock("server-only", () => ({}));
 vi.mock("@/lib/auth/require-manage", () => ({ requireManagePage: m.requireManagePage }));
 
 import { menuQrSvg } from "@/lib/qr/menu-qr";
-import { GET as getPng } from "@/app/r/[tenant]/manage/qr/png/route";
-import { GET as getSvg } from "@/app/r/[tenant]/manage/qr/svg/route";
+import { GET as getPng } from "@/app/r/[tenant]/manage/(area)/qr/png/route";
+import { GET as getSvg } from "@/app/r/[tenant]/manage/(area)/qr/svg/route";
 
 const tenant = { id: "11111111-1111-4111-8111-111111111111", slug: "bistro", name: "Bistro" };
 const ctx = (slug: string) => ({ params: Promise.resolve({ tenant: slug }) }) as never;

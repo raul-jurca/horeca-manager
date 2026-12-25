@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
 import { connection } from "next/server";
 import { forbidden, redirect } from "next/navigation";
-import { Card } from "@/components/ui";
+import { LockedManageNav } from "@/components/manage/LockedManageNav";
+import { ManageUnlockForm } from "@/components/manage/ManageUnlockForm";
 import { loadManageUnlockView } from "@/lib/manage/unlock-view";
 import { tenantHref } from "@/lib/routing/tenant-path.server";
 
@@ -10,8 +11,9 @@ export const instant = false;
 export const metadata: Metadata = { title: "Enter Admin", robots: { index: false } };
 
 /**
- * STUB (task A2, spec 006 AC 2): only the route the proxy and `requireManagePage` redirect to. The frontend
- * task A3 builds the real form (screens 11 and M13) on `loadManageUnlockView` and the `manageUnlock` action.
+ * The password form of `/manage` (spec 006 AC 2, 5; design screens 11 and M13). Everything it shows comes
+ * from `loadManageUnlockView`: the session's email, the demo password (a string on the demo tenant only)
+ * and the sanitised `next`.
  */
 export default async function ManageUnlockPage({
   params,
@@ -29,10 +31,23 @@ export default async function ManageUnlockPage({
     if (view.error === "unavailable") throw new Error("Could not verify the manage session");
     forbidden();
   }
+  const [backHref, signInHref] = await Promise.all([
+    tenantHref(slug, "/pos"),
+    tenantHref(slug, `/login?next=${encodeURIComponent("/manage")}`),
+  ]);
   return (
-    <Card as="section" className="space-y-2 sm:px-8 sm:py-8">
-      <h1 className="text-title font-semibold text-ink">To enter Admin, type your password</h1>
-      <p className="text-body text-ink-muted">Signed in as {view.data.email}</p>
-    </Card>
+    <div className="flex items-start gap-8">
+      <LockedManageNav />
+      <div className="mx-auto w-full max-w-lg flex-1 lg:mx-0">
+        <ManageUnlockForm
+          tenant={view.data.tenant.slug}
+          email={view.data.email}
+          demoPassword={view.data.demoPassword}
+          next={view.data.next}
+          backHref={backHref}
+          signInHref={signInHref}
+        />
+      </div>
+    </div>
   );
 }

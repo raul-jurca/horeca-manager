@@ -1,13 +1,17 @@
 import { readFile } from "node:fs/promises";
 import { expect, test } from "@playwright/test";
-import { demoLogin, emailLogin, subdomain } from "./helpers";
+import { demoLogin, emailLogin, subdomain, unlockManage, MANAGE_LANDING } from "./helpers";
 
 const SITE = process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000";
 
 test.describe("QR code for managers", () => {
   test("manager sees the QR code, the menu URL and the manage nav link", async ({ page }) => {
     await demoLogin(page, "bistro", "manager");
-    await page.getByRole("link", { name: "QR code" }).click();
+    await unlockManage(page, /\/r\/bistro\/manage$/);
+    await page
+      .getByRole("navigation", { name: "Admin" })
+      .getByRole("link", { name: "QR code" })
+      .click();
     await expect(page).toHaveURL(/\/r\/bistro\/manage\/qr$/);
     await expect(
       page.getByRole("heading", { level: 1, name: "QR code for the menu" }),
@@ -25,6 +29,7 @@ test.describe("QR code for managers", () => {
 
   test("Download SVG saves bistro-menu-qr.svg with svg content", async ({ page }) => {
     await demoLogin(page, "bistro", "manager");
+    await unlockManage(page);
     await page.goto("/r/bistro/manage/qr");
     const [download] = await Promise.all([
       page.waitForEvent("download"),
@@ -40,6 +45,7 @@ test.describe("QR code for managers", () => {
     page,
   }) => {
     await demoLogin(page, "bistro", "manager");
+    await unlockManage(page);
     await page.goto("/r/bistro/manage/qr");
     const [download] = await Promise.all([
       page.waitForEvent("download"),
@@ -54,6 +60,7 @@ test.describe("QR code for managers", () => {
 
   test("download routes send the right headers", async ({ page }) => {
     await demoLogin(page, "bistro", "manager");
+    await unlockManage(page);
     const svg = await page.request.get("/r/bistro/manage/qr/svg");
     expect(svg.status()).toBe(200);
     expect(svg.headers()["content-type"]).toContain("image/svg+xml");
@@ -66,6 +73,7 @@ test.describe("QR code for managers", () => {
 
   test("manager works on the subdomain too", async ({ page }) => {
     await demoLogin(page, "bistro", "manager", "subdomain");
+    await unlockManage(page);
     await page.goto(`${subdomain("bistro")}/manage/qr`);
     await expect(
       page.getByRole("heading", { level: 1, name: "QR code for the menu" }),
@@ -102,7 +110,7 @@ test.describe("QR code is forbidden to others", () => {
   });
 
   test("a manager of another tenant cannot use bistro's QR routes", async ({ page }) => {
-    await emailLogin(page, "barul-vechi", "manager@barul-vechi.demo", "path", /\/manage$/);
+    await emailLogin(page, "barul-vechi", "manager@barul-vechi.demo", "path", MANAGE_LANDING);
     for (const path of ["", "/svg", "/png"]) {
       const res = await page.request.get(`/r/bistro/manage/qr${path}`, { maxRedirects: 0 });
       expect(res.status(), `qr${path}`).toBe(403);

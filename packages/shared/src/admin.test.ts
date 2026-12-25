@@ -44,6 +44,10 @@ const sql3 = readFileSync(
   new URL("../../../supabase/migrations/20270101000000_invites.sql", import.meta.url),
   "utf8",
 );
+const sqlManage = readFileSync(
+  new URL("../../../supabase/migrations/20270105000000_manage_staff.sql", import.meta.url),
+  "utf8",
+);
 const tenantId = "10000000-0000-0000-0000-000000000093";
 
 describe("set_tenant_currency input", () => {
@@ -280,8 +284,12 @@ describe("admin row schemas", () => {
     for (const state of INVITE_STATES)
       expect(adminInviteRowSchema.safeParse({ ...invite, state }).success).toBe(true);
     expect(adminInviteRowSchema.safeParse({ ...invite, state: "pending" }).success).toBe(false);
+    // spec 006: staff invites carry the other staff roles; an unknown role is still refused
     expect(
       tenantInviteSchema.safeParse({ ...invite, updated_at: ts, role: "manager" }).success,
+    ).toBe(true);
+    expect(
+      tenantInviteSchema.safeParse({ ...invite, updated_at: ts, role: "superuser" }).success,
     ).toBe(false);
   });
   it("owner states", () => {
@@ -342,8 +350,9 @@ describe("admin row schemas", () => {
 
 describe("invite errors and sending (parity with 20270101000000_invites.sql)", () => {
   it("each accept_invite code and SQLSTATE appears in private.invite_raise", () => {
+    // IV010 (member_turned_off) arrived with spec 006, which re-created the helper
     for (const [message, state] of Object.entries(INVITE_ERROR_CODES))
-      expect(sql3).toContain(`when '${message}' then '${state}'`);
+      expect(sqlManage).toContain(`when '${message}' then '${state}'`);
   });
   it("the SQLSTATEs are all distinct", () => {
     const states = Object.values(INVITE_ERROR_CODES);

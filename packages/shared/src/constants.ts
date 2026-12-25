@@ -166,8 +166,73 @@ export const INVITE_ERROR_CODES = {
   invite_expired: "IV007",
   invite_demo: "IV008",
   invite_password_required: "IV009",
+  /** Spec 006: the caller's membership is turned off; a manager turns it on, an invite never does. */
+  member_turned_off: "IV010",
 } as const;
 export type InviteErrorCode = keyof typeof INVITE_ERROR_CODES;
+
+/**
+ * Roles a `tenant_invites` row may hold (spec 006, `private.is_staff_role`). Owners are invited by the platform
+ * admin only; part 006k adds `kitchen` here and to the enum.
+ */
+export const INVITE_ROLES = ["owner", "manager", "host", "waiter"] as const;
+export type InviteRole = (typeof INVITE_ROLES)[number];
+/** Roles an owner or manager invites from `/manage/staff` (everything but `owner`). */
+export const STAFF_INVITE_ROLES = ["manager", "host", "waiter"] as const;
+export type StaffInviteRole = (typeof STAFF_INVITE_ROLES)[number];
+
+/**
+ * The plan feature a role needs before it can be invited, resent, accepted or assigned (`private.role_plan_feature`;
+ * PL001 otherwise). `owner` has none.
+ */
+export const ROLE_PLAN_FEATURE = {
+  manager: "menu_admin",
+  host: "pos",
+  waiter: "pos",
+} as const satisfies Record<StaffInviteRole, string>;
+
+/** Roles a manager may invite or change (spec 006 Q-Z); an owner may do all of `STAFF_INVITE_ROLES`. */
+export const MANAGER_MANAGED_ROLES = ["host", "waiter"] as const;
+
+/** Invite emails (new invites and resends, revoked ones included) per tenant per rolling hour; MG013, detail `tenant`. */
+export const INVITE_MAX_SENDS_PER_TENANT_HOUR = 20;
+
+/** `touch_member_seen` writes "Last active" at most this often. */
+export const MEMBER_SEEN_MIN_AGE_MINUTES = 5;
+
+/**
+ * Errors raised by the manage functions (`private.manage_raise`, migration 20270105000000): `message` is the code,
+ * `code` the SQLSTATE; `detail` is noted per code. MG001 to MG009 are the spec's list (the later parts raise them);
+ * MG010 to MG014 are the staff functions' own.
+ *   forbidden: not allowed; `detail` is role_rule (Q-Z), self, owner_invite or owner_role.
+ *   invalid_input: `detail` is email, role, name, member_id, invite_id, active or already_member.
+ *   last_owner (MG007): the change would leave no active owner.
+ *   not_found (MG010): no such member or invite in this tenant.
+ *   invite_exists (MG011), invite_not_open (MG012: accepted or revoked), invite_rate_limited (MG013: 5 sends of one invite an hour; detail `tenant`: 20 sends by the tenant an hour).
+ *   demo_locked (MG014): the demo tenant's members and invites are read-only; `detail` is members, invites or
+ *   demo_account (the invited email is a demo-only account).
+ * `feature_not_in_plan` (PL001, detail: the feature key) and `limit_reached` (PL002, detail `max_staff`) come from
+ * `PLAN_ERROR_CODES`.
+ */
+export const MANAGE_ERROR_CODES = {
+  forbidden: "42501",
+  invalid_input: "22023",
+  hours_overlap: "MG001",
+  category_not_empty: "MG002",
+  area_not_empty: "MG003",
+  map_conflict: "MG004",
+  stale_version: "MG005",
+  table_in_use: "MG006",
+  last_owner: "MG007",
+  timezone_blocked: "MG008",
+  too_many_public_dishes: "MG009",
+  not_found: "MG010",
+  invite_exists: "MG011",
+  invite_not_open: "MG012",
+  invite_rate_limited: "MG013",
+  demo_locked: "MG014",
+} as const;
+export type ManageErrorCode = keyof typeof MANAGE_ERROR_CODES;
 
 /** An invite is valid for this long after it is sent (`admin_send_invite`). */
 export const INVITE_VALID_DAYS = 7;

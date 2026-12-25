@@ -87,12 +87,26 @@ describe("tenant schemas", () => {
     expect(tenantRoleSchema.safeParse("admin").success).toBe(false);
   });
   it("parses a member and rejects an unknown role", () => {
-    const member = { ...base, user_id: id, role: "waiter", display_name: "Ioana Marin" };
+    const member = {
+      ...base,
+      user_id: id,
+      role: "waiter",
+      display_name: "Ioana Marin",
+      active: true,
+      last_seen_at: null,
+    };
     expect(tenantMemberSchema.safeParse(member).success).toBe(true);
     expect(tenantMemberSchema.safeParse({ ...member, role: "root" }).success).toBe(false);
   });
   it("requires a display name of 1 to 60 characters", () => {
-    const member = { ...base, user_id: id, role: "waiter", display_name: "Ioana Marin" };
+    const member = {
+      ...base,
+      user_id: id,
+      role: "waiter",
+      display_name: "Ioana Marin",
+      active: true,
+      last_seen_at: null,
+    };
     expect(tenantMemberSchema.safeParse({ ...member, display_name: undefined }).success).toBe(
       false,
     );

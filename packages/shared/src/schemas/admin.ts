@@ -2,6 +2,7 @@ import { z } from "zod";
 import {
   ADMIN_LIST_MAX_LIMIT,
   ADMIN_LIST_PAGE_SIZE,
+  INVITE_ROLES,
   INVITE_STATES,
   ISO_4217_CODES,
   OWNER_STATES,
@@ -170,7 +171,8 @@ export const tenantInviteSchema = z.object({
   id: idSchema,
   tenant_id: idSchema,
   email: z.string(),
-  role: z.literal("owner"),
+  /** Admin invites are owners; staff invites (spec 006) carry the other roles and show in `admin_list_invites`. */
+  role: z.enum(INVITE_ROLES),
   invited_by: idSchema.nullable(),
   created_at: timestampSchema,
   updated_at: timestampSchema,
@@ -178,7 +180,7 @@ export const tenantInviteSchema = z.object({
   expires_at: timestampSchema.nullable(),
   accepted_at: timestampSchema.nullable(),
   revoked_at: timestampSchema.nullable(),
-}) satisfies z.ZodType<Database["public"]["Tables"]["tenant_invites"]["Row"] & { role: "owner" }>;
+}) satisfies z.ZodType<Database["public"]["Tables"]["tenant_invites"]["Row"]>;
 export type TenantInvite = z.infer<typeof tenantInviteSchema>;
 
 /** One row of `admin_list_invites(tenant_id)`: the invite and its computed state (no `updated_at`). */

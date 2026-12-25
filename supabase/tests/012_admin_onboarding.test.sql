@@ -235,7 +235,7 @@ reset role;
 select is((select count(*)::int from public.tenant_invites where tenant_id = pg_temp.tid('casa-noua') and email = 'new.owner@test.local' and accepted_at is null and revoked_at is null), 1, 'exactly one open row per tenant and email');
 select throws_ok($$insert into public.tenant_invites (tenant_id, email) values (pg_temp.tid('casa-noua'), 'new.owner@test.local')$$, '23505', null, 'the unique index itself refuses a second open row');
 select throws_ok($$insert into public.tenant_invites (tenant_id, email) values (pg_temp.tid('casa-noua'), 'Mixed@Test.Local')$$, '23514', null, 'a table check refuses an email that is not lower-case');
-select throws_ok($$insert into public.tenant_invites (tenant_id, email, role) values (pg_temp.tid('casa-noua'), 'x@test.local', 'manager')$$, '23514', null, 'only the owner role can be invited');
+select throws_ok($$insert into public.tenant_invites (tenant_id, email, role) values (pg_temp.tid('casa-noua'), 'x@test.local', 'admin')$$, '23514', null, 'only the staff roles can be invited (spec 006: owner, manager, host, waiter)');
 select throws_ok($$insert into public.tenant_invites (tenant_id, email, expires_at) values (pg_temp.tid('casa-noua'), 'y@test.local', now())$$, '23514', null, 'an expiry without a send is refused');
 
 -- revoke and re-issue

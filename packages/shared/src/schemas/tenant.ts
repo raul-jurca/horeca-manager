@@ -166,6 +166,10 @@ export const tenantMemberSchema = z.object({
   role: tenantRoleSchema,
   /** Shown instead of the email; 1-60 characters, set by the database (seed or default from the email). */
   display_name: displayNameSchema,
+  /** Turned off (`false`): the membership stays but grants nothing (spec 006 AC 26). */
+  active: z.boolean(),
+  /** "Last active", written at most every 5 minutes by `touch_member_seen`. */
+  last_seen_at: timestampSchema.nullable(),
   created_at: timestampSchema,
   updated_at: timestampSchema,
 }) satisfies z.ZodType<Tables["tenant_members"]["Row"]>;

@@ -541,14 +541,14 @@ isOneToOne: false
                   ]
                 },"tenant_members": {
                   Row: {
-                    "created_at": string,"display_name": string,"id": string,"role": Database["public"]['Enums']["tenant_role"],"tenant_id": string,"updated_at": string,"user_id": string
+                    "active": boolean,"created_at": string,"display_name": string,"id": string,"last_seen_at": string | null,"role": Database["public"]['Enums']["tenant_role"],"tenant_id": string,"updated_at": string,"user_id": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "created_at"?: string,"display_name": string,"id"?: string,"role": Database["public"]['Enums']["tenant_role"],"tenant_id": string,"updated_at"?: string,"user_id": string
+                    "active"?: boolean,"created_at"?: string,"display_name": string,"id"?: string,"last_seen_at"?: string | null,"role": Database["public"]['Enums']["tenant_role"],"tenant_id": string,"updated_at"?: string,"user_id": string
                   }
                   Update: {
-                    "created_at"?: string,"display_name"?: string,"id"?: string,"role"?: Database["public"]['Enums']["tenant_role"],"tenant_id"?: string,"updated_at"?: string,"user_id"?: string
+                    "active"?: boolean,"created_at"?: string,"display_name"?: string,"id"?: string,"last_seen_at"?: string | null,"role"?: Database["public"]['Enums']["tenant_role"],"tenant_id"?: string,"updated_at"?: string,"user_id"?: string
                   }
                   Relationships: [
                     {
@@ -757,6 +757,15 @@ isOneToOne: false
 "e2e_drop_tenant":
 { Args: { "p_slug": string }; Returns: undefined
                            },
+"e2e_queue_cleanup":
+{ Args: { "p_slug": string }; Returns: (string)[]
+                           },
+"e2e_queue_hours":
+{ Args: { "p_open": boolean }; Returns: undefined
+                           },
+"e2e_queue_insert":
+{ Args: { "p_name": string,"p_party": number,"p_phone": string,"p_slug": string,"p_status": string,"p_table_label"?: string,"p_token": string }; Returns: string
+                           },
 "e2e_res_cleanup":
 { Args: { "p_slug": string }; Returns: (string)[]
                            },
@@ -766,6 +775,91 @@ isOneToOne: false
 "is_platform_admin":
 { Args: Record<PropertyKey, never>; Returns: boolean
                            },
+"manage_invite_staff":
+{ Args: { "p_email": string,"p_role": string,"p_tenant_id": string }; Returns: {
+              "email": string,"expires_at": string,"invite_id": string,"role": string,"sent_at": string,"tenant_name": string,"tenant_slug": string
+            }[]
+                           },
+"manage_list_staff":
+{ Args: { "p_tenant_id": string }; Returns: {
+              "active": boolean,"display_name": string,"email": string,"is_self": boolean,"joined_at": string,"last_seen_at": string,"member_id": string,"role": string,"user_id": string
+            }[]
+                           },
+"manage_list_staff_invites":
+{ Args: { "p_tenant_id": string }; Returns: {
+              "created_at": string,"email": string,"expires_at": string,"invite_id": string,"role": string,"sent_at": string,"state": string
+            }[]
+                           },
+"manage_remove_member":
+{ Args: { "p_member_id": string,"p_tenant_id": string }; Returns: undefined
+                           },
+"manage_resend_invite":
+{ Args: { "p_invite_id": string,"p_tenant_id": string }; Returns: {
+              "email": string,"expires_at": string,"invite_id": string,"role": string,"sent_at": string,"tenant_name": string,"tenant_slug": string
+            }[]
+                           },
+"manage_revoke_invite":
+{ Args: { "p_invite_id": string,"p_tenant_id": string }; Returns: undefined
+                           },
+"manage_set_member_active":
+{ Args: { "p_active": boolean,"p_member_id": string,"p_tenant_id": string }; Returns: {
+              "active": boolean,
+"created_at": string,
+"display_name": string,
+"id": string,
+"last_seen_at": string | null,
+"role": Database["public"]['Enums']["tenant_role"],
+"tenant_id": string,
+"updated_at": string,
+"user_id": string
+            }
+                          SetofOptions: {
+        from: "*"
+        to: "tenant_members"
+        isOneToOne: true
+        isSetofReturn: false
+      } },
+"manage_set_member_name":
+{ Args: { "p_member_id": string,"p_name": string,"p_tenant_id": string }; Returns: {
+              "active": boolean,
+"created_at": string,
+"display_name": string,
+"id": string,
+"last_seen_at": string | null,
+"role": Database["public"]['Enums']["tenant_role"],
+"tenant_id": string,
+"updated_at": string,
+"user_id": string
+            }
+                          SetofOptions: {
+        from: "*"
+        to: "tenant_members"
+        isOneToOne: true
+        isSetofReturn: false
+      } },
+"manage_set_member_role":
+{ Args: { "p_member_id": string,"p_role": string,"p_tenant_id": string }; Returns: {
+              "active": boolean,
+"created_at": string,
+"display_name": string,
+"id": string,
+"last_seen_at": string | null,
+"role": Database["public"]['Enums']["tenant_role"],
+"tenant_id": string,
+"updated_at": string,
+"user_id": string
+            }
+                          SetofOptions: {
+        from: "*"
+        to: "tenant_members"
+        isOneToOne: true
+        isSetofReturn: false
+      } },
+"manage_staff_summary":
+{ Args: { "p_tenant_id": string }; Returns: {
+              "active_members": number,"invitable_roles": (string)[],"is_demo": boolean,"max_staff": number,"open_invites": number,"plan_code": string
+            }[]
+                           },
 "member_context":
 { Args: { "p_tenant_id": string }; Returns: {
               "display_name": string,"features": (string)[],"plan_code": string,"role": Database["public"]['Enums']["tenant_role"]
@@ -773,6 +867,9 @@ isOneToOne: false
                            },
 "my_has_password":
 { Args: Record<PropertyKey, never>; Returns: boolean
+                           },
+"my_membership_off":
+{ Args: { "p_tenant_id": string }; Returns: boolean
                            },
 "my_open_invites":
 { Args: Record<PropertyKey, never>; Returns: {
@@ -1573,6 +1670,9 @@ isOneToOne: false
 { Args: { "p_admin_user_id": string,"p_currency": string,"p_tenant_id": string }; Returns: {
               "currency": string,"currency_symbol": string,"decimal_separator": string,"symbol_position": string,"symbol_space": boolean,"thousands_separator": string
             }[]
+                           },
+"touch_member_seen":
+{ Args: { "p_tenant_id": string }; Returns: undefined
                            },
 "update_my_display_name":
 { Args: { "p_name": string,"p_tenant_id": string }; Returns: string

@@ -8,6 +8,9 @@ vi.mock("@/lib/tenant/proxy-tenant", () => ({ lookupTenantId: m.lookupTenantId }
 const item = vi.hoisted(() => ({ menuItemExists: vi.fn() }));
 vi.mock("@/lib/tenant/proxy-menu-item", () => ({ menuItemExists: item.menuItemExists }));
 
+const plan = vi.hoisted(() => ({ missingTenantFeature: vi.fn() }));
+vi.mock("@/lib/tenant/proxy-plan", () => ({ missingTenantFeature: plan.missingTenantFeature }));
+
 import { gateTenantRequest } from "./gate-tenant";
 
 const TENANT_ID = "11111111-1111-4111-8111-111111111111";
@@ -66,6 +69,8 @@ beforeEach(() => {
   m.lookupTenantId.mockResolvedValue(TENANT_ID);
   item.menuItemExists.mockReset();
   item.menuItemExists.mockResolvedValue(true);
+  plan.missingTenantFeature.mockReset();
+  plan.missingTenantFeature.mockResolvedValue(null);
 });
 
 describe("menu item route", () => {
@@ -387,5 +392,70 @@ describe("Server Action requests on a feature-locked path", () => {
       noCookie(),
     );
     expect(out?.status).toBe(307);
+  });
+});
+
+describe("public /book needs the reservations feature (spec 004 AC 4)", () => {
+  const rewritten = (res: Response | null) =>
+    res?.headers.get("x-middleware-rewrite")
+      ? new URL(res.headers.get("x-middleware-rewrite")!).pathname.replace(/\/$/, "")
+      : null;
+
+  it("passes when the plan has the feature (path and subdomain form), for a signed-out guest", async () => {
+    expect(await gateTenantRequest(req("/r/bistro/book"), noCookie())).toBeNull();
+    expect(
+      await gateTenantRequest(req("/book", `bistro.localhost:${PORT}`), noCookie()),
+    ).toBeNull();
+    expect(plan.missingTenantFeature).toHaveBeenCalledWith(TENANT_ID, ["reservations"]);
+  });
+
+  it("answers the not-in-plan page when the plan lacks it", async () => {
+    plan.missingTenantFeature.mockResolvedValue("reservations");
+    expect(rewritten(await gateTenantRequest(req("/r/bistro/book"), noCookie()))).toBe(
+      "/r/bistro/not-in-plan/reservations",
+    );
+    expect(
+      rewritten(await gateTenantRequest(req("/book", `bistro.localhost:${PORT}`), noCookie())),
+    ).toBe("/r/bistro/not-in-plan/reservations");
+    for (const path of ["/r/bistro/book/", "/r/bistro/%62ook", "/r/bistro/book.rsc"]) {
+      expect(rewritten(await gateTenantRequest(req(path), noCookie()))).toBe(
+        "/r/bistro/not-in-plan/reservations",
+      );
+    }
+  });
+
+  it("never gates the private link /book/<token> or its calendar file", async () => {
+    plan.missingTenantFeature.mockResolvedValue("reservations");
+    const token = "0123456789abcdef0123456789abcdef";
+    for (const path of [`/r/bistro/book/${token}`, `/r/bistro/book/${token}/calendar.ics`]) {
+      expect(await gateTenantRequest(req(path), noCookie())).toBeNull();
+    }
+    expect(plan.missingTenantFeature).not.toHaveBeenCalled();
+  });
+
+  it("answers 503 when the plan lookup fails", async () => {
+    plan.missingTenantFeature.mockRejectedValue(new Error("down"));
+    expect((await gateTenantRequest(req("/r/bistro/book"), noCookie()))?.status).toBe(503);
+  });
+
+  it("lets a Server Action POST through (the database function raises the plan error)", async () => {
+    plan.missingTenantFeature.mockResolvedValue("reservations");
+    const res = await gateTenantRequest(
+      new NextRequest(`http://localhost:${PORT}/r/bistro/book`, {
+        method: "POST",
+        headers: { host: `localhost:${PORT}`, "next-action": "abc" },
+      }),
+      noCookie(),
+    );
+    expect(res).toBeNull();
+  });
+
+  it("gates /pos/reservations as a staff route on the reservations feature", async () => {
+    const svc = session({ user: { id: "u" }, role: "waiter", plan: "service" });
+    expect(rewritten(await gateTenantRequest(req("/r/bistro/pos/reservations"), svc))).toBe(
+      "/r/bistro/not-in-plan/reservations",
+    );
+    const full = session({ user: { id: "u" }, role: "host", plan: "full" });
+    expect(await gateTenantRequest(req("/r/bistro/pos/reservations"), full)).toBeNull();
   });
 });

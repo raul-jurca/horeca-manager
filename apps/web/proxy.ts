@@ -1,8 +1,9 @@
 import type { NextRequest } from "next/server";
 import { gateAdminRequest } from "@/lib/routing/gate-admin";
 import { isPlatformPath } from "@/lib/routing/auth-path";
+import { applyPrivateLinkHeaders, isPrivateLinkRequest } from "@/lib/routing/private-link";
 import { gateTenantRequest } from "@/lib/routing/gate-tenant";
-import { routeRequest } from "@/lib/routing/route-request";
+import { rootDomain, routeRequest } from "@/lib/routing/route-request";
 import { refreshSession } from "@/lib/supabase/proxy";
 
 let warnedMissingRoot = false;
@@ -22,7 +23,18 @@ export async function proxy(request: NextRequest) {
   // The admin gate runs first: /admin lives on the root host only and is never a tenant route.
   const gated =
     (await gateAdminRequest(request, session)) ?? (await gateTenantRequest(request, session));
-  return session.apply(gated ?? routed);
+  const response = session.apply(gated ?? routed);
+  // The private booking link (`/book/<token>`): no Referer, no indexing, no caching (spec 004 AC 7).
+  if (
+    isPrivateLinkRequest({
+      host: request.headers.get("host"),
+      pathname: request.nextUrl.pathname,
+      rootDomain: rootDomain(),
+    })
+  ) {
+    applyPrivateLinkHeaders(response);
+  }
+  return response;
 }
 
 export const config = {

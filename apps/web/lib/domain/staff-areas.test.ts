@@ -1,5 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { areaRoles, featuresForPath, loginNextFor, roleMayOpen, staffAreaOf } from "./staff-areas";
+import {
+  areaRoles,
+  featuresForPath,
+  loginNextFor,
+  publicFeaturesForPath,
+  roleMayOpen,
+  staffAreaOf,
+} from "./staff-areas";
 
 describe("staffAreaOf", () => {
   it.each([
@@ -122,5 +129,38 @@ describe("featuresForPath", () => {
     for (const name of ["manage", "pos"] as const) {
       expect(featuresForPath(`/${name}`)).toHaveLength(1);
     }
+  });
+});
+
+describe("reservations routes (spec 004)", () => {
+  it("/pos/reservations needs the reservations feature, plain /pos does not", () => {
+    expect(featuresForPath("/pos/reservations")).toEqual(["reservations"]);
+    expect(featuresForPath("/pos/reservations/x")).toEqual(["reservations"]);
+    expect(featuresForPath("/pos/%72eservations")).toEqual(
+      expect.arrayContaining(["reservations"]),
+    );
+    expect(featuresForPath("/pos")).toEqual(["pos"]);
+  });
+  it("is a staff area open to every member role", () => {
+    expect(staffAreaOf("/pos/reservations")).toBe("pos");
+  });
+});
+
+describe("publicFeaturesForPath", () => {
+  it.each(["/book", "/book/", "/%62ook", "/%2562ook", "//book", "/./book", "/book.rsc", "/book;x"])(
+    "%s needs reservations",
+    (p) => {
+      expect(publicFeaturesForPath(p)).toEqual(["reservations"]);
+    },
+  );
+  it.each([
+    "/",
+    "/menu",
+    "/booking",
+    "/book/0123456789abcdef0123456789abcdef",
+    "/book/0123456789abcdef0123456789abcdef/calendar.ics",
+    "/pos/book",
+  ])("%s needs nothing (the token page must keep working after a downgrade)", (p) => {
+    expect(publicFeaturesForPath(p)).toEqual([]);
   });
 });

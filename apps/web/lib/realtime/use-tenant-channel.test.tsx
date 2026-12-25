@@ -44,6 +44,7 @@ vi.mock("@/lib/supabase/client", () => ({
   }),
 }));
 
+import { useReservationsChannel } from "./use-reservations-channel";
 import { useTenantChannel } from "./use-tenant-channel";
 
 const wrapper = ({ children }: { children: ReactNode }) => <StrictMode>{children}</StrictMode>;
@@ -167,5 +168,29 @@ describe("useTenantChannel", () => {
     expect(h.unsubscribe).toHaveBeenCalled();
     act(() => void vi.advanceTimersByTime(500));
     expect(onChange).not.toHaveBeenCalled(); // pending debounce was cancelled
+  });
+});
+
+describe("useReservationsChannel", () => {
+  it("joins tenant:<id>:reservations and refetches on a broadcast", async () => {
+    const onChange = vi.fn();
+    const onSubscribed = vi.fn();
+    const { result } = renderHook(
+      () => useReservationsChannel({ tenantId: TENANT, onChange, onSubscribed, debounceMs: 10 }),
+      { wrapper },
+    );
+    await flush();
+    await flush();
+    expect(h.channelFn).toHaveBeenLastCalledWith(`tenant:${TENANT}:reservations`, {
+      config: { private: true },
+    });
+    act(() => h.onStatus!("SUBSCRIBED"));
+    expect(result.current).toBe("live");
+    expect(onSubscribed).toHaveBeenCalled();
+    act(() => {
+      h.onBroadcast!();
+      vi.advanceTimersByTime(20);
+    });
+    expect(onChange).toHaveBeenCalledTimes(1);
   });
 });

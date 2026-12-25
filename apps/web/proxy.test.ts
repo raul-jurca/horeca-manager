@@ -70,3 +70,34 @@ describe("proxy: /auth/* (spec 010 N4)", () => {
     expect(m.gateTenantRequest).toHaveBeenCalledOnce();
   });
 });
+
+describe("proxy: private booking link headers (spec 004 AC 7)", () => {
+  const token = "0123456789abcdef0123456789abcdef";
+  it.each([
+    ["path form", "localhost:3000", `/r/bistro/book/${token}`],
+    ["subdomain form", "bistro.localhost:3000", `/book/${token}`],
+    ["calendar file", "bistro.localhost:3000", `/book/${token}/calendar.ics`],
+  ])("sends no-referrer and noindex on the %s", async (_n, host, path) => {
+    const res = await proxy(req(host, path));
+    expect(res.headers.get("referrer-policy")).toBe("no-referrer");
+    expect(res.headers.get("x-robots-tag")).toContain("noindex");
+    expect(res.headers.get("cache-control")).toContain("no-store");
+  });
+
+  it("does not add them to the booking page or the menu", async () => {
+    for (const [host, path] of [
+      ["localhost:3000", "/r/bistro/book"],
+      ["bistro.localhost:3000", "/menu"],
+    ] as const) {
+      const res = await proxy(req(host, path));
+      expect(res.headers.get("referrer-policy")).toBeNull();
+      expect(res.headers.get("x-robots-tag")).toBeNull();
+    }
+  });
+
+  it("keeps them when the gate answers (not in plan does not strip the link headers)", async () => {
+    m.gateTenantRequest.mockResolvedValue(NextResponse.next());
+    const res = await proxy(req("bistro.localhost:3000", `/book/${token}`));
+    expect(res.headers.get("referrer-policy")).toBe("no-referrer");
+  });
+});

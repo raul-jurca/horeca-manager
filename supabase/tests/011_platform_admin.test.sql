@@ -1,7 +1,7 @@
 -- Spec 009 (platform admin) + amendment 1: set_tenant_currency, admin_list_tenants, is_platform_admin, the
 -- audit log, and proof that the platform admin has no access to tenant operational data.
 begin;
-select plan(83);
+select plan(86);
 
 -- ================================================================== fixtures
 -- Tenant A (owner, manager, waiter) has a closed RON order with a payment, items and tables. Tenant B has
@@ -171,6 +171,10 @@ select lives_ok($$select * from public.pos_open_order('aaaaaaaa-0000-0000-0000-0
 reset role; select pg_temp.act('00000000-0000-0000-0000-0000000000f1');
 select throws_ok($$select * from public.set_tenant_currency('aaaaaaaa-0000-0000-0000-000000000001', 'GBP')$$, 'AD002', 'open_orders', 'and the new order blocks the next change');
 
+-- ============================================================ same lock as pos_open_order
+select ok(pg_get_functiondef('public.pos_open_order(uuid, uuid, int)'::regprocedure) like '%private.order_counters%on conflict (tenant_id) do update%', 'pos_open_order takes the order_counters row lock');
+select ok(pg_get_functiondef('public.set_tenant_currency(uuid, text)'::regprocedure) like '%private.order_counters%on conflict (tenant_id) do update%', 'set_tenant_currency takes the same lock');
+
 -- ============================================================ no access to operational data
 -- The platform admin is not a member of any tenant, so no policy lets them in.
 select is((select count(*)::int from public.orders), 0, 'the admin reads 0 orders');
@@ -180,6 +184,7 @@ select is((select count(*)::int from public.payment_lines), 0, 'the admin reads 
 select is((select count(*)::int from public.dining_tables), 0, 'the admin reads 0 tables');
 select is((select count(*)::int from public.areas), 0, 'the admin reads 0 areas');
 select is((select count(*)::int from public.tenant_members), 0, 'the admin reads 0 members');
+select is((select count(*)::int from public.map_elements), 0, 'the admin reads 0 map elements');
 select throws_ok($$insert into public.orders (tenant_id, table_id, guest_count, opened_by) values ('aaaaaaaa-0000-0000-0000-000000000001', 'aaaaaaaa-0000-0000-0000-0000000000d1', 2, '00000000-0000-0000-0000-0000000000f1')$$, '42501', null, 'the admin cannot insert an order');
 select throws_ok($$update public.tenants set currency = 'JPY' where slug = 'tenant-a'$$, '42501', null, 'the admin cannot write tenants.currency directly');
 select throws_ok($$update public.menu_items set currency = 'JPY'$$, '42501', null, 'the admin cannot write menu_items.currency directly');

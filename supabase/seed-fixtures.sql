@@ -813,3 +813,57 @@ where m.tenant_id = '10000000-0000-0000-0000-000000000002' and m.user_id = d.use
 insert into public.tenant_invites (tenant_id, email, role, sent_at, expires_at) values
   ('10000000-0000-0000-0000-000000000002', 'new.waiter@barul-vechi.demo', 'waiter', now(), now() + interval '7 days')
 on conflict do nothing;
+
+-- ------------------------------------------- staff e2e (spec 006 AC 19-27, plan A4)
+-- FIXTURE ONLY, like e2e_drop_tenant (CI greps migrations for e2e_ functions). The staff e2e changes members, roles
+-- and invites, so every test builds a restaurant of its own: a `run-<id>` tenant on a chosen plan with members that
+-- already exist in auth.users (the e2e creates them through the Auth admin API), one area and one table so a waiter
+-- can open an order. Removed with e2e_drop_tenant. Refuses any slug without the `run-` prefix (42501).
+-- p_members: [{ "user_id": uuid, "role": "owner|manager|host|waiter", "display_name": text, "active": bool? }]
+create or replace function public.e2e_staff_tenant(p_slug text, p_plan text, p_members jsonb) returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare
+  v_tenant uuid := gen_random_uuid();
+  v_area uuid := gen_random_uuid();
+  v_table uuid := gen_random_uuid();
+  m jsonb;
+begin
+  if p_slug is null or left(p_slug, 4) <> 'run-' then
+    raise exception 'forbidden' using errcode = '42501', hint = 'only run-* restaurants';
+  end if;
+  if p_plan not in ('menu', 'service', 'full') then raise exception 'unknown plan %', p_plan; end if;
+  insert into public.tenants (id, slug, name, timezone, is_demo, plan_code)
+  values (v_tenant, p_slug, 'Run ' || substr(p_slug, 5), 'Europe/Bucharest', false, p_plan);
+  insert into public.areas (id, tenant_id, name, sort_order, grid_width, grid_height)
+  values (v_area, v_tenant, 'Main room', 1, 10, 6);
+  insert into public.dining_tables (id, tenant_id, area_id, label, seats, shape, width, height, pos_x, pos_y)
+  values (v_table, v_tenant, v_area, 'R1', 4, 'square', 2, 2, 1, 1);
+  for m in select * from jsonb_array_elements(p_members) loop
+    insert into public.tenant_members (tenant_id, user_id, role, display_name, active)
+    values (v_tenant, (m ->> 'user_id')::uuid, (m ->> 'role')::public.tenant_role, m ->> 'display_name',
+      coalesce((m ->> 'active')::boolean, true));
+  end loop;
+  return jsonb_build_object('tenant_id', v_tenant, 'table_id', v_table);
+end $$;
+revoke all on function public.e2e_staff_tenant(text, text, jsonb) from public, anon, authenticated;
+grant execute on function public.e2e_staff_tenant(text, text, jsonb) to service_role;
+
+-- Adds p_n "send_invite" audit rows to a run- restaurant, as if it had mailed p_n invitations in the last hour, so the
+-- per-tenant cap (20 an hour, private.staff_send_cap) can be reached without sending 20 emails. With p_invite_id the
+-- rows belong to that invite (the per-invite cap of 5 counts those).
+create or replace function public.e2e_staff_sends(p_slug text, p_n int, p_invite_id uuid default null) returns void
+language plpgsql security definer set search_path = '' as $$
+declare v_tenant uuid;
+begin
+  if p_slug is null or left(p_slug, 4) <> 'run-' then
+    raise exception 'forbidden' using errcode = '42501', hint = 'only run-* restaurants';
+  end if;
+  select t.id into v_tenant from public.tenants t where t.slug = p_slug and not t.is_demo;
+  if not found then raise exception 'forbidden' using errcode = '42501', hint = 'unknown or demo restaurant'; end if;
+  insert into private.admin_audit (admin_user_id, action, tenant_id, at, details)
+  select gen_random_uuid(), 'send_invite', v_tenant, now() - make_interval(mins => g),
+    case when p_invite_id is null then '{}'::jsonb else jsonb_build_object('invite_id', p_invite_id) end
+  from generate_series(1, p_n) g;
+end $$;
+revoke all on function public.e2e_staff_sends(text, int, uuid) from public, anon, authenticated;
+grant execute on function public.e2e_staff_sends(text, int, uuid) to service_role;

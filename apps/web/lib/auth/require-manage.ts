@@ -24,8 +24,10 @@ import { hasValidManageToken, verifyAndSlideManageToken } from "./reauth-token";
 const BASE_FEATURE: Feature = "menu_admin";
 
 export type ManageContext = { tenant: TenantWithFormat } & Membership;
+/** The guard's errors: the password ones belong to the re-auth action only. */
+export type ManageGuardError = Exclude<ManageAccessError, "wrong_password" | "too_many_attempts">;
 export type ManageGuardResult =
-  { ok: true; data: ManageContext } | { ok: false; error: ManageAccessError };
+  { ok: true; data: ManageContext } | { ok: false; error: ManageGuardError };
 
 const MANAGE_ROLES: readonly TenantRole[] = areaRoles("manage") ?? [];
 
@@ -39,7 +41,7 @@ export async function checkManageAccess(
   need: FeatureNeed = BASE_FEATURE,
 ): Promise<
   | { ok: true; data: ManageContext; supabase: Awaited<ReturnType<typeof createClient>> }
-  | { ok: false; error: ManageAccessError }
+  | { ok: false; error: ManageGuardError }
 > {
   const tenant = await getTenantBySlug(slug);
   const supabase = await createClient();
@@ -54,7 +56,11 @@ export async function checkManageAccess(
     .rpc("member_context", { p_tenant_id: tenant.id })
     .maybeSingle();
   if (error) return { ok: false, error: "unavailable" };
-  if (!data) return { ok: false, error: "forbidden" };
+  if (!data) {
+    // No row: never a member, or turned off. The second gets its own message ("Your access ... is off").
+    const off = await supabase.rpc("my_membership_off", { p_tenant_id: tenant.id });
+    return { ok: false, error: off.data === true ? "access_off" : "forbidden" };
+  }
   const ctx = memberContextSchema.safeParse(data);
   if (!ctx.success) return { ok: false, error: "unavailable" };
   if (!MANAGE_ROLES.includes(ctx.data.role)) return { ok: false, error: "forbidden" };
@@ -81,7 +87,7 @@ export async function checkManageAccess(
  *
  * 1. session (`getUser()` asks Auth) -> `signed_out`
  * 2. membership, active flag and role: `member_context` returns no row for a non-member or a turned-off
- *    member, and the role must be owner or manager -> `forbidden`
+ *    member (`access_off` for the latter), and the role must be owner or manager -> `forbidden`
  * 3. the plan feature of the page (`need`, default `menu_admin`) -> `not_in_plan`
  * 4. the manage token, bound to this user AND to the tenant the ROUTE `slug` resolves to -> `reauth_required`;
  *    a valid one is slid forward (the action's own response carries the refreshed cookie)

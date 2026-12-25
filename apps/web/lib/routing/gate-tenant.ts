@@ -27,6 +27,8 @@ import { buildTenantHref } from "./tenant-path";
 
 /** Tenant-relative route handler that answers 403 with the access-denied document. */
 export const ACCESS_DENIED_SEGMENT = "access-denied";
+/** Tenant-relative route handler that answers 403 with "Your access to <restaurant> is off" (spec 006 AC 26). */
+export const ACCESS_OFF_SEGMENT = "access-off";
 /**
  * Tenant-relative route handler that answers 403 with the "Not in your plan" document. The feature
  * key is a PATH segment (`/not-in-plan/<key>`), not a query: a route handler reached through a
@@ -50,6 +52,7 @@ export const NOT_IN_PLAN_SEGMENT = "not-in-plan";
  * - staff area, signed out    -> 307 to the tenant login, `?next=<path>`
  * - staff area, wrong role or
  *   not a member              -> 403 (rewrite to the access-denied route handler)
+ * - staff area, member turned off -> 403 (rewrite to the access-off route handler, "Your access to <restaurant> is off")
  * - staff route whose plan
  *   feature is locked         -> 403 (rewrite to the not-in-plan route handler)
  * - /manage page (not /manage/unlock), no valid manage token -> 307 to /manage/unlock?next=... (a Server
@@ -132,7 +135,12 @@ export async function gateTenantRequest(
   if (data == null) {
     // Not a member (or turned off, or removed): a manage token for this browser must not outlive that.
     if (area === "manage") effects.cookies.push(revokeManageCookie());
-    return rewriteTo(request, init, `/r/${slug}/${ACCESS_DENIED_SEGMENT}`);
+    // `member_context` has no row for a turned-off member either; only they get the "access is off" page.
+    // The call reveals nothing about anyone else (it answers for the caller's own row). A failed call is the
+    // plain 403 (fail closed).
+    const off = await supabase.rpc("my_membership_off", { p_tenant_id: tenantId });
+    const target = off.data === true ? ACCESS_OFF_SEGMENT : ACCESS_DENIED_SEGMENT;
+    return rewriteTo(request, init, `/r/${slug}/${target}`);
   }
   const ctx = memberContextSchema.safeParse(data);
   if (!ctx.success) return unavailable(); // unknown role/plan/feature: do not guess

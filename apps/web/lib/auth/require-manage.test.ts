@@ -14,6 +14,7 @@ const m = vi.hoisted(() => ({
   rpc: vi.fn(),
   getTenantBySlug: vi.fn(),
   hasToken: vi.fn(),
+  off: vi.fn(),
   requireFeature: vi.fn(),
   tenantHref: vi.fn(),
   redirect: vi.fn((url: string) => {
@@ -31,12 +32,15 @@ vi.mock("@/lib/supabase/server", () => ({
         return m.getUser();
       },
     },
-    rpc: (name: string, args: unknown) => ({
-      maybeSingle: async () => {
-        m.calls.push("member_context");
-        return m.rpc(name, args);
-      },
-    }),
+    rpc: (name: string, args: unknown) =>
+      name === "my_membership_off"
+        ? Promise.resolve(m.off(name, args))
+        : {
+            maybeSingle: async () => {
+              m.calls.push("member_context");
+              return m.rpc(name, args);
+            },
+          },
   }),
 }));
 vi.mock("@/lib/tenant/get-tenant", () => ({ getTenantBySlug: m.getTenantBySlug }));
@@ -76,6 +80,7 @@ beforeEach(() => {
   m.getUser.mockResolvedValue({ data: { user: USER }, error: null });
   m.rpc.mockResolvedValue(ctx());
   m.hasToken.mockResolvedValue(true);
+  m.off.mockReturnValue({ data: false, error: null });
   m.tenantHref.mockImplementation(async (slug: string, path: string) => `/r/${slug}${path}`);
 });
 
@@ -118,6 +123,16 @@ describe("requireManage (actions and handlers)", () => {
     m.rpc.mockResolvedValue({ data: null, error: null });
     expect(await requireManage("bistro")).toEqual({ ok: false, error: "forbidden" });
     expect(m.calls).toEqual(["session", "member_context"]);
+  });
+
+  it("a turned-off member gets access_off, a stranger forbidden", async () => {
+    m.rpc.mockResolvedValue({ data: null, error: null });
+    m.off.mockReturnValue({ data: true, error: null });
+    expect(await requireManage("bistro")).toEqual({ ok: false, error: "access_off" });
+    expect(m.off).toHaveBeenCalledWith("my_membership_off", { p_tenant_id: TENANT.id });
+    expect(m.hasToken).not.toHaveBeenCalled();
+    m.off.mockReturnValue({ data: false, error: null });
+    expect(await requireManage("bistro")).toEqual({ ok: false, error: "forbidden" });
   });
 
   it.each(["waiter", "host"])("%s -> forbidden, token not looked at", async (role) => {

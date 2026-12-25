@@ -218,3 +218,58 @@ describe("/manage with a manage token", () => {
     }
   });
 });
+
+describe("a turned-off member (no member_context row)", () => {
+  const sessionWithOff = (off: boolean | null, error = false) => {
+    const base = session(null);
+    const rpc = vi.fn((name: string) =>
+      name === "my_membership_off"
+        ? Promise.resolve({ data: off, error: error ? { message: "boom" } : null })
+        : { maybeSingle: async () => ({ data: null, error: null }) },
+    );
+    return {
+      ...base,
+      supabase: { auth: (base.supabase as never as { auth: unknown }).auth, rpc } as never,
+      rpc,
+    };
+  };
+  const target = (res: Response | null) =>
+    new URL(res!.headers.get("x-middleware-rewrite")!).pathname;
+
+  it("gets the access-off page on /manage, /pos and /account, and is asked for the route's tenant id", async () => {
+    for (const path of ["/r/bistro/manage", "/r/bistro/pos", "/r/bistro/account"]) {
+      const s = sessionWithOff(true);
+      const { res } = await gate(req(path), s);
+      expect(target(res), path).toBe("/r/bistro/access-off");
+      expect(s.rpc).toHaveBeenCalledWith("my_membership_off", { p_tenant_id: TENANT_ID });
+    }
+  });
+
+  it("a stranger, or a failed lookup, gets the plain access-denied page", async () => {
+    expect(target((await gate(req("/r/bistro/pos"), sessionWithOff(false))).res)).toBe(
+      "/r/bistro/access-denied",
+    );
+    expect(target((await gate(req("/r/bistro/pos"), sessionWithOff(null, true))).res)).toBe(
+      "/r/bistro/access-denied",
+    );
+  });
+
+  it("works on the subdomain form too", async () => {
+    const { res } = await gate(
+      req("/pos", {}, "GET", `bistro.localhost:${PORT}`),
+      sessionWithOff(true),
+    );
+    expect(target(res)).toBe("/r/bistro/access-off");
+  });
+
+  it("a signed-out visitor is never asked", async () => {
+    const s = sessionWithOff(true);
+    (s.supabase as unknown as { auth: { getUser: unknown } }).auth.getUser = vi.fn(async () => ({
+      data: { user: null },
+      error: null,
+    }));
+    const { res } = await gate(req("/r/bistro/pos"), s);
+    expect(res!.status).toBe(307);
+    expect(s.rpc).not.toHaveBeenCalled();
+  });
+});

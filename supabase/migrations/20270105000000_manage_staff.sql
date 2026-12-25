@@ -17,8 +17,9 @@
 --     the first gate and runs the gate again after it, so a caller who waited is checked against what the other
 --     writer committed. Lock order everywhere: tenant row (accept_invite only) -> staff lock -> invite or member
 --     row. supabase/tests/concurrency/staff_lock.sh proves it with two sessions. The platform admin's invite
---     functions (admin_invite_owner, admin_send_invite, ...) take no staff lock and check no limit: they never
---     add a seat, and accept_invite enforces max_staff under the lock, so active seats cannot pass the limit.
+--     functions (admin_invite_owner, admin_send_invite, ...) take no staff lock and check no limit: an open owner
+--     invite holds a seat in staff_count, but only accept_invite adds an active member, and it enforces max_staff
+--     under the lock, so active seats cannot pass the limit.
 --   * Staff definers, all authenticated, all through private.manage_require: owner or manager, plus the
 --     `menu_admin` feature (a non-member and anon get 42501, a plan without the feature PL001):
 --       manage_staff_summary(tenant)               plan, limit, counts and the roles the caller may invite

@@ -49,8 +49,9 @@ export async function notInPlanResponse(opts: {
         };
       }
     }
-  } catch {
-    // keep what we have
+  } catch (e) {
+    // keep what we have: the page without links or form
+    console.error("not-in-plan context failed", e instanceof Error ? e.message : e);
   }
   const html = notInPlanHtml({
     feature,

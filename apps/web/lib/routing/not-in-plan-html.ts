@@ -55,7 +55,7 @@ function switchForm(feature: Feature, form: DemoSwitch): string {
 <form class="switch" method="post" action="${escapeHtml(form.action)}">
 <h2>${escapeHtml(PLAN_COPY.lockedSwitchHeading)}</h2>
 <p>${escapeHtml(PLAN_COPY.lockedSwitchHint)} ${escapeHtml(PLAN_COPY.lockedSwitchCurrent(form.currentPlan))}.</p>${message}
-<input type="hidden" name="feature" value="${feature}">${returnTo}
+<input type="hidden" name="feature" value="${escapeHtml(feature)}">${returnTo}
 <div class="buttons">
 ${buttons}
 </div>

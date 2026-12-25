@@ -1,4 +1,5 @@
 import { demoPlanFormSchema, featureSchema, tenantSlugSchema } from "@repo/shared";
+import { PLAN_COPY } from "@/lib/copy/plans";
 import { isDemoTenant } from "@/lib/auth/demo";
 import { applyDemoPlan } from "@/lib/demo/apply-demo-plan";
 import { isSameOrigin, safeTenantPath } from "@/lib/domain/return-path";
@@ -10,7 +11,7 @@ import { getTenantBySlug } from "@/lib/tenant/get-tenant";
 const text = (body: string, status: number) =>
   new Response(body, { status, headers: { "cache-control": "no-store" } });
 
-/** Direct form of the locked page, `?feature=<key>`. The proxy does not use it (see `[feature]`). */
+/** Direct form of the locked page, `?feature=<key>` (handy for tests; the proxy uses `[feature]`). Same public 403 page. */
 export async function GET(request: Request, { params }: RouteContext<"/r/[tenant]/not-in-plan">) {
   const slug = tenantSlugSchema.safeParse((await params).tenant);
   const feature = featureSchema.safeParse(new URL(request.url).searchParams.get("feature"));
@@ -28,6 +29,7 @@ export async function GET(request: Request, { params }: RouteContext<"/r/[tenant
  * them again inside `set_demo_plan`.
  */
 export async function POST(request: Request, { params }: RouteContext<"/r/[tenant]/not-in-plan">) {
+  // Host is the host the client used (Vercel and `next dev` both pass it through).
   if (!isSameOrigin(request.headers.get("origin"), request.headers.get("host"))) {
     return text("Forbidden", 403);
   }
@@ -59,11 +61,23 @@ export async function POST(request: Request, { params }: RouteContext<"/r/[tenan
 
   // Validated once for the redirect and again for the re-render, never echoed unchecked.
   const returnTo = safeTenantPath(input.data.return_to);
-  const result = await applyDemoPlan({
-    tenant,
-    planCode: input.data.plan_code,
-    invalidation: "route-handler",
-  });
+  let result: Awaited<ReturnType<typeof applyDemoPlan>>;
+  try {
+    result = await applyDemoPlan({
+      tenant,
+      planCode: input.data.plan_code,
+      invalidation: "route-handler",
+    });
+  } catch (e) {
+    console.error("switch demo plan failed", e instanceof Error ? e.message : e);
+    return notInPlanResponse({
+      slug: slug.data,
+      feature: input.data.feature,
+      returnTo,
+      message: PLAN_COPY.switchFailed,
+      status: 500,
+    });
+  }
   if (!result.ok) {
     const code = result.error.code;
     return notInPlanResponse({

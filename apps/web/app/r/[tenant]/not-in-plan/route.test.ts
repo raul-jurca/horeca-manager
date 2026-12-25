@@ -146,6 +146,16 @@ describe("POST /r/<tenant>/not-in-plan (switch the demo plan)", () => {
     expect(m.rpc).toHaveBeenCalledTimes(1);
   });
 
+  it("re-renders with a generic error (500) when the switch throws", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    m.rpc.mockRejectedValueOnce(new Error("network secret"));
+    const res = await post(valid);
+    expect(res.status).toBe(500);
+    const html = await res.text();
+    expect(html).toContain("Could not switch the plan");
+    expect(html).not.toContain("secret");
+  });
+
   it("does not leak unexpected database text", async () => {
     m.rpc.mockResolvedValueOnce({ data: null, error: { message: "relation secret" } });
     const res = await post(valid);

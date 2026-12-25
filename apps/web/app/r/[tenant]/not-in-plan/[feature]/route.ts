@@ -18,7 +18,11 @@ async function respond(
   return notInPlanResponse({
     slug: slug.data,
     feature: feature.data,
-    returnTo: safeTenantPath(tenantRelativePath(new URL(request.url), slug.data)),
+    // Only a GET is something to come back to.
+    returnTo:
+      request.method === "GET"
+        ? safeTenantPath(tenantRelativePath(new URL(request.url), slug.data))
+        : null,
   });
 }
 

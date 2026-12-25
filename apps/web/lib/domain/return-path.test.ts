@@ -26,6 +26,9 @@ describe("safeTenantPath", () => {
   ])("refuses %j", (p) => {
     expect(safeTenantPath(p)).toBeNull();
   });
+  it("decodes once only: a double-encoded dot segment stays a literal path under the tenant", () => {
+    expect(safeTenantPath("/a/%252e%252e/b")).toBe("/a/%252e%252e/b");
+  });
   it("refuses non-strings", () => {
     for (const v of [undefined, null, 1, {}, ["/pos"]]) expect(safeTenantPath(v)).toBeNull();
   });

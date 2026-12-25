@@ -112,11 +112,11 @@ Each restaurant has one plan. The plan decides which features it can use. A lock
 section shows "Not in your plan" and the lowest plan that includes it. The guards are
 the source of truth: the navigation only hides locked sections.
 
-| Plan    | Includes                                                                                                                                   | Staff / areas |
-| ------- | ------------------------------------------------------------------------------------------------------------------------------------------ | ------------- |
-| Menu    | Public page, QR menu, menu, hours and profile admin, money display                                                                       | 3 / 1         |
+| Plan    | Includes                                                                                                                                                                | Staff / areas |
+| ------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------- |
+| Menu    | Public page, QR menu, menu, hours and profile admin, money display                                                                                                      | 3 / 1         |
 | Service | Menu, plus POS (table map, orders, bills, splits, tips, orders list, sold-out switch), kitchen and bar displays, 2D map editor, today's stats, move order, staff search | 15 / 3        |
-| Full    | Service, plus reservations, queue, guest requests, week and month stats, join tables, Hot and Cold stations, 3D map                          | unlimited     |
+| Full    | Service, plus reservations, queue, guest requests, week and month stats, join tables, Hot and Cold stations, 3D map                                                     | unlimited     |
 
 Sign-in works on every plan. The limits are stored now and enforced when staff and areas
 are managed (phases 5 and 9).

@@ -19,7 +19,7 @@ export async function GET(
   }
   const body = buildIcs({
     // derived from the token, never the token itself: the file may be shared
-    uid: createHash("sha256").update(token).digest("hex").slice(0, 32),
+    uid: createHash("sha256").update(`ics-uid:${token}`).digest("hex").slice(0, 32),
     startsAt: booking.starts_at,
     endsAt: booking.ends_at,
     restaurantName: booking.restaurant_name,

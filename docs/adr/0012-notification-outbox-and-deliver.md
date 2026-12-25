@@ -82,4 +82,5 @@ user-triggered service-role use.
 - The service role key is on one more request path. A bug in `deliver` could change the status
   of any outbox row it is handed, never other columns or tables. A reviewer checks that its
   input is only ids from a database function's result.
+- A row left in `sending` by a crash is never retried automatically: the status trigger does not allow `sending` to `queued`, which is what keeps "never send twice". It shows as failed after 5 minutes and staff call the guest.
 - Spec 005 reuses the outbox: add templates and a link policy; the claim and adapters stay.

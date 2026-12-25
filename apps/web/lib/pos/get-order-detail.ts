@@ -10,6 +10,7 @@ import {
 import { z } from "zod";
 import { shortName } from "@/lib/domain/short-name";
 import { requireFeature } from "@/lib/plans/require-feature";
+import { POS_READ_ROLES } from "./run-pos-action";
 import { createClient } from "@/lib/supabase/server";
 import type { PosMenuCategory, PosOrderDetail } from "./types";
 
@@ -38,7 +39,7 @@ export async function getOrderDetail(
   slug: string,
   tableId: string,
 ): Promise<PosOrderDetail | null> {
-  const { tenant } = await requireFeature(slug, "pos");
+  const { tenant } = await requireFeature(slug, "pos", POS_READ_ROLES);
   const id = idSchema.safeParse(tableId);
   if (!id.success) return null;
 

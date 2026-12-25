@@ -21,10 +21,11 @@ test.describe("/manage/staff", () => {
     await expect(team.getByText("You", { exact: true })).toBeVisible();
     await expect(team.getByText("Active").first()).toBeVisible();
     await expect(team.getByText(/^Last active: /).first()).toBeVisible();
-    // Never an owner option, and a manager gives host and waiter only.
+    // Never an owner option, and a manager gives host, waiter and kitchen only.
     await expect(page.getByLabel("Role", { exact: true }).locator("option")).toHaveText([
       "Host",
       "Waiter",
+      "Kitchen",
     ]);
 
     const invites = page.getByRole("region", { name: "Open invitations" });

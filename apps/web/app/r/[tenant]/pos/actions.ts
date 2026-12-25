@@ -23,7 +23,13 @@ import { requireFeatureResult } from "@/lib/plans/require-feature";
 import { getOrderDetail } from "@/lib/pos/get-order-detail";
 import { getPosSnapshot } from "@/lib/pos/get-pos-snapshot";
 import { posError } from "@/lib/pos/errors";
-import { POS_VOID_ROLES, POS_WRITE_ROLES, runPosAction } from "@/lib/pos/run-pos-action";
+import {
+  POS_READ_ROLES,
+  POS_STATION_ROLES,
+  POS_VOID_ROLES,
+  POS_WRITE_ROLES,
+  runPosAction,
+} from "@/lib/pos/run-pos-action";
 import type { PosActionResult, PosOrderDetail, PosSnapshot } from "@/lib/pos/types";
 
 /*
@@ -182,7 +188,8 @@ export async function setLineStatus(
     slug,
     input,
     schema: setLineStatusInputSchema,
-    roles: POS_WRITE_ROLES,
+    // served is the waiter's; preparing and ready are station moves that kitchen may make (same split as the database).
+    roles: (input) => (input.status === "served" ? POS_WRITE_ROLES : POS_STATION_ROLES),
     // preparing/ready are station moves (kds); served is the waiter's (pos). Same split as the database.
     feature: (input) => (input.status === "served" ? "pos" : "kds"),
     row: orderLineSchema,
@@ -213,7 +220,7 @@ export async function voidLine(slug: string, input: unknown): Promise<PosActionR
 }
 
 // ---------------------------------------------------------------- reloads
-// Any member (host included) may read. A reload has no input to validate beyond the slug and id.
+// Every member but kitchen (host included) may read. A reload has no input to validate beyond the slug and id.
 
 /** Loader failures are logged and returned as `internal`, never thrown with database text. */
 async function readAction<T>(load: () => Promise<T>): Promise<PosActionResult<T>> {
@@ -231,7 +238,7 @@ async function readAction<T>(load: () => Promise<T>): Promise<PosActionResult<T>
 export async function getPosSnapshotAction(slug: string): Promise<PosActionResult<PosSnapshot>> {
   const parsed = tenantSlugSchema.safeParse(slug);
   if (!parsed.success) return { ok: false, error: posError("invalid_input") };
-  const gate = await requireFeatureResult(parsed.data, "pos");
+  const gate = await requireFeatureResult(parsed.data, "pos", POS_READ_ROLES);
   if (!gate.ok) return { ok: false, error: posError("feature_not_in_plan", gate.denied.feature) };
   return readAction(() => getPosSnapshot(parsed.data));
 }
@@ -246,7 +253,7 @@ export async function getOrderDetailAction(
   if (!parsedSlug.success || !parsedId.success) {
     return { ok: false, error: posError("invalid_input") };
   }
-  const gate = await requireFeatureResult(parsedSlug.data, "pos");
+  const gate = await requireFeatureResult(parsedSlug.data, "pos", POS_READ_ROLES);
   if (!gate.ok) return { ok: false, error: posError("feature_not_in_plan", gate.denied.feature) };
   return readAction(() => getOrderDetail(parsedSlug.data, parsedId.data));
 }

@@ -8,6 +8,31 @@ import type { PosActionResult } from "./types";
 
 /** Roles that may write orders and lines. The host role is read-only (spec AC 2). */
 export const POS_WRITE_ROLES = ["owner", "manager", "waiter"] as const satisfies TenantRole[];
+/**
+ * Roles that may move tickets and lines through the station states (start, ready, bump, recall): the writers plus
+ * `kitchen` (spec 006 AC 28). Mirrors the role lists of `pos_set_ticket_status`, `pos_bump_ticket`,
+ * `pos_unbump_ticket` and, for preparing and ready, `pos_set_line_status`. Nothing else accepts kitchen.
+ */
+export const POS_STATION_ROLES = [
+  "owner",
+  "manager",
+  "waiter",
+  "kitchen",
+] as const satisfies TenantRole[];
+/** Roles that may read the table map, orders and bills: every member but kitchen (spec 006 AC 28). */
+export const POS_READ_ROLES = [
+  "owner",
+  "manager",
+  "host",
+  "waiter",
+] as const satisfies TenantRole[];
+/** Roles that may switch a dish sold out (`set_menu_item_available`, spec 006 Q-X): the host too, never kitchen. */
+export const POS_AVAILABILITY_ROLES = [
+  "owner",
+  "manager",
+  "host",
+  "waiter",
+] as const satisfies TenantRole[];
 /** Roles that may void a line or a payment. */
 export const POS_VOID_ROLES = ["owner", "manager"] as const satisfies TenantRole[];
 
@@ -27,7 +52,7 @@ export async function runPosAction<S extends z.ZodType, T>(opts: {
   slug: unknown;
   input: unknown;
   schema: S;
-  roles: readonly TenantRole[];
+  roles: readonly TenantRole[] | ((input: z.output<S>) => readonly TenantRole[]);
   /** Plan feature the action needs. Default `pos`; station actions pass `kds`. */
   feature?: Feature | ((input: z.output<S>) => Feature);
   call: (ctx: { supabase: Supabase; tenantId: string; input: z.output<S> }) => RpcResult;
@@ -41,7 +66,11 @@ export async function runPosAction<S extends z.ZodType, T>(opts: {
   // Role and plan in one fresh read; a plan that changed under an in-flight action is a value.
   const feature =
     typeof opts.feature === "function" ? opts.feature(input.data) : (opts.feature ?? "pos");
-  const gate = await requireFeatureResult(slug.data, feature, opts.roles);
+  const gate = await requireFeatureResult(
+    slug.data,
+    feature,
+    typeof opts.roles === "function" ? opts.roles(input.data) : opts.roles,
+  );
   if (!gate.ok) return { ok: false, error: posError("feature_not_in_plan", gate.denied.feature) };
   const { tenant } = gate.gate;
   const supabase = await createClient();

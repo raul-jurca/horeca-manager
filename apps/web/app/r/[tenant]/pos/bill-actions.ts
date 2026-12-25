@@ -15,6 +15,7 @@ import {
   type MenuItem,
   type Order,
   type Payment,
+  type TenantRole,
 } from "@repo/shared";
 import { updateTag } from "next/cache";
 import { unstable_rethrow } from "next/navigation";
@@ -23,7 +24,13 @@ import { posError } from "@/lib/pos/errors";
 import { getBill } from "@/lib/pos/get-bill";
 import { getClosedToday } from "@/lib/pos/get-closed-today";
 import { getOpenOrders } from "@/lib/pos/get-open-orders";
-import { POS_VOID_ROLES, POS_WRITE_ROLES, runPosAction } from "@/lib/pos/run-pos-action";
+import {
+  POS_AVAILABILITY_ROLES,
+  POS_READ_ROLES,
+  POS_VOID_ROLES,
+  POS_WRITE_ROLES,
+  runPosAction,
+} from "@/lib/pos/run-pos-action";
 import type {
   BillView,
   ClosedTodaySnapshot,
@@ -159,7 +166,7 @@ export async function setMenuItemAvailable(
     slug,
     input,
     schema: setMenuItemAvailableInputSchema,
-    roles: POS_WRITE_ROLES,
+    roles: POS_AVAILABILITY_ROLES,
     row: menuItemSchema,
     call: async ({ supabase, tenantId, input }) => {
       const own = await supabase
@@ -181,7 +188,7 @@ export async function setMenuItemAvailable(
 }
 
 // ---------------------------------------------------------------- reloads
-// Any member (host included) reads the bill and the open orders; "Closed today" is owner and manager only.
+// Every member but kitchen (host included) reads the bill and the open orders; "Closed today" is owner and manager only.
 
 async function readAction<T>(load: () => Promise<T>): Promise<PosActionResult<T>> {
   try {
@@ -196,7 +203,7 @@ async function readAction<T>(load: () => Promise<T>): Promise<PosActionResult<T>
 
 // The loaders gate again with `requireFeature`: `requireMember` reads role, plan and features in one
 // `member_context` RPC that React caches per request, so the second call costs no query.
-async function gateRead(slug: string, roles?: readonly ("owner" | "manager")[]) {
+async function gateRead(slug: string, roles: readonly TenantRole[] = POS_READ_ROLES) {
   const parsed = tenantSlugSchema.safeParse(slug);
   if (!parsed.success) return { ok: false as const, error: posError("invalid_input") };
   const gate = await requireFeatureResult(parsed.data, "pos", roles);

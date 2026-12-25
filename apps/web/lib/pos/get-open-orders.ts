@@ -17,6 +17,7 @@ import {
 } from "@/lib/domain/order-state";
 import { shortName } from "@/lib/domain/short-name";
 import { requireFeature } from "@/lib/plans/require-feature";
+import { POS_READ_ROLES } from "./run-pos-action";
 import { createClient } from "@/lib/supabase/server";
 import type { OpenOrderRow, OpenOrdersSnapshot } from "./types";
 
@@ -49,7 +50,7 @@ const memberRow = z.object({ user_id: idSchema, display_name: z.string() });
  * domain functions, so the client never patches totals from a Realtime payload. Call it behind <Suspense>.
  */
 export async function getOpenOrders(slug: string): Promise<OpenOrdersSnapshot> {
-  const { tenant } = await requireFeature(slug, "pos");
+  const { tenant } = await requireFeature(slug, "pos", POS_READ_ROLES);
   const supabase = await createClient();
 
   const [orders, tables, members] = await Promise.all([

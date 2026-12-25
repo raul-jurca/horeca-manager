@@ -9,7 +9,9 @@ import {
   featuresForPath,
   loginNextFor,
   publicFeaturesForPath,
+  roleLanding,
   roleMayOpen,
+  roleMayOpenPath,
   staffAreaOf,
 } from "@/lib/domain/staff-areas";
 import { NOT_FOUND_PATH, decideRoute, resolveTenantRoute } from "@/lib/domain/tenant-host";
@@ -152,6 +154,12 @@ export async function gateTenantRequest(
   if (!roleMayOpen(area, ctx.data.role)) {
     // Demoted or never allowed: whatever manage token the browser holds goes too.
     if (area === "manage") effects.cookies.push(revokeManageCookie());
+    return rewriteTo(request, init, `/r/${slug}/${ACCESS_DENIED_SEGMENT}`);
+  }
+  // `roleRoutes` (kitchen opens /pos/kitchen and /pos/bar only): its root goes to its landing page, the rest is a 403.
+  const landing = roleLanding(relPath, ctx.data.role);
+  if (landing) return redirectToPath({ request, slug, host, root, path: landing });
+  if (!roleMayOpenPath(relPath, ctx.data.role)) {
     return rewriteTo(request, init, `/r/${slug}/${ACCESS_DENIED_SEGMENT}`);
   }
   const locked = featuresForPath(relPath).find((f) => !ctx.data.features.includes(f));
@@ -302,6 +310,25 @@ export function redirectToLogin(opts: {
   // URLSearchParams encodes exactly once: "/manage" -> "next=%2Fmanage".
   if (opts.next) url.searchParams.set("next", opts.next);
   const response = NextResponse.redirect(url, 307);
+  response.headers.set("cache-control", "no-store");
+  return response;
+}
+
+/** 307 to a tenant-relative path, on the same host form the visitor used. */
+export function redirectToPath(opts: {
+  request: NextRequest;
+  slug: string;
+  host: string | null;
+  root: string;
+  path: string;
+}): NextResponse {
+  const href = buildTenantHref({
+    slug: opts.slug,
+    path: opts.path,
+    host: opts.host,
+    rootDomain: opts.root,
+  });
+  const response = NextResponse.redirect(new URL(href, requestOrigin(opts.request)), 307);
   response.headers.set("cache-control", "no-store");
   return response;
 }

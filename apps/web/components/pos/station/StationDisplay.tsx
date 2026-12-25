@@ -50,7 +50,8 @@ export function StationDisplay({
   role: TenantRole;
   /** The host sees the tickets but gets no write control (AC 11). */
   readOnly: boolean;
-  mapHref: string;
+  /** null for a role without the table map (kitchen): no link back. */
+  mapHref: string | null;
 }) {
   const [snapshot, setSnapshot] = useState(initial);
   const [offset, setOffset] = useState(() => clockOffset(initial.serverTime, Date.now()));
@@ -168,13 +169,15 @@ export function StationDisplay({
           >
             {STATION_COPY.recallCount(recall.length)}
           </Button>
-          <Link
-            href={mapHref}
-            className="inline-flex min-h-11 items-center gap-2 rounded-pill border border-line-strong bg-surface px-4 text-body-sm font-medium text-ink focus-ring hover:bg-surface-sunken"
-          >
-            <GridIcon size={18} />
-            {STATION_COPY.backToMap}
-          </Link>
+          {mapHref ? (
+            <Link
+              href={mapHref}
+              className="inline-flex min-h-11 items-center gap-2 rounded-pill border border-line-strong bg-surface px-4 text-body-sm font-medium text-ink focus-ring hover:bg-surface-sunken"
+            >
+              <GridIcon size={18} />
+              {STATION_COPY.backToMap}
+            </Link>
+          ) : null}
         </div>
       </div>
 

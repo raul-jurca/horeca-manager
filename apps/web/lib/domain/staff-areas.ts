@@ -1,4 +1,4 @@
-import type { Feature, TenantRole } from "@repo/shared";
+import { TENANT_ROLES, type Feature, type TenantRole } from "@repo/shared";
 import { canonicalPath } from "./tenant-host";
 
 /**
@@ -13,6 +13,11 @@ import { canonicalPath } from "./tenant-host";
  * first sub-segment (`/pos/kitchen` needs `kds`, not `pos`). The proxy and
  * `requireFeature` both read it.
  *
+ * `roleRoutes` narrows a role inside an area that is open to it: a role listed there may open only the
+ * named first sub-segments of the area (kitchen: `/pos/kitchen` and `/pos/bar`, nothing else under `/pos`;
+ * the area root `/pos` redirects it to its first route). Everything else is a 403. `areaRoles(name, sub)` is the
+ * same rule for the server-side guards.
+ *
  * To protect a new top-level area (e.g. `/kds`), add it here AND guard its
  * layout and pages with `requireFeature`.
  */
@@ -24,6 +29,8 @@ export const STAFF_AREAS = {
     roles: null,
     feature: "pos",
     routes: { kitchen: "kds", bar: "kds", reservations: "reservations", queue: "queue" },
+    // Spec 006 AC 28: the kitchen role opens the two station displays only (plus /account, its own area).
+    roleRoutes: { kitchen: ["kitchen", "bar"] },
   },
   // "My account" (spec 010 AC 1): every member, on every plan, so no feature.
   account: { roles: null, feature: null, routes: {} },
@@ -33,14 +40,33 @@ export const STAFF_AREAS = {
     roles: readonly TenantRole[] | null;
     feature: Feature | null;
     routes: Readonly<Record<string, Feature>>;
+    roleRoutes?: Readonly<Partial<Record<TenantRole, readonly string[]>>>;
   }
 >;
+type AreaConfig = {
+  roles: readonly TenantRole[] | null;
+  roleRoutes?: Readonly<Partial<Record<TenantRole, readonly string[]>>>;
+};
 
 export type StaffAreaName = keyof typeof STAFF_AREAS;
 
-/** Roles for `requireMember(slug, roles)`: undefined means every member. */
-export function areaRoles(name: StaffAreaName): readonly TenantRole[] | undefined {
-  return STAFF_AREAS[name].roles ?? undefined;
+/**
+ * Roles for `requireMember(slug, roles)`: undefined means every member. With `sub` (the first segment under the
+ * area, "" for the area root) the roles that `roleRoutes` keeps out of that route are removed, so a page guards
+ * itself with the same rule as the proxy: `areaRoles("pos", "tables")` is every `/pos` role but kitchen.
+ */
+export function areaRoles(name: StaffAreaName, sub?: string): readonly TenantRole[] | undefined {
+  const config: AreaConfig = STAFF_AREAS[name];
+  if (sub === undefined) return config.roles ?? undefined;
+  const base = config.roles ?? TENANT_ROLES;
+  const narrowed = base.filter((r) => roleMayOpenRoute(name, r, sub));
+  return config.roles === null && narrowed.length === TENANT_ROLES.length ? undefined : narrowed;
+}
+
+/** May `role` open the route `sub` (first segment under the area; "" is the root) of `area`? Role-narrowing only. */
+function roleMayOpenRoute(area: StaffAreaName, role: TenantRole, sub: string): boolean {
+  const allowed = (STAFF_AREAS[area] as AreaConfig).roleRoutes?.[role];
+  return allowed === undefined || allowed.includes(sub);
 }
 
 export function pathCandidates(relPath: string): string[] {
@@ -173,6 +199,37 @@ export function publicFeaturesForPath(relPath: string): Feature[] {
 export function roleMayOpen(area: StaffAreaName, role: TenantRole): boolean {
   const roles: readonly TenantRole[] | null = STAFF_AREAS[area].roles;
   return roles === null || roles.includes(role);
+}
+
+/**
+ * May `role` open this tenant-relative path, given `roleRoutes`? Every decoded form and both segment readings are
+ * checked and any denial counts (an encoding trick can only make it stricter). The area root of a narrowed role
+ * is denied here; `roleLanding` says where to send it instead.
+ */
+export function roleMayOpenPath(relPath: string, role: TenantRole): boolean {
+  return hits(relPath).every(({ area, segments }) =>
+    roleMayOpenRoute(area, role, bareSegment(segments[1] ?? "")),
+  );
+}
+
+/**
+ * Where a role narrowed by `roleRoutes` is sent when it asks for the root of an area (`/pos` -> `/pos/kitchen`),
+ * or null. Only when EVERY reading of the path is that root, so `/pos/kitchen/..%2F..%2Fpos` stays a 403.
+ */
+export function roleLanding(relPath: string, role: TenantRole): string | null {
+  const all = hits(relPath);
+  if (all.length === 0) return null;
+  let landing: string | null = null;
+  for (const { area, segments } of all) {
+    const allowed = (STAFF_AREAS[area] as AreaConfig).roleRoutes?.[role];
+    if (allowed === undefined || segments.length !== 1) return null;
+    const first = allowed[0];
+    if (first === undefined) return null;
+    const to = `/${area}/${first}`;
+    if (landing !== null && landing !== to) return null;
+    landing = to;
+  }
+  return landing;
 }
 
 /**

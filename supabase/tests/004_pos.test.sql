@@ -136,7 +136,10 @@ select is((select count(*)::int from public.orders where tenant_id = 'aaaaaaaa-0
 select is((select count(*)::int from public.order_lines where tenant_id = 'aaaaaaaa-0000-0000-0000-000000000001'), 2, 'host reads the tenant''s order lines');
 select is((select count(*)::int from public.payments where tenant_id = 'aaaaaaaa-0000-0000-0000-000000000001'), 1, 'host reads the tenant''s payments');
 select throws_ok(c, '42501', 'forbidden', 'host cannot call ' || substring(c from 'public\.(\w+)'))
-  from unnest(string_to_array(current_setting('t.calls'), '~~')) as c;
+  from unnest(string_to_array(current_setting('t.calls'), '~~')) as c
+  where c not like '%set_menu_item_available%';
+-- spec 006 Q-X: the sold-out switch is also the host's (migration 20270106000100)
+select is((public.set_menu_item_available('aaaaaaaa-0000-0000-0000-0000000000e1', true)).available, true, 'host can call set_menu_item_available (spec 006 Q-X)');
 reset role;
 
 -- ================================ tenant B: no reads, no writes, no function calls

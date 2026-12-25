@@ -173,12 +173,12 @@ export type InviteErrorCode = keyof typeof INVITE_ERROR_CODES;
 
 /**
  * Roles a `tenant_invites` row may hold (spec 006, `private.is_staff_role`). Owners are invited by the platform
- * admin only; part 006k adds `kitchen` here and to the enum.
+ * admin only. Kept in step with `private.is_staff_role` (006k added `kitchen`).
  */
-export const INVITE_ROLES = ["owner", "manager", "host", "waiter"] as const;
+export const INVITE_ROLES = ["owner", "manager", "host", "waiter", "kitchen"] as const;
 export type InviteRole = (typeof INVITE_ROLES)[number];
 /** Roles an owner or manager invites from `/manage/staff` (everything but `owner`). */
-export const STAFF_INVITE_ROLES = ["manager", "host", "waiter"] as const;
+export const STAFF_INVITE_ROLES = ["manager", "host", "waiter", "kitchen"] as const;
 export type StaffInviteRole = (typeof STAFF_INVITE_ROLES)[number];
 
 /**
@@ -189,10 +189,11 @@ export const ROLE_PLAN_FEATURE = {
   manager: "menu_admin",
   host: "pos",
   waiter: "pos",
+  kitchen: "kds",
 } as const satisfies Record<StaffInviteRole, string>;
 
 /** Roles a manager may invite or change (spec 006 Q-Z); an owner may do all of `STAFF_INVITE_ROLES`. */
-export const MANAGER_MANAGED_ROLES = ["host", "waiter"] as const;
+export const MANAGER_MANAGED_ROLES = ["host", "waiter", "kitchen"] as const;
 
 /** Invite emails (new invites and resends, revoked ones included) per tenant per rolling hour; MG013, detail `tenant`. */
 export const INVITE_MAX_SENDS_PER_TENANT_HOUR = 20;

@@ -35,7 +35,7 @@ async function PosMap({ params }: { params: PageProps<"/r/[tenant]/pos">["params
   const [snapshot, tablesHref, { role, tenant, features }, badges] = await Promise.all([
     getPosSnapshot(slug),
     tenantHref(slug, "/pos/tables"),
-    requireFeature(slug, "pos", areaRoles("pos"), { next: "/pos" }),
+    requireFeature(slug, "pos", areaRoles("pos", ""), { next: "/pos" }),
     getReservedBadges(slug),
   ]);
   return (

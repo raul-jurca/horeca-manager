@@ -35,7 +35,9 @@ async function Orders({
 }: Pick<PageProps<"/r/[tenant]/pos/orders">, "params" | "searchParams">) {
   await connection();
   const [{ tenant: slug }, query] = await Promise.all([params, searchParams]);
-  const { role } = await requireFeature(slug, "pos", areaRoles("pos"), { next: "/pos/orders" });
+  const { role } = await requireFeature(slug, "pos", areaRoles("pos", "orders"), {
+    next: "/pos/orders",
+  });
   const canSeeClosed = role === "owner" || role === "manager";
   const showClosed = canSeeClosed && query.tab === "closed";
   const [tablesHref, ordersHref] = await Promise.all([

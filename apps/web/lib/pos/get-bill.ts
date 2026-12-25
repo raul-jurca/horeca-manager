@@ -10,6 +10,7 @@ import {
 } from "@repo/shared";
 import { billSummary, equalSplitParts, isBillable } from "@/lib/domain/bill";
 import { requireFeature } from "@/lib/plans/require-feature";
+import { POS_READ_ROLES } from "./run-pos-action";
 import { createClient } from "@/lib/supabase/server";
 import type { BillView } from "./types";
 
@@ -25,7 +26,7 @@ const tableRow = diningTableSchema.pick({ id: true, label: true });
  * (hosts see it with no actions). Call it behind <Suspense>.
  */
 export async function getBill(slug: string, tableId: string): Promise<BillView | null> {
-  const { tenant } = await requireFeature(slug, "pos");
+  const { tenant } = await requireFeature(slug, "pos", POS_READ_ROLES);
   const id = idSchema.safeParse(tableId);
   if (!id.success) return null;
 

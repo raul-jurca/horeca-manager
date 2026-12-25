@@ -35,7 +35,8 @@ export default async function PosLayout({ children, params }: LayoutProps<"/r/[t
         <ThemeSetting />
       </Suspense>
       <PlanListener tenantId={tenant.id} />
-      {isDemoTenant(tenant) ? (
+      {/* the plan switch is refused to kitchen by the database (set_demo_plan), so it is not offered */}
+      {isDemoTenant(tenant) && role !== "kitchen" ? (
         <DemoPlanSwitch tenantSlug={tenant.slug} currentPlan={planCode} />
       ) : null}
       <StaffHeader

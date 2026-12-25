@@ -1682,7 +1682,7 @@ isOneToOne: false
                            }
           }
           Enums: {
-            "tenant_role": "owner"|"manager"|"waiter"|"host"
+            "tenant_role": "owner"|"manager"|"waiter"|"host"|"kitchen"
           }
           CompositeTypes: {
             "queue_add_result": {
@@ -1808,7 +1808,7 @@ export const Constants = {
           }
         },"public": {
           Enums: {
-            "tenant_role": ["owner", "manager", "waiter", "host"]
+            "tenant_role": ["owner", "manager", "waiter", "host", "kitchen"]
           }
         }
 } as const

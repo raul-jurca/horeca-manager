@@ -532,3 +532,55 @@ describe("the queue's public pages (spec 005 AC 3, 4, 8)", () => {
     expect(await gateTenantRequest(req("/r/bistro/pos/queue"), full)).toBeNull();
   });
 });
+
+describe("kitchen on /pos (spec 006 AC 28)", () => {
+  const gate = (path: string, host?: string, role = "kitchen") =>
+    gateTenantRequest(req(path, host), session({ user: { id: "u1" }, role }));
+  const denied = (res: Response | null) =>
+    res?.headers.get("x-middleware-rewrite")
+      ? new URL(res.headers.get("x-middleware-rewrite")!).pathname
+      : null;
+
+  it("redirects /pos to /pos/kitchen, on the path form and the subdomain form", async () => {
+    const a = await gate("/r/bistro/pos");
+    expect(a!.status).toBe(307);
+    expect(new URL(a!.headers.get("location")!).pathname).toBe("/r/bistro/pos/kitchen");
+    const b = await gate("/pos", `bistro.localhost:${PORT}`);
+    expect(b!.status).toBe(307);
+    expect(b!.headers.get("location")).toBe(`http://bistro.localhost:${PORT}/pos/kitchen`);
+  });
+  it.each(["/r/bistro/pos/kitchen", "/r/bistro/pos/bar", "/r/bistro/account"])(
+    "lets kitchen open %s",
+    async (p) => {
+      expect(await gate(p)).toBeNull();
+    },
+  );
+  it.each([
+    "/r/bistro/pos/tables",
+    "/r/bistro/pos/tables/x",
+    "/r/bistro/pos/tables/x/bill",
+    "/r/bistro/pos/orders",
+    "/r/bistro/pos/reservations",
+    "/r/bistro/pos/queue",
+    "/r/bistro/pos/%74ables",
+    "/r/bistro/pos/kitchen/..%2Ftables",
+    "/r/bistro/pos/kitchen/..%2F..%2Fpos",
+    "/r/bistro/manage",
+    "/r/bistro/manage/staff",
+  ])("403 for kitchen on %s", async (p) => {
+    expect(denied(await gate(p))).toBe("/r/bistro/access-denied");
+  });
+  it("does not narrow the other roles: a waiter and a host open /pos and /pos/tables", async () => {
+    for (const role of ["waiter", "host"]) {
+      expect(await gate("/r/bistro/pos", undefined, role)).toBeNull();
+      expect(await gate("/r/bistro/pos/tables", undefined, role)).toBeNull();
+    }
+  });
+  it("on a plan without kds a kitchen member gets Not in your plan on its station", async () => {
+    const res = await gateTenantRequest(
+      req("/r/bistro/pos/kitchen"),
+      session({ user: { id: "u1" }, role: "kitchen", plan: "menu" }),
+    );
+    expect(denied(res)).toContain("not-in-plan");
+  });
+});

@@ -11,7 +11,7 @@ import { Cleanup, createConfirmedUser, serviceDb, uniqueId } from "./invites";
  * users, because these tests change roles, turn people off and fill seats. Removed in afterAll with `Cleanup`.
  */
 
-export type Role = "owner" | "manager" | "host" | "waiter";
+export type Role = "owner" | "manager" | "host" | "waiter" | "kitchen";
 export type MemberSeed = { key: string; role: Role; name: string; active?: boolean };
 export type StaffUser = { id: string; email: string; name: string; role: Role };
 export type StaffTenant = {

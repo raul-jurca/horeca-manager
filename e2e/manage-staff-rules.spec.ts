@@ -110,6 +110,7 @@ test.describe("who may change whom (Q-Z)", () => {
     await expect(page.getByLabel("Role of Hanna Host").locator("option")).toHaveText([
       "Host",
       "Waiter",
+      "Kitchen",
     ]);
     for (const verb of ["Rename", "Turn off", "Remove"]) {
       await expect(host.getByRole("button", { name: `${verb} Hanna Host` })).toBeVisible();
@@ -188,6 +189,7 @@ test.describe("who may change whom (Q-Z)", () => {
       "Manager",
       "Host",
       "Waiter",
+      "Kitchen",
     ]);
     await page.getByLabel("Role of Hanna Host").selectOption({ label: "Manager" });
     await expect(status(page)).toContainText("Done: Hanna Host is now Manager.");

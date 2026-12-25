@@ -2,7 +2,7 @@ import Link from "next/link";
 import type { Feature, TenantRole } from "@repo/shared";
 import { ACCOUNT_COPY } from "@/lib/copy/account";
 import { signOut } from "@/app/r/[tenant]/login/actions";
-import { featuresForPath, roleMayOpen } from "@/lib/domain/staff-areas";
+import { featuresForPath, roleMayOpen, roleMayOpenPath } from "@/lib/domain/staff-areas";
 import { tenantHref } from "@/lib/routing/tenant-path.server";
 import {
   Badge,
@@ -69,7 +69,13 @@ export async function StaffHeader({
       icon: <ReceiptIcon />,
       show: roleMayOpen("manage", role) && !inManage,
     },
-  ].filter((c) => c.show && featuresForPath(c.path).every((f) => features.includes(f)));
+  ].filter(
+    (c) =>
+      c.show &&
+      // kitchen sees only its station links (`roleRoutes`), the same rule as the proxy
+      roleMayOpenPath(c.path, role) &&
+      featuresForPath(c.path).every((f) => features.includes(f)),
+  );
   const items = await Promise.all(
     candidates.map(async (c) => ({
       href: await tenantHref(tenantSlug, c.path),

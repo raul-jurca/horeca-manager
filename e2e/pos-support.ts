@@ -232,15 +232,17 @@ export const lineRow = (page: Page, name: string) =>
 // (E2E-ST1..ST8) in the Barul Vechi "E2E" area, upserted by the spec itself (service role, local only).
 
 const BARUL_E2E_AREA = "a0000000-0000-0000-0002-000000000003";
-export const STATION_TABLES = Array.from({ length: 8 }, (_, i) => ({
+export const STATION_TABLES = Array.from({ length: 10 }, (_, i) => ({
   id: `d0000000-0000-0000-0002-0000000000${40 + i + 1}`,
   label: `E2E-ST${i + 1}`,
 }));
-/** Station table 1..8 (Barul Vechi). */
+/** Station table 1..10 (Barul Vechi). 1..8 belong to pos-station, 9 and 10 to pos-kitchen-role. */
 export const stationTable = (n: number) => STATION_TABLES[n - 1]!;
 
-/** Create the station tables when missing, and clear their orders. */
-export async function ensureStationTables(): Promise<void> {
+/** Create the station tables when missing, and (by default) clear the orders of tables 1..8. */
+export async function ensureStationTables({
+  clean = true,
+}: { clean?: boolean } = {}): Promise<void> {
   const db = serviceClient();
   const res = await db.from("dining_tables").upsert(
     STATION_TABLES.map((t, i) => ({
@@ -258,7 +260,8 @@ export async function ensureStationTables(): Promise<void> {
     { onConflict: "id", ignoreDuplicates: true },
   );
   if (res.error) throw new Error(`station tables: ${res.error.message}`);
-  await cleanTables(STATION_TABLES.map((t) => t.id));
+  // Only the pos-station tables: another spec owns the rest and may be mid-test. `clean: false` for that spec.
+  if (clean) await cleanTables(STATION_TABLES.slice(0, 8).map((t) => t.id));
 }
 
 /** Drinks of the Barul Vechi menu (the bar station), from the seed. */

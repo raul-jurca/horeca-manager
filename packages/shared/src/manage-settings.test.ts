@@ -42,6 +42,7 @@ describe("settings and menu: parity with the migrations", () => {
   it("the definers of the part exist with the names of the plan", () => {
     for (const fn of [
       "manage_update_profile",
+      "manage_get_profile",
       "set_tenant_money_display",
       "manage_replace_hours",
       "manage_upsert_category",

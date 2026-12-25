@@ -124,7 +124,7 @@ $$;
 select is(
   (select count(*)::int from pg_proc p where p.pronamespace = 'public'::regnamespace
    and (p.proname like 'manage\_%' or p.proname in ('touch_member_seen', 'my_membership_off'))),
-  20, 'eighteen manage_* functions (ten of 006a, eight of 006b), touch_member_seen and my_membership_off (no overloads)');
+  21, 'nineteen manage_* functions (ten of 006a, nine of 006b), touch_member_seen and my_membership_off (no overloads)');
 select is(
   (select count(*)::int from pg_proc p where p.pronamespace = 'public'::regnamespace
    and (p.proname like 'manage\_%' or p.proname in ('touch_member_seen', 'my_membership_off'))

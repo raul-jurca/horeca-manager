@@ -193,6 +193,7 @@ select is((select count(*)::int from information_schema.role_table_grants where 
 create temp table calls (label text, sql text);
 grant select on calls to public;
 insert into calls values
+  ('get_profile', $$select public.manage_get_profile('19000000-0000-0000-0000-000000000001')$$),
   ('update_profile', $$select public.manage_update_profile('19000000-0000-0000-0000-000000000001', 'X', null, null, null)$$),
   ('money_display', $$select public.set_tenant_money_display('19000000-0000-0000-0000-000000000001', 'x', 'suffix', true, ',', '.')$$),
   ('replace_hours', $$select public.manage_replace_hours('19000000-0000-0000-0000-000000000001', '[]')$$),
@@ -329,6 +330,18 @@ select is(pg_temp.try(format($$select public.manage_update_profile(%L, 'Bistro C
 select is(pg_temp.try(format($$select public.manage_update_profile(%L, 'Bistro Central', (select description from public.tenants where slug = 'bistro'), (select address from public.tenants where slug = 'bistro'), '+40 21 555 0000')$$, current_setting('t.demo'))), 'MG014/demo_locked/profile', 'and the phone');
 select is(pg_temp.try(format($$select public.manage_update_profile(%L, 'Bistro Central', (select description from public.tenants where slug = 'bistro'), (select address from public.tenants where slug = 'bistro'), (select phone from public.tenants where slug = 'bistro'))$$, current_setting('t.demo'))), 'ok', 'saving the stored text again is fine');
 select is(pg_temp.try(format($$select public.manage_update_profile(%L, 'Bistro Central', (select description from public.tenants where slug = 'bistro'), (select address from public.tenants where slug = 'bistro'), (select phone from public.tenants where slug = 'bistro'), 'UTC')$$, current_setting('t.demo'))), '42501/forbidden/timezone', 'the demo manager is not an owner: no timezone');
+reset role;
+
+-- ---- manage_get_profile: the stored profile, country and is_demo included
+select pg_temp.as_user('ma');
+select is((select row(slug, timezone, country, is_demo)::text from public.manage_get_profile(pg_temp.t('A'))), '(ms-a,Europe/Bucharest,FR,f)', 'a manager reads the stored profile (country included)');
+select is((select name from public.manage_get_profile(pg_temp.t('A'))), 'New name', 'with the saved name');
+reset role;
+select pg_temp.as_user('mm');
+select is((select country from public.manage_get_profile(pg_temp.t('M'))), 'RO', 'a manager on the Menu plan reads it too (menu_admin is on every plan)');
+reset role;
+select set_config('request.jwt.claims', '{"sub":"11111111-0000-0000-0000-000000000001","role":"authenticated"}', true), set_config('role', 'authenticated', true);
+select is((select is_demo from public.manage_get_profile(current_setting('t.demo')::uuid)), true, 'the demo profile says is_demo');
 reset role;
 
 -- ================================================================== money display (AC 8)

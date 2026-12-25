@@ -787,6 +787,14 @@ isOneToOne: false
 "manage_delete_item":
 { Args: { "p_item_id": string,"p_tenant_id": string }; Returns: string
                            },
+"manage_get_profile":
+{ Args: { "p_tenant_id": string }; Returns: Database["public"]['CompositeTypes']["manage_profile_view"]
+                          SetofOptions: {
+        from: "*"
+        to: "manage_profile_view"
+        isOneToOne: true
+        isSetofReturn: false
+      } },
 "manage_invite_staff":
 { Args: { "p_email": string,"p_role": string,"p_tenant_id": string }; Returns: {
               "email": string,"expires_at": string,"invite_id": string,"role": string,"sent_at": string,"tenant_name": string,"tenant_slug": string
@@ -1815,6 +1823,8 @@ isOneToOne: false
                         "currency": string | null,"currency_symbol": string | null,"symbol_position": string | null,"symbol_space": boolean | null,"decimal_separator": string | null,"thousands_separator": string | null
                       },"manage_profile": {
                         "id": string | null,"slug": string | null,"name": string | null,"description": string | null,"address": string | null,"phone": string | null,"timezone": string | null,"country": string | null
+                      },"manage_profile_view": {
+                        "id": string | null,"slug": string | null,"name": string | null,"description": string | null,"address": string | null,"phone": string | null,"timezone": string | null,"country": string | null,"is_demo": boolean | null
                       },"queue_add_result": {
                         "id": string | null,"status": string | null,"token": string | null
                       },"queue_write_result": {

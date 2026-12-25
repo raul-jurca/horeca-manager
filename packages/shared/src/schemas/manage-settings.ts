@@ -80,6 +80,15 @@ export const manageProfileSchema = z.object({
 }) satisfies z.ZodType<NonNullable<Functions["manage_update_profile"]["Returns"]>, unknown>;
 export type ManageProfile = z.infer<typeof manageProfileSchema>;
 
+/**
+ * `manage_get_profile`: the stored profile for the settings form. `country` and `is_demo` are not client-readable
+ * any other way; the money display columns, description, address and phone are (column grants).
+ */
+export const manageProfileViewSchema = manageProfileSchema.extend({
+  is_demo: z.boolean(),
+}) satisfies z.ZodType<NonNullable<Functions["manage_get_profile"]["Returns"]>, unknown>;
+export type ManageProfileView = z.infer<typeof manageProfileViewSchema>;
+
 /** `set_tenant_money_display`: the currency itself is not an argument (platform admin only). */
 export const moneyDisplayInputSchema = z
   .object({

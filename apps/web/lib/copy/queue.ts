@@ -133,6 +133,7 @@ export const queueCopy = {
       avgTurn: "Average time at a table (minutes)",
       callTimeout: "Minutes before a no-show",
       save: "Save settings",
+      loadFailed: "The queue settings could not load. Reload the page to edit them.",
       saved: "Settings saved",
     },
     sessionLost: "Your session ended. Sign in again.",
@@ -145,9 +146,7 @@ export const queueCopy = {
     groupSize: (n: number) => plural(n, "person", "people"),
     area: (name: string) => `Prefers ${name}`,
     tableOf: (label: string) => `Table ${label}`,
-    tableOfCalled: (label: string) => `Called to table ${label}`,
     etaNow: "Table free now",
-    next: "Next",
     positionLabel: (n: number) => `Position ${n}`,
     live: "Live",
     connecting: "Connecting",
@@ -209,7 +208,6 @@ export const queueCopy = {
     },
     settingsForm: {
       range: (min: number, max: number) => `Enter a whole number from ${min} to ${max}.`,
-      failed: "The settings could not be saved.",
     },
   },
   // ---------------------------------------------------------------- action errors
@@ -240,6 +238,13 @@ export const queueCopy = {
     },
   } as Record<string, Record<string, string>>,
 } as const;
+
+/** The estimate of a waiting group for staff: queueCopy.staff.askStaff (no table fits), queueCopy.staff.etaNow or "~25 min". */
+export function staffEtaLabel(minutes: number | null): string {
+  if (minutes === null) return queueCopy.staff.askStaff;
+  if (minutes === 0) return queueCopy.staff.etaNow;
+  return `~${formatWait(minutes)}`;
+}
 
 /** The push notification a guest gets when called (rendered at send time from the template and its params). */
 export const pushCopy = {

@@ -204,6 +204,37 @@ describe("list", () => {
     expect((await screen.findByRole("alert")).textContent).toContain("can no longer be changed");
   });
 
+  it("keeps the newest answer when an older reload finishes last", async () => {
+    setup([makeEntry({ id: "a", name: "Ana" })]);
+    let resolveOld: (v: StaffQueueSnapshot) => void = () => {};
+    m.getStaffQueueAction.mockReturnValueOnce(new Promise((r) => (resolveOld = r)));
+    m.channel.current?.onChange();
+    await waitFor(() => expect(m.getStaffQueueAction).toHaveBeenCalledTimes(1));
+    m.getStaffQueueAction.mockResolvedValueOnce(
+      makeSnapshot([makeEntry({ id: "n", name: "Newest" })]),
+    );
+    m.channel.current?.onSubscribed();
+    expect(await screen.findByText("Newest")).toBeTruthy();
+    resolveOld(makeSnapshot([makeEntry({ id: "o", name: "Oldest" })]));
+    await Promise.resolve();
+    expect(screen.queryByText("Oldest")).toBeNull();
+    expect(screen.getByText("Newest")).toBeTruthy();
+  });
+
+  it("closes a dialog whose group was removed on another device", async () => {
+    setup([makeEntry({ id: "a", name: "Ana" })]);
+    fireEvent.click(btn("Remove Ana"));
+    expect(screen.getByRole("dialog")).toBeTruthy();
+    m.getStaffQueueAction.mockResolvedValueOnce(makeSnapshot([]));
+    m.channel.current?.onChange();
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  });
+
+  it("never puts a tracking link in the list", () => {
+    setup([makeEntry({ id: "a", phone: "+40721234567" })]);
+    expect(document.body.innerHTML).not.toMatch(/\/queue\/[0-9a-f]{16,}/);
+  });
+
   it("shows a retry when a refresh fails", async () => {
     setup([makeEntry()]);
     m.getStaffQueueAction.mockRejectedValue(new Error("offline"));
@@ -267,7 +298,9 @@ describe("seat", () => {
     await screen.findByText("Reserved 20:30");
     fireEvent.click(btn("Seat at table"));
     await waitFor(() => expect(m.seatEntry).toHaveBeenCalled());
-    await waitFor(() => expect(screen.getByTestId("notice").textContent).toContain("Ana"));
+    await waitFor(() =>
+      expect(screen.getByTestId("notice").textContent).toContain("Seated at table 2."),
+    );
     expect(m.push).not.toHaveBeenCalled();
   });
 
@@ -282,6 +315,25 @@ describe("seat", () => {
       "Table 2 is still occupied",
     );
     expect(m.push).not.toHaveBeenCalled();
+  });
+
+  it("fetches the tables again after a failed seat, so a taken table is not offered twice", async () => {
+    m.seatEntry.mockResolvedValue(fail("table_occupied", "Table 2 is still occupied", "2"));
+    setup([makeEntry({ id: "a", name: "Ana", area_id: TERRACE })], "waiter");
+    fireEvent.click(btn("Seat Ana"));
+    await screen.findByText("Reserved 20:30");
+    m.getQueueFreeTablesAction.mockResolvedValue({
+      ok: true,
+      data: [{ table_id: "t1", label: "1", seats: 2, area_id: SALON, reserved_at: null }],
+    });
+    fireEvent.click(btn("Seat at table"));
+    await waitFor(() => expect(m.getQueueFreeTablesAction).toHaveBeenCalledTimes(2));
+    await waitFor(() =>
+      expect(
+        within(screen.getByRole("dialog")).queryByRole("radio", { name: /Table 2/ }),
+      ).toBeNull(),
+    );
+    expect(within(screen.getByRole("dialog")).getByRole("radio", { name: /Table 1/ })).toBeTruthy();
   });
 
   it("explains when no free table fits", async () => {
@@ -427,6 +479,12 @@ describe("settings", () => {
 
   it("is hidden when no settings were loaded, whatever the role", () => {
     setup([], "waiter", SETTINGS);
+    expect(screen.queryByRole("button", { name: "Queue settings" })).toBeNull();
+  });
+
+  it("tells an owner or manager when the settings could not load", () => {
+    setup([], "owner", null);
+    expect(screen.getByText(/settings could not load/)).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Queue settings" })).toBeNull();
   });
 

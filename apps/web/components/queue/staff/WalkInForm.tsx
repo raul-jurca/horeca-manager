@@ -3,11 +3,9 @@
 import { QUEUE_NAME_MAX, type QueueArea } from "@repo/shared";
 import { useId, useState, type FormEvent } from "react";
 import { Button, FieldError, Input, cn } from "@/components/ui";
-import { queueCopy } from "@/lib/copy/queue";
-import { formatWait } from "@/lib/copy/queue";
+import { queueCopy, staffEtaLabel } from "@/lib/copy/queue";
 import { parseParty, type WalkInPreview } from "@/lib/domain/queue/staff-view";
-import type { SubmitResult } from "./Dialogs";
-import { Problem } from "./Dialogs";
+import { Problem, type SubmitResult } from "./Dialogs";
 
 const copy = queueCopy.staff.walkIn;
 
@@ -85,14 +83,7 @@ export function WalkInForm({
   }
 
   const previewText = preview
-    ? queueCopy.staff.preview(
-        preview.position,
-        preview.eta_minutes === null
-          ? queueCopy.staff.askStaff
-          : preview.eta_minutes === 0
-            ? queueCopy.staff.etaNow
-            : `~${formatWait(preview.eta_minutes)}`,
-      )
+    ? queueCopy.staff.preview(preview.position, staffEtaLabel(preview.eta_minutes))
     : null;
   const options: { id: string | null; label: string }[] = [
     { id: null, label: copy.anywhere },

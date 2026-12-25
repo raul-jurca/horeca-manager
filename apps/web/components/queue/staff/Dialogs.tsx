@@ -73,15 +73,19 @@ type Tables =
   | { status: "ready"; tables: QueueFreeTable[] }
   | { status: "error"; message: string };
 
-/** Free tables that fit the party, through the Server Action; an answer for another party is dropped. */
-function useFreeTables(slug: string, party: number): Tables {
-  const [state, setState] = useState<{ party: number; res: Tables } | null>(null);
+/**
+ * Free tables that fit the party, through the Server Action; an answer for another party (or an older reload) is
+ * dropped. Bump `reloadKey` to fetch again, e.g. after a table turned out to be taken.
+ */
+function useFreeTables(slug: string, party: number, reloadKey: number): Tables {
+  const key = `${party}:${reloadKey}`;
+  const [state, setState] = useState<{ key: string; res: Tables } | null>(null);
   useEffect(() => {
     let stale = false;
     void safeCall(() => getQueueFreeTablesAction(slug, { party })).then((res) => {
       if (stale) return;
       setState({
-        party,
+        key,
         res: res.ok
           ? { status: "ready", tables: res.data }
           : { status: "error", message: res.error.message },
@@ -90,8 +94,8 @@ function useFreeTables(slug: string, party: number): Tables {
     return () => {
       stale = true;
     };
-  }, [slug, party]);
-  return state?.party === party ? state.res : { status: "loading" };
+  }, [slug, party, key]);
+  return state?.key === key ? state.res : { status: "loading" };
 }
 
 const choice = cn(
@@ -170,9 +174,11 @@ export function TableDialog({
   mode: "call" | "seat";
   timeZone: string;
   onClose: () => void;
-  onSubmit: (tableId: string | null) => SubmitResult;
+  /** The chosen table and its label (null: no table). */
+  onSubmit: (tableId: string | null, tableLabel: string | null) => SubmitResult;
 }) {
-  const res = useFreeTables(slug, entry.party);
+  const [reloadKey, setReloadKey] = useState(0);
+  const res = useFreeTables(slug, entry.party, reloadKey);
   const ordered = res.status === "ready" ? orderTablesForEntry(res.tables, entry.area_id) : [];
   // `undefined`: the user has not chosen yet, so the default applies
   const [picked, setPicked] = useState<string | null | undefined>(undefined);
@@ -182,7 +188,16 @@ export function TableDialog({
       : mode === "seat" || entry.table_id
         ? defaultTableId(ordered, entry.table_id)
         : null;
-  const { busy, error, submit } = useSubmit(() => onSubmit(selected));
+  const { busy, error, submit } = useSubmit(async () => {
+    const label = ordered.find((t) => t.table_id === selected)?.label ?? null;
+    const message = await onSubmit(selected, label);
+    if (message !== null) {
+      // the list may be out of date (the table was just taken): fetch it again and choose anew
+      setReloadKey((k) => k + 1);
+      setPicked(undefined);
+    }
+    return message;
+  });
   const title = mode === "call" ? copy.callTitle(entry.name) : copy.seatTitle(entry.name);
   const noTable = res.status === "ready" && ordered.length === 0;
   return (

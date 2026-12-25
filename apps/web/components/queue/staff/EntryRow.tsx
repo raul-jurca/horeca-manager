@@ -13,7 +13,7 @@ import {
   UserIcon,
   cn,
 } from "@/components/ui";
-import { formatWait, queueCopy } from "@/lib/copy/queue";
+import { queueCopy, staffEtaLabel } from "@/lib/copy/queue";
 import { moveOptions } from "@/lib/domain/queue/staff-view";
 import { formatClock } from "@/lib/domain/reservations/staff-view";
 import type { StaffQueueEntry } from "@/lib/queue/types";
@@ -30,9 +30,7 @@ export function etaText(entry: StaffQueueEntry, timeZone: string): string {
       : copy.status.called;
     return entry.table_label ? `${at} · ${copy.tableOf(entry.table_label)}` : at;
   }
-  if (entry.eta_minutes === null) return copy.askStaff;
-  if (entry.eta_minutes === 0) return copy.etaNow;
-  return `~${formatWait(entry.eta_minutes)}`;
+  return staffEtaLabel(entry.eta_minutes);
 }
 
 function Meta({ icon, children }: { icon?: ReactNode; children: ReactNode }) {

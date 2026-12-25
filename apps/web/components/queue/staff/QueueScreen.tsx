@@ -38,6 +38,7 @@ import {
   roleMayEditQueueSettings,
   waitedMinutes,
 } from "@/lib/domain/queue/staff-view";
+import { QR_OPTIONS } from "@/lib/qr/options";
 import { safeCall } from "@/lib/queue/safe-call";
 import type { QueueActionResult, StaffQueueEntry, StaffQueueSnapshot } from "@/lib/queue/types";
 import { useQueueChannel } from "@/lib/realtime/use-queue-channel";
@@ -114,6 +115,8 @@ export function QueueScreen({
     }
     if (id !== requestId.current) return; // a newer reload is in flight or done
     setSnap(res);
+    // a dialog about a group that another device just removed, seated or called away has nothing to act on
+    setDialog((d) => (d && "id" in d && !res.entries.some((e) => e.id === d.id) ? null : d));
     setOffset(clockOffset(res.serverNow, Date.now()));
     setLoadFailed(false);
   }, [slug]);
@@ -126,8 +129,13 @@ export function QueueScreen({
 
   // Fallback when Realtime is down or the tablet slept: refresh as soon as the screen is looked at again.
   useEffect(() => {
+    let last = 0;
     const onVisible = () => {
-      if (document.visibilityState === "visible") void reload();
+      if (document.visibilityState !== "visible") return;
+      // focus and visibilitychange usually fire together: one reload is enough
+      if (Date.now() - last < 1000) return;
+      last = Date.now();
+      void reload();
     };
     window.addEventListener("focus", onVisible);
     document.addEventListener("visibilitychange", onVisible);
@@ -204,14 +212,18 @@ export function QueueScreen({
     }
   }
 
-  async function onSeat(entry: StaffQueueEntry, tableId: string | null): SubmitResult {
+  async function onSeat(
+    entry: StaffQueueEntry,
+    tableId: string | null,
+    tableLabel: string | null,
+  ): SubmitResult {
     if (tableId === null) return copy.noFreeTable;
     const res = await perform(() => seatEntry(slug, { id: entry.id, table_id: tableId }));
     if (!res.ok) return res.error.message;
     setDialog(null);
     // Only a role that may open orders gets the table's order screen (a host seats without an order).
     if (roleMayWrite(snap.role)) router.push(`${tablesHref}/${res.data.table_id}`);
-    else setNotice(copy.seatedNoOrder(snap.entries.find((e) => e.id === entry.id)?.name ?? ""));
+    else setNotice(copy.seatedNoOrder(tableLabel ?? ""));
     return null;
   }
 
@@ -260,6 +272,12 @@ export function QueueScreen({
               </Badge>
             )}
           </div>
+          {roleMayEditQueueSettings(snap.role) && settings === null ? (
+            <span role="status" className="text-body-sm font-medium text-danger-ink">
+              <span aria-hidden="true">! </span>
+              {copy.settings.loadFailed}
+            </span>
+          ) : null}
           {canSeeSettings ? (
             <Button variant="outline" size="sm" onClick={() => setDialog({ kind: "settings" })}>
               {copy.settings.title}
@@ -308,7 +326,10 @@ export function QueueScreen({
       ) : null}
 
       <div className="grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-[minmax(0,1fr)_24rem]">
-        <section aria-label={copy.listLabel} className="flex min-w-0 flex-col gap-3">
+        <section aria-labelledby="queue-list" className="flex min-w-0 flex-col gap-3">
+          <h2 id="queue-list" className="sr-only">
+            {copy.listLabel}
+          </h2>
           {snap.entries.length === 0 ? (
             <div
               data-testid="queue-empty"
@@ -372,7 +393,7 @@ export function QueueScreen({
           mode={dialog.kind}
           timeZone={snap.timezone}
           onClose={() => setDialog(null)}
-          onSubmit={(tableId) =>
+          onSubmit={(tableId, tableLabel) =>
             dialog.kind === "call"
               ? viaDialog(() =>
                   callEntry(slug, {
@@ -380,7 +401,7 @@ export function QueueScreen({
                     ...(tableId ? { table_id: tableId } : {}),
                   }),
                 )
-              : onSeat(dialogEntry, tableId)
+              : onSeat(dialogEntry, tableId, tableLabel)
           }
         />
       ) : null}
@@ -408,7 +429,11 @@ export function QueueScreen({
           <div className="flex flex-col items-center gap-4 text-center">
             {walkInLink.link ? (
               <>
-                <div className="rounded-card border border-line bg-white p-2">
+                <div
+                  className="rounded-card border border-line p-2"
+                  // literal white like the code itself: a dark theme must never tint a QR background
+                  style={{ backgroundColor: QR_OPTIONS.color.light }}
+                >
                   <TrackingQr url={walkInLink.link} alt={copy.walkIn.qrAlt(walkInLink.name)} />
                 </div>
                 <p className="text-body text-ink-muted">{copy.walkIn.qrBody}</p>

@@ -4,6 +4,7 @@ import {
   ACTIVITY_ACTIONS,
   ACTIVITY_GROUP_ACTIONS,
   MANAGE_ERROR_CODES,
+  activityActorsResultSchema,
   activityCursorTokenSchema,
   activityFeedInputSchema,
   activityFeedResultSchema,
@@ -197,5 +198,39 @@ describe("activity results", () => {
       truncated: false,
     };
     expect(activityTimelineResultSchema.parse(timeline)).toEqual(timeline);
+  });
+});
+
+describe("activity actors", () => {
+  it("parses the staff filter list, with a former member and no snapshot", () => {
+    const result = {
+      actors: [
+        {
+          user_id: "24110000-0000-0000-0000-000000000004",
+          name: "Wanda",
+          role: "waiter",
+          active: true,
+        },
+        { user_id: "24110000-0000-0000-0000-000000000005", name: null, role: null, active: false },
+      ],
+    };
+    expect(activityActorsResultSchema.parse(result)).toEqual(result);
+    expect(activityActorsResultSchema.parse({ actors: [] }).actors).toEqual([]);
+  });
+
+  it("refuses an unknown key", () => {
+    expect(() =>
+      activityActorsResultSchema.parse({
+        actors: [
+          {
+            user_id: "24110000-0000-0000-0000-000000000004",
+            name: "W",
+            role: "waiter",
+            active: true,
+            email: "x",
+          },
+        ],
+      }),
+    ).toThrow();
   });
 });

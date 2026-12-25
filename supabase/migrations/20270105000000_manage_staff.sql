@@ -8,13 +8,17 @@
 --     gate which of the two it is, to show "Your access to <restaurant> is off".
 --   * tenant_invites.role: owner (admin invites), manager, host, waiter. The allowed values live in ONE immutable
 --     function, private.is_staff_role. Part 006k (kitchen) only has to replace three small functions:
---     private.is_staff_role, private.role_plan_feature and private.staff_can_manage (and add the enum value).
+--     private.is_staff_role, private.role_plan_feature, private.staff_can_manage and private.invitable_roles (and add
+--     the enum value); on the TypeScript side INVITE_ROLES, STAFF_INVITE_ROLES, ROLE_PLAN_FEATURE and
+--     MANAGER_MANAGED_ROLES in packages/shared/src/constants.ts.
 --   * private.staff_lock / staff_count: one advisory lock per tenant, taken before the count by manage_invite_staff,
 --     manage_resend_invite (of an expired invite), manage_set_member_active (turn on) and accept_invite. Every
 --     other staff writer takes it too, so the last-owner rule cannot be raced. Each writer takes it right after
 --     the first gate and runs the gate again after it, so a caller who waited is checked against what the other
 --     writer committed. Lock order everywhere: tenant row (accept_invite only) -> staff lock -> invite or member
---     row. supabase/tests/concurrency/staff_lock.sh proves it with two sessions.
+--     row. supabase/tests/concurrency/staff_lock.sh proves it with two sessions. The platform admin's invite
+--     functions (admin_invite_owner, admin_send_invite, ...) take no staff lock and check no limit: they never
+--     add a seat, and accept_invite enforces max_staff under the lock, so active seats cannot pass the limit.
 --   * Staff definers, all authenticated, all through private.manage_require: owner or manager, plus the
 --     `menu_admin` feature (a non-member and anon get 42501, a plan without the feature PL001):
 --       manage_staff_summary(tenant)               plan, limit, counts and the roles the caller may invite
@@ -30,7 +34,8 @@
 --     and touch_member_seen(tenant): "Last active", written at most every 5 minutes, any active member.
 --   * Q-Z rules (private.staff_can_manage): an owner manages every role; a manager manages host and waiter only.
 --     Nobody changes their own role, turns themselves off or removes themselves (renaming yourself is allowed).
---     Only an owner invites or makes a manager. Nobody makes an owner here (owners come from the platform admin).
+--     Only an owner invites or makes a manager. Nobody makes an owner here (owners come from the platform admin),
+--     and a tenant owner can neither resend nor revoke an owner invite (forbidden, detail owner_invite).
 --     The last active owner cannot be changed, turned off or removed (MG007); that check comes FIRST, so a
 --     manager or the owner themselves get MG007 and not "forbidden" when the target is the only active owner.
 --   * Roles offered fit the plan: manager needs menu_admin, host and waiter need pos (private.role_plan_feature).
@@ -188,6 +193,13 @@ language sql immutable set search_path = '' as $$
   end;
 $$;
 
+-- The roles a tenant manager or owner may pick from, in display order (manage_staff_summary filters them by plan and
+-- by who is asking). Never contains owner.
+create function private.invitable_roles() returns text[]
+language sql immutable set search_path = '' as $$
+  select array['manager', 'host', 'waiter'];
+$$;
+
 -- Q-Z: may a member with role p_actor change (invite, set the role of, turn off, remove) a target of role p_target?
 create function private.staff_can_manage(p_actor public.tenant_role, p_target text) returns boolean
 language sql immutable set search_path = '' as $$
@@ -197,8 +209,8 @@ language sql immutable set search_path = '' as $$
     else false
   end;
 $$;
-revoke all on function private.role_plan_feature(text), private.staff_can_manage(public.tenant_role, text)
-  from public, anon, authenticated;
+revoke all on function private.role_plan_feature(text), private.staff_can_manage(public.tenant_role, text),
+  private.invitable_roles() from public, anon, authenticated;
 
 alter table public.tenant_invites drop constraint tenant_invites_role_check;
 alter table public.tenant_invites add constraint tenant_invites_role_check check (private.is_staff_role(role));
@@ -311,7 +323,7 @@ begin
     private.staff_active_members(p_tenant_id), private.staff_open_invites(p_tenant_id),
     case when v_t.is_demo then '{}'::text[] else coalesce((
       select array_agg(x.r order by x.o)
-      from unnest(array['manager', 'host', 'waiter']) with ordinality as x(r, o)
+      from unnest(private.invitable_roles()) with ordinality as x(r, o)
       where private.staff_can_manage(v_actor, x.r)
         and private.tenant_has_feature(p_tenant_id, private.role_plan_feature(x.r))), '{}'::text[]) end;
 end $$;
@@ -408,9 +420,14 @@ begin
     returning i.id)
   select coalesce(array_agg(closed.id), '{}') into v_expired from closed;
 
-  insert into public.tenant_invites (tenant_id, email, role, invited_by, sent_at, expires_at)
-  values (p_tenant_id, v_email, p_role, (select auth.uid()), now(), now() + interval '7 days')
-  returning * into v_inv;
+  begin
+    insert into public.tenant_invites (tenant_id, email, role, invited_by, sent_at, expires_at)
+    values (p_tenant_id, v_email, p_role, (select auth.uid()), now(), now() + interval '7 days')
+    returning * into v_inv;
+  exception when unique_violation then
+    -- the platform admin's admin_invite_owner takes no staff lock and may have just created one for this email
+    perform private.manage_raise('invite_exists');
+  end;
 
   perform private.staff_audit(p_tenant_id, 'invite_staff', jsonb_build_object(
     'invite_id', v_inv.id, 'email', v_email, 'role', p_role, 'revoked_expired_invite_ids', to_jsonb(v_expired)));
@@ -450,12 +467,14 @@ begin
   v_inv := private.staff_invite_of(p_tenant_id, p_invite_id);
   select * into v_t from public.tenants t where t.id = p_tenant_id;
   if v_t.is_demo then perform private.manage_raise('demo_locked', 'invites'); end if;
+  -- owner invites are the platform admin's: a tenant owner can neither send nor resend one
+  if v_inv.role = 'owner' then perform private.manage_raise('forbidden', 'owner_invite'); end if;
   if not private.staff_can_manage(v_actor, v_inv.role) then perform private.manage_raise('forbidden', 'role_rule'); end if;
-  perform private.staff_plan_fit(p_tenant_id, v_inv.role);
 
   select * into v_inv from public.tenant_invites i where i.id = p_invite_id and i.tenant_id = p_tenant_id for update;
   if not found then perform private.manage_raise('not_found'); end if;
   if v_inv.accepted_at is not null or v_inv.revoked_at is not null then perform private.manage_raise('invite_not_open'); end if;
+  perform private.staff_plan_fit(p_tenant_id, v_inv.role);
   if (select count(*) from private.admin_audit a
       where a.tenant_id = p_tenant_id and a.action = 'send_invite'
         and a.details ->> 'invite_id' = p_invite_id::text and a.at > now() - interval '1 hour') >= 5 then
@@ -491,6 +510,7 @@ begin
   if (select t.is_demo from public.tenants t where t.id = p_tenant_id) then
     perform private.manage_raise('demo_locked', 'invites');
   end if;
+  if v_inv.role = 'owner' then perform private.manage_raise('forbidden', 'owner_invite'); end if;
   if not private.staff_can_manage(v_actor, v_inv.role) then perform private.manage_raise('forbidden', 'role_rule'); end if;
 
   select * into v_inv from public.tenant_invites i where i.id = p_invite_id and i.tenant_id = p_tenant_id for update;
@@ -508,6 +528,7 @@ language plpgsql security definer set search_path = '' as $$
 declare
   v_actor public.tenant_role;
   v_t public.tenant_members;
+  v_from text;
 begin
   v_actor := private.manage_require(p_tenant_id);
   -- the lock comes right after the gate, and the gate runs again after it: a caller who waited for another writer
@@ -525,9 +546,10 @@ begin
   if not private.staff_can_manage(v_actor, p_role) then perform private.manage_raise('forbidden', 'role_rule'); end if;
   perform private.staff_plan_fit(p_tenant_id, p_role);
 
+  v_from := v_t.role::text;
   update public.tenant_members m set role = p_role::public.tenant_role where m.id = v_t.id returning * into v_t;
   perform private.staff_audit(p_tenant_id, 'set_member_role', jsonb_build_object(
-    'member_id', v_t.id, 'user_id', v_t.user_id, 'role_to', p_role));
+    'member_id', v_t.id, 'user_id', v_t.user_id, 'role_from', v_from, 'role_to', p_role));
   return v_t;
 end $$;
 
@@ -721,6 +743,34 @@ begin
     execute format('revoke all on function %s from public, anon', r.sig);
     execute format('grant execute on function %s to authenticated', r.sig);
   end loop;
+end $$;
+
+-- ============================================================ update_my_display_name: active members only
+-- The 20261231000000 version with `and m.active`: a turned-off member grants nothing, so they cannot rename
+-- themselves on the staff list either (spec 006 AC 26).
+create or replace function public.update_my_display_name(p_tenant_id uuid, p_name text) returns text
+language plpgsql security definer set search_path = '' as $$
+declare
+  v_uid uuid := (select auth.uid());
+  v_name text := btrim(p_name);
+begin
+  if v_uid is null or p_tenant_id is null
+     or not exists (select 1 from public.tenant_members m where m.tenant_id = p_tenant_id and m.user_id = v_uid and m.active) then
+    perform private.account_raise('forbidden');
+  end if;
+  -- a demo-only account, or the demo tenant's row of any account: demo profiles are shared (spec 013 AC 5)
+  if private.is_demo_only_account(v_uid)
+     or exists (select 1 from public.tenants t where t.id = p_tenant_id and t.is_demo) then
+    perform private.account_raise('demo_account_locked');
+  end if;
+  -- no control or bidirectional-override characters: the name is shown to colleagues on tickets and bills
+  if v_name is null or length(v_name) not between 1 and 40
+     or v_name ~ '[[:cntrl:]\u200e\u200f\u202a-\u202e\u2066-\u2069]' then
+    perform private.account_raise('invalid_input', 'name');
+  end if;
+  update public.tenant_members set display_name = v_name
+  where tenant_id = p_tenant_id and user_id = v_uid;
+  return v_name;
 end $$;
 
 -- ============================================================ admin_plan_usage: active members only

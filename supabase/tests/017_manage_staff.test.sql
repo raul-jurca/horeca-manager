@@ -675,6 +675,41 @@ select ok((select last_seen_at is not null from public.manage_list_staff(pg_temp
 select ok((select not active from public.manage_list_staff(pg_temp.t('A')) where email = 'nuoff@st.local'), 'and a turned-off member as not active');
 reset role;
 
+-- ================================================================== owner invites belong to the platform admin
+insert into public.tenant_invites (id, tenant_id, email, role) values
+  ('17aa0000-0000-0000-0000-000000000031', pg_temp.t('A'), 'adminowner@st.local', 'owner');
+insert into public.tenant_invites (id, tenant_id, email, role, sent_at, expires_at) values
+  ('17aa0000-0000-0000-0000-000000000032', pg_temp.t('A'), 'adminowner2@st.local', 'owner', now() - interval '9 days', now() - interval '2 days');
+select pg_temp.as_user('oa1');
+select is(pg_temp.try($$select * from public.manage_resend_invite(pg_temp.t('A'), '17aa0000-0000-0000-0000-000000000031')$$), '42501/forbidden/owner_invite', 'a tenant owner cannot send the admin''s unsent owner invite');
+select is(pg_temp.try($$select * from public.manage_resend_invite(pg_temp.t('A'), '17aa0000-0000-0000-0000-000000000032')$$), '42501/forbidden/owner_invite', 'nor revive an expired one');
+select is(pg_temp.try($$select public.manage_revoke_invite(pg_temp.t('A'), '17aa0000-0000-0000-0000-000000000031')$$), '42501/forbidden/owner_invite', 'nor revoke one');
+select ok((select count(*) = 2 from public.manage_list_staff_invites(pg_temp.t('A')) where role = 'owner'), 'they are listed (they hold a seat) but read-only');
+reset role;
+select is(pg_temp.invite_state('17aa0000-0000-0000-0000-000000000031'), 'open', 'and the invite is untouched');
+select is((select sent_at is null from public.tenant_invites where id = '17aa0000-0000-0000-0000-000000000031'), true, 'still unsent');
+
+-- a revoked invite is MG012 whatever its role (the plan check comes after the state check)
+insert into public.tenant_invites (id, tenant_id, email, role, sent_at, expires_at, revoked_at) values
+  ('17aa0000-0000-0000-0000-000000000033', pg_temp.t('M5'), 'oldhost@st.local', 'host', now(), now() + interval '7 days', now());
+insert into public.plan_features (plan_code, feature, max_staff, max_areas) values ('menu', 'menu_admin', 3, 1);  -- put back what the gate test removed
+select pg_temp.as_user('om5');
+select is(pg_temp.try($$select * from public.manage_resend_invite(pg_temp.t('M5'), '17aa0000-0000-0000-0000-000000000033')$$), 'MG012/invite_not_open/', 'resending a revoked host invite on Menu: MG012, not PL001');
+reset role;
+
+-- the role change is audited with the role it came from
+select is((select details ->> 'role_from' from private.admin_audit where tenant_id = pg_temp.t('A') and action = 'set_member_role'
+  and details ->> 'role_to' = 'host' and details ->> 'member_id' = pg_temp.mid('A', 'wa2')::text), 'waiter', 'set_member_role audits role_from');
+
+-- a turned-off member cannot rename themselves either (update_my_display_name follows is_active too)
+select pg_temp.as_user('nuoff');
+select is(pg_temp.try($$select public.update_my_display_name(pg_temp.t('A'), 'Sneaky')$$), '42501/forbidden/', 'a turned-off member cannot rename themselves');
+reset role;
+select is(pg_temp.name_of('A', 'nuoff'), 'Nora Off', 'the name is unchanged');
+select pg_temp.as_user('nuw');
+select is(pg_temp.try($$select public.update_my_display_name(pg_temp.t('A'), 'Nuw Prime')$$), 'ok', 'an active member still can');
+reset role;
+
 -- ================================================================== counts
 select is(private.staff_count(pg_temp.t('M3')), 3, 'staff_count(M3): 3 active members, no open invites');
 select is(private.staff_count(pg_temp.t('M2')), 3, 'staff_count(M2): 3 members, the revoked invite is not counted');

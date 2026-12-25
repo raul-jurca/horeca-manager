@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { readFileSync, readdirSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import {
   INVITE_ERROR_CODES,
@@ -21,15 +21,29 @@ import {
   staffSummarySchema,
 } from "./index";
 
-const sql = readFileSync(
-  new URL("../../../supabase/migrations/20270105000000_manage_staff.sql", import.meta.url),
-  "utf8",
-);
+// Every migration from this part on, in order: a later part may `create or replace` one of the functions below
+// (006k adds kitchen), so each parity check reads the LAST definition.
+const migrationsDir = new URL("../../../supabase/migrations/", import.meta.url);
+const sql = readdirSync(migrationsDir)
+  .filter((f) => f >= "20270105000000" && f.endsWith(".sql"))
+  .sort()
+  .map((f) => readFileSync(new URL(f, migrationsDir), "utf8"))
+  .join("\n");
+/** The body of the last `create [or replace] function private.<name>` up to its closing `$$;`. */
+function latest(name: string): string {
+  const all = [
+    ...sql.matchAll(
+      new RegExp(`create (?:or replace )?function private\\.${name}[\\s\\S]*?\\$\\$;`, "g"),
+    ),
+  ];
+  if (all.length === 0) throw new Error(`no definition of private.${name}`);
+  return all[all.length - 1]![0];
+}
 const id = "11111111-0000-0000-0000-000000000001";
 const ts = "2027-01-05T10:00:00+00:00";
 
 describe("manage error codes (parity with private.manage_raise)", () => {
-  const fn = /create function private\.manage_raise[\s\S]*?end \$\$;/.exec(sql)![0];
+  const fn = latest("manage_raise");
   it("every code and SQLSTATE appears in the function, and nothing else", () => {
     const pairs = [...fn.matchAll(/when '([a-z_]+)' then '([0-9A-Z]{5})'/g)].map(
       (m) => [m[1], m[2]] as const,
@@ -57,7 +71,7 @@ describe("manage error codes (parity with private.manage_raise)", () => {
 
 describe("staff roles (parity with private.is_staff_role and friends)", () => {
   it("is_staff_role lists exactly INVITE_ROLES", () => {
-    const body = /create function private\.is_staff_role[\s\S]*?\$\$;/.exec(sql)![0];
+    const body = latest("is_staff_role");
     const roles = [...body.matchAll(/'([a-z]+)'/g)].map((m) => m[1]);
     expect(roles).toEqual([...INVITE_ROLES]);
   });
@@ -65,12 +79,16 @@ describe("staff roles (parity with private.is_staff_role and friends)", () => {
     expect([...STAFF_INVITE_ROLES]).toEqual(INVITE_ROLES.filter((r) => r !== "owner"));
   });
   it("role_plan_feature matches ROLE_PLAN_FEATURE", () => {
-    const body = /create function private\.role_plan_feature[\s\S]*?\$\$;/.exec(sql)![0];
+    const body = latest("role_plan_feature");
     const pairs = [...body.matchAll(/when '([a-z]+)' then '([a-z_]+)'/g)].map((m) => [m[1], m[2]]);
     expect(Object.fromEntries(pairs)).toEqual(ROLE_PLAN_FEATURE);
   });
+  it("invitable_roles lists STAFF_INVITE_ROLES in display order", () => {
+    const roles = [...latest("invitable_roles").matchAll(/'([a-z]+)'/g)].map((m) => m[1]);
+    expect(roles).toEqual([...STAFF_INVITE_ROLES]);
+  });
   it("a manager manages MANAGER_MANAGED_ROLES", () => {
-    const body = /create function private\.staff_can_manage[\s\S]*?\$\$;/.exec(sql)![0];
+    const body = latest("staff_can_manage");
     expect(body).toContain(
       `when 'manager' then p_target in (${MANAGER_MANAGED_ROLES.map((r) => `'${r}'`).join(", ")})`,
     );

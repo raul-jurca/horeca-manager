@@ -6,7 +6,8 @@
 #   1. two owners-of-the-moment invite different people at once: session 1 invites and holds its transaction open
 #      for 2 seconds, session 2 must WAIT for it and then be refused with PL002 (without the lock both would pass
 #      the count and the restaurant would hold 4);
-#   2. two owners remove each other at once: the second one must be refused (MG007), never leave no owner.
+#   2. two owners remove each other at once: the second one must be refused, never leave no owner. It waits for the
+#      first, then its gate runs again, finds its own membership gone and gets 42501 (MG007 is covered in pgTAP).
 # Run by hand against the local stack:   supabase/tests/concurrency/staff_lock.sh
 # (PSQL can be set to another psql command line, for example in CI.)
 set -euo pipefail
@@ -51,18 +52,18 @@ select 's1 end ' || clock_timestamp();
 SQL
 ) &
 sleep 1
-START=$(date +%s)
+START=$(python3 -c "import time; print(int(time.time()*1000))")
 $PSQL <<SQL > "$OUT/s2" 2>&1 || true
 begin; $(as_user $O1)
 select public.manage_invite_staff('$T', 'second@staff-conc.local', 'manager');
 commit;
 SQL
-END=$(date +%s)
+END=$(python3 -c "import time; print(int(time.time()*1000))")
 wait
 
 grep -q "s1 invited 1" "$OUT/s1" || { echo "FAIL: session 1 did not invite"; cat "$OUT/s1"; exit 1; }
 grep -q "PL002\|limit_reached" "$OUT/s2" || { echo "FAIL: session 2 was not refused with PL002"; cat "$OUT/s2"; exit 1; }
-[ $((END - START)) -ge 1 ] || { echo "FAIL: session 2 did not wait for session 1 (took $((END - START))s)"; exit 1; }
+[ $((END - START)) -ge 700 ] || { echo "FAIL: session 2 did not wait for session 1 (took $((END - START)) ms)"; exit 1; }
 N=$($PSQL -c "select (select count(*) from public.tenant_members where tenant_id = '$T' and active) + (select count(*) from public.tenant_invites where tenant_id = '$T' and accepted_at is null and revoked_at is null)")
 [ "$N" = "3" ] || { echo "FAIL: the restaurant holds $N staff seats, expected 3"; exit 1; }
 echo "ok 1: the second invite waited and was refused (PL002); 3 seats"
@@ -90,6 +91,6 @@ SQL
 wait
 OWNERS=$($PSQL -c "select count(*) from public.tenant_members where tenant_id = '$T' and role = 'owner' and active")
 [ "$OWNERS" = "1" ] || { echo "FAIL: $OWNERS active owners left, expected exactly 1"; cat "$OUT/r1" "$OUT/r2"; exit 1; }
-grep -q "MG007\|last_owner\|42501\|forbidden" "$OUT/r2" || { echo "FAIL: the second removal was not refused"; cat "$OUT/r2"; exit 1; }
+grep -q "forbidden" "$OUT/r2" || { echo "FAIL: the second removal was not refused"; cat "$OUT/r2"; exit 1; }
 echo "ok 2: the second removal was refused; one active owner is left"
 rm -rf "$OUT"

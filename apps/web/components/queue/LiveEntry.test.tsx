@@ -1,0 +1,272 @@
+// @vitest-environment jsdom
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { queueError } from "@/lib/queue/errors";
+import { readStoredEntry, storeEntry } from "@/lib/queue/guest-storage";
+import type { LiveSnapshot } from "@/lib/queue/poll-fetch";
+import { TOKEN, clearPushSupport, liveSnapshot, setPushSupport } from "./fixtures";
+
+const leaveQueue = vi.fn();
+const subscribePush = vi.fn();
+vi.mock("@/app/r/[tenant]/queue/actions", () => ({
+  leaveQueue: (...a: unknown[]) => leaveQueue(...a),
+  subscribePush: (...a: unknown[]) => subscribePush(...a),
+}));
+let polled: LiveSnapshot | null = null;
+let terminal: "not_found" | null = null;
+let pollError = false;
+const refresh = vi.fn();
+vi.mock("@/lib/queue/poll", () => ({
+  useQueueLive: ({ initialData }: { initialData: LiveSnapshot }) => ({
+    data: polled ?? initialData,
+    error: pollError,
+    terminal,
+    refresh,
+  }),
+}));
+const subscribeBrowser = vi.fn();
+vi.mock("@/lib/queue/push-client", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/queue/push-client")>()),
+  subscribeBrowser: (...a: unknown[]) => subscribeBrowser(...a),
+}));
+
+import { LiveEntry, type LiveEntryProps } from "./LiveEntry";
+
+const props = (over: Partial<LiveEntryProps> = {}): LiveEntryProps => ({
+  slug: "bistro",
+  token: TOKEN,
+  initial: liveSnapshot(),
+  timeZone: "Europe/Bucharest",
+  menuHref: "/r/bistro/menu",
+  homeHref: "/r/bistro",
+  publicKey: null,
+  ...over,
+});
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  localStorage.clear();
+  polled = null;
+  terminal = null;
+  pollError = false;
+  clearPushSupport();
+});
+afterEach(() => clearPushSupport());
+
+describe("LiveEntry waiting", () => {
+  it("shows position, groups ahead, estimate, party, joined time and status", () => {
+    render(<LiveEntry {...props()} />);
+    expect(screen.getByTestId("position").textContent).toBe("3");
+    expect(screen.getByText("2 groups ahead of you")).toBeTruthy();
+    expect(screen.getByTestId("live-estimate").textContent).toBe("~10 min");
+    expect(screen.getByText("4 guests")).toBeTruthy();
+    expect(screen.getByText("19:30")).toBeTruthy();
+    expect(screen.getByText("Waiting")).toBeTruthy();
+    expect(screen.getByRole("link", { name: "See the menu" }).getAttribute("href")).toBe(
+      "/r/bistro/menu",
+    );
+  });
+
+  it("says ask the staff without an estimate, and You are next at the front", () => {
+    render(
+      <LiveEntry
+        {...props({ initial: liveSnapshot({ groups_ahead: 0, queue_position: 1 }, null) })}
+      />,
+    );
+    expect(screen.getByTestId("live-estimate").textContent).toBe("Ask the staff");
+    expect(screen.getByText("You are next")).toBeTruthy();
+  });
+
+  it("omits the menu link when the restaurant has no menu", () => {
+    render(<LiveEntry {...props({ menuHref: null })} />);
+    expect(screen.queryByRole("link", { name: "See the menu" })).toBeNull();
+  });
+
+  it("says the page can't refresh and offers a retry", () => {
+    pollError = true;
+    render(<LiveEntry {...props()} />);
+    expect(screen.getByText(/Can't refresh right now/)).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+    expect(refresh).toHaveBeenCalled();
+  });
+});
+
+describe("LiveEntry called", () => {
+  const called = () =>
+    liveSnapshot(
+      { status: "called", queue_position: null, groups_ahead: null, table_label: "12" },
+      null,
+    );
+
+  it("shows a prominent text and icon cue with the table, announced politely to assistive tech", () => {
+    render(<LiveEntry {...props({ initial: called() })} />);
+    const card = screen.getByTestId("called-card");
+    expect(card.getAttribute("aria-live")).toBe("assertive");
+    expect(card.querySelector("svg")).not.toBeNull();
+    expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Your table is ready");
+    expect(card.textContent).toContain("Table 12");
+    expect(screen.queryByTestId("position")).toBeNull();
+  });
+
+  it("asks to come to the entrance when called without a table", () => {
+    render(
+      <LiveEntry
+        {...props({
+          initial: liveSnapshot(
+            { status: "called", queue_position: null, table_label: null },
+            null,
+          ),
+        })}
+      />,
+    );
+    expect(screen.getAllByText("Please come to the entrance").length).toBeGreaterThan(0);
+  });
+
+  it("moves focus to the headline when the table becomes ready", () => {
+    const { rerender } = render(<LiveEntry {...props()} />);
+    expect(document.activeElement).toBe(document.body);
+    polled = called();
+    rerender(<LiveEntry {...props()} />);
+    expect(document.activeElement?.textContent).toBe("Your table is ready");
+  });
+
+  it("can still leave", () => {
+    render(<LiveEntry {...props({ initial: called() })} />);
+    expect(screen.getByRole("button", { name: "Leave the queue" })).toBeTruthy();
+  });
+});
+
+describe("LiveEntry final states", () => {
+  it.each([
+    ["seated", /You have been seated/],
+    ["no_show", /given to the next group/],
+    ["left", /You left the queue/],
+    ["removed", /removed from the queue/],
+    ["expired", /The queue has closed/],
+  ] as const)("%s", (status, text) => {
+    render(
+      <LiveEntry
+        {...props({
+          initial: liveSnapshot({ status, queue_position: null, groups_ahead: null }, null),
+        })}
+      />,
+    );
+    expect(screen.getByRole("heading", { level: 1 }).textContent).toMatch(text);
+    expect(screen.queryByRole("button", { name: "Leave the queue" })).toBeNull();
+    expect(screen.queryByTestId("position")).toBeNull();
+  });
+
+  it("forgets the stored entry", async () => {
+    storeEntry("bistro", { token: TOKEN, push: false });
+    render(
+      <LiveEntry
+        {...props({ initial: liveSnapshot({ status: "left", queue_position: null }, null) })}
+      />,
+    );
+    await waitFor(() => expect(readStoredEntry("bistro")).toBeNull());
+  });
+
+  it("says the link is gone when the server no longer knows it", async () => {
+    storeEntry("bistro", { token: TOKEN, push: false });
+    terminal = "not_found";
+    render(<LiveEntry {...props()} />);
+    expect(screen.getByRole("heading", { level: 1 }).textContent).toBe(
+      "This link is no longer valid",
+    );
+    await waitFor(() => expect(readStoredEntry("bistro")).toBeNull());
+  });
+});
+
+describe("LiveEntry leave", () => {
+  const open = () => fireEvent.click(screen.getByRole("button", { name: "Leave the queue" }));
+
+  it("asks first, and Stay changes nothing", async () => {
+    render(<LiveEntry {...props()} />);
+    open();
+    expect(screen.getByText("Leave the queue? You will lose your place.")).toBeTruthy();
+    expect(document.activeElement?.textContent).toBe("Stay");
+    fireEvent.click(screen.getByRole("button", { name: "Stay" }));
+    expect(leaveQueue).not.toHaveBeenCalled();
+    expect(screen.getByRole("button", { name: "Leave the queue" })).toBeTruthy();
+  });
+
+  it("leaves after the confirm and refreshes the page state", async () => {
+    leaveQueue.mockResolvedValue({ ok: true, data: { status: "left" } });
+    render(<LiveEntry {...props()} />);
+    open();
+    await act(async () => void fireEvent.click(screen.getByRole("button", { name: "Yes, leave" })));
+    expect(leaveQueue).toHaveBeenCalledWith("bistro", { token: TOKEN });
+    expect(refresh).toHaveBeenCalled();
+  });
+
+  it("shows the server's refusal", async () => {
+    leaveQueue.mockResolvedValue({ ok: false, error: queueError("invalid_transition") });
+    render(<LiveEntry {...props()} />);
+    open();
+    await act(async () => void fireEvent.click(screen.getByRole("button", { name: "Yes, leave" })));
+    expect((await screen.findByRole("alert")).textContent).toMatch(/can no longer be changed/);
+    expect(refresh).not.toHaveBeenCalled();
+  });
+});
+
+describe("LiveEntry notify me", () => {
+  const notify = () => screen.queryByRole("button", { name: "Notify me when it's my turn" });
+  const keepOpen = "Keep this page open, we'll show it here";
+
+  it.each([
+    ["keys off", "full", null, false],
+    ["no PushManager", "no-push-manager", "KEY", false],
+    ["no service worker", "no-service-worker", "KEY", false],
+    ["supported", "full", "KEY", true],
+  ] as const)("%s", async (_n, support, key, visible) => {
+    setPushSupport(support);
+    render(<LiveEntry {...props({ publicKey: key })} />);
+    await waitFor(() => expect(!!notify()).toBe(visible));
+    expect(screen.getAllByText(keepOpen).length).toBe(1); // always said: the page is the fallback
+  });
+
+  it("subscribes on tap and says so", async () => {
+    setPushSupport("full");
+    subscribeBrowser.mockResolvedValue({
+      endpoint: "https://fcm.googleapis.com/x",
+      p256dh: "p",
+      auth: "a",
+    });
+    subscribePush.mockResolvedValue({ ok: true, data: { subscribed: true } });
+    render(<LiveEntry {...props({ publicKey: "KEY" })} />);
+    await act(
+      async () =>
+        void fireEvent.click(
+          await screen.findByRole("button", { name: "Notify me when it's my turn" }),
+        ),
+    );
+    expect(subscribeBrowser).toHaveBeenCalledWith("KEY");
+    expect(subscribePush).toHaveBeenCalledWith("bistro", expect.objectContaining({ token: TOKEN }));
+    expect(await screen.findByText("We'll notify you when it's your turn")).toBeTruthy();
+    expect(readStoredEntry("bistro")).toEqual({ token: TOKEN, push: true });
+  });
+
+  it("falls back to the page when the browser blocks it", async () => {
+    setPushSupport("full");
+    (
+      window as unknown as { Notification: { requestPermission: () => Promise<string> } }
+    ).Notification.requestPermission = async () => "denied";
+    render(<LiveEntry {...props({ publicKey: "KEY" })} />);
+    await act(
+      async () =>
+        void fireEvent.click(
+          await screen.findByRole("button", { name: "Notify me when it's my turn" }),
+        ),
+    );
+    expect(await screen.findByText(/blocked in this browser/)).toBeTruthy();
+    expect(subscribePush).not.toHaveBeenCalled();
+  });
+
+  it("shows it as on when the guest turned it on while joining", async () => {
+    setPushSupport("full");
+    storeEntry("bistro", { token: TOKEN, push: true });
+    render(<LiveEntry {...props({ publicKey: "KEY" })} />);
+    expect(await screen.findByText("We'll notify you when it's your turn")).toBeTruthy();
+    expect(notify()).toBeNull();
+  });
+});

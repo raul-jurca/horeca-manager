@@ -12,6 +12,7 @@ import { JsonLd } from "@/components/public/JsonLd";
 import { HoursTable } from "@/components/public/HoursTable";
 import { LiveHoursTable, LiveOpenStatus } from "@/components/public/LiveOpening";
 import { BookLink } from "@/components/public/BookLink";
+import { QueueCard } from "@/components/queue/QueueCard";
 import { MenuLink, MenuLinkFallback } from "@/components/public/MenuLink";
 import { PLACEHOLDER_TENANT } from "./static-params";
 
@@ -92,6 +93,10 @@ export default async function TenantPage({ params }: PageProps<"/r/[tenant]">) {
           </Suspense>
         </div>
       </header>
+
+      <Suspense fallback={null}>
+        <QueueCard slug={slug} />
+      </Suspense>
 
       {profile.address || profile.phone ? (
         <Card as="section" aria-labelledby="contact-heading" className="space-y-3">

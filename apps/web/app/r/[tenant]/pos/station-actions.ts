@@ -13,12 +13,12 @@ import { unstable_rethrow } from "next/navigation";
 import { requireFeatureResult } from "@/lib/plans/require-feature";
 import { getStationSnapshot, type StationSnapshot } from "@/lib/pos/get-station-snapshot";
 import { posError } from "@/lib/pos/errors";
-import { POS_WRITE_ROLES, runPosAction } from "@/lib/pos/run-pos-action";
+import { POS_STATION_ROLES, runPosAction } from "@/lib/pos/run-pos-action";
 import type { PosActionResult } from "@/lib/pos/types";
 
 /*
  * Server Actions of the station displays (spec 003 AC 16-20, amendment 1 S2). Same shape as
- * actions.ts: tenant slug from the route, Zod input without a tenant id, owner/manager/waiter only
+ * actions.ts: tenant slug from the route, Zod input without a tenant id, owner/manager/waiter/kitchen only
  * (the host is read-only, AC 11), one security definer function, error mapping per plan L6.
  *
  * Station transitions and bump check only the lines' own statuses (AC 13): they take neither an
@@ -56,7 +56,7 @@ export async function setTicketStatus(
     slug,
     input,
     schema: setTicketStatusInputSchema,
-    roles: POS_WRITE_ROLES,
+    roles: POS_STATION_ROLES,
     feature: "kds",
     row: ticketLines,
     call: ({ supabase, tenantId, input }) =>
@@ -79,7 +79,7 @@ export async function bumpTicket(
     slug,
     input,
     schema: bumpTicketInputSchema,
-    roles: POS_WRITE_ROLES,
+    roles: POS_STATION_ROLES,
     feature: "kds",
     row: ticketLines,
     call: ({ supabase, tenantId, input }) =>
@@ -101,7 +101,7 @@ export async function unbumpTicket(
     slug,
     input,
     schema: unbumpTicketInputSchema,
-    roles: POS_WRITE_ROLES,
+    roles: POS_STATION_ROLES,
     feature: "kds",
     row: ticketLines,
     call: ({ supabase, tenantId, input }) =>

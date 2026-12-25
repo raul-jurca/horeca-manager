@@ -32,7 +32,7 @@ async function Bill({ params }: { params: Params }) {
   const { tenant: slug, tableId } = await params;
   const [bill, { role }, mapHref] = await Promise.all([
     getBill(slug, tableId),
-    requireFeature(slug, "pos", areaRoles("pos"), { next: "/pos" }),
+    requireFeature(slug, "pos", areaRoles("pos", "tables"), { next: "/pos" }),
     tenantHref(slug, "/pos"),
   ]);
   if (!bill) notFound();

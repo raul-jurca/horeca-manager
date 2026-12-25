@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { Constants } from "./db.types";
 
 /**
  * Subscription plans and feature keys (spec 013). The tiers themselves are data
@@ -83,7 +84,8 @@ export type PlanErrorCode = keyof typeof PLAN_ERROR_CODES;
 
 /** What `public.member_context(tenant_id)` returns for a member (zero rows for anyone else). */
 export const memberContextSchema = z.object({
-  role: z.enum(["owner", "manager", "waiter", "host"]),
+  // the database enum itself, so a new role (kitchen, 006k) can never make the proxy answer 503
+  role: z.enum(Constants.public.Enums.tenant_role),
   display_name: z.string(),
   plan_code: planCodeSchema,
   features: z.array(featureSchema),

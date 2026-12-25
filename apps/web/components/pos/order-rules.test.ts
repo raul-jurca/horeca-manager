@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { orderControls, roleMayWrite } from "./order-rules";
+import {
+  orderControls,
+  roleMayToggleAvailable,
+  roleMayWrite,
+  roleMayWriteStation,
+} from "./order-rules";
 
 const open = { status: "open" as const, bill_requested_at: null };
 const draft = { status: "draft" as const };
@@ -60,5 +65,26 @@ describe("orderControls: bill and read-only", () => {
   it("marks a host as read-only because of the role", () => {
     const c = orderControls("host", open, [sent]);
     expect(c).toMatchObject({ roleReadOnly: true, canWrite: false, canToggleBill: false });
+  });
+});
+
+describe("kitchen and the host (spec 006 AC 28, Q-X)", () => {
+  it("kitchen writes nothing on an order", () => {
+    expect(roleMayWrite("kitchen")).toBe(false);
+    expect(orderControls("kitchen", open, [sent])).toMatchObject({
+      canWrite: false,
+      canToggleBill: false,
+    });
+  });
+  it("kitchen works a station, the host only watches it", () => {
+    expect(roleMayWriteStation("kitchen")).toBe(true);
+    expect(["owner", "manager", "waiter"].every((r) => roleMayWriteStation(r as never))).toBe(true);
+    expect(roleMayWriteStation("host")).toBe(false);
+  });
+  it("the sold-out switch is for owner, manager, host and waiter, not kitchen", () => {
+    expect(
+      ["owner", "manager", "host", "waiter"].map((r) => roleMayToggleAvailable(r as never)),
+    ).toEqual([true, true, true, true]);
+    expect(roleMayToggleAvailable("kitchen")).toBe(false);
   });
 });

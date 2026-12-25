@@ -56,7 +56,7 @@ const lineRow = {
 };
 const ticket = { order_id: ORDER, send_batch: 1, station: "kitchen" };
 const ticketArgs = { p_order_id: ORDER, p_send_batch: 1, p_station: "kitchen" };
-const WRITE = ["owner", "manager", "waiter"];
+const STATION = ["owner", "manager", "waiter", "kitchen"];
 
 const cases = [
   {
@@ -118,7 +118,7 @@ describe.each(cases)("$name", (c) => {
     expect(m.rpc).not.toHaveBeenCalled();
   });
 
-  it("allows owner, manager and waiter only, never host, and returns the ticket's lines", async () => {
+  it("allows owner, manager, waiter and kitchen only, never host, and returns the ticket's lines", async () => {
     m.rpc.mockResolvedValue({ data: [lineRow], error: null });
     await expect(c.run("bistro", c.input)).resolves.toMatchObject({ ok: true });
     const res = (await c.run("bistro", c.input)) as { data: Array<Record<string, unknown>> };
@@ -127,7 +127,7 @@ describe.each(cases)("$name", (c) => {
     for (const k of ["unit_price_minor", "voided_by", "client_key", "tenant_id"]) {
       expect(res.data[0]).not.toHaveProperty(k);
     }
-    expect(m.requireMember).toHaveBeenCalledWith("bistro", WRITE, {});
+    expect(m.requireMember).toHaveBeenCalledWith("bistro", STATION, {});
     expect(m.rpc).toHaveBeenCalledWith(c.fn, { p_tenant_id: TENANT, ...c.args });
   });
 

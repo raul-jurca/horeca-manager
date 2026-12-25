@@ -22,7 +22,7 @@ so a visitor can switch the plan and see the locked sections change at once. See
 | --------------------- | ------- | ----------------- |
 | `manager@bistro.demo` | manager | Log in as manager |
 | `waiter@bistro.demo`  | waiter  | Log in as waiter  |
-| `kitchen@bistro.demo` | waiter  | Log in as kitchen |
+| `kitchen@bistro.demo` | kitchen | Log in as kitchen |
 | `host@bistro.demo`    | host    | Log in as host    |
 
 Only the demo restaurant has one-click logins and the demo banner ("Demo restaurant, data
@@ -53,7 +53,7 @@ Phase 1 (foundation):
 - pnpm and Turborepo monorepo with a Next.js 16 app and a shared package
 - Multi-tenant database in Postgres, with Row-Level Security on every table
 - Tenant resolution by subdomain (`bistro.example.com`) or by path (`/r/bistro`)
-- Email and password login with four roles: owner, manager, waiter, host
+- Email and password login with five roles: owner, manager, waiter, host, kitchen
 - Role checks at the proxy and on the server, with 404, redirect and 403 pages
 - Demo tenant: one-click logins and a demo banner on the restaurant flagged `is_demo`
 - Continuous integration: format, lint, types, unit tests, hook tests, build,
@@ -395,8 +395,9 @@ Each restaurant has the accounts below. Replace `<tenant>` with `bistro` or
 - `manager@<tenant>.demo` (manager): everything, including voids.
 - `waiter@<tenant>.demo` (waiter): takes orders, sends them, marks them served, asks
   for the bill. A waiter cannot void.
-- `kitchen@<tenant>.demo` (waiter): for the kitchen or bar tablet. There is no kitchen
-  role yet, so the tablet signs in with a waiter account. A later phase may add one.
+- `kitchen@<tenant>.demo` (kitchen): for the kitchen or bar tablet. The kitchen role reads
+  the orders and moves tickets and lines through the station states (start, ready, bump, recall); it cannot
+  open or edit orders, take payments, read payments or guest data, or open `/manage`.
 - `host@<tenant>.demo` (host): views the map and the displays. Every write fails.
 - `staff@barul-vechi.demo` (host): a member of Barul Vechi only. The tests use it to
   check that other restaurants stay closed to it.

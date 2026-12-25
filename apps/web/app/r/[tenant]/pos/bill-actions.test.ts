@@ -403,7 +403,12 @@ describe("setMenuItemAvailable", () => {
       p_item_id: ITEM,
       p_available: false,
     });
-    expect(m.requireMember).toHaveBeenCalledWith("bistro", WRITE, {});
+    // spec 006 Q-X: the host switches a dish sold out too, kitchen never
+    expect(m.requireMember).toHaveBeenCalledWith(
+      "bistro",
+      ["owner", "manager", "host", "waiter"],
+      {},
+    );
     expect(m.updateTag).toHaveBeenCalledTimes(1);
     expect(m.updateTag).toHaveBeenCalledWith(`tenant:${TENANT}:menu`);
   });
@@ -502,7 +507,11 @@ describe("reload actions", () => {
       ok: true,
       data: { orders: [] },
     });
-    expect(m.requireMember).toHaveBeenCalledWith("bistro", undefined, {});
+    expect(m.requireMember).toHaveBeenCalledWith(
+      "bistro",
+      ["owner", "manager", "host", "waiter"],
+      {},
+    );
   });
 
   it("loads closed orders only after requireMember(owner, manager)", async () => {

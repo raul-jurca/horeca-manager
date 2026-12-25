@@ -46,6 +46,7 @@ export const TENANT_ROLES = [
   "manager",
   "waiter",
   "host",
+  "kitchen",
 ] as const satisfies readonly Enums["tenant_role"][];
 export const tenantRoleSchema = z.enum(TENANT_ROLES);
 export type TenantRole = z.infer<typeof tenantRoleSchema>;

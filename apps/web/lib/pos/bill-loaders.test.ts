@@ -153,7 +153,11 @@ describe("getOpenOrders", () => {
     h.requireMember.mockResolvedValue(member("host"));
     h.results.orders = ok([]);
     await expect(getOpenOrders("bistro")).resolves.toBeTruthy();
-    expect(h.requireMember).toHaveBeenCalledWith("bistro", undefined, {});
+    expect(h.requireMember).toHaveBeenCalledWith(
+      "bistro",
+      ["owner", "manager", "host", "waiter"],
+      {},
+    );
   });
 
   it("throws on a database error and on a row that does not parse", async () => {

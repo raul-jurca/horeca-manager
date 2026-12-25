@@ -168,6 +168,20 @@ describe("PosLayout", () => {
     });
   });
 
+  it("offers kitchen no plan dropdown, even on the demo tenant (the database refuses it)", async () => {
+    m.requireMember.mockResolvedValue({
+      tenant: { ...tenant, is_demo: true },
+      user,
+      displayName,
+      role: "kitchen",
+      planCode: "service",
+      features: ["pos", "kds"],
+    });
+    const demo = parts(await render());
+    expect(demo.kids.some((k) => k.type === DemoPlanSwitch)).toBe(false);
+    expect(demo.header.props).toMatchObject({ role: "kitchen" });
+  });
+
   it("renders the children inside a <main>", async () => {
     const { main } = parts(await render());
     expect(main.type).toBe("main");

@@ -1,10 +1,13 @@
+import { TENANT_ROLES } from "@repo/shared";
 import { describe, expect, it } from "vitest";
 import {
   areaRoles,
   featuresForPath,
   loginNextFor,
   publicFeaturesForPath,
+  roleLanding,
   roleMayOpen,
+  roleMayOpenPath,
   staffAreaOf,
 } from "./staff-areas";
 
@@ -207,5 +210,70 @@ describe("publicFeaturesForPath: the queue", () => {
   it("keeps /book as before", () => {
     expect(publicFeaturesForPath("/book")).toEqual(["reservations"]);
     expect(publicFeaturesForPath("/book/x")).toEqual([]);
+  });
+});
+
+describe("kitchen (roleRoutes, spec 006 AC 28)", () => {
+  it.each(["/pos/kitchen", "/pos/bar", "/pos/kitchen/x", "/pos/bar.rsc", "/account", "/"])(
+    "kitchen may open %s",
+    (p) => {
+      expect(roleMayOpenPath(p, "kitchen")).toBe(true);
+    },
+  );
+  it.each([
+    "/pos",
+    "/pos/",
+    "/pos/tables",
+    "/pos/tables/abc",
+    "/pos/tables/abc/bill",
+    "/pos/orders",
+    "/pos/reservations",
+    "/pos/queue",
+    "/pos/%74ables",
+    "/pos/%2574ables",
+    "/pos/kitchen/..%2Ftables",
+    "/pos/kitchen/..%2F..%2Fpos",
+    "/pos/bar/%2e%2e/tables",
+    "//pos//tables",
+  ])("kitchen may not open %s", (p) => {
+    expect(roleMayOpenPath(p, "kitchen")).toBe(false);
+  });
+  it("kitchen may not open /manage (area roles)", () => {
+    expect(roleMayOpen("manage", "kitchen")).toBe(false);
+    expect(roleMayOpen("pos", "kitchen")).toBe(true);
+    expect(roleMayOpen("account", "kitchen")).toBe(true);
+  });
+  it.each(["owner", "manager", "host", "waiter"] as const)("%s is not narrowed", (r) => {
+    for (const p of ["/pos", "/pos/tables", "/pos/kitchen", "/pos/queue"]) {
+      expect(roleMayOpenPath(p, r)).toBe(true);
+    }
+    expect(roleLanding("/pos", r)).toBeNull();
+  });
+  it("sends kitchen from the /pos root to /pos/kitchen, in every spelling of the root", () => {
+    for (const p of ["/pos", "/pos/", "/%70os", "/pos.rsc"])
+      expect(roleLanding(p, "kitchen")).toBe("/pos/kitchen");
+  });
+  it("does not send kitchen anywhere from other paths, or when one reading is not the root", () => {
+    for (const p of [
+      "/pos/tables",
+      "/pos/kitchen",
+      "/account",
+      "/manage",
+      "/pos/kitchen/..%2F..%2Fpos",
+    ]) {
+      expect(roleLanding(p, "kitchen")).toBeNull();
+    }
+  });
+  it("areaRoles(area, sub) drops kitchen from every /pos page but the stations", () => {
+    const without = TENANT_ROLES.filter((r) => r !== "kitchen");
+    for (const sub of ["", "tables", "orders", "reservations", "queue", "nonsense"]) {
+      expect(areaRoles("pos", sub)).toEqual(without);
+    }
+    expect(areaRoles("pos", "kitchen")).toBeUndefined();
+    expect(areaRoles("pos", "bar")).toBeUndefined();
+    expect(areaRoles("pos")).toBeUndefined();
+    expect(areaRoles("manage")).toEqual(["owner", "manager"]);
+    expect(areaRoles("manage", "staff")).toEqual(["owner", "manager"]);
+    expect(areaRoles("account", "x")).toBeUndefined();
   });
 });

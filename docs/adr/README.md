@@ -16,3 +16,4 @@ and are not rewritten. A new decision that replaces an old one gets a new number
 | [0008](0008-demo-tenant.md) | The demo tenant | Accepted |
 | [0009](0009-plans-and-feature-guards.md) | Plans and feature guards in the database, server and proxy | Accepted |
 | [0010](0010-platform-role-vs-tenant-roles.md) | The platform role is separate from tenant roles | Accepted |
+| [0011](0011-service-role-for-admin-functions.md) | Admin functions are service role only, behind `requireAdminResult` | Accepted |

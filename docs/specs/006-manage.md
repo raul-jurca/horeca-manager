@@ -56,8 +56,9 @@ restaurant.
      counted, at most 5 wrong in 15 minutes (PW001 shows "Too many attempts, try again in 15
      minutes"). The email always comes from the session, never the form.
    - On success the server issues the `manage` re-auth token (the existing signed token core,
-     scope `manage`, cookie `hm_manage`, httpOnly, `secure` in production, `SameSite=Lax`).
-     Its payload holds the user id and the tenant id.
+     scope `manage`, cookie `hm_manage`, httpOnly, `secure` in production, `SameSite=Strict`).
+     Its payload holds the user id, the tenant id and the Supabase session id, so a new session
+     invalidates it (tech lead, 2026-12-25, after the 006a security review; was `SameSite=Lax`).
    - **Tenant binding.** The token is valid only when its tenant id equals the tenant the
      **route** resolves to (`params.tenant` → tenant id on the server), never a tenant read
      from the cookie. A token for tenant A is not valid on tenant B, even for a member of both.
@@ -492,7 +493,9 @@ The manage token is a cookie (no table). Its payload gains the tenant id.
 Error codes: MG001 hours overlap · MG002 category not empty · MG003 area not empty · MG004
 map overlap or off-grid · MG005 stale version · MG006 table in use (also seats under a
 booking) · MG007 last active owner · MG008 timezone change blocked · MG009 more than 4 public
-dishes. PL001 and PL002 as in spec 013.
+dishes · MG010 member or invite not found · MG011 an open invite exists · MG012 invite not open
+· MG013 invite email limit (per invite, or detail `tenant`) · MG014 demo locked. PL001 and PL002
+as in spec 013. (MG010–MG014 added in 006a, tech lead, 2026-12-25.)
 
 ## Decisions
 
@@ -515,15 +518,14 @@ Q-T to Q-Z were decided by the product owner and tech reviewer on 2026-12-25.
   protected (AC 23, 25, 26).
 - **Every manage write is a definer function** with the role, feature and limit checks. The
   re-auth token is checked by the server, not by the database (CLAUDE.md).
-- **Q16 and Q17 are the owner's questions, taken on their recommended defaults**
+- **Q16 and Q17 are the owner's questions, confirmed by the owner on 2026-12-25**
   (design review 2026-12-25): 13b keeps its
   own ordered list (at most 4), separate from the Recommended star; leaving with unpublished
-  changes asks for confirmation, with no stored draft. Adjust if the owner answers differently
-  before 006e starts.
+  changes asks for confirmation, with no stored draft.
 
 ## Open questions
 
-None open. Q16 and Q17 are the owner's questions, taken on their recommended defaults (see Decisions).
+None open. Q16 and Q17 were confirmed by the owner on 2026-12-25 (see Decisions).
 
 ## Suggested parts
 

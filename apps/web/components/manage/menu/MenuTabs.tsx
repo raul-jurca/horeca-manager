@@ -7,10 +7,17 @@ import { cn } from "@/components/ui";
  * works without script; the current one is marked with `aria-current` and a heavier weight as well as its fill.
  * Each target is at least 44 px tall.
  */
-export function MenuTabs({ current }: { current: "products" | "public" }) {
+export function MenuTabs({
+  current,
+  hrefs,
+}: {
+  current: "products" | "public";
+  /** Built on the server with `menuTabHrefs`: they carry `/r/<slug>` in path mode. */
+  hrefs: { products: string; publicPage: string };
+}) {
   const tabs = [
-    { key: "products", href: "/manage/menu", label: MENU_COPY.tabs.products },
-    { key: "public", href: "/manage/menu/public", label: MENU_COPY.tabs.publicPage },
+    { key: "products", href: hrefs.products, label: MENU_COPY.tabs.products },
+    { key: "public", href: hrefs.publicPage, label: MENU_COPY.tabs.publicPage },
   ] as const;
   return (
     <nav aria-label={MENU_COPY.tabs.label}>

@@ -20,6 +20,7 @@ import {
 } from "@/lib/domain/public-menu-draft";
 import { matchesSearch } from "@/lib/domain/search-text";
 import { formatMoney } from "@/lib/format/money";
+import type { MenuTabHrefs } from "@/lib/manage/menu-tab-hrefs";
 import type { PublicMenuAdminPageData } from "@/lib/manage/public-menu";
 import { MenuHighlights } from "@/components/public/MenuHighlights";
 import {
@@ -66,9 +67,11 @@ const asDraft = (v: PublicPageMenuAdminView): PublicMenuDraft => ({
 export function PublicMenuEditor({
   data,
   publicHref,
+  tabHrefs,
 }: {
   data: PublicMenuAdminPageData;
   publicHref: string;
+  tabHrefs: MenuTabHrefs;
 }) {
   const router = useRouter();
   const { tenant, format, categories, items, view } = data;
@@ -182,7 +185,7 @@ export function PublicMenuEditor({
     <div className="@container space-y-6">
       <header className="flex flex-wrap items-center gap-x-4 gap-y-3">
         <h1 className="text-title font-semibold text-ink">{MENU_COPY.title}</h1>
-        <MenuTabs current="public" />
+        <MenuTabs current="public" hrefs={tabHrefs} />
         <div className="ml-auto flex flex-wrap items-center gap-2">
           <p
             role="status"

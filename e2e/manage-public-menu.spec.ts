@@ -117,9 +117,6 @@ test.describe("publish and order", () => {
       await addDish(page, name);
     expect(await pickedNames(page)).toEqual(["Burrata", "Rață cu mere", "Carbonara", "Tiramisu"]);
     await expect(page.getByText("4 of 4", { exact: true })).toBeVisible();
-    // DEFECT D1: a restaurant with no stored section opens the screen with the switch Off, so the first publish hides
-    // it (see the fixme test below). Switch it on here so the rest of the flow is tested.
-    await page.getByRole("switch", { name: "Show the section on the page" }).setChecked(true);
     await expect(statusLine(page, "Unpublished changes")).toBeVisible();
     // A picked dish leaves the add list; the fifth is refused by the screen.
     await expect(addList(page).getByRole("listitem")).toHaveCount(1);
@@ -157,10 +154,7 @@ test.describe("publish and order", () => {
     expect(await publicDishes(page)).toEqual(["Burrata", "Rață cu mere", "Tiramisu", "Carbonara"]);
   });
 
-  // DEFECT D1 (reported to the tech lead): no row in public_page_menu -> manage_get_public_page_menu answers
-  // shown=false, so the screen opens with "Show the section" Off and a first publish of picked dishes stores
-  // shown=false: guests see nothing (criterion 1 says the page shows the section).
-  test.fixme("a first publish of picked dishes shows the section without touching the switch", async ({
+  test("a first publish of picked dishes shows the section without touching the switch", async ({
     page,
   }) => {
     const t = await tenantWith(cleanup, "full", [...MEMBERS]);
@@ -466,9 +460,7 @@ test.describe("draft, discard, leave", () => {
     ).toBeVisible();
   });
 
-  // DEFECT (reported to the tech lead): MenuTabs links are "/manage/menu" and "/manage/menu/public", without the
-  // /r/<slug> prefix that ManageShell adds with tenantHref, so in path mode they leave the tenant (404).
-  test.fixme("the Products / Public page tabs stay inside the restaurant in path mode", async ({
+  test("the Products / Public page tabs stay inside the restaurant in path mode", async ({
     page,
   }) => {
     const t = await tenantWith(cleanup, "full", [...MEMBERS]);

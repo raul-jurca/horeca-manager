@@ -19,6 +19,7 @@ vi.mock("next/link", () => ({
 
 import { PublicMenuEditor } from "./PublicMenuEditor";
 
+const TABS = { products: "/r/bistro/manage/menu", publicPage: "/r/bistro/manage/menu/public" };
 beforeEach(() => vi.clearAllMocks());
 afterEach(cleanup);
 
@@ -85,7 +86,7 @@ function setup(
     total: items.length,
     view,
   };
-  return render(<PublicMenuEditor data={data} publicHref="/r/bistro" />);
+  return render(<PublicMenuEditor data={data} publicHref="/r/bistro" tabHrefs={TABS} />);
 }
 
 const pickedList = () => screen.getByRole("region", { name: /on the public page/i });
@@ -252,10 +253,11 @@ describe("PublicMenuEditor", () => {
       },
       publicHref: "/r/bistro",
     });
-    const { rerender } = render(<PublicMenuEditor {...props(all, [1, 2])} />);
+    const { rerender } = render(<PublicMenuEditor tabHrefs={TABS} {...props(all, [1, 2])} />);
     fireEvent.click(addBtn("Piept de rață"));
     rerender(
       <PublicMenuEditor
+        tabHrefs={TABS}
         {...props(
           all.filter((i) => i.id !== id(2)),
           [1],

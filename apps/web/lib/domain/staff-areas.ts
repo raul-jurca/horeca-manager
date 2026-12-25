@@ -23,7 +23,7 @@ export const STAFF_AREAS = {
   pos: {
     roles: null,
     feature: "pos",
-    routes: { kitchen: "kds", bar: "kds", reservations: "reservations" },
+    routes: { kitchen: "kds", bar: "kds", reservations: "reservations", queue: "queue" },
   },
   // "My account" (spec 010 AC 1): every member, on every plan, so no feature.
   account: { roles: null, feature: null, routes: {} },
@@ -130,28 +130,39 @@ export function featuresForPath(relPath: string): Feature[] {
 }
 
 /**
- * Public (no login) tenant paths that need a plan feature: the booking page `/book` (spec 004 AC 4).
- * Exact paths only. `/book/<token>`, the private link, deliberately needs no feature: it keeps working
- * after a downgrade so the guest can still see and cancel (AC 7).
+ * Public (no login) tenant paths that need a plan feature: the booking page `/book` (spec 004 AC 4), the queue's
+ * join page `/queue` and the entrance screen `/queue/screen` (spec 005 AC 3, 8). Exact paths only.
+ * `/book/<token>` and `/queue/<token>`, the private links, deliberately need no feature: they keep working
+ * after a downgrade so the guest can still see and cancel or leave (spec 004 AC 7, spec 005 AC 4).
  */
-export const PUBLIC_FEATURE_PATHS = { book: "reservations" } as const satisfies Record<
-  string,
-  Feature
->;
+export const PUBLIC_FEATURE_PATHS = {
+  book: "reservations",
+  queue: "queue",
+} as const satisfies Record<string, Feature>;
+
+/** `/queue/screen`: the one second segment under `/queue` that is not a token and needs the feature. */
+export const QUEUE_SCREEN_SEGMENT = "screen";
 
 /**
- * Features a PUBLIC tenant-relative path needs: `/book` and only `/book` (a trailing slash and the
- * encoded or `.rsc` variants count; `/book/<anything>` does not). Every decoded form and both segment
- * readings are checked and any hit counts, so an encoding trick can only make the gate stricter.
+ * Features a PUBLIC tenant-relative path needs: `/book`, `/queue` and `/queue/screen` and only those (a
+ * trailing slash and the encoded or `.rsc` variants count; `/book/<anything>` and `/queue/<token>` do not).
+ * Every decoded form and both segment readings are checked and any hit counts, so an encoding trick can only
+ * make the gate stricter.
  */
 export function publicFeaturesForPath(relPath: string): Feature[] {
   const out = new Set<Feature>();
   for (const candidate of pathCandidates(relPath)) {
     for (const segments of segmentViews(candidate)) {
-      if (segments.length !== 1) continue;
       const name = bareSegment(segments[0] ?? "");
-      if (Object.hasOwn(PUBLIC_FEATURE_PATHS, name)) {
-        out.add(PUBLIC_FEATURE_PATHS[name as keyof typeof PUBLIC_FEATURE_PATHS]);
+      if (!Object.hasOwn(PUBLIC_FEATURE_PATHS, name)) continue;
+      const feature = PUBLIC_FEATURE_PATHS[name as keyof typeof PUBLIC_FEATURE_PATHS];
+      if (segments.length === 1) out.add(feature);
+      else if (
+        name === "queue" &&
+        segments.length === 2 &&
+        bareSegment(segments[1] ?? "") === QUEUE_SCREEN_SEGMENT
+      ) {
+        out.add(feature);
       }
     }
   }

@@ -87,8 +87,22 @@ beforeEach(() => {
     { id: R1, tenant_id: T1, starts_at: "2027-01-10T18:00:00Z", party: 4, name: "Ana", note: null },
   ];
   h.db.tenants = [
-    { id: T1, name: "Bistro", phone: "+40211234567", timezone: "Europe/Bucharest", is_demo: false },
-    { id: T_DEMO, name: "Demo", phone: null, timezone: "Europe/Bucharest", is_demo: true },
+    {
+      id: T1,
+      slug: "bistro",
+      name: "Bistro",
+      phone: "+40211234567",
+      timezone: "Europe/Bucharest",
+      is_demo: false,
+    },
+    {
+      id: T_DEMO,
+      slug: "demo",
+      name: "Demo",
+      phone: null,
+      timezone: "Europe/Bucharest",
+      is_demo: true,
+    },
   ];
   adapters.email.mockResolvedValue({ outcome: "held", reason: "no_email_provider" });
   adapters.phone.mockResolvedValue({ outcome: "held", reason: "phone_stub" });

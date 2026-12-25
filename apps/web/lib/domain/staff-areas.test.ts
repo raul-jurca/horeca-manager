@@ -164,3 +164,48 @@ describe("publicFeaturesForPath", () => {
     expect(publicFeaturesForPath(p)).toEqual([]);
   });
 });
+
+describe("queue routes (spec 005)", () => {
+  it("/pos/queue needs the queue feature, plain /pos does not", () => {
+    expect(featuresForPath("/pos/queue")).toEqual(["queue"]);
+    expect(featuresForPath("/pos/queue/x")).toEqual(["queue"]);
+    expect(featuresForPath("/pos/%71ueue")).toEqual(expect.arrayContaining(["queue"]));
+    expect(featuresForPath("/pos/queue.rsc")).toEqual(["queue"]);
+    expect(featuresForPath("/pos")).toEqual(["pos"]);
+  });
+  it("is a staff area open to every member role", () => {
+    expect(staffAreaOf("/pos/queue")).toBe("pos");
+  });
+});
+
+describe("publicFeaturesForPath: the queue", () => {
+  it.each([
+    "/queue",
+    "/queue/",
+    "/%71ueue",
+    "/%2571ueue",
+    "//queue",
+    "/queue.rsc",
+    "/queue;x",
+    "/queue/screen",
+    "/queue/screen/",
+    "/%71ueue/%73creen",
+    "/queue/screen.rsc",
+  ])("%s needs queue", (p) => {
+    expect(publicFeaturesForPath(p)).toEqual(["queue"]);
+  });
+  it.each([
+    "/queue/0123456789abcdef0123456789abcdef",
+    "/queue/0123456789abcdef0123456789abcdef/",
+    "/queue/screen/extra",
+    "/queuing",
+    "/pos/queue",
+    "/screen",
+  ])("%s needs nothing here (the live link must keep working after a downgrade)", (p) => {
+    expect(publicFeaturesForPath(p)).toEqual([]);
+  });
+  it("keeps /book as before", () => {
+    expect(publicFeaturesForPath("/book")).toEqual(["reservations"]);
+    expect(publicFeaturesForPath("/book/x")).toEqual([]);
+  });
+});

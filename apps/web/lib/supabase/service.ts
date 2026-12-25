@@ -5,7 +5,8 @@ import type { Database } from "@repo/shared";
 /**
  * Service-role client: bypasses RLS. Only for jobs that truly need it: the demo reset (`lib/demo/reset.ts`)
  * and, behind `requireAdminResult()` / `requireAdmin()` only (spec 010 AC 11), `lib/admin/admin-rpc.ts` and
- * the invite email (`auth.admin.inviteUserByEmail`). Never with data that came from a client. The key is
+ * the invite email (`auth.admin.inviteUserByEmail`), and `lib/notifications/deliver.ts`, which sends the outbox rows
+ * an action just committed, by id (ADR 0012, including the queue's Web Push). Never with data that came from a client. The key is
  * server-only (no NEXT_PUBLIC_ prefix); this file imports `server-only` so a client bundle cannot pull it in.
  */
 export function createServiceClient() {

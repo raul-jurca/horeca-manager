@@ -1,15 +1,22 @@
 import "server-only";
 import {
+  anyNotificationTemplateSchema,
   idSchema,
-  notificationTemplateSchema,
-  notifyChannelSchema,
+  isAllowedPushEndpoint,
+  isValidAuth,
+  isValidP256dh,
+  notificationChannelSchema,
   type NotificationTemplate,
   type NotifyChannel,
 } from "@repo/shared";
 import { z } from "zod";
 import { createServiceClient } from "@/lib/supabase/service";
+import { canonicalUrl } from "@/lib/seo/canonical";
 import { ADAPTERS } from "./adapters";
+import { pushAdapter } from "./adapters/push";
+import { renderPushPayload } from "./push-payload";
 import { renderMessage } from "./templates";
+import { readVapid } from "./vapid";
 
 /**
  * Sends the outbox rows a Server Action just queued (spec 004 AC 13, ADR 0012). Service role, `server-only`.
@@ -19,7 +26,12 @@ import { renderMessage } from "./templates";
  *   call or a concurrent one cannot send the same row twice. Each claim moves the row to `sending` and
  *   `attempts + 1` (PostgREST cannot increment, so the read value is part of the condition).
  * - It writes only status, attempts, last_error and sent_at (the service role has no other grant).
- * - A demo tenant's rows go back to `held` before any adapter is picked; no adapter sees them.
+ * - A demo tenant's rows go back to `held` before any adapter is picked; no adapter sees them. The one exception
+ *   is channel `push` (spec 005 AC 9): it reaches only the visitor's own browser, so it is sent.
+ * - A `push` row (a queue call, `queue_entry_id` set) reads its subscription from `queue_entry_secrets` with the
+ *   service role (select of that one column only), re-checks the endpoint host against the allowlist, and sends
+ *   with the VAPID keys. Without the keys it is `held`; a 404 or 410 deletes the subscription (the definer
+ *   function `queue_clear_push_subscription`) and fails the row. The endpoint and keys are never logged.
  * - It never throws: it runs inside `after()`, and a failure is a `failed` row.
  *
  * `links` maps notification id -> the guest's private link. Only a guest create has one (the raw token
@@ -30,12 +42,21 @@ export type DeliverOptions = { links?: Readonly<Record<string, string>> };
 const claimedRow = z.object({
   id: idSchema,
   tenant_id: idSchema,
-  reservation_id: idSchema,
-  channel: notifyChannelSchema,
+  // exactly one of the two is set (the table's check): a reservation message or a queue push
+  reservation_id: idSchema.nullable(),
+  queue_entry_id: idSchema.nullish(),
+  channel: notificationChannelSchema,
   recipient: z.string(),
-  template: notificationTemplateSchema,
+  template: anyNotificationTemplateSchema,
   params: z.record(z.string(), z.unknown()),
   attempts: z.number().int(),
+});
+const subscriptionRow = z.object({
+  entry_id: idSchema,
+  tenant_id: idSchema,
+  push_subscription: z
+    .object({ endpoint: z.string(), p256dh: z.string(), auth: z.string() })
+    .nullable(),
 });
 const reservationRow = z.object({
   id: idSchema,
@@ -47,6 +68,7 @@ const reservationRow = z.object({
 });
 const tenantRow = z.object({
   id: idSchema,
+  slug: z.string(),
   name: z.string(),
   phone: z.string().nullable(),
   timezone: z.string(),
@@ -54,7 +76,8 @@ const tenantRow = z.object({
 });
 
 const MAX_IDS = 20;
-const CLAIM_COLUMNS = "id,tenant_id,reservation_id,channel,recipient,template,params,attempts";
+const CLAIM_COLUMNS =
+  "id,tenant_id,reservation_id,queue_entry_id,channel,recipient,template,params,attempts";
 
 export type DeliverSummary = { claimed: number; sent: number; held: number; failed: number };
 
@@ -94,15 +117,38 @@ export async function deliver(
     summary.claimed = claimed.length;
     if (claimed.length === 0) return summary;
 
-    const reservationIds = [...new Set(claimed.map((r) => r.reservation_id))];
+    const reservationIds = [
+      ...new Set(claimed.flatMap((r) => (r.reservation_id ? [r.reservation_id] : []))),
+    ];
+    const pushEntryIds = [
+      ...new Set(
+        claimed.flatMap((r) =>
+          r.channel === "push" && r.queue_entry_id ? [r.queue_entry_id] : [],
+        ),
+      ),
+    ];
     const tenantIds = [...new Set(claimed.map((r) => r.tenant_id))];
-    const [reservations, tenants] = await Promise.all([
-      db
-        .from("reservations")
-        .select("id,tenant_id,starts_at,party,name,note")
-        .in("id", reservationIds),
-      db.from("tenants").select("id,name,phone,timezone,is_demo").in("id", tenantIds),
+    const [reservations, tenants, secrets] = await Promise.all([
+      reservationIds.length === 0
+        ? { data: [] }
+        : db
+            .from("reservations")
+            .select("id,tenant_id,starts_at,party,name,note")
+            .in("id", reservationIds),
+      db.from("tenants").select("id,slug,name,phone,timezone,is_demo").in("id", tenantIds),
+      pushEntryIds.length === 0
+        ? { data: [] }
+        : db
+            .from("queue_entry_secrets")
+            .select("entry_id,tenant_id,push_subscription")
+            .in("entry_id", pushEntryIds),
     ]);
+    const subscriptionByEntry = new Map(
+      (secrets.data ?? []).flatMap((r) => {
+        const p = subscriptionRow.safeParse(r);
+        return p.success ? [[p.data.entry_id, p.data] as const] : [];
+      }),
+    );
     const resById = new Map(
       (reservations.data ?? []).flatMap((r) => {
         const p = reservationRow.safeParse(r);
@@ -131,16 +177,86 @@ export async function deliver(
       if (error) console.error("[notifications] could not record the result", id);
     };
 
+    /** The push path of one claimed row. Returns the summary bucket it counts in. */
+    const deliverPush = async (
+      row: z.infer<typeof claimedRow>,
+      tenant: z.infer<typeof tenantRow> | undefined,
+    ): Promise<"sent" | "held" | "failed"> => {
+      const fail = async (error: string) => {
+        await finish(row.id, { status: "failed", last_error: error });
+        return "failed" as const;
+      };
+      const entryId = row.queue_entry_id;
+      if (!tenant || !entryId || row.template !== "queue_called") {
+        return fail("queue entry or tenant not found");
+      }
+      const vapid = readVapid();
+      if (!vapid) {
+        console.info(`[notifications] push held, no VAPID keys: template=${row.template}`);
+        await finish(row.id, { status: "held" });
+        return "held";
+      }
+      const secret = subscriptionByEntry.get(entryId);
+      const sub = secret && secret.tenant_id === row.tenant_id ? secret.push_subscription : null;
+      if (!sub) {
+        console.info(`[notifications] push held, no subscription: template=${row.template}`);
+        await finish(row.id, { status: "held" });
+        return "held";
+      }
+      // Re-checked here, not trusted from the subscribe function: the service never calls another host (SSRF).
+      if (
+        !isAllowedPushEndpoint(sub.endpoint) ||
+        !isValidP256dh(sub.p256dh) ||
+        !isValidAuth(sub.auth)
+      ) {
+        return fail("subscription not allowed");
+      }
+      let url: string;
+      try {
+        url = canonicalUrl(tenant.slug, "/queue");
+      } catch {
+        return fail("site url not configured");
+      }
+      const payload = renderPushPayload({
+        template: "queue_called",
+        params: row.params,
+        restaurant: tenant.name,
+        url,
+      });
+      const result = await pushAdapter(sub, payload, vapid);
+      if (result.outcome === "sent") {
+        await finish(row.id, { status: "sent", sent_at: new Date().toISOString() });
+        return "sent";
+      }
+      if (result.gone) {
+        const cleared = await db.rpc("queue_clear_push_subscription", { p_entry_id: entryId });
+        if (cleared.error) console.error("[notifications] could not clear a gone subscription");
+      }
+      const error = result.outcome === "failed" ? result.error : "push not sent";
+      return fail(error.slice(0, 500));
+    };
+
     for (const row of claimed) {
-      const reservation = resById.get(row.reservation_id);
       const tenant = tenantById.get(row.tenant_id);
       try {
-        if (!reservation || !tenant || reservation.tenant_id !== row.tenant_id) {
+        if (row.channel === "push") {
+          const result = await deliverPush(row, tenant);
+          summary[result] += 1;
+          continue;
+        }
+        const reservation = row.reservation_id ? resById.get(row.reservation_id) : undefined;
+        if (
+          !reservation ||
+          !row.reservation_id ||
+          !tenant ||
+          reservation.tenant_id !== row.tenant_id
+        ) {
           summary.failed += 1;
           await finish(row.id, { status: "failed", last_error: "reservation or tenant not found" });
           continue;
         }
         // The demo never sends, whatever adapter would have been picked (a held row can be re-queued).
+        // Push is handled above: it reaches only the visitor's own browser.
         if (tenant.is_demo) {
           summary.held += 1;
           await finish(row.id, { status: "held" });
@@ -154,9 +270,9 @@ export async function deliver(
           link: opts.links?.[row.id] ?? null,
         });
         const result = await ADAPTERS[row.channel as NotifyChannel]({
-          channel: row.channel,
+          channel: row.channel as NotifyChannel,
           recipient: row.recipient,
-          template: row.template,
+          template: row.template as NotificationTemplate,
           reservationId: row.reservation_id,
           rendered,
         });

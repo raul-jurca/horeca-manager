@@ -30,9 +30,10 @@ export function MoneyForm({ slug, money }: { slug: string; money: TenantMoneyFor
   );
   const [result, setResult] = useState<FormNoticeValue>(null);
   const [pending, start] = useTransition();
+  const [symbolError, setSymbolError] = useState(false);
   const same = decimal === thousands;
   const proposed: MoneyDisplayInput = {
-    symbol: symbol.trim() || money.currency_symbol,
+    symbol: symbol.trim(),
     position,
     space,
     decimal_separator: decimal,
@@ -47,6 +48,12 @@ export function MoneyForm({ slug, money }: { slug: string; money: TenantMoneyFor
   function submit(e: React.FormEvent) {
     e.preventDefault();
     setResult(null);
+    if (proposed.symbol === "") {
+      setSymbolError(true);
+      setResult(notice("error", C.money.symbolRequired));
+      return;
+    }
+    setSymbolError(false);
     if (same) {
       setResult(notice("error", C.money.sameSeparators));
       return;
@@ -84,6 +91,7 @@ export function MoneyForm({ slug, money }: { slug: string; money: TenantMoneyFor
           onChange={(e) => setSymbol(e.target.value)}
           maxLength={8}
           required
+          error={symbolError ? C.money.symbolRequired : undefined}
         />
         <div className="flex flex-col gap-1.5">
           <Label htmlFor={`${uid}-position`}>{C.money.position}</Label>

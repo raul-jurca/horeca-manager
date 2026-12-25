@@ -127,7 +127,7 @@ describe("editor helpers for the UI", () => {
     const closed = { weekday: 0, allDay: false, periods: [] };
     expect(addPeriod(closed).periods).toEqual([{ opens_at: "12:00", closes_at: "22:00" }]);
     const one = { weekday: 0, allDay: false, periods: [{ opens_at: "09:00", closes_at: "14:00" }] };
-    expect(addPeriod(one).periods[1]).toEqual({ opens_at: "14:00", closes_at: "22:00" });
+    expect(addPeriod(one).periods[1]).toEqual({ opens_at: "14:00", closes_at: "16:00" });
     const late = {
       weekday: 0,
       allDay: false,

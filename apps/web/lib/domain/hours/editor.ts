@@ -98,17 +98,23 @@ export function hasEmptyPeriod(day: EditorDay): boolean {
   return !day.allDay && day.periods.some((p) => p.opens_at === p.closes_at);
 }
 
+const toMinutes = (t: string) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3, 5));
+const fromMinutes = (m: number) =>
+  `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;
+
 /**
- * Adds a period to a day: two hours after the last closing time (when that stays the same day), else 18:00-22:00.
- * A closed day gets 12:00-22:00.
+ * Adds a period to a day, starting where the last same-day period closes and lasting two hours (capped at 23:45).
+ * A closed day gets 12:00-22:00. After an overnight period, or one closing at 23:45, it is 18:00-22:00 (the server
+ * reports an overlap if that is wrong).
  */
 export function addPeriod(day: EditorDay): EditorDay {
   const last = day.periods[day.periods.length - 1];
   let next: EditorPeriod = { opens_at: "12:00", closes_at: "22:00" };
   if (last) {
+    const start = toMinutes(last.closes_at);
     next =
-      last.closes_at > last.opens_at && last.closes_at < "20:00"
-        ? { opens_at: last.closes_at, closes_at: "22:00" }
+      last.closes_at > last.opens_at && start < 23 * 60 + 45
+        ? { opens_at: last.closes_at, closes_at: fromMinutes(Math.min(start + 120, 23 * 60 + 45)) }
         : { opens_at: "18:00", closes_at: "22:00" };
   }
   return { ...day, allDay: false, periods: [...day.periods, next] };

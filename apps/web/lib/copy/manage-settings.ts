@@ -123,6 +123,7 @@ export const SETTINGS_COPY = {
     preview: "Preview",
     currency: "Currency",
     currencyNote: "Set by the platform. Changing it relabels prices without converting.",
+    symbolRequired: "Type a symbol, 1 to 8 characters.",
     sameSeparators: "The two separators must differ.",
     save: "Save format",
     saving: "Saving…",

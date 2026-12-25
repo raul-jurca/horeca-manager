@@ -98,7 +98,7 @@ describe("LiveEntry called", () => {
       null,
     );
 
-  it("shows a prominent text and icon cue with the table, announced politely to assistive tech", () => {
+  it("shows a prominent text and icon cue with the table, announced to assistive tech", () => {
     render(<LiveEntry {...props({ initial: called() })} />);
     const card = screen.getByTestId("called-card");
     expect(card.getAttribute("aria-live")).toBe("assertive");
@@ -268,5 +268,15 @@ describe("LiveEntry notify me", () => {
     render(<LiveEntry {...props({ publicKey: "KEY" })} />);
     expect(await screen.findByText("We'll notify you when it's your turn")).toBeTruthy();
     expect(notify()).toBeNull();
+  });
+});
+
+describe("LiveEntry notify me after hydration", () => {
+  it("turns to On when the stored subscription is read after the first render", async () => {
+    setPushSupport("full");
+    const { rerender } = render(<LiveEntry {...props({ publicKey: "KEY" })} />);
+    storeEntry("bistro", { token: TOKEN, push: true });
+    rerender(<LiveEntry {...props({ publicKey: "KEY" })} />);
+    expect(await screen.findByText("We'll notify you when it's your turn")).toBeTruthy();
   });
 });

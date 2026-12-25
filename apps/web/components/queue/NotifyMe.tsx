@@ -29,13 +29,14 @@ export function NotifyMe({
   subscribed: boolean;
 }) {
   const supported = useSyncExternalStore(noSubscribe, browserPushSupported, () => false);
-  const [state, setState] = useState<State>(subscribed ? "on" : "idle");
+  const [state, setState] = useState<State>("idle");
   const copy = queueCopy.notify;
 
   if (!publicKey || !supported) {
     return <p className="text-body text-ink-muted">{queueCopy.live.keepOpen}</p>;
   }
-  if (state === "on") {
+  // derived, not seeded: `subscribed` is false while hydrating and true once the browser storage is read
+  if (subscribed || state === "on") {
     return (
       <p className="flex items-center gap-2 text-body font-medium text-ink">
         <CheckIcon size={18} />

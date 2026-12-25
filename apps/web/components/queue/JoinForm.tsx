@@ -36,7 +36,7 @@ const copy = queueCopy.join;
 
 const FIELD_IDS: Record<JoinField, string> = {
   name: "queue-name",
-  party: "queue-party-error",
+  party: "queue-party",
   phone: "queue-phone",
   area_id: "queue-area",
 };
@@ -87,6 +87,7 @@ export function JoinForm({ slug, initial, areas, closesAt, demoName, publicKey }
   const checking = useStoredEntryCheck(slug, goLive, !redirecting);
 
   const busy = pending || redirecting;
+  const submitting = useRef(false);
   const focused = useRef(0);
   useEffect(() => {
     if (!focus || busy || focused.current === focus.n) return;
@@ -112,7 +113,7 @@ export function JoinForm({ slug, initial, areas, closesAt, demoName, publicKey }
 
   function onSubmit(e: FormEvent) {
     e.preventDefault();
-    if (busy) return;
+    if (busy || submitting.current) return;
     const result = validateJoin({ name, party: effectiveParty, phone, areaId }, maxParty);
     if (!result.ok) {
       setErrors(result.errors);
@@ -123,11 +124,13 @@ export function JoinForm({ slug, initial, areas, closesAt, demoName, publicKey }
     }
     setErrors({});
     setFormError(null);
+    submitting.current = true;
     startTransition(async () => {
       let res;
       try {
         res = await joinQueue(slug, { ...result.input, [HONEYPOT_FIELD]: honeypot });
       } catch {
+        submitting.current = false;
         setFormError(queueCopy.errors.internal);
         moveFocus("queue-error");
         return;
@@ -144,6 +147,7 @@ export function JoinForm({ slug, initial, areas, closesAt, demoName, publicKey }
         router.push(`${pathname.replace(/\/$/, "")}/${token}`);
         return;
       }
+      submitting.current = false;
       const view = describeJoinError(res.error);
       if (view.field) {
         setErrors({ [view.field]: view.message });
@@ -220,7 +224,7 @@ export function JoinForm({ slug, initial, areas, closesAt, demoName, publicKey }
         ) : null}
       </section>
 
-      <div>
+      <div id="queue-party" tabIndex={-1} className="outline-none">
         <PartyStepper value={effectiveParty} max={maxParty} onChange={setParty} />
         <FieldError id="queue-party-error">{errors.party}</FieldError>
       </div>

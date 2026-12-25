@@ -10,6 +10,8 @@ export function tenantRow(over: Partial<AdminTenantRow> = {}): AdminTenantRow {
     plan_code: "full",
     is_demo: false,
     created_at: "2026-12-29T10:00:00+00:00",
+    owner_state: "has_owner",
+    total_count: 1,
     currency: "RON",
     currency_symbol: "lei",
     symbol_position: "suffix",

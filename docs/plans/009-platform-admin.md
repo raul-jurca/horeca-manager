@@ -85,3 +85,48 @@ amendment 2 is approved. 009a shipped in 003c1.
 - **Cookie scope on subdomains.** The admin is served on the root host only. Test the
   308 and the cookie path.
 - **PR size.** If 009b1 goes over 50 files, A3 and A4 move to a second PR.
+
+## 009b2 (amendment 2, approved 2026-12-25)
+
+Integration branch `feat/009b2-admin-onboarding`. Spec:
+`docs/specs/009-platform-admin-amendment-2.md`, AC 13–20.
+
+### Decisions
+- **M1. Functions.** Each function is security definer, with `search_path = ''`, and
+  calls `is_platform_admin()` first (`42501`). Each writes one `private.admin_audit` row
+  in the same transaction. The functions are:
+  - `admin_create_tenant`, `admin_update_tenant` and `admin_delete_tenant`;
+  - `admin_invite_owner` and `admin_revoke_invite`;
+  - `admin_set_tenant_plan`;
+  - `admin_tenant_audit` and `admin_list_invites`.
+- **M2. Reserved slugs.** The list lives in one SQL function,
+  `private.is_reserved_slug(slug)`. Vitest checks that every reserved host in
+  `tenant-host.ts` is also in that list; it is a subset check. `demo` and the `e2e-`
+  prefix are in the SQL list only.
+- **M3. Plan broadcast.** `private.notify_plan(tenant_id)` sends one plan message on
+  `tenant:<id>:plan`. `notify_demo_plan` and `admin_set_tenant_plan` both call it.
+  `notify_demo_plan` keeps its 10 s notify window.
+- **M4. Empty tenant.** `admin_delete_tenant` locks the tenant row. It checks
+  `tenant_members`, accepted invites and `tenant_has_rows`, a private helper that
+  probes each tenant-owned table. It deletes the invites, then the tenant, and turns a
+  `23503` into `tenant_not_empty`.
+- **M5. Public pages of an empty tenant.** The tenant loader exposes `has_menu`: at
+  least one available item. When it is false, the public pages render
+  `robots: noindex` and the sitemap leaves the tenant out. The cache tag is unchanged,
+  because `tenant:<id>:menu` already covers the menu.
+- **M6. Over-limit warning.** `admin_plan_usage(tenant_id)` returns the tenant's current
+  staff and area counts with the target plans' limits. The form compares them before
+  saving.
+
+### Tasks
+- **B1 (#92) · db-architect.** The migration for M1–M4 and M6, the `tenant_invites`
+  table with RLS (no member policy), and pgTAP `012` for AC 20. Shared schemas.
+- **B2 (#93) · backend.** Actions, loaders, M5 and the M2 Vitest test.
+- **B3 (#94) · frontend.**
+  - The "New restaurant" form.
+  - The details page: edit name and timezone, plan with the over-limit warning,
+    invites, audit log, delete.
+  - List columns, search and paging.
+- **B4 (#95) · qa.** The amendment 2 AC 20 e2e: slug `run-<id>`, cleanup through the
+  delete action.
+- **B5 (#96) · docs-writer.** An ADR 0010 addendum, the README and the ROADMAP.

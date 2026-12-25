@@ -6,7 +6,7 @@ waiters, a kitchen display, online reservations and a queue that mixes online an
 guests. The plan decides which features a restaurant can use. It is a portfolio project
 and a learning project for Next.js and for agent-driven development. All data is fictional.
 
-Status: phase 8 of 13 (queue) is done. Phases 1 to 7 are done too. Phase 9 (`/manage`) is in progress: parts 006a (access and staff), 006k (kitchen role) and 006b (settings and menu) and 006e (the menu on the public page) are done. See
+Status: phase 8 of 13 (queue) is done. Phases 1 to 7 are done too. Phase 9 (`/manage`) is in progress: parts 006a (access and staff), 006k (kitchen role), 006b (settings and menu), 006e (the menu on the public page) and 006c (the tables editor) are done. See
 [docs/ROADMAP.md](docs/ROADMAP.md).
 
 ## Live demo
@@ -32,7 +32,7 @@ local database (`barul-vechi` and the `e2e-*` tenants, from `supabase/seed-fixtu
 are test fixtures (never load that file into a real deployment, not even with `db push --include-seed`): they sign in with email and password and have no banner.
 
 The demo restaurant opens with a small sample floor: a seated table, a table with food ready,
-a table whose bill is part paid, and one bar stool. It also opens with a queue of five
+a table whose bill is part paid, and one bar stool. It also keeps one archived table (S7) for history. It also opens with a queue of five
 groups, one of them called for table S3. Visitors can join the demo queue from its join page
 (`/r/bistro/queue`). Their places expire 30 minutes after they join (or at closing, if that comes first), and joining works outside
 opening hours. The join page says "Demo: nothing is sent". Reset the local data with `pnpm db:reset`.
@@ -118,7 +118,9 @@ Later phases (see [docs/ROADMAP.md](docs/ROADMAP.md)):
     token cannot call the `manage_*` functions without it (ADR 0016)
   - Part 006e is done too: the menu on the public page (screen 13b). See
     [The menu on the public page](#the-menu-on-the-public-page-part-006e)
-  - Still to come: the tables editor, stats and the activity log
+  - Part 006c is done too: the 2D tables editor for areas, tables and map elements. See
+    [Tables](#tables-part-006c)
+  - Still to come: stats and the activity log
 - Phase 10: offline order queue (PWA), nightly demo reset, rate limiting, deploy
 - Phase 11 to 13: guest requests from table QR codes, floor and POS extras, and
   multi-language UI (always last)
@@ -344,8 +346,9 @@ Realtime, bills, splits, tips, the sold-out switch and the open orders list.
   - The room is scaled to fit the screen, but a grid unit is never drawn smaller than
     44 px. A room that does not fit at that size pans, so on a phone the map scrolls
     instead of shrinking. Every table and stool has a touch target of at least 44 px.
-  - The map updates live.
-  - The layout is set by the seed and by migrations. A manager editor comes in phase 9.
+  - The map updates live, and it refreshes when a table is edited in `/manage/tables`.
+  - The layout is set by the seed, by migrations and by the tables editor (see
+    [Tables](#tables-part-006c)).
 - **Order (`/pos/tables/<tableId>`).** Tap a free table or stool to open its order. The
   guest count starts at the table's seats and can be changed. The left side has the menu
   by category, with search. The right side has the lines with their statuses, and the
@@ -602,9 +605,9 @@ polling and the push payload run with `pnpm test`.
 
 ## Manage (phase 9)
 
-Phase 9 is in progress (spec 006). Parts 006a, 006k, 006b and 006e are done: the unlock, its session
+Phase 9 is in progress (spec 006). Parts 006a, 006k, 006b, 006e and 006c are done: the unlock, its session
 rules, the staff page, the kitchen role, the settings and menu, and the menu on the public
-page. The tables editor and the stats come in later parts. The area is
+page, and the tables editor. The stats come in a later part. The area is
 `/r/<restaurant>/manage`, or `<restaurant>.<root>/manage` through the subdomain. The design is
 in [ADR 0013](docs/adr/0013-manage-token-and-revocation.md) and
 [ADR 0014](docs/adr/0014-turned-off-members.md).
@@ -718,6 +721,46 @@ use it on every plan. It sets the one section that the public page shows.
 - **Demo.** The demo restaurant starts with the section "Our recommendations" and four dishes.
   The nightly reset restores it.
 
+### Tables (part 006c)
+
+The tables editor is `/r/<restaurant>/manage/tables` (also on the subdomain). Owners and managers
+use it on the plans with `tables_admin` (Service and Full). Other plans get the "Not in your plan"
+page.
+
+- **Areas.** Create, rename, reorder and delete. An area grid is 4 to 200 cells wide and 4 to 200
+  cells high. The plan limits the number of areas (see [Plans](#plans)). A new area past the limit
+  is refused with "Your plan allows N areas". An area with tables or map elements cannot be deleted:
+  move or remove them first.
+- **Tables.** A label of 1 to 40 characters, unique among the active tables. Seats from 1 to 99. A
+  shape (square, rectangle or stool), a width and a height in grid cells, and a position.
+- **Map elements.** A bar, a wall or an entrance, each with an optional label.
+- **Editing.** Tap an item to select it, then edit it in the side panel. Drag to move it. The
+  position snaps to the grid. Touch and mouse both drag. With a keyboard, the arrow keys move the
+  selected item one cell, and Shift with an arrow moves it five cells. Items may not overlap or
+  leave the grid. The editor is built for a 10-inch tablet and also works on a phone.
+- **Saves.** A drag saves only that one item. The save sends the item's `updated_at` as its version.
+  If someone else changed the item first, the save is refused and the editor asks you to reload.
+- **Caps.** At most 20 areas and 100 active tables for each restaurant, and 100 map elements in each
+  area. The plan's area limit applies too. The database refuses an item past a cap.
+- **Delete or archive.** A table with no history is deleted. A table with history (an order, a
+  booking or a queue entry) is archived. Archived tables leave the POS map, the table pickers, the
+  booking availability, the queue's estimate and every list. They stay readable for history and
+  stats, and their label is free for a new table. An archived table cannot be restored in this
+  phase.
+- **In use.** A table cannot be deleted, moved to another area, or have its seats lowered below a
+  booking that has not ended, while it is in use. A table is in use when it has an open order, a
+  booking that has not ended (until its end time), a called queue guest, or a queue guest seated on
+  it in the current open period, with or without an order. The message names only the kind of
+  holder. It shows no booking time and no party size. The dialog says "This table is in use." and
+  the table's label is in its title.
+- **Live.** Each save refreshes the open POS table maps and the reservations screen on other
+  devices, without a reload. They listen on the private topic `tenant:<id>:tables`, which sends
+  ids and kinds only.
+- **Writes.** Every area, table and map element write is a database function. It checks the
+  owner or manager role, the `tables_admin` feature and the manage session
+  ([ADR 0016](docs/adr/0016-manage-session-in-the-database.md)). The browser has no write grant on
+  these tables, so the floor has no direct-write path left.
+
 ## Architecture
 
 ```mermaid
@@ -731,7 +774,7 @@ flowchart LR
   subgraph supa ["Supabase"]
     auth["Auth<br/>email and password"]
     db[("Postgres<br/>tenant_id on every table, RLS<br/>POS writes through functions only")]
-    rt["Realtime<br/>private topics tenant:id:orders and tenant:id:plan"]
+    rt["Realtime<br/>private topics tenant:id:orders, tenant:id:tables and tenant:id:plan"]
   end
   browser --> proxy
   proxy --> rsc
@@ -765,7 +808,7 @@ flowchart LR
   the public functions, not through a route. This keeps the number of server invocations flat
   (spec 005, AC 5a). Queue push goes through the same outbox and `deliver` as reservation
   messages ([ADR 0012](docs/adr/0012-notification-outbox-and-deliver.md), "Queue push").
-- Menu, hours, profile and public-page section writes go only through database functions. The table write grants
+- Menu, hours, profile, public-page section, area, table and map element writes go only through database functions. The table write grants
   are revoked, so the database checks the role, the feature and the tenant on every write
   ([ADR 0015](docs/adr/0015-settings-and-menu-writes-through-definers.md)).
 

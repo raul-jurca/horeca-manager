@@ -159,3 +159,11 @@ export const GripIcon = (p: IconProps) => (
     <circle cx="15" cy="18" r="1.6" />
   </Icon>
 );
+
+/** A table seen from above with two stools: the Tables nav entry. */
+export const TableIcon = (p: IconProps) => (
+  <Icon {...p}>
+    <rect x="5" y="8" width="14" height="8" rx="2" />
+    <path d="M9 4.500h6M9 19.500h6" />
+  </Icon>
+);

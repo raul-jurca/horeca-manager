@@ -44,6 +44,7 @@ export async function StaffHeader({
 }) {
   const candidates = [
     { path: "/pos", label: "POS", icon: <GridIcon />, show: true },
+    { path: "/pos/orders", label: "Orders", icon: <ReceiptIcon />, show: true },
     { path: "/pos/kitchen", label: "Kitchen", icon: <ChefIcon />, show: true },
     { path: "/pos/bar", label: "Bar", icon: <ChefIcon />, show: true },
     { path: "/manage", label: "Manage", icon: <ListIcon />, show: roleMayOpen("manage", role) },

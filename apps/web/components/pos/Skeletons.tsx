@@ -32,3 +32,30 @@ export function OrderSkeleton() {
     </div>
   );
 }
+
+export function BillSkeleton() {
+  return (
+    <div role="status" aria-busy="true" aria-live="polite" className="flex flex-col gap-4">
+      <span aria-hidden="true" className="h-8 w-56 animate-pulse rounded-md bg-line" />
+      <div aria-hidden="true" className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_24rem]">
+        <span className="h-64 animate-pulse rounded-card bg-line" />
+        <span className="h-64 animate-pulse rounded-card bg-line" />
+      </div>
+      <p className="text-body text-ink-muted">Loading bill…</p>
+    </div>
+  );
+}
+
+export function OrdersSkeleton() {
+  return (
+    <div role="status" aria-busy="true" aria-live="polite" className="flex flex-col gap-4">
+      <h1 className="text-title font-semibold text-ink">Orders</h1>
+      <div aria-hidden="true" className="flex flex-col gap-2">
+        {Array.from({ length: 6 }, (_, i) => (
+          <span key={i} className="h-16 animate-pulse rounded-md bg-line" />
+        ))}
+      </div>
+      <p className="text-body text-ink-muted">Loading orders…</p>
+    </div>
+  );
+}

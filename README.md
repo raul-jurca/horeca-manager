@@ -6,7 +6,8 @@ online reservations and a queue that mixes online and walk-in guests. It is a
 portfolio project and a learning project for Next.js and for agent-driven
 development. All data is fictional.
 
-Status: phase 3 of 13 (POS, in progress). See [docs/ROADMAP.md](docs/ROADMAP.md).
+Status: phase 4 of 13 (product tenancy and plans, in progress). Phase 3 (POS) is done.
+See [docs/ROADMAP.md](docs/ROADMAP.md).
 
 ## Live demo
 
@@ -69,7 +70,7 @@ Phase 2 (public page and QR menu):
 - QR code for the menu in `/manage`, downloadable as SVG and PNG, with a print view for an A6 card
 - Works by subdomain and by path
 
-Phase 3 (POS, in progress; see the POS section):
+Phase 3 (POS, done; see the POS section):
 
 - Table map by area. Each room is drawn from its data: square, rectangle and stool
   tables, a bar, walls and an entrance. One state per table: Attention, Bill, Seated or Free
@@ -77,13 +78,16 @@ Phase 3 (POS, in progress; see the POS section):
   void (owners and managers) and cancel
 - Kitchen and bar displays: tickets oldest first, with Start, Ready, Handed over,
   Recall and Late
+- Bills: pay the rest, an equal split of 2 to 20 parts, or pay by item. A tip on every
+  payment. Owners and managers void a payment. Close when the balance is 0
+- Sold-out switch on the order screen, and the open orders list (with today's closed
+  orders for owners and managers)
+- Money format per restaurant (data only)
 - Order numbers per restaurant, and staff display names
 - Live updates through Realtime
 
 Later phases (see [docs/ROADMAP.md](docs/ROADMAP.md)):
 
-- Phase 3, still to do (003c): bills with stored splits, equal split and item payments,
-  tips on every payment, the sold-out switch and the open orders list
 - Phase 4: product tenancy and plans (Menu, Service and Full)
 - Phase 5: platform admin, tenant list and currency
 - Phase 6: accounts: profile, password change and invites
@@ -131,8 +135,8 @@ The POS is the staff side of each restaurant. It runs at `/r/<tenant>/pos`, or a
 `<tenant>.<root>/pos` through the subdomain. Every member of the restaurant can open
 it. The `host` role reads only. The server refuses every write from a host.
 
-Built so far: the table map, orders, order numbers, the kitchen and bar displays and
-Realtime (003a and 003b). Not built yet: bills, splits, tips and payments (003c).
+Phase 3 is done: the table map, orders, order numbers, the kitchen and bar displays,
+Realtime, bills, splits, tips, the sold-out switch and the open orders list.
 
 - **Table map (`/pos`).** Each area is one room, drawn from its data. Tables are grouped
   by area, with a tab for each area when there is more than one.
@@ -171,6 +175,36 @@ Realtime (003a and 003b). Not built yet: bills, splits, tips and payments (003c)
 - **Order numbers and names.** Each order gets a number per restaurant (#1, #2 and so
   on). A number is never reused, even after a cancel. Staff appear by their display
   names, for example "Andrei P." for Andrei Popa.
+- **Bill (`/pos/tables/<tableId>/bill`).** Open it from the order. It lists the sent lines,
+  the total, the amount paid and the balance. Three ways to pay:
+  - **Pay the rest:** the whole balance in one payment.
+  - **Equal split:** 2 to 20 parts of the balance. The split is stored on the order, so every
+    device shows which parts are paid. The remainder goes one minor unit each to the first
+    parts. A split can be cleared until one of its parts is paid.
+  - **By item:** pick lines, or some units of a line (for example 2 of 3 beers). Paid units
+    cannot be picked again.
+  - **Tip:** none, 5%, 10% or a custom amount, on every payment. A tip never changes the
+    balance or Close. Cash shows the change for the amount received.
+  - **Void a payment:** owners and managers only, with a reason, before Close. Its items or
+    part are open again. A paid line cannot be voided until its payment is voided.
+  - **Close:** enabled when no line is draft, sent, preparing or ready, and the balance is 0.
+    The table is then free. Close does not need Bump in the kitchen.
+  - A split clears itself when it cannot work any more, for example after a line is sent
+    once every part is paid. The bill then shows the amount left to pay, and "Pay the rest"
+    settles it.
+  - The bill shows one line of text: "The fiscal receipt is issued from the cash register."
+    It is a hint only. This app does not issue fiscal receipts (see Production architecture).
+- **Sold-out switch.** Each item tile on the order screen has "Mark sold out" and "Mark
+  available". Waiters, managers and owners can use it. The public menu follows the change.
+- **Orders (`/pos/orders`).** Every open order of the restaurant, with its state, the waiting
+  time and the total. Search by table or order number, and filter by state. Owners and
+  managers also see **Closed today**: the day's closed orders with totals, payment methods and
+  tips, in the restaurant's timezone.
+- **Money format.** Each restaurant stores its currency, currency symbol and position, and its
+  decimal and thousands separators. The default is RON, written as "lei" after the amount,
+  with a comma for decimals and a dot for thousands. The POS shows amounts in the
+  restaurant's format. No screen changes it yet. The platform admin sets the currency in phase 5, and
+  the owner's display settings come later, in `/manage`.
 
 ### POS demo accounts
 

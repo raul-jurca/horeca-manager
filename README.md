@@ -6,7 +6,7 @@ waiters, a kitchen display, online reservations and a queue that mixes online an
 guests. The plan decides which features a restaurant can use. It is a portfolio project
 and a learning project for Next.js and for agent-driven development. All data is fictional.
 
-Status: phase 8 of 13 (queue) is done. Phases 1 to 7 are done too. Phase 9 (`/manage`) is in progress: parts 006a (access and staff), 006k (kitchen role) and 006b (settings and menu) are done. See
+Status: phase 8 of 13 (queue) is done. Phases 1 to 7 are done too. Phase 9 (`/manage`) is in progress: parts 006a (access and staff), 006k (kitchen role) and 006b (settings and menu) and 006e (the menu on the public page) are done. See
 [docs/ROADMAP.md](docs/ROADMAP.md).
 
 ## Live demo
@@ -116,8 +116,9 @@ Later phases (see [docs/ROADMAP.md](docs/ROADMAP.md)):
   - The password re-login of `/manage` is enforced in the database too: a manage session per Auth session
     and restaurant (10 minutes idle, 8 hours at most), opened by the unlock form, so a signed-in manager's own
     token cannot call the `manage_*` functions without it (ADR 0016)
-  - Still to come: the public-page menu, the tables editor,
-    stats and the activity log
+  - Part 006e is done too: the menu on the public page (screen 13b). See
+    [The menu on the public page](#the-menu-on-the-public-page-part-006e)
+  - Still to come: the tables editor, stats and the activity log
 - Phase 10: offline order queue (PWA), nightly demo reset, rate limiting, deploy
 - Phase 11 to 13: guest requests from table QR codes, floor and POS extras, and
   multi-language UI (always last)
@@ -601,9 +602,9 @@ polling and the push payload run with `pnpm test`.
 
 ## Manage (phase 9)
 
-Phase 9 is in progress (spec 006). Parts 006a, 006k and 006b are done: the unlock, its session
-rules, the staff page, the kitchen role, and the settings and menu. The tables editor, the
-public-page menu and the stats come in later parts. The area is
+Phase 9 is in progress (spec 006). Parts 006a, 006k, 006b and 006e are done: the unlock, its session
+rules, the staff page, the kitchen role, the settings and menu, and the menu on the public
+page. The tables editor and the stats come in later parts. The area is
 `/r/<restaurant>/manage`, or `<restaurant>.<root>/manage` through the subdomain. The design is
 in [ADR 0013](docs/adr/0013-manage-token-and-revocation.md) and
 [ADR 0014](docs/adr/0014-turned-off-members.md).
@@ -694,6 +695,29 @@ The settings page is `/r/<restaurant>/manage/settings` and the menu admin is
   is one database function that checks the role, the feature and the tenant. See
   [ADR 0015](docs/adr/0015-settings-and-menu-writes-through-definers.md).
 
+### The menu on the public page (part 006e)
+
+The screen is `/r/<restaurant>/manage/menu/public` (also on the subdomain). Owners and managers
+use it on every plan. It sets the one section that the public page shows.
+
+- **Picks.** The section has a switch (shown or hidden), a title of up to 30 characters (a blank
+  title shows "From the menu") and at most four of the restaurant's own dishes, in a set order.
+  The list searches by name or category and ignores accents, so "rata" finds "rață". Up and down
+  buttons order the dishes, and "Remove" takes one out. A counter reads "N of 4". An unavailable
+  dish can still be picked. It shows "unavailable today".
+- **Draft.** Changes stay on the screen until "Publish". The status reads "unpublished changes"
+  until then. "Discard" goes back to the last published state. Leaving the page with unpublished
+  changes asks first. The confirmation covers in-app links and closing the tab. The browser's Back
+  button does not ask.
+- **Publish.** One database function saves the whole section and refreshes the public menu. It
+  checks the role, the plan feature and the manage session (ADR 0016).
+  It refuses a fifth dish, a title over 30 characters and a dish of another restaurant.
+- **Public page.** Guests see the published dishes in order. A dish that is unavailable or
+  archived is skipped, and it returns by itself when it is available again, with no new publish.
+  With no dish left to show, the section is not shown. The "See the menu" button stays.
+- **Demo.** The demo restaurant starts with the section "Our recommendations" and four dishes.
+  The nightly reset restores it.
+
 ## Architecture
 
 ```mermaid
@@ -741,7 +765,7 @@ flowchart LR
   the public functions, not through a route. This keeps the number of server invocations flat
   (spec 005, AC 5a). Queue push goes through the same outbox and `deliver` as reservation
   messages ([ADR 0012](docs/adr/0012-notification-outbox-and-deliver.md), "Queue push").
-- Menu, hours and profile writes go only through database functions. The table write grants
+- Menu, hours, profile and public-page section writes go only through database functions. The table write grants
   are revoked, so the database checks the role, the feature and the tenant on every write
   ([ADR 0015](docs/adr/0015-settings-and-menu-writes-through-definers.md)).
 

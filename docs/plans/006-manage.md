@@ -154,6 +154,21 @@ splits into a db PR and an app PR, the db PR first.
 - **E2 · frontend.** Screen 13b with draft, publish, discard and the leave confirmation; the
   public page section; accent-insensitive search.
 - **E3 · qa.** Playwright for criteria 1–9 and 11.
+- **Deviations as built (2026-12-25).**
+  - An id that is foreign, unknown or archived is refused at publish with MG010 (detail
+    `item_ids`). MG009 is only for a fifth dish.
+  - Stale ids stay in `item_ids`. The public read skips them until the next publish replaces
+    the list. Archiving or deleting a dish does not rewrite the list.
+  - Before the first publish, the admin view starts with the switch on (`shown: true`), so a
+    first publish shows the section.
+  - Layout: one column below a 768 px container width. The design shows a fixed two-column
+    layout at 1280 px.
+  - Copy is English, as the spec says. The design is in Romanian.
+  - No "Tot meniul" link and no dish links in the section. The "See the menu" button already
+    exists.
+  - A fourth empty state for a tenant with no products. The spec lists three.
+  - The browser Back button is not intercepted by the leave confirmation. In-app links and
+    `beforeunload` are.
 
 ### 006c: tables (~45 files)
 - **C1 · db-architect.** Areas, tables and map element definers (`max_areas`, MG003–MG006,

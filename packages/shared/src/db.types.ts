@@ -2000,6 +2000,12 @@ isOneToOne: false
         isOneToOne: true
         isSetofReturn: false
       } },
+"stats_day":
+{ Args: { "p_day": string,"p_tenant_id": string }; Returns: Json
+                           },
+"stats_range":
+{ Args: { "p_from": string,"p_tenant_id": string,"p_to": string }; Returns: Json
+                           },
 "touch_member_seen":
 { Args: { "p_tenant_id": string }; Returns: undefined
                            },

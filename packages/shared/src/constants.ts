@@ -624,3 +624,8 @@ export const PUBLIC_PAGE_MENU_MAX_ITEMS = 4;
 export const PUBLIC_PAGE_MENU_TITLE_MAX = 30;
 /** Shown when the published title is null. */
 export const PUBLIC_PAGE_MENU_DEFAULT_TITLE = "From the menu";
+
+/** Longest range `stats_range` accepts, in days (the Month tab asks for the last 30 service days). Spec 006 AC 31. */
+export const STATS_RANGE_MAX_DAYS = 31;
+/** Items listed under "top items" (spec 006 AC 30). */
+export const STATS_TOP_ITEMS = 5;

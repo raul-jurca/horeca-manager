@@ -550,7 +550,8 @@ select is((select string_agg(distinct actor || ':' || action, ',') from public.q
 select pg_temp.act_anon();
 select is((select (l.status)::text from public.queue_live('q-o', repeat('b', 32)) l), 'expired', 'expiry: the live page says expired from now on');
 select is((select public.queue_leave('q-o', repeat('b', 32))), 'expired', 'expiry: leaving an expired entry answers expired');
-select is(pg_temp.err($$select * from public.queue_join('q-o', 'Late', 2, null, null)$$) like 'QU002|queue_closed|%', true, 'join: O is closed or open depending on the clock, never another error') where true;
+-- Q-O is open 18:00-02:00 UTC, so the real clock decides: closed (QU002) or a successful join, never another error.
+select is(pg_temp.err($$select * from public.queue_join('q-o', 'Late', 2, null, null)$$) ~ '^(ok$|QU002\|queue_closed\|)', true, 'join: O is closed or open depending on the clock, never another error') where true;
 
 -- ================================================================== free_at: the semantics of apps/web/lib/domain/queue/cases.ts
 -- parity: free tables are free now (null)

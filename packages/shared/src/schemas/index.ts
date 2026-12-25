@@ -15,3 +15,4 @@ export * from "./manage-staff";
 export * from "./manage-settings";
 export * from "./manage-public-menu";
 export * from "./manage-tables";
+export * from "./manage-stats";

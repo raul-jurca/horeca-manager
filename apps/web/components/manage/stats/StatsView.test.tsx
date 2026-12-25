@@ -157,9 +157,9 @@ describe("StatsView", () => {
     expect(screen.queryByText(/694/)).toBeNull();
   });
 
-  it("has no currency heading with a single currency", () => {
+  it("keeps the currency heading for screen readers only with a single currency", () => {
     renderView({ kind: "day", data: dayData() });
-    expect(screen.queryByRole("heading", { name: /Amounts in/ })).toBeNull();
+    expect(screen.getByRole("heading", { name: "Amounts in RON" }).className).toContain("sr-only");
   });
 
   it("marks the hour in progress with text, in the chart and in the table alternative", () => {

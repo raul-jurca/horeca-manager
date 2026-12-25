@@ -3,7 +3,7 @@ import { PLAN_NAMES, type PlanCode } from "@repo/shared";
 /** English UI strings of the `/manage` dashboard (spec 006 AC 30-35). One place. */
 export const STATS_COPY = {
   title: "Dashboard",
-  loading: "Loading the dashboard…",
+  loading: "Loading…",
   periodLabel: "Period",
   tabs: { today: "Today", week: "Week", month: "Month" },
   needsFullSr: "(Full plan)",
@@ -72,7 +72,7 @@ export const STATS_COPY = {
     body: "Go back to today's numbers.",
   },
   loadError: {
-    title: "We could not load the dashboard",
+    title: "We could not load this page",
     body: "Nothing was changed. Try again in a moment.",
     retry: "Try again",
   },

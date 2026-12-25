@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { useId } from "react";
 import type { Feature, PlanCode } from "@repo/shared";
 import { Card, LockIcon, cn } from "@/components/ui";
 import { STATS_COPY } from "@/lib/copy/manage-stats";
@@ -127,15 +128,16 @@ function Locked({
   body: string;
   children?: React.ReactNode;
 }) {
+  const headingId = useId();
   return (
-    <Card as="section" aria-labelledby="stats-locked" className="flex flex-col items-start gap-3">
+    <Card as="section" aria-labelledby={headingId} className="flex flex-col items-start gap-3">
       <span
         aria-hidden="true"
         className="flex size-12 items-center justify-center rounded-pill bg-brand-soft text-brand-ink"
       >
         <LockIcon size={24} />
       </span>
-      <h2 id="stats-locked" className="text-heading font-semibold text-ink">
+      <h2 id={headingId} className="text-heading font-semibold text-ink">
         {title}
       </h2>
       <p className="text-body text-ink-muted">{body}</p>
@@ -152,9 +154,12 @@ function Empty({ text }: { text: string }) {
   );
 }
 
-function CurrencyHeading({ code }: { code: string }) {
+/** Always present so the headings step h1, h2, h3; only seen when there is more than one currency. */
+function CurrencyHeading({ code, visible }: { code: string; visible: boolean }) {
   return (
-    <h2 className="text-heading font-semibold text-ink">{STATS_COPY.currencyHeading(code)}</h2>
+    <h2 className={cn("text-heading font-semibold text-ink", !visible && "sr-only")}>
+      {STATS_COPY.currencyHeading(code)}
+    </h2>
   );
 }
 
@@ -267,7 +272,7 @@ function DayBody({ data, currentHref }: { data: StatsDayData; currentHref: strin
       ) : (
         data.blocks.map((block) => (
           <section key={block.currency} className="space-y-3">
-            {many ? <CurrencyHeading code={block.currency} /> : null}
+            <CurrencyHeading code={block.currency} visible={many} />
             <DayBlockView block={block} format={data.format} />
           </section>
         ))
@@ -295,7 +300,7 @@ function RangeBody({ data, currentHref }: { data: StatsRangeData; currentHref: s
       ) : (
         data.blocks.map((block) => (
           <section key={block.currency} className="space-y-3">
-            {many ? <CurrencyHeading code={block.currency} /> : null}
+            <CurrencyHeading code={block.currency} visible={many} />
             <RangeBlockView block={block} format={data.format} period={data.period} />
           </section>
         ))

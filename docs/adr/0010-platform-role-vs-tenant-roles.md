@@ -77,3 +77,38 @@ get a restaurant owner's policies, and the tenant sign-in signs out non-members.
     tracks it.
   - The token holds the user id, not the session id. A token from an earlier sign-in of the
     same admin passes until its idle or 8-hour limit. Binding it to the session is open.
+
+## 2026-12-25: onboarding
+
+Spec 009 amendment 2 (AC 13 to 19) lets the platform admin create restaurants, invite owners,
+assign plans and undo an empty restaurant. The functions are in
+`supabase/migrations/20261230000000_admin_onboarding.sql`.
+
+- **Admin only (Q-F).** There is no self-serve sign-up or join. Each onboarding function checks
+  `is_platform_admin()` first and raises `42501`. A restaurant's own owner gets `42501` too.
+- **Create.** `admin_create_tenant` sets `is_demo = false` and the plan the admin picks (no
+  default). RON keeps "lei". Any other currency uses its ISO code as the symbol.
+- **Update and delete.** `admin_update_tenant` changes the name and timezone, never the slug.
+  `admin_delete_tenant` deletes only an empty restaurant. Empty means no members, no accepted
+  invite and no rows in any tenant-owned table. The order counter counts only after it has
+  issued a number. The demo tenant is never empty.
+- **Invites.** `admin_invite_owner` stores a row in `tenant_invites`. The invite is not sent
+  and grants no access. Sending and acceptance wait for spec 010 (Q-L). Co-owners are allowed.
+  There is one open invite per tenant and email. An expired one is revoked before a new one is
+  inserted. Spec 010 must match the signed-in verified email to the invite's email.
+- **Plans.** `admin_set_tenant_plan` writes the plan and sends one broadcast through
+  `private.notify_plan`, the same path as the demo switch. A downgrade over the limits is
+  allowed. Existing staff and areas stay, and only new ones are refused. `admin_plan_usage`
+  feeds the warning on the form.
+- **Reserved slugs.** One list, `private.is_reserved_slug`. It holds the proxy's reserved hosts
+  plus `r`, `auth`, `login`, `demo` and the `e2e-` prefix. A Vitest test checks that the
+  proxy's list is a subset of it.
+- **Audit.** Each write adds one `private.admin_audit` row in the same transaction. `tenant_id`
+  has no foreign key, so a row survives a delete. No client can read the table. `details`
+  holds no secrets.
+- **Empty restaurants.** Until one menu item is available, the public pages are `noindex` and
+  the sitemap leaves the restaurant out.
+- **Limits.**
+  - The admin SQL functions check `is_platform_admin()` but not the re-auth token. Issue #97
+    closes this before spec 010.
+  - `adminSignIn` has no rate limit yet. Issue #89 tracks it.

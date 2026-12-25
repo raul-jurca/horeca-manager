@@ -412,7 +412,12 @@ describe("InvitesSection", () => {
     fireEvent.click(screen.getByRole("button", { name: "Revoke invite for owner@run-xyz.test" }));
     await screen.findByText("Invite for owner@run-xyz.test revoked.");
     expect(a.revokeInvite).toHaveBeenCalledWith({ invite_id: row.id });
-    fireEvent.click(screen.getByRole("button", { name: "Re-issue invite for owner@run-xyz.test" }));
+    // The note appears before the transition ends; the buttons stay disabled until then.
+    const reissue = await screen.findByRole("button", {
+      name: "Re-issue invite for owner@run-xyz.test",
+    });
+    await waitFor(() => expect((reissue as HTMLButtonElement).disabled).toBe(false));
+    fireEvent.click(reissue);
     await screen.findByText("Invite for owner@run-xyz.test re-issued.");
     expect(a.reissueInvite).toHaveBeenCalledWith({ invite_id: row.id });
   });

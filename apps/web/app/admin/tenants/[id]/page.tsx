@@ -5,7 +5,18 @@ import { PLAN_NAMES } from "@repo/shared";
 import { AdminHeader } from "@/components/admin/AdminHeader";
 import { CurrencyForm } from "@/components/admin/CurrencyForm";
 import { MoneyFormatDetails } from "@/components/admin/MoneyFormatDetails";
-import { getAdminTenant } from "@/lib/admin/get-admin-tenants";
+import { AuditList } from "@/components/admin/AuditList";
+import { DeleteTenantSection } from "@/components/admin/DeleteTenantSection";
+import { EditTenantForm } from "@/components/admin/EditTenantForm";
+import { InvitesSection } from "@/components/admin/InvitesSection";
+import { PlanForm } from "@/components/admin/PlanForm";
+import {
+  getAdminAudit,
+  getAdminInvites,
+  getAdminPlanUsage,
+  getAdminTenant,
+} from "@/lib/admin/get-admin-tenants";
+import { adminTimezones } from "@/lib/admin/timezones";
 import { requireAdmin } from "@/lib/auth/require-admin";
 import { ADMIN_COPY } from "@/lib/copy/admin";
 import { Badge, Card } from "@/components/ui";
@@ -19,6 +30,11 @@ export default async function AdminTenantPage({ params }: PageProps<"/admin/tena
   const { id } = await params;
   const admin = await requireAdmin({ next: `/admin/tenants/${encodeURIComponent(id)}` });
   const tenant = await getAdminTenant(id);
+  const [invites, audit, usage] = await Promise.all([
+    getAdminInvites(tenant.id),
+    getAdminAudit(tenant.id),
+    getAdminPlanUsage(tenant.id),
+  ]);
   const d = ADMIN_COPY.details;
   const rows: [string, string][] = [
     [d.slug, tenant.slug],
@@ -57,9 +73,29 @@ export default async function AdminTenantPage({ params }: PageProps<"/admin/tena
         </Card>
 
         <Card className="space-y-6">
+          <EditTenantForm tenant={tenant} timezones={adminTimezones()} />
+        </Card>
+
+        <Card className="space-y-6">
+          <PlanForm tenant={tenant} usage={usage} />
+        </Card>
+
+        <Card className="space-y-6">
+          <InvitesSection tenantId={tenant.id} invites={invites} />
+        </Card>
+
+        <Card className="space-y-6">
           <MoneyFormatDetails format={tenant} />
           <hr className="border-line" />
           <CurrencyForm tenant={tenant} />
+        </Card>
+
+        <Card className="space-y-6">
+          <AuditList rows={audit} />
+        </Card>
+
+        <Card className="space-y-6">
+          <DeleteTenantSection tenant={tenant} />
         </Card>
       </main>
     </>

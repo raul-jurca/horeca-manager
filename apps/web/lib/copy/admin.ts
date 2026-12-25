@@ -1,5 +1,10 @@
 import type { AdminActionError } from "@/lib/auth/admin-types";
 
+/** "limit 2". An unlimited plan is never over a limit, so there is no "no limit" text. */
+function planLimit(max: number): string {
+  return `limit ${max}`;
+}
+
 /** English UI strings of the platform admin area (spec 009). One place, so A3 can restyle without hunting. */
 export const ADMIN_COPY = {
   areaName: "Platform admin",
@@ -32,6 +37,12 @@ export const ADMIN_COPY = {
     not_found: "That restaurant does not exist.",
     open_orders:
       "This restaurant has open orders. Close or cancel them first, then change the currency.",
+    slug_reserved: "That slug is reserved. Choose another one.",
+    slug_taken: "A restaurant with that slug already exists. Choose another one.",
+    tenant_not_empty:
+      "This restaurant is not empty, so it cannot be deleted. It has staff, an accepted invite, or data such as areas, tables, hours or a menu.",
+    invite_exists: "There is already an open invite for this email.",
+    invite_not_open: "That invite is no longer open. Reload the page to see its state.",
     unavailable: "The service is not available right now. Try again in a moment.",
   } satisfies Record<AdminActionError, string>,
   loadError: {
@@ -60,6 +71,55 @@ export const ADMIN_COPY = {
     },
     demo: "Demo",
     back: "All restaurants",
+    newRestaurant: "New restaurant",
+    search: {
+      label: "Search by name or slug",
+      submit: "Search",
+      clear: "Clear search",
+    },
+    columns2: { created: "Created", owner: "Owner" },
+    ownerState: {
+      has_owner: "Has owner",
+      invite_open: "Invite open",
+      no_owner: "No owner",
+    },
+    noResults: (q: string) => `No restaurants match "${q}".`,
+    paging: {
+      label: "Pages",
+      previous: "Previous page",
+      next: "Next page",
+      status: (page: number, pages: number, total: number) =>
+        `Page ${page} of ${pages} (${total} restaurants)`,
+    },
+  },
+  create: {
+    title: "New restaurant",
+    intro:
+      "Creates an empty restaurant. Invite its owner afterwards from the restaurant's page. The slug cannot be changed later.",
+    name: "Name",
+    nameHint: "1 to 80 characters.",
+    slug: "Slug",
+    slugHint:
+      "Lowercase letters, digits and single hyphens, 3 to 40 characters. Used in the address.",
+    slugProblems: {
+      empty: "Enter a slug.",
+      too_short: "Too short: use at least 3 characters.",
+      too_long: "Too long: use at most 40 characters.",
+      format: "Use lowercase letters, digits and single hyphens. No hyphen at the start or end.",
+      reserved: "That slug is reserved. Choose another one.",
+    },
+    slugOk: (slug: string) => `Valid. The page will be at /r/${slug}.`,
+    timezone: "Timezone",
+    currency: "Currency code",
+    currencyHint: "Three-letter ISO 4217 code, for example RON or EUR. Pick one from the list.",
+    currencyInvalid: "Choose a code from the list.",
+    plan: "Plan",
+    planPlaceholder: "Choose a plan",
+    planHint: "There is no default. You can change the plan later.",
+    planRequired: "Choose a plan.",
+    submit: "Create restaurant",
+    pending: "Creating…",
+    cancel: "Cancel",
   },
   details: {
     heading: "Details",
@@ -70,6 +130,86 @@ export const ADMIN_COPY = {
     kind: "Kind",
     demo: "Demo restaurant",
     live: "Live restaurant",
+  },
+  edit: {
+    heading: "Name and timezone",
+    name: "Name",
+    timezone: "Timezone",
+    submit: "Save changes",
+    pending: "Saving…",
+    saved: "Saved.",
+    unchanged: "No changes to save.",
+    slugNote: "The slug cannot be changed.",
+  },
+  plan: {
+    heading: "Plan",
+    current: (name: string) => `Current plan: ${name}`,
+    label: "Change plan",
+    submit: "Save plan",
+    pending: "Saving…",
+    saved: (name: string) => `Plan changed to ${name}.`,
+    same: "This is already the current plan.",
+    warningLabel: "Warning:",
+    warningIntro: (plan: string) =>
+      `${plan} allows fewer than this restaurant has now. Existing staff and areas are kept; only new ones are refused. Over the limit:`,
+    staff: (count: number, max: number) => `Staff: ${count} now, ${planLimit(max)}`,
+    areas: (count: number, max: number) => `Areas: ${count} now, ${planLimit(max)}`,
+    usage: "Current use",
+    usageLine: (staff: number, areas: number) => `${staff} staff, ${areas} areas`,
+    demoNote:
+      "This is the demo restaurant. Its visitors can switch its plan again, and this change shows up for them at once.",
+  },
+  invites: {
+    heading: "Owner invites",
+    intro:
+      "An invite only stores the email for now: sending it and accepting it come with accounts. An invite never gives access by itself. A restaurant can have more than one owner.",
+    email: "Owner email",
+    emailInvalid: "Enter a valid email address.",
+    submit: "Invite owner",
+    pending: "Inviting…",
+    invited: (email: string) => `Invite stored for ${email}.`,
+    empty: "No invites yet.",
+    state: {
+      open_unsent: "Open, not sent yet",
+      open_sent: (date: string) => `Open, expires ${date}`,
+      accepted: "Accepted",
+      expired: "Expired",
+      revoked: "Revoked",
+    },
+    created: (date: string) => `Created ${date}`,
+    revoke: "Revoke",
+    reissue: "Re-issue",
+    revokeFor: (email: string) => `Revoke invite for ${email}`,
+    reissueFor: (email: string) => `Re-issue invite for ${email}`,
+    revoked: (email: string) => `Invite for ${email} revoked.`,
+    reissued: (email: string) => `Invite for ${email} re-issued.`,
+    list: "Invites",
+  },
+  audit: {
+    heading: "Activity",
+    intro: "The last 20 changes made by platform admins to this restaurant.",
+    empty: "No activity yet.",
+    actions: {
+      create_tenant: "Restaurant created",
+      update_tenant: "Name or timezone changed",
+      set_tenant_currency: "Currency changed",
+      set_tenant_plan: "Plan changed",
+      invite_owner: "Owner invited",
+      revoke_invite: "Invite revoked",
+      reissue_invite: "Invite re-issued",
+    } as Record<string, string>,
+    unknownAction: (action: string) => `Change: ${action}`,
+  },
+  remove: {
+    heading: "Delete restaurant",
+    hint: "Only an empty restaurant can be deleted: no staff, no accepted invite, and no areas, tables, hours or menu. Use it to undo a restaurant created by mistake. The slug becomes free again.",
+    demo: "The demo restaurant cannot be deleted.",
+    start: "Delete restaurant",
+    confirmTitle: (name: string) => `Delete ${name}?`,
+    confirmBody: "This cannot be undone. Open invites are deleted with it.",
+    confirm: "Yes, delete it",
+    cancel: "Keep it",
+    pending: "Deleting…",
   },
   format: {
     heading: "Money format",

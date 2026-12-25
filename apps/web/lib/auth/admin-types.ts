@@ -4,6 +4,8 @@
  * - `signed_out`: no session. `forbidden`: signed in but not an admin (or the database refused).
  * - `reauth_required`: admin without a valid (or with an idle-expired) re-auth token.
  * - `not_found` / `open_orders`: from `set_tenant_currency` (AD001 / AD002).
+ * - `slug_reserved`, `slug_taken`, `tenant_not_empty`, `invite_exists`, `invite_not_open`: from the
+ *   onboarding functions (AD003 to AD007).
  */
 export type AdminActionError =
   | "invalid_input"
@@ -13,6 +15,11 @@ export type AdminActionError =
   | "reauth_required"
   | "not_found"
   | "open_orders"
+  | "slug_reserved"
+  | "slug_taken"
+  | "tenant_not_empty"
+  | "invite_exists"
+  | "invite_not_open"
   | "unavailable";
 
 export type AdminActionResult<T = undefined> =

@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useId, useState, useTransition } from "react";
-import { ISO_4217_CODES, type AdminTenantRow } from "@repo/shared";
+import { ISO_4217_CODES, type AdminTenantDetail } from "@repo/shared";
 import { setTenantCurrency } from "@/app/admin/actions";
 import type { AdminActionError } from "@/lib/auth/admin-types";
 import { ADMIN_COPY } from "@/lib/copy/admin";
@@ -21,7 +21,7 @@ type Outcome = { ok: true; currency: string } | { ok: false; error: AdminActionE
  * restaurant's current separators, the warning, and a result line in a live region. The action
  * re-checks the role and refuses while an order is open.
  */
-export function CurrencyForm({ tenant }: { tenant: AdminTenantRow }) {
+export function CurrencyForm({ tenant }: { tenant: AdminTenantDetail }) {
   const router = useRouter();
   const listId = useId();
   const warningId = useId();

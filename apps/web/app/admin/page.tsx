@@ -1,8 +1,14 @@
 import type { Metadata } from "next";
+import Link from "next/link";
+import { redirect } from "next/navigation";
 import { connection } from "next/server";
 import { AdminHeader } from "@/components/admin/AdminHeader";
 import { TenantList } from "@/components/admin/TenantList";
+import { TenantPager } from "@/components/admin/TenantPager";
+import { TenantSearch } from "@/components/admin/TenantSearch";
+import { buttonClasses } from "@/components/ui";
 import { getAdminTenants } from "@/lib/admin/get-admin-tenants";
+import { adminListHref, parseAdminListParams } from "@/lib/admin/list-params";
 import { requireAdmin } from "@/lib/auth/require-admin";
 import { ADMIN_COPY } from "@/lib/copy/admin";
 
@@ -10,19 +16,29 @@ export const instant = false;
 
 export const metadata: Metadata = { title: "Restaurants" };
 
-export default async function AdminHomePage() {
+export default async function AdminHomePage({ searchParams }: PageProps<"/admin">) {
   await connection();
-  const admin = await requireAdmin({ next: "/admin" });
-  const tenants = await getAdminTenants();
+  const params = parseAdminListParams(await searchParams);
+  const admin = await requireAdmin({ next: adminListHref(params) });
+  const { rows, total, page } = await getAdminTenants(params.search, params.page);
+  // A page past the end (a stale link, a search that now matches less) goes back to the first page.
+  if (rows.length === 0 && page > 1) redirect(adminListHref({ search: params.search, page: 1 }));
   return (
     <>
       <AdminHeader email={admin.email} />
       <main className="mx-auto w-full max-w-5xl flex-1 space-y-5 px-5 py-6 sm:px-8">
-        <header className="flex flex-wrap items-baseline justify-between gap-2">
-          <h1 className="text-title font-semibold text-ink">{ADMIN_COPY.tenants.title}</h1>
-          <p className="text-body-sm text-ink-muted">{ADMIN_COPY.tenants.count(tenants.length)}</p>
+        <header className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
+            <h1 className="text-title font-semibold text-ink">{ADMIN_COPY.tenants.title}</h1>
+            <p className="text-body-sm text-ink-muted">{ADMIN_COPY.tenants.count(total)}</p>
+          </div>
+          <Link href="/admin/tenants/new" className={buttonClasses({ size: "md" })}>
+            {ADMIN_COPY.tenants.newRestaurant}
+          </Link>
         </header>
-        <TenantList tenants={tenants} />
+        <TenantSearch query={params.search} />
+        <TenantList tenants={rows} search={params.search} />
+        <TenantPager search={params.search} page={page} total={total} />
       </main>
     </>
   );

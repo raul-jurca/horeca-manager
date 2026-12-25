@@ -11,8 +11,12 @@ import {
 } from "@repo/shared";
 import { createPublicClient } from "@/lib/supabase/public";
 
-/** The public tenant with its demo flag and money format (spec 009a), cached together under `tenant:<slug>`. */
-export type TenantWithFormat = TenantRoute & { format: TenantMoneyFormat };
+/**
+ * The public tenant with its demo flag, money format (spec 009a) and `has_menu` (spec 009 amendment 2, M5:
+ * at least one available menu item), cached together under `tenant:<slug>` and `tenant:<id>:menu`.
+ * A restaurant without a menu is `noindex` and left out of the sitemap.
+ */
+export type TenantWithFormat = TenantRoute & { format: TenantMoneyFormat; has_menu: boolean };
 
 /**
  * Cross-request cache (`'use cache'`): tenant identity is public and identical
@@ -36,7 +40,24 @@ async function fetchTenant(slug: string): Promise<TenantWithFormat | null> {
     .maybeSingle();
   if (error) throw new Error(`Failed to load tenant: ${error.message}`);
   if (!data) return null;
-  return { ...tenantRouteSchema.parse(data), format: tenantMoneyFormatSchema.parse(data) };
+  const tenant = tenantRouteSchema.parse(data);
+
+  // One available item is enough. Menu edits drop `tenant:<id>:menu`, so this entry follows them; the id is
+  // known only after the query, so the tag is added here (as `getTenantProfile` does for a lookup by id).
+  const items = await createPublicClient()
+    .from("menu_items")
+    .select("id")
+    .eq("tenant_id", tenant.id)
+    .eq("available", true)
+    .limit(1);
+  if (items.error) throw new Error(`Failed to load tenant menu: ${items.error.message}`);
+  cacheTag(`tenant:${tenant.id}:menu`);
+
+  return {
+    ...tenant,
+    format: tenantMoneyFormatSchema.parse(data),
+    has_menu: items.data.length > 0,
+  };
 }
 
 /**

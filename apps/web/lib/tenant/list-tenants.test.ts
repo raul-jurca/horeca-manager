@@ -1,19 +1,36 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const m = vi.hoisted(() => ({ result: { data: null as unknown, error: null as unknown } }));
+const m = vi.hoisted(() => ({
+  result: { data: null as unknown, error: null as unknown },
+  tenants: { data: null as unknown, error: null as unknown },
+  items: ((): { data: unknown; error: unknown } => ({ data: [], error: null })) as (id: string) => {
+    data: unknown;
+    error: unknown;
+  },
+}));
 
 vi.mock("server-only", () => ({}));
 vi.mock("next/cache", () => ({ cacheTag: vi.fn(), cacheLife: vi.fn() }));
 vi.mock("@/lib/supabase/public", () => ({
   createPublicClient: () => ({
-    from: () => ({ select: () => ({ order: () => Promise.resolve(m.result) }) }),
+    from: (table: string) => ({
+      select: () =>
+        table === "menu_items"
+          ? {
+              eq: (_c: string, id: string) => ({
+                eq: () => ({ limit: () => Promise.resolve(m.items(id)) }),
+              }),
+            }
+          : { order: () => Promise.resolve(m.tenants.data ? m.tenants : m.result) },
+    }),
   }),
 }));
 
-import { listTenantSlugs } from "./list-tenants";
+import { listIndexableTenantSlugs, listTenantSlugs } from "./list-tenants";
 
 beforeEach(() => {
   m.result = { data: null, error: null };
+  m.tenants = { data: null, error: null };
 });
 
 describe("listTenantSlugs", () => {
@@ -35,5 +52,28 @@ describe("listTenantSlugs", () => {
   it("rejects an invalid slug", async () => {
     m.result = { data: [{ slug: "Bad Slug" }], error: null };
     await expect(listTenantSlugs()).rejects.toThrow();
+  });
+});
+
+describe("listIndexableTenantSlugs", () => {
+  const A = "11111111-1111-4111-8111-111111111111";
+  const B = "22222222-2222-4222-8222-222222222222";
+
+  it("skips tenants without an available menu item", async () => {
+    m.tenants = {
+      data: [
+        { id: A, slug: "bistro" },
+        { id: B, slug: "run-xyz" },
+      ],
+      error: null,
+    };
+    m.items = (id) => ({ data: id === A ? [{ id: "i" }] : [], error: null });
+    expect(await listIndexableTenantSlugs()).toEqual(["bistro"]);
+  });
+
+  it("throws on a database error", async () => {
+    m.tenants = { data: [{ id: A, slug: "bistro" }], error: null };
+    m.items = () => ({ data: null, error: { message: "boom" } });
+    await expect(listIndexableTenantSlugs()).rejects.toThrow("Failed to list tenants: boom");
   });
 });

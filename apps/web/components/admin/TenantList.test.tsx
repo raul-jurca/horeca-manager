@@ -44,4 +44,26 @@ describe("TenantList", () => {
     );
     expect(screen.getByText("€\u00a01,234.50", { normalizer: keepSpaces })).toBeTruthy();
   });
+
+  it("shows the plan, owner state as text and the created date", () => {
+    render(<TenantList tenants={[tenantRow({ plan_code: "menu", owner_state: "invite_open" })]} />);
+    const card = screen.getByRole("article", { name: "E2E Format" });
+    expect(within(card).getByText("Menu")).toBeTruthy();
+    expect(within(card).getByText("Invite open")).toBeTruthy();
+    expect(within(card).getByText("29 Dec 2026")).toBeTruthy();
+  });
+
+  it.each([
+    ["has_owner", "Has owner"],
+    ["invite_open", "Invite open"],
+    ["no_owner", "No owner"],
+  ] as const)("owner state %s reads %s", (owner_state, text) => {
+    render(<TenantList tenants={[tenantRow({ owner_state })]} />);
+    expect(screen.getByText(text)).toBeTruthy();
+  });
+
+  it("says so when a search finds nothing, with the search text", () => {
+    render(<TenantList tenants={[]} search="zzz" />);
+    expect(screen.getByText('No restaurants match "zzz".')).toBeTruthy();
+  });
 });

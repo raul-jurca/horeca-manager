@@ -5,6 +5,7 @@ import { getTenantProfile } from "@/lib/tenant/get-tenant-profile";
 import { getTenantBySlug } from "@/lib/tenant/get-tenant";
 import { getMenuItem } from "@/lib/tenant/get-menu-item";
 import { canonicalUrl } from "@/lib/seo/canonical";
+import { robotsFor } from "@/lib/seo/robots";
 import { categoryAnchor } from "@/components/public/MenuSection";
 import { ItemLabels } from "@/components/public/ItemLabels";
 import { Price } from "@/components/public/Price";
@@ -22,6 +23,7 @@ export async function generateMetadata({
 }: PageProps<"/r/[tenant]/menu/[itemId]">): Promise<Metadata> {
   const { tenant: slug, itemId } = await params;
   const profile = await getTenantProfile({ slug });
+  const { has_menu } = await getTenantBySlug(slug);
   const item = await getMenuItem(profile.id, itemId);
   if (!item) notFound();
   const title = `${item.name} — ${profile.name}`;
@@ -31,6 +33,7 @@ export async function generateMetadata({
     title,
     description,
     alternates: { canonical: url },
+    ...robotsFor({ has_menu }),
     openGraph: {
       title,
       description,

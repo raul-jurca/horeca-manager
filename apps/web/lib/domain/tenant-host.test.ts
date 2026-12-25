@@ -1,4 +1,7 @@
+import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
+import { RESERVED_SUBDOMAINS } from "@repo/shared";
 import { decideRoute, isValidTenantSlug, resolveTenantRoute } from "./tenant-host";
 
 const dev = "localhost:3000";
@@ -207,5 +210,39 @@ describe("decideRoute", () => {
     expect(d("a.b.example.com", "/x", prod)).toEqual({ action: "next" });
     expect(d(null, "/x")).toEqual({ action: "next" });
     expect(d("localhost:3000", "/r/bistro/pos")).toEqual({ action: "next" });
+  });
+});
+
+describe("reserved hosts and the SQL reserved-slug list (spec 009 amendment 2, M2)", () => {
+  // The SQL list is the one place admin_create_tenant reads. Read it from the migration, not from a
+  // shared constant, so the two lists cannot drift together unnoticed.
+  const migration = readFileSync(
+    fileURLToPath(
+      new URL(
+        "../../../../supabase/migrations/20261230000000_admin_onboarding.sql",
+        import.meta.url,
+      ),
+    ),
+    "utf8",
+  );
+  const body = /create function private\.is_reserved_slug[\s\S]*?\$\$;/.exec(migration)?.[0] ?? "";
+  const sqlList = [...(/p_slug in \(([^)]*)\)/.exec(body)?.[1] ?? "").matchAll(/'([^']+)'/g)].map(
+    (x) => x[1],
+  );
+
+  it("finds the list in the migration", () => {
+    expect(sqlList.length).toBeGreaterThan(0);
+  });
+
+  it("every host the proxy treats as reserved is refused as a slug (subset, not equality)", () => {
+    for (const host of RESERVED_SUBDOMAINS) expect(sqlList).toContain(host);
+  });
+
+  it("demo and the e2e- prefix are refused as slugs but still resolve as hosts", () => {
+    expect(sqlList).toContain("demo");
+    expect(body).toContain("'e2e-%'");
+    expect(RESERVED_SUBDOMAINS as readonly string[]).not.toContain("demo");
+    expect(r("demo.localhost:3000")).toMatchObject({ kind: "tenant", slug: "demo" });
+    expect(r("e2e-format.localhost:3000")).toMatchObject({ kind: "tenant", slug: "e2e-format" });
   });
 });

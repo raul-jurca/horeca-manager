@@ -14,7 +14,15 @@ import { usePathname, useRouter } from "next/navigation";
 import type { QueueArea } from "@repo/shared";
 import { joinQueue, subscribePush } from "@/app/r/[tenant]/queue/actions";
 import { PartyStepper } from "@/components/reservations/PartyStepper";
-import { Button, CheckIcon, FieldError, Input, Label, cn } from "@/components/ui";
+import {
+  EmptyState,
+  FieldError,
+  Input,
+  Notice,
+  PendingButton,
+  Select,
+  Switch,
+} from "@/components/ui";
 import { formatWait, queueCopy } from "@/lib/copy/queue";
 import {
   describeJoinError,
@@ -161,15 +169,17 @@ export function JoinForm({ slug, initial, areas, closesAt, demoName, publicKey }
 
   if (!accepting || !openNow) {
     return (
-      <div role="status" className="space-y-1 rounded-card border border-line bg-surface p-5">
-        <p className="text-heading font-semibold text-ink">
-          {openNow ? copy.notAccepting : copy.closed}
-        </p>
-        <p className="text-body text-ink-muted">
-          {openNow
-            ? queueCopy.errorDetails.queue_closed!.not_accepting
-            : queueCopy.errorDetails.queue_closed!.hours}
-        </p>
+      <div role="status">
+        <EmptyState
+          compact
+          as="p"
+          title={openNow ? copy.notAccepting : copy.closed}
+          text={
+            openNow
+              ? queueCopy.errorDetails.queue_closed!.not_accepting
+              : queueCopy.errorDetails.queue_closed!.hours
+          }
+        />
       </div>
     );
   }
@@ -181,22 +191,14 @@ export function JoinForm({ slug, initial, areas, closesAt, demoName, publicKey }
       className="relative space-y-5"
       aria-busy={busy || undefined}
     >
-      {checking ? (
-        <p
-          role="status"
-          className="rounded-field bg-info-soft px-4 py-3 text-body-sm text-info-ink"
-        >
-          {copy.checkingStored}
-        </p>
-      ) : null}
+      {checking ? <Notice tone="info">{copy.checkingStored}</Notice> : null}
       {demoName ? (
-        <p
-          role="note"
-          className="rounded-field bg-info-soft px-4 py-3 text-body-sm font-medium text-info-ink"
+        <Notice
+          tone="info"
+          label={copy.demoLabel}
+          title={copy.demoText}
           data-testid="demo-notice"
-        >
-          {copy.demoNotice}
-        </p>
+        />
       ) : null}
 
       <section
@@ -216,13 +218,8 @@ export function JoinForm({ slug, initial, areas, closesAt, demoName, publicKey }
               : `~${formatWait(estimate.minutes)}`}
         </p>
         <p className="text-body text-ink-muted">{copy.ahead(snap.status.groups)}</p>
-        {pastClosing ? (
-          <p role="note" className="pt-1 text-body font-medium text-warning-ink">
-            <span aria-hidden="true">! </span>
-            {copy.pastClosing}
-          </p>
-        ) : null}
       </section>
+      {pastClosing ? <Notice tone="warning">{copy.pastClosing}</Notice> : null}
 
       <div id="queue-party" tabIndex={-1} className="outline-none">
         <PartyStepper value={effectiveParty} max={maxParty} onChange={setParty} />
@@ -253,50 +250,33 @@ export function JoinForm({ slug, initial, areas, closesAt, demoName, publicKey }
           error={errors.phone}
         />
         {areas.length > 1 ? (
-          <div className="flex flex-col gap-1.5">
-            <Label htmlFor={FIELD_IDS.area_id}>{copy.areaLabel}</Label>
-            <select
-              id={FIELD_IDS.area_id}
-              value={areaId ?? ""}
-              onChange={(e) => setAreaId(e.target.value === "" ? null : e.target.value)}
-              aria-invalid={errors.area_id ? true : undefined}
-              aria-describedby={errors.area_id ? `${FIELD_IDS.area_id}-error` : undefined}
-              className="min-h-[52px] rounded-field border border-line-strong bg-surface px-4 text-base text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-ink"
-            >
-              <option value="">{copy.anywhere}</option>
-              {areas.map((a) => (
-                <option key={a.id} value={a.id}>
-                  {a.name}
-                </option>
-              ))}
-            </select>
-            <FieldError id={`${FIELD_IDS.area_id}-error`}>{errors.area_id}</FieldError>
-          </div>
+          <Select
+            id={FIELD_IDS.area_id}
+            label={copy.areaLabel}
+            value={areaId ?? ""}
+            onChange={(e) => setAreaId(e.target.value === "" ? null : e.target.value)}
+            error={errors.area_id}
+          >
+            <option value="">{copy.anywhere}</option>
+            {areas.map((a) => (
+              <option key={a.id} value={a.id}>
+                {a.name}
+              </option>
+            ))}
+          </Select>
         ) : null}
 
         {pushAvailable ? (
           <div className="space-y-1">
-            <div className="flex min-h-14 items-center justify-between gap-4">
-              <span id={`${uid}-notify`} className="font-medium text-ink">
-                {copy.notifyLabel}
-              </span>
-              <button
-                type="button"
-                role="switch"
-                aria-checked={notify}
-                aria-labelledby={`${uid}-notify`}
-                onClick={() => void toggleNotify()}
-                className={cn(
-                  "focus-ring inline-flex min-h-11 min-w-20 shrink-0 items-center justify-center gap-1.5 rounded-pill border px-4 text-label font-semibold",
-                  notify
-                    ? "border-ink bg-ink text-canvas"
-                    : "border-line-strong bg-surface text-ink",
-                )}
-              >
-                {notify ? <CheckIcon size={16} /> : null}
-                {notify ? queueCopy.notify.on : queueCopy.notify.off}
-              </button>
-            </div>
+            <Switch
+              id={`${uid}-notify`}
+              label={copy.notifyLabel}
+              onText={queueCopy.notify.on}
+              offText={queueCopy.notify.off}
+              checked={notify}
+              onChange={() => void toggleNotify()}
+              className="min-h-14 font-medium"
+            />
             {notifyMessage ? (
               <p role="status" className="text-body-sm text-ink-muted">
                 {notifyMessage}
@@ -322,20 +302,19 @@ export function JoinForm({ slug, initial, areas, closesAt, demoName, publicKey }
       </fieldset>
 
       {formError ? (
-        <p
+        <Notice
           id="queue-error"
-          role="alert"
+          tone="danger"
           tabIndex={-1}
-          className="rounded-field bg-danger-soft px-4 py-3 text-body font-medium text-danger-ink outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-ink"
+          className="outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-ink"
         >
-          <span aria-hidden="true">! </span>
           {formError}
-        </p>
+        </Notice>
       ) : null}
 
-      <Button type="submit" size="block" loading={busy} disabled={busy}>
-        {busy ? copy.submitting : copy.submit}
-      </Button>
+      <PendingButton type="submit" size="block" pending={busy} pendingLabel={copy.submitting}>
+        {copy.submit}
+      </PendingButton>
       <p className="text-center text-body-sm text-ink-muted">{copy.submitHint}</p>
     </form>
   );

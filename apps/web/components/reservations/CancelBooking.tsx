@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { Button } from "@/components/ui";
+import { Button, Notice, PendingButton } from "@/components/ui";
 import { cancelGuestBooking } from "@/app/r/[tenant]/book/actions";
 import { BOOKING_TITLE_ID } from "@/lib/reservations/dom-ids";
 import { reservationsCopy } from "@/lib/copy/reservations";
@@ -69,19 +69,19 @@ export function CancelBooking({ slug, token }: { slug: string; token: string }) 
       <p id="cancel-confirm-title" className="text-heading font-semibold text-ink">
         {copy.cancelConfirm}
       </p>
-      {error ? (
-        <p role="alert" className="text-body font-medium text-danger-ink">
-          <span aria-hidden="true">! </span>
-          {error}
-        </p>
-      ) : null}
+      {error ? <Notice tone="danger">{error}</Notice> : null}
       <div className="grid grid-cols-2 gap-2">
         <Button variant="outline" onClick={() => setConfirming(false)} disabled={pending}>
           {copy.keepCancel}
         </Button>
-        <Button variant="danger" onClick={cancel} loading={pending}>
-          {pending ? copy.cancelling : copy.cancel}
-        </Button>
+        <PendingButton
+          variant="danger"
+          onClick={cancel}
+          pending={pending}
+          pendingLabel={copy.cancelling}
+        >
+          {copy.cancel}
+        </PendingButton>
       </div>
     </div>
   );

@@ -75,6 +75,16 @@ async function ready() {
   await screen.findByText("2 times available");
 }
 
+describe("BookingForm loading", () => {
+  it("shows the time grid placeholder and the status line while the times load, then the real times", async () => {
+    render(<BookingForm {...props()} />);
+    expect(screen.getByTestId("time-grid-skeleton")).toBeTruthy();
+    expect(screen.getByText("Loading times")).toBeTruthy();
+    await ready();
+    expect(screen.queryByTestId("time-grid-skeleton")).toBeNull();
+  });
+});
+
 describe("BookingForm times", () => {
   it("shows every unavailable time disabled with its text reason", async () => {
     render(<BookingForm {...props()} />);
@@ -151,7 +161,9 @@ describe("BookingForm demo", () => {
       />,
     );
     await ready();
-    expect(screen.getByText("Demo: nothing is sent, don't enter real details")).toBeTruthy();
+    expect(screen.getByTestId("demo-notice").textContent).toBe(
+      "Demo: nothing is sent, don't enter real details",
+    );
     expect(field("book-name")).toHaveProperty("value", "Ana Demo");
     expect(field("book-phone")).toHaveProperty("value", "+40 712345678");
     expect(field("book-email")).toHaveProperty("value", "guest-1@example.com");
@@ -205,7 +217,7 @@ describe("BookingForm submit", () => {
     await fillAndPick();
     const button = screen.getByRole("button", { name: /^Book for/ });
     await userEvent.click(button);
-    const busy = await screen.findByRole("button", { name: "Booking" });
+    const busy = await screen.findByRole("button", { name: "Booking…" });
     expect(busy).toHaveProperty("disabled", true);
     fireEvent.submit(busy.closest("form")!);
     expect(createGuestBooking).toHaveBeenCalledTimes(1);

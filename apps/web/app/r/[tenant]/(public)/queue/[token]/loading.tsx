@@ -1,19 +1,32 @@
-/** Skeleton of the live page while the entry loads. */
+import { LoadingRegion, Skeleton } from "@/components/ui";
+
+/**
+ * The guest's live place in the queue: the title, the position ring, the wait and the card with party, time and
+ * status. The page has no outer Suspense, so this is the one placeholder (spec 014 AC 6). The live page itself
+ * polls and updates in place, with no skeleton, so this shows only on the first load.
+ */
 export default function QueueLiveLoading() {
   return (
-    <main
-      aria-busy="true"
-      className="mx-auto flex w-full max-w-xl flex-1 flex-col items-center gap-5 px-5 pt-2 pb-12 sm:px-8"
-    >
-      <p className="sr-only" role="status">
-        Loading
-      </p>
-      <div aria-hidden="true" className="flex w-full flex-col items-center gap-5">
-        <div className="h-10 w-3/4 animate-pulse rounded-md bg-surface-sunken motion-reduce:animate-none" />
-        <div className="size-56 animate-pulse rounded-pill bg-surface-sunken motion-reduce:animate-none" />
-        <div className="h-12 w-40 animate-pulse rounded-md bg-surface-sunken motion-reduce:animate-none" />
-        <div className="h-32 w-full animate-pulse rounded-card bg-surface-sunken motion-reduce:animate-none" />
-      </div>
+    <main className="mx-auto flex w-full max-w-xl flex-1 flex-col px-5 pt-2 pb-12 sm:px-8">
+      <LoadingRegion what="your place in the queue" className="flex flex-col items-center gap-5">
+        <Skeleton.Block className="h-10 w-3/4" />
+        <Skeleton.Circle size={224} />
+        <div className="flex w-full flex-col items-center gap-2">
+          <Skeleton.Block className="h-[52px] w-40" />
+          <Skeleton.Line text="heading" width={35} />
+        </div>
+        <div
+          aria-hidden="true"
+          className="w-full divide-y divide-line rounded-card border border-line bg-surface px-5"
+        >
+          {Array.from({ length: 3 }, (_, i) => (
+            <div key={i} className="flex flex-col gap-0.5 py-3">
+              <Skeleton.Line text="body-sm" width={25} />
+              <Skeleton.Line width={45} />
+            </div>
+          ))}
+        </div>
+      </LoadingRegion>
     </main>
   );
 }

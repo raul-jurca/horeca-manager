@@ -8,10 +8,10 @@ import { groupHoursByWeekday } from "@/lib/domain/opening-status";
 import { canonicalUrl } from "@/lib/seo/canonical";
 import { restaurantJsonLd } from "@/lib/seo/json-ld";
 import { MENU_COMING_SOON, robotsFor } from "@/lib/seo/robots";
-import { Card } from "@/components/ui";
+import { Card, EmptyState, Skeleton } from "@/components/ui";
 import { JsonLd } from "@/components/public/JsonLd";
-import { HoursTable } from "@/components/public/HoursTable";
-import { LiveHoursTable, LiveOpenStatus } from "@/components/public/LiveOpening";
+import { HoursList } from "@/components/public/HoursList";
+import { LiveHoursList, LiveOpenStatus } from "@/components/public/LiveOpening";
 import { BookLink } from "@/components/public/BookLink";
 import { QueueCard } from "@/components/queue/QueueCard";
 import { MenuLink, MenuLinkFallback } from "@/components/public/MenuLink";
@@ -73,10 +73,9 @@ export default async function TenantPage({ params }: PageProps<"/r/[tenant]">) {
           <div className="min-h-8">
             <Suspense
               fallback={
-                <div
-                  aria-hidden="true"
-                  className="h-8 w-56 animate-pulse rounded-pill bg-surface-sunken motion-reduce:animate-none"
-                />
+                <div className="skeleton-appear">
+                  <Skeleton.Block radius="pill" className="h-8 w-56" />
+                </div>
               }
             >
               <LiveOpenStatus hours={hours} timezone={profile.timezone} />
@@ -134,10 +133,10 @@ export default async function TenantPage({ params }: PageProps<"/r/[tenant]">) {
           Opening hours
         </h2>
         {hours.length === 0 ? (
-          <p className="text-body text-ink-muted">Opening hours are not available yet.</p>
+          <EmptyState compact as="p" title="Opening hours are not available yet." />
         ) : (
-          <Suspense fallback={<HoursTable days={days} />}>
-            <LiveHoursTable hours={hours} timezone={profile.timezone} />
+          <Suspense fallback={<HoursList days={days} />}>
+            <LiveHoursList hours={hours} timezone={profile.timezone} />
           </Suspense>
         )}
       </Card>

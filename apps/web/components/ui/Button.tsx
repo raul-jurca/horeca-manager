@@ -1,4 +1,4 @@
-import type { ButtonHTMLAttributes } from "react";
+import type { ComponentProps } from "react";
 import { cn } from "./cn";
 import { SpinnerIcon } from "./icons";
 
@@ -42,7 +42,8 @@ export function buttonClasses({
   );
 }
 
-export type ButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & {
+/** `ComponentProps` (not `ButtonHTMLAttributes`) so a caller can pass `ref` (React 19: a ref is a prop). */
+export type ButtonProps = ComponentProps<"button"> & {
   variant?: ButtonVariant;
   size?: ButtonSize;
   /** Shows a spinner, sets `aria-busy` and blocks clicks. */

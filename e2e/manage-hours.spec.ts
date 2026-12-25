@@ -22,11 +22,12 @@ test.afterAll(async () => {
 const status = (page: Page) => page.getByRole("status");
 const alert = (page: Page) => page.getByRole("alert");
 const day = (page: Page, name: string) => page.getByRole("group", { name, exact: true });
+/** One day of the public page's opening hours: the `<div>` holding its term and its periods. */
 const publicRow = (page: Page, name: string) =>
   page
-    .getByRole("table", { name: "Opening hours" })
-    .getByRole("row")
-    .filter({ has: page.getByRole("rowheader", { name }) });
+    .getByRole("region", { name: "Opening hours" })
+    .locator("dl > div")
+    .filter({ has: page.getByRole("term").filter({ hasText: name }) });
 const save = (page: Page) => page.getByRole("button", { name: "Save opening hours" });
 
 async function storedRows(slug: string) {
@@ -150,7 +151,7 @@ test.describe("opening hours", () => {
     await page.goto(publicUrl(t));
     // Decision: no rows looks the same as a never-set week, so the public page says "not available yet", not Closed.
     await expect(page.getByText("Opening hours are not available yet.")).toBeVisible();
-    await expect(page.getByRole("table", { name: "Opening hours" })).toHaveCount(0);
+    await expect(page.getByRole("region", { name: "Opening hours" }).locator("dl")).toHaveCount(0);
     await expect(page.getByText(/10:00\s*–\s*22:00/)).toHaveCount(0);
     // The editor comes back with every day Closed.
     await page.goto(settingsUrl(t));

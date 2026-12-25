@@ -65,7 +65,7 @@ export const publicPageMenuAdminItemSchema = publicPageMenuItemSchema.extend({
 
 /**
  * `manage_get_public_page_menu` and the answer of the publish. Picked dishes that are archived or deleted are dropped;
- * unavailable ones stay, flagged. Nothing published yet: shown false, no title, `updated_at` null, no items.
+ * unavailable ones stay, flagged. Nothing published yet: shown true (the column default), no title, `updated_at` null, no items.
  */
 export const publicPageMenuAdminViewSchema = z.object({
   shown: z.boolean(),

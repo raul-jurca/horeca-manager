@@ -76,7 +76,8 @@ declare v public.public_page_menu;
 begin
   select * into v from public.public_page_menu where tenant_id = p_tenant_id;
   if not found then
-    return jsonb_build_object('shown', false, 'title', null, 'updated_at', null, 'items', '[]'::jsonb);
+    -- shown is true like the column default: the screen starts with the switch on, so a first publish shows the section
+    return jsonb_build_object('shown', true, 'title', null, 'updated_at', null, 'items', '[]'::jsonb);
   end if;
   return jsonb_build_object('shown', v.shown, 'title', to_jsonb(v.title), 'updated_at', v.updated_at,
                             'items', private.ppm_items(p_tenant_id, v.item_ids, false));

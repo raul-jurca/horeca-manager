@@ -146,10 +146,10 @@ select is(pg_temp.rows_of('A'), 0, 'nothing was written');
 
 -- ================================================================== empty state, publish, order (criteria 1, 3)
 select pg_temp.as_user('ma');
-select is(public.manage_get_public_page_menu(pg_temp.t('A')), '{"shown": false, "title": null, "updated_at": null, "items": []}'::jsonb, 'nothing published yet: hidden, no title, no items');
+select is(public.manage_get_public_page_menu(pg_temp.t('A')), '{"shown": true, "title": null, "updated_at": null, "items": []}'::jsonb, 'nothing published yet: the admin view starts shown, no title, no items');
 reset role;
 select pg_temp.as_anon();
-select is(pg_temp.pub_json('A'), '{"shown": false, "title": null, "items": []}'::jsonb, 'anon: no section yet');
+select is(pg_temp.pub_json('A'), '{"shown": false, "title": null, "items": []}'::jsonb, 'anon: no section yet (nothing to show)');
 reset role;
 
 select pg_temp.as_user('ma');

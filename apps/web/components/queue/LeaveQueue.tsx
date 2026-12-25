@@ -2,7 +2,7 @@
 
 import { useEffect, useId, useRef, useState, useTransition } from "react";
 import { leaveQueue } from "@/app/r/[tenant]/queue/actions";
-import { Button, buttonClasses } from "@/components/ui";
+import { Button, Notice, PendingButton } from "@/components/ui";
 import { queueCopy } from "@/lib/copy/queue";
 
 const copy = queueCopy.live;
@@ -51,14 +51,14 @@ export function LeaveQueue({
 
   if (!confirming) {
     return (
-      <button
+      <Button
         ref={openRef}
-        type="button"
+        variant="ghost"
         onClick={() => setConfirming(true)}
-        className={buttonClasses({ variant: "ghost", className: "w-full text-danger-ink" })}
+        className="w-full text-danger-ink"
       >
         {copy.leave}
-      </button>
+      </Button>
     );
   }
   return (
@@ -70,25 +70,19 @@ export function LeaveQueue({
       <p id={questionId} className="text-body font-medium text-ink">
         {copy.leaveConfirm}
       </p>
-      {error ? (
-        <p role="alert" className="text-body-sm font-medium text-danger-ink">
-          <span aria-hidden="true">! </span>
-          {error}
-        </p>
-      ) : null}
+      {error ? <Notice tone="danger">{error}</Notice> : null}
       <div className="grid grid-cols-2 gap-2">
-        <button
-          ref={stayRef}
-          type="button"
-          onClick={cancel}
-          disabled={pending}
-          className="focus-ring min-h-12 rounded-pill border border-line-strong bg-surface px-4 font-medium text-ink disabled:opacity-50"
-        >
+        <Button ref={stayRef} variant="outline" onClick={cancel} disabled={pending}>
           {copy.leaveConfirmNo}
-        </button>
-        <Button variant="danger" onClick={confirm} loading={pending} disabled={pending}>
-          {copy.leaveConfirmYes}
         </Button>
+        <PendingButton
+          variant="danger"
+          onClick={confirm}
+          pending={pending}
+          pendingLabel={copy.leaving}
+        >
+          {copy.leaveConfirmYes}
+        </PendingButton>
       </div>
     </div>
   );

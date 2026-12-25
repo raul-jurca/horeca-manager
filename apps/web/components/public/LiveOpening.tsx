@@ -1,7 +1,7 @@
 import { connection } from "next/server";
 import type { OpeningHours } from "@repo/shared";
 import { getOpeningStatus, groupHoursByWeekday } from "@/lib/domain/opening-status";
-import { HoursTable } from "./HoursTable";
+import { HoursList } from "./HoursList";
 import { OpenStatusLine } from "./OpenStatus";
 
 /**
@@ -24,7 +24,7 @@ export async function LiveOpenStatus({
   );
 }
 
-export async function LiveHoursTable({
+export async function LiveHoursList({
   hours,
   timezone,
 }: {
@@ -33,5 +33,5 @@ export async function LiveHoursTable({
 }) {
   await connection();
   const { today } = getOpeningStatus(hours, timezone, new Date());
-  return <HoursTable days={groupHoursByWeekday(hours)} today={today} />;
+  return <HoursList days={groupHoursByWeekday(hours)} today={today} />;
 }

@@ -1,6 +1,14 @@
 import type { ReactNode } from "react";
 import type { ReservationLookup } from "@repo/shared";
-import { AlertIcon, CheckIcon, ClockIcon, CloseIcon, buttonClasses, cn } from "@/components/ui";
+import {
+  AlertIcon,
+  CheckIcon,
+  ClockIcon,
+  CloseIcon,
+  DescriptionList,
+  buttonClasses,
+  cn,
+} from "@/components/ui";
 import { reservationsCopy } from "@/lib/copy/reservations";
 import { formatWhen, type LinkVariant, type LinkView } from "@/lib/domain/reservations/link-view";
 import { BOOKING_TITLE_ID } from "@/lib/reservations/dom-ids";
@@ -55,15 +63,6 @@ const VARIANTS: Record<
   },
 };
 
-function Row({ label, children }: { label: string; children: ReactNode }) {
-  return (
-    <div className="flex justify-between gap-4 border-b border-line py-3 last:border-b-0">
-      <dt className="text-ink-muted">{label}</dt>
-      <dd className="text-right font-medium text-ink">{children}</dd>
-    </div>
-  );
-}
-
 /**
  * The private booking link, per design screen 21. A Server Component: the cancel control (client) and the
  * links come in as slots. Never shows a phone, email or note: the lookup does not return them.
@@ -109,14 +108,22 @@ export function BookingConfirmation({
         ) : null}
       </div>
 
-      <dl className="rounded-card border border-line bg-surface px-5 py-1">
-        <Row label={copy.where}>{booking.restaurant_name}</Row>
-        <Row label={copy.when}>
-          <time dateTime={booking.starts_at}>{formatWhen(booking.starts_at, timeZone)}</time>
-        </Row>
-        <Row label={copy.party}>{booking.party}</Row>
-        <Row label={copy.name}>{booking.first_name}</Row>
-      </dl>
+      <DescriptionList
+        layout="inline"
+        className="rounded-card border border-line bg-surface px-5 py-1 [&_dd]:font-medium"
+        items={[
+          { key: "where", term: copy.where, details: booking.restaurant_name },
+          {
+            key: "when",
+            term: copy.when,
+            details: (
+              <time dateTime={booking.starts_at}>{formatWhen(booking.starts_at, timeZone)}</time>
+            ),
+          },
+          { key: "party", term: copy.party, details: booking.party },
+          { key: "name", term: copy.name, details: booking.first_name },
+        ]}
+      />
 
       <div className="flex flex-col gap-2">
         {view.canAddToCalendar ? (

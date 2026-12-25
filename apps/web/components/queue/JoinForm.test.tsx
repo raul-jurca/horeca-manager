@@ -273,7 +273,7 @@ describe("JoinForm notify switch", () => {
     render(<JoinForm {...props({ publicKey: "KEY" })} />);
     const toggle = await screen.findByRole("switch", { name: "Notify me when it's my turn" });
     await act(async () => void fireEvent.click(toggle));
-    expect(toggle.getAttribute("aria-checked")).toBe("true");
+    expect((toggle as HTMLInputElement).checked).toBe(true);
     await type(screen.getByLabelText("First name", { exact: false }), "Radu");
     await submit();
     await waitFor(() => expect(push).toHaveBeenCalled());
@@ -294,7 +294,7 @@ describe("JoinForm notify switch", () => {
     render(<JoinForm {...props({ publicKey: "KEY" })} />);
     const toggle = await screen.findByRole("switch");
     await act(async () => void fireEvent.click(toggle));
-    expect(toggle.getAttribute("aria-checked")).toBe("false");
+    expect((toggle as HTMLInputElement).checked).toBe(false);
     expect(screen.getByText("Notifications are blocked in this browser")).toBeTruthy();
   });
 });

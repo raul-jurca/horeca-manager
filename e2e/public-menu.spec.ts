@@ -21,6 +21,10 @@ function todayWeekday(): number {
   );
 }
 
+/** The seven days of the public page's opening hours (a description list: one `<div>` per day). */
+const hoursRows = (page: Page) =>
+  page.getByRole("region", { name: "Opening hours" }).locator("dl > div");
+
 async function jsonLd(page: Page): Promise<Record<string, unknown>[]> {
   const bodies = await page.locator('script[type="application/ld+json"]').allTextContents();
   return bodies.map((b) => JSON.parse(b) as Record<string, unknown>);
@@ -46,14 +50,13 @@ test.describe("public page", () => {
     await expect(page.getByRole("link", { name: "See the menu" })).toHaveAttribute("href", "/menu");
   });
 
-  test("hours table: Monday first, a past-midnight period and a Today marker", async ({ page }) => {
+  test("hours list: Monday first, a past-midnight period and a Today marker", async ({ page }) => {
     await page.goto("/r/bistro");
-    const rows = page.getByRole("table", { name: "Opening hours" }).getByRole("row");
-    // thead row + 7 days.
-    await expect(rows).toHaveCount(8);
-    await expect(rows.nth(1)).toContainText("Monday");
-    await expect(rows.nth(1)).toContainText(/11:00\s*–\s*23:00/);
-    await expect(rows.nth(7)).toContainText("Sunday");
+    const rows = hoursRows(page);
+    await expect(rows).toHaveCount(7);
+    await expect(rows.nth(0)).toContainText("Monday");
+    await expect(rows.nth(0)).toContainText(/11:00\s*–\s*23:00/);
+    await expect(rows.nth(6)).toContainText("Sunday");
     const friday = rows.filter({ hasText: "Friday" });
     await expect(friday).toContainText(/12:00\s*–\s*01:00/);
     await expect(friday).toContainText("next day");
@@ -61,17 +64,17 @@ test.describe("public page", () => {
     // The state is computed on the server at request time, so page.clock cannot
     // freeze it; the marker must match the real weekday in the tenant's zone.
     await expect(page.getByText("Today", { exact: true })).toHaveCount(1);
-    const todayRow = page.locator('tr[aria-current="date"]');
-    await expect(todayRow).toHaveCount(1);
+    const today = page.locator('[aria-current="date"]');
+    await expect(today).toHaveCount(1);
     const names = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
-    await expect(todayRow).toContainText(names[todayWeekday()]!);
+    await expect(today).toContainText(names[todayWeekday()]!);
   });
 
   test("barul-vechi shows Monday as closed and split shifts", async ({ page }) => {
     await page.goto("/r/barul-vechi");
-    const rows = page.getByRole("table", { name: "Opening hours" }).getByRole("row");
-    await expect(rows.nth(1)).toContainText("Monday");
-    await expect(rows.nth(1)).toContainText("Closed");
+    const rows = hoursRows(page);
+    await expect(rows.nth(0)).toContainText("Monday");
+    await expect(rows.nth(0)).toContainText("Closed");
     const tuesday = rows.filter({ hasText: "Tuesday" });
     await expect(tuesday).toContainText(/12:00\s*–\s*16:00/);
     await expect(tuesday).toContainText(/18:00\s*–\s*23:00/);

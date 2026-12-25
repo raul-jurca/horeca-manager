@@ -3,7 +3,17 @@
 import { useEffect, useId, useRef, useState, useTransition, type FormEvent } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import type { AvailabilitySlot } from "@repo/shared";
-import { Button, CheckIcon, FieldError, Input, Label, cn } from "@/components/ui";
+import {
+  Button,
+  CheckIcon,
+  EmptyState,
+  FieldError,
+  Input,
+  Notice,
+  PendingButton,
+  Textarea,
+  cn,
+} from "@/components/ui";
 import { createGuestBooking, getAvailabilityAction } from "@/app/r/[tenant]/book/actions";
 import { reservationsCopy } from "@/lib/copy/reservations";
 import {
@@ -22,7 +32,7 @@ import { HONEYPOT_FIELD } from "@/lib/reservations/honeypot";
 import type { PublicBookingConfig } from "@/lib/reservations/types";
 import { DayPicker } from "./DayPicker";
 import { PartyStepper } from "./PartyStepper";
-import { TimeGrid } from "./TimeGrid";
+import { TimeGrid, TimeGridSkeleton } from "./TimeGrid";
 
 const copy = reservationsCopy.book;
 
@@ -184,13 +194,12 @@ export function BookingForm({ slug, config, days, phone, demo }: BookingFormProp
       aria-busy={busy || undefined}
     >
       {demo ? (
-        <p
-          role="note"
-          className="rounded-field bg-info-soft px-4 py-3 text-body-sm font-medium text-info-ink"
+        <Notice
+          tone="info"
+          label={copy.demoLabel}
+          title={copy.demoText}
           data-testid="demo-notice"
-        >
-          {copy.demoNotice}
-        </p>
+        />
       ) : null}
 
       <PartyStepper
@@ -203,11 +212,13 @@ export function BookingForm({ slug, config, days, phone, demo }: BookingFormProp
       />
 
       {state.kind !== "ok" ? (
-        <div role="status" className="space-y-1 rounded-card border border-line bg-surface p-5">
-          <p className="text-heading font-semibold text-ink">
-            {state.kind === "too_large" ? copy.bigParty(state.biggest) : copy.closedOnline}
-          </p>
-          {phone ? <CallLink phone={phone} label={copy.callUs(phone)} /> : null}
+        <div role="status">
+          <EmptyState
+            compact
+            as="p"
+            title={state.kind === "too_large" ? copy.bigParty(state.biggest) : copy.closedOnline}
+            action={phone ? <CallLink phone={phone} label={copy.callUs(phone)} /> : null}
+          />
         </div>
       ) : (
         <>
@@ -247,14 +258,9 @@ export function BookingForm({ slug, config, days, phone, demo }: BookingFormProp
                 <p className="text-body-sm text-ink-muted">{copy.unavailableHint}</p>
               </>
             ) : slots && closedDay ? (
-              <p className="rounded-field border border-dashed border-line-strong px-4 py-3 text-body font-medium text-ink">
-                {copy.closedDay}
-              </p>
+              <EmptyState compact as="p" title={copy.closedDay} />
             ) : !slots ? (
-              <div
-                aria-hidden="true"
-                className="h-14 animate-pulse rounded-field bg-surface-sunken motion-reduce:animate-none"
-              />
+              <TimeGridSkeleton />
             ) : null}
             <FieldError id="book-time-error">{errors.time}</FieldError>
           </div>
@@ -325,20 +331,15 @@ export function BookingForm({ slug, config, days, phone, demo }: BookingFormProp
                 error={errors.email}
               />
             ) : null}
-            <div className="flex flex-col gap-1.5">
-              <Label htmlFor="book-note">{copy.noteLabel}</Label>
-              <textarea
-                id="book-note"
-                rows={3}
-                maxLength={300}
-                value={note}
-                onChange={(e) => setNote(e.target.value)}
-                aria-invalid={errors.note ? true : undefined}
-                aria-describedby={errors.note ? "book-note-error" : undefined}
-                className="rounded-field border border-line-strong bg-surface px-4 py-3 text-base text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-ink"
-              />
-              <FieldError id="book-note-error">{errors.note}</FieldError>
-            </div>
+            <Textarea
+              id="book-note"
+              label={copy.noteLabel}
+              rows={3}
+              maxLength={300}
+              value={note}
+              onChange={(e) => setNote(e.target.value)}
+              error={errors.note}
+            />
             {/* Honeypot: out of sight, out of the tab order and the accessibility tree; a bot fills it. */}
             <div inert className="absolute -left-[9999px] size-px overflow-hidden">
               <label>
@@ -356,24 +357,19 @@ export function BookingForm({ slug, config, days, phone, demo }: BookingFormProp
           </fieldset>
 
           {formError ? (
-            <p
+            <Notice
               id="book-error"
-              role="alert"
+              tone="danger"
               tabIndex={-1}
-              className="rounded-field bg-danger-soft px-4 py-3 text-body font-medium text-danger-ink outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-ink"
+              className="outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-ink"
             >
-              <span aria-hidden="true">! </span>
               {formError}
-            </p>
+            </Notice>
           ) : null}
 
-          <Button type="submit" size="block" loading={busy} disabled={busy}>
-            {busy
-              ? copy.submitting
-              : picked
-                ? copy.submitFor(dayShort, picked.local_time)
-                : copy.submit}
-          </Button>
+          <PendingButton type="submit" size="block" pending={busy} pendingLabel={copy.submitting}>
+            {picked ? copy.submitFor(dayShort, picked.local_time) : copy.submit}
+          </PendingButton>
           <p className="text-center text-body-sm text-ink-muted">{copy.submitHint}</p>
         </>
       )}

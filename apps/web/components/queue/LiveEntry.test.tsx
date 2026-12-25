@@ -53,6 +53,18 @@ beforeEach(() => {
 });
 afterEach(() => clearPushSupport());
 
+describe("LiveEntry polling (spec 014 AC 10)", () => {
+  it("updates in place: a new snapshot never shows a skeleton or a busy region", () => {
+    const { container, rerender } = render(<LiveEntry {...props()} />);
+    const main = container.querySelector("main");
+    polled = liveSnapshot({ queue_position: 1 });
+    rerender(<LiveEntry {...props()} />);
+    expect(container.querySelector("main")).toBe(main); // the same element: nothing remounted
+    expect(container.querySelector('[aria-busy="true"], [data-testid="skeleton"]')).toBeNull();
+    expect(screen.getByTestId("position").textContent).toBe("1");
+  });
+});
+
 describe("LiveEntry waiting", () => {
   it("shows position, groups ahead, estimate, party, joined time and status", () => {
     render(<LiveEntry {...props()} />);

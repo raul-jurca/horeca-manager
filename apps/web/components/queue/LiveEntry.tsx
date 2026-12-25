@@ -1,8 +1,17 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useRef, useSyncExternalStore, type ReactNode } from "react";
-import { BellIcon, CheckIcon, CloseIcon, ClockIcon, buttonClasses } from "@/components/ui";
+import { useEffect, useRef, useSyncExternalStore } from "react";
+import {
+  BellIcon,
+  Button,
+  CheckIcon,
+  CloseIcon,
+  ClockIcon,
+  DescriptionList,
+  Notice,
+  buttonClasses,
+} from "@/components/ui";
 import { formatWait, queueCopy } from "@/lib/copy/queue";
 import { formatClock, liveKind } from "@/lib/domain/queue/guest";
 import { clearStoredEntry, readStoredEntry } from "@/lib/queue/guest-storage";
@@ -33,15 +42,6 @@ const FINAL_TEXT: Record<string, string> = {
   removed: copy.removed,
   expired: copy.expired,
 };
-
-function Fact({ label, children }: { label: string; children: ReactNode }) {
-  return (
-    <div className="flex justify-between gap-4 border-b border-line py-3 last:border-b-0">
-      <dt className="text-ink-muted">{label}</dt>
-      <dd className="text-right font-medium text-ink">{children}</dd>
-    </div>
-  );
-}
 
 export function LiveEntry({
   slug,
@@ -168,17 +168,29 @@ export function LiveEntry({
       )}
 
       {!gone ? (
-        <dl className="rounded-card border border-line bg-surface px-5 text-left text-body">
-          <Fact label={copy.partyLabel}>{copy.party(live.party)}</Fact>
-          <Fact label={copy.joinedLabel}>{formatClock(live.joined_at, timeZone)}</Fact>
-          <Fact label={copy.statusLabel}>
-            <span className="inline-flex items-center gap-1.5">
-              {kind === "waiting" ? <ClockIcon size={16} /> : null}
-              {kind === "called" ? <BellIcon size={16} /> : null}
-              {copy.status[live.status]}
-            </span>
-          </Fact>
-        </dl>
+        <DescriptionList
+          layout="inline"
+          className="rounded-card border border-line bg-surface px-5 text-left [&_dd]:font-medium"
+          items={[
+            { key: "party", term: copy.partyLabel, details: copy.party(live.party) },
+            {
+              key: "joined",
+              term: copy.joinedLabel,
+              details: formatClock(live.joined_at, timeZone),
+            },
+            {
+              key: "status",
+              term: copy.statusLabel,
+              details: (
+                <span className="inline-flex items-center gap-1.5">
+                  {kind === "waiting" ? <ClockIcon size={16} /> : null}
+                  {kind === "called" ? <BellIcon size={16} /> : null}
+                  {copy.status[live.status]}
+                </span>
+              ),
+            },
+          ]}
+        />
       ) : null}
 
       {kind === "waiting" ? (
@@ -186,16 +198,17 @@ export function LiveEntry({
       ) : null}
 
       {poll.error && !gone ? (
-        <p role="status" className="text-body-sm text-ink-muted">
-          {copy.pollError}{" "}
-          <button
-            type="button"
-            onClick={poll.refresh}
-            className="focus-ring min-h-11 font-medium text-brand-ink underline underline-offset-4"
-          >
-            {copy.retry}
-          </button>
-        </p>
+        <Notice
+          tone="info"
+          className="text-left"
+          action={
+            <Button variant="outline" size="sm" onClick={poll.refresh}>
+              {copy.retry}
+            </Button>
+          }
+        >
+          {copy.pollError}
+        </Notice>
       ) : null}
 
       <div className="mt-auto flex flex-col gap-2 pt-2">

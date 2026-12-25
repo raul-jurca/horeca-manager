@@ -1,6 +1,9 @@
-import { CheckIcon, cn } from "@/components/ui";
+import { CheckIcon, Skeleton, cn } from "@/components/ui";
 import { slotView } from "@/lib/domain/reservations/booking-ui";
 import type { AvailabilitySlot } from "@repo/shared";
+
+/** The layout of the time buttons, shared with `TimeGridSkeleton` so the placeholder is the same size. */
+const GRID = "grid grid-cols-3 gap-2 sm:grid-cols-4";
 
 /**
  * The times of a day. An unavailable time stays visible, disabled, with its reason as text (never colour
@@ -16,7 +19,7 @@ export function TimeGrid({
   onChange: (startsAt: string) => void;
 }) {
   return (
-    <ul role="list" className="grid grid-cols-3 gap-2 sm:grid-cols-4">
+    <ul role="list" className={GRID}>
       {slots.map((slot) => {
         const v = slotView(slot);
         const selected = !v.disabled && v.startsAt === value;
@@ -50,6 +53,23 @@ export function TimeGrid({
           </li>
         );
       })}
+    </ul>
+  );
+}
+
+/**
+ * The placeholder of `TimeGrid` while the times of a day load: the same grid, one 56 px block for each time. A
+ * restaurant has about a dozen. It sits in the form, whose "Loading times" status line is the one announcement, so
+ * it has no `LoadingRegion`; `skeleton-appear` keeps the 150 ms delay.
+ */
+export function TimeGridSkeleton({ count = 12 }: { count?: number }) {
+  return (
+    <ul aria-hidden="true" className={cn(GRID, "skeleton-appear")} data-testid="time-grid-skeleton">
+      {Array.from({ length: count }, (_, i) => (
+        <li key={i}>
+          <Skeleton.Block className="h-14 w-full" />
+        </li>
+      ))}
     </ul>
   );
 }

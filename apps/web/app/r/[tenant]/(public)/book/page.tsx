@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { EmptyState } from "@/components/ui";
 import { BookingForm } from "@/components/reservations/BookingForm";
 import { isDemoTenant } from "@/lib/auth/demo";
 import { reservationsCopy } from "@/lib/copy/reservations";
@@ -80,16 +81,22 @@ export default async function BookPage({ params }: PageProps<"/r/[tenant]/book">
           demo={isDemoTenant(tenant) ? demoPrefill(config.data.country) : null}
         />
       ) : (
-        <div role="status" className="space-y-1 rounded-card border border-line bg-surface p-5">
-          <p className="text-heading font-semibold text-ink">{copy.closedOnline}</p>
-          {phone ? (
-            <a
-              href={`tel:${phone.replace(/[^\d+]/g, "")}`}
-              className="focus-ring inline-flex min-h-11 items-center font-medium text-brand-ink underline underline-offset-4"
-            >
-              {copy.callUs(phone)}
-            </a>
-          ) : null}
+        <div role="status">
+          <EmptyState
+            compact
+            as="p"
+            title={copy.closedOnline}
+            action={
+              phone ? (
+                <a
+                  href={`tel:${phone.replace(/[^\d+]/g, "")}`}
+                  className="focus-ring inline-flex min-h-11 items-center font-medium text-brand-ink underline underline-offset-4"
+                >
+                  {copy.callUs(phone)}
+                </a>
+              ) : null
+            }
+          />
         </div>
       )}
     </main>

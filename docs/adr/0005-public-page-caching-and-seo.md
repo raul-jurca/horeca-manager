@@ -44,7 +44,7 @@ without a call to a third-party service (spec 002, AC 18).
 
 **Two request-time parts, inside `<Suspense>` (plan L4).**
 
-- `LiveOpenStatus` and `LiveHoursTable` (`components/public/LiveOpening.tsx`) call
+- `LiveOpenStatus` and `LiveHoursList` (`components/public/LiveOpening.tsx`) call
   `await connection()`, then run the pure `getOpeningStatus` function
   (`lib/domain/opening-status.ts`). The hours data still comes from the cached loader.
 - `MenuLink` (`components/public/MenuLink.tsx`) calls `tenantHref`, which reads the

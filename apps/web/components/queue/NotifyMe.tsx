@@ -2,7 +2,7 @@
 
 import { useState, useSyncExternalStore } from "react";
 import { subscribePush } from "@/app/r/[tenant]/queue/actions";
-import { Button, CheckIcon } from "@/components/ui";
+import { CheckIcon, PendingButton } from "@/components/ui";
 import { queueCopy } from "@/lib/copy/queue";
 import { storeEntry } from "@/lib/queue/guest-storage";
 import { askPermission, browserPushSupported, subscribeBrowser } from "@/lib/queue/push-client";
@@ -65,15 +65,16 @@ export function NotifyMe({
 
   return (
     <div className="space-y-2">
-      <Button
+      <PendingButton
         variant="outline"
         size="lg"
         className="w-full"
-        loading={state === "working"}
+        pending={state === "working"}
+        pendingLabel={copy.working}
         onClick={() => void enable()}
       >
         {copy.enable}
-      </Button>
+      </PendingButton>
       <p role="status" className="text-body-sm text-ink-muted">
         {state === "denied"
           ? `${copy.denied}. ${queueCopy.live.keepOpen}`

@@ -5,7 +5,7 @@ import { getMenu } from "@/lib/tenant/get-menu";
 import { canonicalUrl } from "@/lib/seo/canonical";
 import { menuJsonLd } from "@/lib/seo/json-ld";
 import { MENU_COMING_SOON, robotsFor } from "@/lib/seo/robots";
-import { Card } from "@/components/ui";
+import { EmptyState } from "@/components/ui";
 import { JsonLd } from "@/components/public/JsonLd";
 import { CategoryNav } from "@/components/public/CategoryNav";
 import { MenuSection } from "@/components/public/MenuSection";
@@ -52,9 +52,12 @@ export default async function MenuPage({ params }: PageProps<"/r/[tenant]/menu">
     return (
       <main className="mx-auto w-full max-w-3xl flex-1 space-y-6 px-5 pt-4 pb-12 sm:px-8">
         <h1 className="font-serif text-[44px] leading-[48px] tracking-tight text-ink">Menu</h1>
-        <Card className="border-dashed text-center text-ink-muted">
-          {has_menu ? "The menu is not available yet. Please check back soon." : MENU_COMING_SOON}
-        </Card>
+        <EmptyState
+          as="p"
+          title={
+            has_menu ? "The menu is not available yet. Please check back soon." : MENU_COMING_SOON
+          }
+        />
       </main>
     );
   }

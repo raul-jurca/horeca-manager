@@ -2,7 +2,7 @@
 --
 --   A. private.seed_activity_log(tenant) and its demo wrapper private.seed_demo_activity: the log of today's sample floor, built from the seeded orders, lines and payments
 --      themselves (their ids, times, staff and amounts), plus a table move. Idempotent (it replaces the tenant's log).
---   B. private.reset_demo_tenant: the 20270107000200 body with the activity log added. The flag app.demo_reset is now on for
+--   B. private.reset_demo_tenant: the 20270107000200 body with the activity log added. The flag app.seeding is now on for
 --      the whole reset (it mutes the log's triggers, only for a trusted role), the demo log is deleted first and
 --      private.seed_demo_activity runs last.
 --
@@ -106,8 +106,7 @@ begin
   end if;
   perform private.seed_activity_log(p_tenant_id);
 end $$;
-revoke all on function private.seed_demo_activity(uuid) from public, anon, authenticated;
-grant execute on function private.seed_demo_activity(uuid) to service_role;
+revoke all on function private.seed_demo_activity(uuid) from public, anon, authenticated, service_role;
 
 -- ============================================================ B. demo reset
 create or replace function private.reset_demo_tenant(p_tenant_id uuid)
@@ -121,7 +120,7 @@ begin
   -- Spec 006 amendment 1 (AC 4, 10): the flag mutes the activity log's triggers for this whole reset (it is only honoured
   -- for a trusted role, never anon or authenticated), so the deletes and the seeding below write no log rows. The old
   -- log goes first; the demo log is inserted at the end, after the seeded orders and tables, and the flag goes off.
-  perform set_config('app.demo_reset', 'on', true);
+  perform set_config('app.seeding', 'on', true);
   delete from public.tenant_activity where tenant_id = p_tenant_id;
 
   -- Reservations and the queue first: they reference dining_tables (restrict), and the notifications (reservation
@@ -201,6 +200,7 @@ begin
   -- accounts only. Never add a real person to a demo tenant; the real-tenant guard below is a second safeguard.
   -- The stored hash (private.demo_password_hashes) is copied, never re-hashed. The transaction-local flag (on for the whole reset, see the top)
   -- lets private.guard_demo_password allow this one update.
+  perform set_config('app.demo_reset', 'on', true);
   update auth.users u
   set encrypted_password = h.hash
   from private.demo_password_hashes h
@@ -214,6 +214,7 @@ begin
       select 1 from public.tenant_members m2
       join public.tenants t2 on t2.id = m2.tenant_id
       where m2.user_id = u.id and not t2.is_demo);
+  perform set_config('app.demo_reset', 'off', true);
 
   -- The sample floor (spec AC 6): last, because it needs the restored counter, plan and menu.
   perform private.seed_demo_orders(p_tenant_id);
@@ -223,7 +224,7 @@ begin
   perform private.seed_demo_queue(p_tenant_id);
   -- Spec 006 amendment 1 AC 10: a believable log of today, with the ids of the orders and tables seeded above.
   perform private.seed_demo_activity(p_tenant_id);
-  perform set_config('app.demo_reset', 'off', true);
+  perform set_config('app.seeding', 'off', true);
 end $$;
 revoke all on function private.reset_demo_tenant(uuid) from public, anon, authenticated;
 grant execute on function private.reset_demo_tenant(uuid) to service_role;

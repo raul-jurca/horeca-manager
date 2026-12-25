@@ -118,7 +118,10 @@ test.describe("/manage token revocation", () => {
 
   test("an unlocked /manage document is not stored (no-store)", async ({ page }) => {
     const res = await page.goto("/r/bistro/manage");
-    expect(res?.headers()["cache-control"]).toContain("no-store");
+    const cacheControl = res?.headers()["cache-control"] ?? "";
+    expect(cacheControl).toContain("no-store");
+    // Nothing that would let a cache keep it.
+    expect(cacheControl).not.toMatch(/\bpublic\b|s-maxage|max-age=[1-9]/);
   });
 
   test("staff areas cannot be framed, in path and subdomain form (L5)", async ({ page }) => {

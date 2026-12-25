@@ -18,9 +18,15 @@ const m = vi.hoisted(() => ({
     unknown
   > | null,
   throws: false,
+  lookupThrows: false,
+  lookups: [] as string[],
 }));
 vi.mock("@/lib/tenant/proxy-tenant", () => ({
-  lookupTenantId: async (slug: string) => m.ids[slug] ?? null,
+  lookupTenantId: async (slug: string) => {
+    m.lookups.push(slug);
+    if (m.lookupThrows) throw new Error("db down");
+    return m.ids[slug] ?? null;
+  },
 }));
 vi.mock("@/lib/supabase/server", () => ({
   createClient: async () => ({
@@ -38,6 +44,8 @@ import { POST } from "./route";
 beforeEach(() => {
   m.claims = { sub: USER, session_id: SID };
   m.throws = false;
+  m.lookupThrows = false;
+  m.lookups.length = 0;
 });
 
 const USER = "55555555-5555-4555-8555-555555555555";
@@ -114,6 +122,25 @@ describe("POST /api/manage/stay", () => {
       expect(res.status, q).toBe(401);
       expect(res.cookies.get(NAME), q).toBeUndefined();
     }
+  });
+
+  it("looks the tenant up only for a caller with a session and a manage cookie", async () => {
+    await call(SAME, undefined); // no cookie
+    m.claims = null;
+    await call(SAME, signReauthToken(manage)); // no session
+    await call(SAME, signReauthToken(manage), "?tenant=BAD%20SLUG");
+    expect(m.lookups).toEqual([]);
+    m.claims = { sub: USER, session_id: SID };
+    await call(SAME, signReauthToken(manage));
+    expect(m.lookups).toEqual(["bistro"]);
+  });
+
+  it("answers 503, and sets no cookie, when the tenant lookup fails", async () => {
+    m.lookupThrows = true;
+    const res = await call(SAME, signReauthToken(manage));
+    expect(res.status).toBe(503);
+    expect(res.cookies.get(NAME)).toBeUndefined();
+    expect(res.headers.get("cache-control")).toBe("no-store");
   });
 
   it("never caches the answer", async () => {

@@ -38,4 +38,8 @@ describe("mapStaffRpcError", () => {
     expect(mapStaffRpcError(null)).toBe("unavailable");
     expect(mapStaffRpcError({ code: "42501", details: null })).toBe("forbidden");
   });
+
+  it("MG017 (no live manage session) -> reauth_required", () => {
+    expect(e("MG017", "reauth")).toBe("reauth_required");
+  });
 });

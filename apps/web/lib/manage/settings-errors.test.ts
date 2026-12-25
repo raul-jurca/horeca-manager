@@ -56,4 +56,11 @@ describe("mapSettingsRpcError", () => {
       expect(mapSettingsRpcError(e(code)).error).toBe("unavailable");
     }
   });
+
+  it("MG017 (no live manage session) -> reauth_required", () => {
+    expect(mapSettingsRpcError({ code: "MG017", details: "reauth" })).toEqual({
+      ok: false,
+      error: "reauth_required",
+    });
+  });
 });

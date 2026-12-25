@@ -114,6 +114,8 @@ export function mapSettingsRpcError(
       return { ok: false, error: "not_found" };
     case MANAGE_ERROR_CODES.demo_locked:
       return { ok: false, error: "demo_locked", ...(detail ? { detail } : {}) };
+    case MANAGE_ERROR_CODES.reauth_required:
+      return { ok: false, error: "reauth_required" }; // MG017: no live manage session in the database
     case "PL001":
       return { ok: false, error: "not_in_plan" };
     default:

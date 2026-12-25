@@ -20,6 +20,8 @@ const m = vi.hoisted(() => ({
   throws: false,
   lookupThrows: false,
   lookups: [] as string[],
+  touch: { data: true, error: null } as { data: boolean | null; error: unknown },
+  touchCalls: [] as unknown[],
 }));
 vi.mock("@/lib/tenant/proxy-tenant", () => ({
   lookupTenantId: async (slug: string) => {
@@ -30,6 +32,10 @@ vi.mock("@/lib/tenant/proxy-tenant", () => ({
 }));
 vi.mock("@/lib/supabase/server", () => ({
   createClient: async () => ({
+    rpc: async (name: string, args: unknown) => {
+      m.touchCalls.push([name, args]);
+      return m.touch;
+    },
     auth: {
       getClaims: async () => {
         if (m.throws) throw new Error("auth down");
@@ -46,6 +52,8 @@ beforeEach(() => {
   m.throws = false;
   m.lookupThrows = false;
   m.lookups.length = 0;
+  m.touch = { data: true, error: null };
+  m.touchCalls.length = 0;
 });
 
 const USER = "55555555-5555-4555-8555-555555555555";
@@ -84,6 +92,34 @@ describe("POST /api/manage/stay", () => {
     const res = await call(SAME, signReauthToken(manage, { now: iat }));
     const v = verifyReauthToken(res.cookies.get(NAME)!.value, manage);
     expect(v?.payload.iat).toBe(iat);
+  });
+
+  it("slides the database session of the route's tenant with the cookie", async () => {
+    const res = await call(SAME, signReauthToken(manage));
+    expect(res.status).toBe(204);
+    expect(m.touchCalls).toEqual([["manage_touch_session", { p_tenant_id: TENANT }]]);
+  });
+
+  it("answers 401 and clears the cookie when the database has no live session", async () => {
+    m.touch = { data: false, error: null };
+    const res = await call(SAME, signReauthToken(manage));
+    expect(res.status).toBe(401);
+    const cookie = res.cookies.get(NAME)!;
+    expect(cookie.value).toBe("");
+    expect(cookie.maxAge).toBe(0);
+  });
+
+  it("answers 503, with no cookie change, when the touch call fails", async () => {
+    m.touch = { data: null, error: { code: "08006" } };
+    const res = await call(SAME, signReauthToken(manage));
+    expect(res.status).toBe(503);
+    expect(res.cookies.get(NAME)).toBeUndefined();
+  });
+
+  it("does not touch the database for an invalid token", async () => {
+    await call(SAME, "junk");
+    await call(SAME, signReauthToken(manage), "?tenant=other");
+    expect(m.touchCalls).toEqual([]);
   });
 
   it("cannot revive a lapsed or invalid token", async () => {

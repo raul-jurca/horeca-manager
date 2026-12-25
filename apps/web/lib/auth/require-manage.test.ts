@@ -16,6 +16,7 @@ const m = vi.hoisted(() => ({
   getTenantBySlug: vi.fn(),
   hasToken: vi.fn(),
   off: vi.fn(),
+  touch: vi.fn(),
   requireFeature: vi.fn(),
   tenantHref: vi.fn(),
   redirect: vi.fn((url: string) => {
@@ -37,12 +38,14 @@ vi.mock("@/lib/supabase/server", () => ({
     rpc: (name: string, args: unknown) =>
       name === "my_membership_off"
         ? Promise.resolve(m.off(name, args))
-        : {
-            maybeSingle: async () => {
-              m.calls.push("member_context");
-              return m.rpc(name, args);
+        : name === "manage_touch_session"
+          ? Promise.resolve(m.touch(name, args))
+          : {
+              maybeSingle: async () => {
+                m.calls.push("member_context");
+                return m.rpc(name, args);
+              },
             },
-          },
   }),
 }));
 vi.mock("@/lib/tenant/get-tenant", () => ({ getTenantBySlug: m.getTenantBySlug }));
@@ -89,6 +92,7 @@ beforeEach(() => {
   m.rpc.mockResolvedValue(ctx());
   m.hasToken.mockResolvedValue(true);
   m.off.mockReturnValue({ data: false, error: null });
+  m.touch.mockReturnValue({ data: true, error: null });
   m.tenantHref.mockImplementation(async (slug: string, path: string) => `/r/${slug}${path}`);
 });
 
@@ -253,6 +257,32 @@ describe("requireManagePage", () => {
     m.getClaims.mockResolvedValue({ data: null, error: null });
     await expect(requireManagePage("bistro")).rejects.toThrow("REDIRECT:/r/bistro/manage/unlock");
     expect(m.hasToken).not.toHaveBeenCalled();
+  });
+
+  it("slides the database session after a valid token (both idle clocks move on a page load)", async () => {
+    await requireManagePage("bistro");
+    expect(m.touch).toHaveBeenCalledWith("manage_touch_session", { p_tenant_id: TENANT.id });
+  });
+
+  it("a valid cookie but no live database session -> redirect to unlock (never open)", async () => {
+    m.touch.mockReturnValue({ data: false, error: null });
+    await expect(requireManagePage("bistro", "menu_admin", { next: "/manage/qr" })).rejects.toThrow(
+      `REDIRECT:/r/bistro/manage/unlock?next=${encodeURIComponent("/manage/qr")}`,
+    );
+  });
+
+  it("no cookie token: the database is not touched", async () => {
+    m.hasToken.mockResolvedValue(false);
+    await expect(requireManagePage("bistro")).rejects.toThrow("REDIRECT");
+    expect(m.touch).not.toHaveBeenCalled();
+  });
+
+  it("a failed touch call is an error (stage session-touch), not a lock", async () => {
+    const spy = vi.spyOn(console, "error").mockImplementation(() => {});
+    m.touch.mockReturnValue({ data: null, error: { code: "08006", message: "down" } });
+    await expect(requireManagePage("bistro")).rejects.toThrow("Could not verify");
+    expect(spy.mock.calls[0]![1]).toMatchObject({ stage: "session-touch" });
+    spy.mockRestore();
   });
 
   it("checks the token with the session id", async () => {

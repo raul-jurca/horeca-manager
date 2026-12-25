@@ -94,9 +94,8 @@ never reaches the proxy. A closed tab sends nothing at all.
   - The stay route reads the session with `getClaims`, which checks the token locally. After a
     sign-out elsewhere, it can slide the token until the access token expires (up to about an
     hour). This is harmless: pages and actions check the user with `getUser`, which asks Auth.
-  - The `manage_*` definers check role and feature but not the re-auth; a signed-in owner's or
-    manager's JWT can call them directly. Tracked in #167 (database-enforced re-auth), planned
-    right after 006b.
+  - The `manage_*` definers also require a live manage session in the database: see
+    [ADR 0016](0016-manage-session-in-the-database.md) (issue #167).
   - Server Actions are not covered by the proxy's gate. Every `/manage` action calls
     `requireManage` first.
   - An already-joined Realtime channel of a turned-off member keeps receiving until the page is

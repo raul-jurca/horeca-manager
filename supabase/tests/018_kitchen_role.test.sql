@@ -81,10 +81,22 @@ select realtime.send('{}'::jsonb, 'x', 'tenant:' || pg_temp.t('K') || ':queue', 
 select realtime.send('{}'::jsonb, 'x', 'tenant:' || pg_temp.t('B') || ':orders', true);
 
 -- ---- helpers
-create function pg_temp.as_user(p_k text) returns void language sql as $$
-  select set_config('request.jwt.claims', json_build_object('sub', pg_temp.u(p_k), 'role', 'authenticated')::text, true),
-         set_config('role', 'authenticated', true);
+-- a live manage session (issue #167): one fixed JWT session id per user, opened in every tenant the user belongs to
+create function pg_temp.sid(p_user uuid) returns uuid language sql immutable as $$ select md5(p_user::text)::uuid $$;
+create function pg_temp.open_manage_session(p_user uuid) returns uuid language sql security definer as $$
+  insert into auth.sessions (id, user_id) values (pg_temp.sid(p_user), p_user) on conflict (id) do nothing;
+  insert into private.manage_sessions (user_id, tenant_id, session_id)
+  select m.user_id, m.tenant_id, pg_temp.sid(p_user) from public.tenant_members m where m.user_id = p_user
+  on conflict (user_id, tenant_id, session_id) do update set issued_at = now(), last_seen_at = now(), revoked_at = null;
+  select pg_temp.sid(p_user);
 $$;
+create function pg_temp.as_user(p_k text) returns void language plpgsql as $$
+declare v uuid := pg_temp.u(p_k);
+begin
+  perform pg_temp.open_manage_session(v);
+  perform set_config('request.jwt.claims', json_build_object('sub', v, 'role', 'authenticated', 'session_id', pg_temp.sid(v))::text, true);
+  perform set_config('role', 'authenticated', true);
+end $$;
 create function pg_temp.as_anon() returns void language sql as $$
   select set_config('request.jwt.claims', '', true), set_config('role', 'anon', true);
 $$;
@@ -165,8 +177,8 @@ reset role;
 
 select cmp_ok((select count(*)::int from probe_kitchen), '>=', 40, 'catalog: the probe found the POS, reservation, queue and manage functions');
 select is((select array_agg(fname order by fname) from probe_kitchen where outcome <> '42501'),
-  array['pos_bump_ticket', 'pos_set_line_status', 'pos_set_ticket_status', 'pos_unbump_ticket'],
-  'catalog: kitchen gets 42501 from every function except the four station functions');
+  array['manage_close_session', 'manage_leave_session', 'manage_touch_session', 'pos_bump_ticket', 'pos_set_line_status', 'pos_set_ticket_status', 'pos_unbump_ticket'],
+  'catalog: kitchen gets 42501 from every function except the four station functions and the three own-session ones (close, leave, touch: no-ops without a manage session of their own)');
 select is((select count(*)::int from probe_kitchen where fname in ('pos_open_order', 'pos_add_line', 'pos_record_payment', 'pos_void_line', 'pos_void_payment', 'set_menu_item_available', 'reservation_confirm', 'queue_seat', 'queue_staff_list', 'manage_invite_staff') and outcome = '42501'), 10,
   'catalog: the probe really reaches the named writers (open order, add line, payment, voids, sold-out switch, reservation, queue, manage)');
 -- the same for every function that names kitchen: its source says so
@@ -362,7 +374,7 @@ select pg_temp.as_user('wtr');
 insert into probe_waiter select * from pg_temp.probe();
 reset role;
 select is((select array_agg(fname order by fname) from probe_waiter where outcome = '42501'),
-  (select array_agg(fname order by fname) from probe_waiter where fname ~ '^manage_' or fname in ('pos_void_line', 'pos_void_payment', 'queue_update_settings', 'reservation_update_settings')),
+  (select array_agg(fname order by fname) from probe_waiter where (fname ~ '^manage_' and fname not in ('manage_close_session', 'manage_leave_session', 'manage_touch_session')) or fname in ('pos_void_line', 'pos_void_payment', 'queue_update_settings', 'reservation_update_settings')),
   'catalog: a waiter is refused only by the manage functions and the owner/manager-only writers, so the dummies are valid');
 
 select * from finish();

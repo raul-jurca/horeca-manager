@@ -1,7 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import { demoLogin, unlockManage } from "./helpers";
 import { Cleanup, serviceDb } from "./support/invites";
-import { clientFor } from "./support/staff";
+import { clientFor, openManageSession } from "./support/staff";
 import {
   addCategory,
   addItem,
@@ -106,7 +106,7 @@ test.describe("profile", () => {
     await expect(status(page).filter({ hasText: "Profile saved." })).toBeVisible();
 
     // Bypassing the form: the definer function refuses a manager's timezone and country, and nothing changes.
-    const manager = await clientFor(t.user.manager!);
+    const manager = await openManageSession(await clientFor(t.user.manager!), t.id);
     for (const extra of [{ p_timezone: "Europe/Berlin" }, { p_country: "DE" }]) {
       const res = await manager.rpc("manage_update_profile", {
         p_tenant_id: t.id,

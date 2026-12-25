@@ -7,7 +7,7 @@ const m = vi.hoisted(() => ({
 }));
 vi.mock("server-only", () => ({}));
 vi.mock("next/server", () => ({ after: m.after }));
-vi.mock("@/lib/supabase/server", () => ({ createDetachedClient: m.createClient }));
+vi.mock("@/lib/supabase/server", () => ({ createAfterResponseClient: m.createClient }));
 
 import { touchMemberSeen } from "./touch-seen";
 

@@ -18,6 +18,11 @@ insert into public.tenant_members (tenant_id, user_id, role) values
   ('aaaaaaaa-0000-0000-0000-000000000001', '00000000-0000-0000-0000-0000000000a2', 'waiter'),
   ('aaaaaaaa-0000-0000-0000-000000000001', '00000000-0000-0000-0000-0000000000c1', 'owner'),
   ('bbbbbbbb-0000-0000-0000-000000000001', '00000000-0000-0000-0000-0000000000b1', 'manager');
+-- live manage sessions for the fixture members (issue #167): JWT session id md5(user id) as in the claims below
+insert into auth.sessions (id, user_id)
+select distinct md5(user_id::text)::uuid, user_id from public.tenant_members;
+insert into private.manage_sessions (user_id, tenant_id, session_id)
+select user_id, tenant_id, md5(user_id::text)::uuid from public.tenant_members;
 
 insert into public.areas (id, tenant_id, name) values
   ('aaaaaaaa-0000-0000-0000-0000000000a1', 'aaaaaaaa-0000-0000-0000-000000000001', 'Terrace A'),
@@ -85,7 +90,7 @@ reset role;
 
 -- ---------------------------------------------------------- tenant B member
 set local role authenticated;
-select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000000b1","role":"authenticated"}', true);
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000000b1","role":"authenticated","session_id":"e8235584-3523-8e6e-2681-3b0e4d74b0de"}', true);
 
 select is((select count(*)::int from public.tenant_members where tenant_id = 'aaaaaaaa-0000-0000-0000-000000000001'), 0, 'B member cannot read A members');
 select is((select count(*)::int from public.areas where tenant_id = 'aaaaaaaa-0000-0000-0000-000000000001'), 0, 'B member cannot read A areas');
@@ -106,7 +111,7 @@ reset role;
 
 -- ------------------------------------------------------------ waiter in A
 set local role authenticated;
-select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000000a2","role":"authenticated"}', true);
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000000a2","role":"authenticated","session_id":"1e80c917-f245-2aa9-e660-5bf9756ddea8"}', true);
 
 select is((select count(*)::int from public.dining_tables), 1, 'waiter reads own tenant tables');
 select throws_ok($$insert into public.menu_items (tenant_id, category_id, name, price_minor)
@@ -118,7 +123,7 @@ reset role;
 
 -- ------------------------------------------------------------ manager in A
 set local role authenticated;
-select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000000a1","role":"authenticated"}', true);
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000000a1","role":"authenticated","session_id":"550b6bac-7332-f622-adc4-6cd9fa67f8f4"}', true);
 
 -- spec 006 Q-X: a manager writes the menu through the definer functions only
 select throws_ok($$insert into public.menu_items (tenant_id, category_id, name, price_minor)
@@ -133,7 +138,7 @@ reset role;
 
 -- ------------------------------------------------------------- owner in A
 set local role authenticated;
-select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000000c1","role":"authenticated"}', true);
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000000c1","role":"authenticated","session_id":"f8a8fc25-f973-6536-55b4-7dc0fce9784d"}', true);
 select throws_ok($$ update public.tenants set name = 'Renamed' where slug = 'tenant-a' returning 1 $$, '42501', null, 'not even the owner renames the tenant directly (spec 006: manage_update_profile)');
 select is((select (public.manage_update_profile('aaaaaaaa-0000-0000-0000-000000000001', 'Renamed', null, null, null)).name), 'Renamed', 'the owner renames it through manage_update_profile');
 select throws_ok($$update public.tenants set slug = 'stolen' where slug = 'tenant-a'$$, '42501', null, 'owner cannot change slug (column grant)');

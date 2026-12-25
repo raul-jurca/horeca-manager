@@ -14,6 +14,8 @@ import {
   MANAGE_COOKIE,
   ageManageToken,
   clientFor,
+  openManageSession,
+  refusalNoSession,
   createStaffTenant,
   gotoManage,
   listMembers,
@@ -104,7 +106,7 @@ test.describe("a person who is turned off or demoted while Admin is open", () =>
     await page.goto(staffUrl(t));
     await expect(page.getByRole("heading", { level: 1, name: "Staff" })).toBeVisible();
 
-    const owner = await clientFor(t.user.owner!);
+    const owner = await openManageSession(await clientFor(t.user.owner!), t.id);
     const off = await owner.rpc("manage_set_member_active", {
       p_tenant_id: t.id,
       p_member_id: await memberIdOf(owner, t, "manager"),
@@ -136,7 +138,7 @@ test.describe("a person who is turned off or demoted while Admin is open", () =>
       { key: "manager", role: "manager", name: "Mara Manager" },
     ]);
     await loginAndUnlock(page, t, "manager");
-    const owner = await clientFor(t.user.owner!);
+    const owner = await openManageSession(await clientFor(t.user.owner!), t.id);
     const changed = await owner.rpc("manage_set_member_role", {
       p_tenant_id: t.id,
       p_member_id: await memberIdOf(owner, t, "manager"),
@@ -396,5 +398,29 @@ test.describe("an action without a valid manage token does nothing", () => {
         p_name: "Hacked",
       }),
     ).toMatchObject({ code: "42501" });
+  });
+});
+
+test.describe("the database enforces the re-auth (ADR 0016)", () => {
+  const cleanup = new Cleanup();
+  test.afterAll(() => cleanup.run());
+
+  test("a signed-in manager's own JWT is refused until it unlocks, and again after Close now", async () => {
+    const t = await createStaffTenant(cleanup, "service", [
+      { key: "owner", role: "owner", name: "Olga Owner" },
+      { key: "manager", role: "manager", name: "Mara Manager" },
+    ]);
+    const mgr = await clientFor(t.user.manager!);
+    const args = { p_tenant_id: t.id };
+    // Signed in, right role and plan, but never unlocked: MG017.
+    expect(await refusalNoSession(mgr, "manage_list_staff", args)).toMatchObject({
+      code: "MG017",
+      details: "reauth",
+    });
+    await openManageSession(mgr, t.id);
+    expect((await mgr.rpc("manage_list_staff", args)).error).toBeNull();
+    await openManageSession(mgr, t.id);
+    await mgr.rpc("manage_close_session", args);
+    expect(await refusalNoSession(mgr, "manage_list_staff", args)).toMatchObject({ code: "MG017" });
   });
 });

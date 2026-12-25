@@ -14,6 +14,7 @@ const m = vi.hoisted(() => ({
   issue: vi.fn(),
   clear: vi.fn(),
   getTenantBySlug: vi.fn(),
+  closeRpc: vi.fn(),
   redirect: vi.fn((url: string) => {
     throw new Error(`REDIRECT:${url}`);
   }),
@@ -30,6 +31,7 @@ vi.mock("@/lib/routing/tenant-path.server", () => ({
   tenantHref: async (slug: string, path: string) => `/r/${slug}${path}`,
 }));
 vi.mock("@/lib/tenant/get-tenant", () => ({ getTenantBySlug: m.getTenantBySlug }));
+vi.mock("@/lib/supabase/server", () => ({ createClient: async () => ({ rpc: m.closeRpc }) }));
 
 import { manageClose, manageUnlock } from "./actions";
 
@@ -50,13 +52,17 @@ beforeEach(() => {
   });
   m.rpc.mockResolvedValue({ data: true, error: null });
   m.getTenantBySlug.mockResolvedValue(TENANT);
+  m.closeRpc.mockResolvedValue({ data: null, error: null });
 });
 
 describe("manageUnlock", () => {
   it("verifies the password, issues the token for the user and the route tenant, redirects to /manage", async () => {
     await expect(manageUnlock(null, form(good))).rejects.toThrow("REDIRECT:/r/bistro/manage");
     expect(m.checkManageAccess).toHaveBeenCalledWith("bistro");
-    expect(m.rpc).toHaveBeenCalledWith("verify_my_password", { p: "hunter2" });
+    expect(m.rpc).toHaveBeenCalledWith("manage_open_session", {
+      p_tenant_id: TENANT.id,
+      p_password: "hunter2",
+    });
     expect(m.issue).toHaveBeenCalledWith(USER.id, TENANT.id, "sess-1");
   });
 
@@ -86,9 +92,16 @@ describe("manageUnlock", () => {
     expect(m.issue).not.toHaveBeenCalled();
   });
 
-  it("42501 -> signed_out; other database errors -> unavailable", async () => {
+  it("42501 -> forbidden; 42501 with detail session -> signed_out; PL001 -> not_in_plan; others -> unavailable", async () => {
+    m.rpc.mockResolvedValue({ data: null, error: { code: "42501", details: "role" } });
+    expect(await manageUnlock(null, form(good))).toEqual({ ok: false, error: "forbidden" });
     m.rpc.mockResolvedValue({ data: null, error: { code: "42501" } });
+    expect(await manageUnlock(null, form(good))).toEqual({ ok: false, error: "forbidden" });
+    m.rpc.mockResolvedValue({ data: null, error: { code: "42501", details: "session" } });
     expect(await manageUnlock(null, form(good))).toEqual({ ok: false, error: "signed_out" });
+    m.rpc.mockResolvedValue({ data: null, error: { code: "PL001", details: "menu_admin" } });
+    expect(await manageUnlock(null, form(good))).toEqual({ ok: false, error: "not_in_plan" });
+    expect(m.issue).not.toHaveBeenCalled();
     m.rpc.mockResolvedValue({ data: null, error: { code: "XX000" } });
     expect(await manageUnlock(null, form(good))).toEqual({ ok: false, error: "unavailable" });
   });
@@ -124,7 +137,10 @@ describe("manageUnlock", () => {
     await expect(
       manageUnlock(null, form({ ...good, email: "boss@other.test", tenant_id: "x" })),
     ).rejects.toThrow("REDIRECT");
-    expect(m.rpc).toHaveBeenCalledWith("verify_my_password", { p: "hunter2" });
+    expect(m.rpc).toHaveBeenCalledWith("manage_open_session", {
+      p_tenant_id: TENANT.id,
+      p_password: "hunter2",
+    });
     expect(m.issue).toHaveBeenCalledWith(USER.id, TENANT.id, "sess-1");
   });
 
@@ -136,10 +152,17 @@ describe("manageUnlock", () => {
 });
 
 describe("manageClose", () => {
-  it("clears the manage token and lands on the unlock page", async () => {
+  it("ends the database session, clears the manage token and lands on the unlock page", async () => {
     await expect(manageClose(form({ tenant: "bistro" }))).rejects.toThrow(
       "REDIRECT:/r/bistro/manage/unlock",
     );
+    expect(m.closeRpc).toHaveBeenCalledWith("manage_close_session", { p_tenant_id: TENANT.id });
+    expect(m.clear).toHaveBeenCalledWith("manage");
+  });
+
+  it("still clears the cookie and redirects when the database call fails", async () => {
+    m.closeRpc.mockRejectedValue(new Error("down"));
+    await expect(manageClose(form({ tenant: "bistro" }))).rejects.toThrow("REDIRECT");
     expect(m.clear).toHaveBeenCalledWith("manage");
   });
 
@@ -148,5 +171,6 @@ describe("manageClose", () => {
     await expect(manageClose(form({}))).rejects.toThrow("NEXT_NOT_FOUND");
     expect(m.getTenantBySlug).toHaveBeenCalledWith("");
     expect(m.clear).not.toHaveBeenCalled();
+    expect(m.closeRpc).not.toHaveBeenCalled();
   });
 });

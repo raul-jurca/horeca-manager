@@ -79,10 +79,22 @@ insert into public.orders (id, tenant_id, table_id, guest_count, opened_by) valu
   ('17bb0000-0000-0000-0000-000000000001', pg_temp.t('A'), '17dd0000-0000-0000-0000-000000000002', 2, pg_temp.u('wa'));
 
 -- ---- helpers
-create function pg_temp.as_user(p_k text) returns void language sql as $$
-  select set_config('request.jwt.claims', json_build_object('sub', pg_temp.u(p_k), 'role', 'authenticated')::text, true),
-         set_config('role', 'authenticated', true);
+-- a live manage session (issue #167): one fixed JWT session id per user, opened in every tenant the user belongs to
+create function pg_temp.sid(p_user uuid) returns uuid language sql immutable as $$ select md5(p_user::text)::uuid $$;
+create function pg_temp.open_manage_session(p_user uuid) returns uuid language sql security definer as $$
+  insert into auth.sessions (id, user_id) values (pg_temp.sid(p_user), p_user) on conflict (id) do nothing;
+  insert into private.manage_sessions (user_id, tenant_id, session_id)
+  select m.user_id, m.tenant_id, pg_temp.sid(p_user) from public.tenant_members m where m.user_id = p_user
+  on conflict (user_id, tenant_id, session_id) do update set issued_at = now(), last_seen_at = now(), revoked_at = null;
+  select pg_temp.sid(p_user);
 $$;
+create function pg_temp.as_user(p_k text) returns void language plpgsql as $$
+declare v uuid := pg_temp.u(p_k);
+begin
+  perform pg_temp.open_manage_session(v);
+  perform set_config('request.jwt.claims', json_build_object('sub', v, 'role', 'authenticated', 'session_id', pg_temp.sid(v))::text, true);
+  perform set_config('role', 'authenticated', true);
+end $$;
 create function pg_temp.as_anon() returns void language sql as $$
   select set_config('request.jwt.claims', '', true), set_config('role', 'anon', true);
 $$;
@@ -124,7 +136,7 @@ $$;
 select is(
   (select count(*)::int from pg_proc p where p.pronamespace = 'public'::regnamespace
    and (p.proname like 'manage\_%' or p.proname in ('touch_member_seen', 'my_membership_off'))),
-  22, 'twenty manage_* functions (ten of 006a, ten of 006b), touch_member_seen and my_membership_off (no overloads)');
+  27, 'twenty-five manage_* functions (ten of 006a, ten of 006b, get_profile, set_item_featured, and the five session ones of #167), touch_member_seen and my_membership_off (no overloads)');
 select is(
   (select count(*)::int from pg_proc p where p.pronamespace = 'public'::regnamespace
    and (p.proname like 'manage\_%' or p.proname in ('touch_member_seen', 'my_membership_off'))

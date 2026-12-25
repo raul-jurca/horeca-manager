@@ -9,6 +9,7 @@ import { homePathForRole } from "@/lib/auth/roles";
 import { normalizeNext } from "@/lib/auth/safe-next";
 import type { SignInResult } from "@/lib/auth/types";
 import { tenantHref } from "@/lib/routing/tenant-path.server";
+import { signOutEndingManageSessions } from "@/lib/auth/sign-out";
 import { createClient } from "@/lib/supabase/server";
 import { getMembership } from "@/lib/tenant/get-membership";
 import { getTenantBySlug } from "@/lib/tenant/get-tenant";
@@ -131,6 +132,6 @@ export async function signOut(formData: FormData): Promise<void> {
   // The manage token goes with the session (spec 006 AC 3).
   await clearReauthToken("manage");
   const supabase = await createClient();
-  await supabase.auth.signOut({ scope: "local" });
+  await signOutEndingManageSessions(supabase);
   redirect(await tenantHref(tenant.slug, "/"));
 }

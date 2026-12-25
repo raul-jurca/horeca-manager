@@ -3,6 +3,7 @@ import { Cleanup } from "./support/invites";
 import {
   canJoinTopic,
   clientFor,
+  openManageSession,
   createStaffTenant,
   listMembers,
   loginRefused,
@@ -324,7 +325,7 @@ test.describe("turning someone off and on, and removing them", () => {
       { key: "owner", role: "owner", name: "Olga Owner" },
       { key: "host", role: "host", name: "Hanna Host", active: false },
     ]);
-    const owner = await clientFor(t.user.owner!);
+    const owner = await openManageSession(await clientFor(t.user.owner!), t.id);
     const inv = await owner.rpc("manage_invite_staff", {
       p_tenant_id: t.id,
       p_email: t.user.host!.email,

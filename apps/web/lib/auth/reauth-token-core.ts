@@ -217,6 +217,20 @@ function validManageClaims(
   return { sub: p.sub, tid: p.tid, sid: p.sid, iat, last };
 }
 
+/**
+ * The tenant id a still-valid manage token was issued for (signature, idle and age checked), or null. Only for the
+ * leave beacon, which has no route slug to resolve: the database call it makes is bound to the caller's own JWT
+ * and Auth session anyway, so a tenant id that is not theirs touches nothing.
+ */
+export function manageTokenTenant(
+  token: string | undefined | null,
+  opts: { now?: number; secret?: string } = {},
+): string | null {
+  return (
+    validManageClaims(token, opts.now ?? Date.now(), opts.secret ?? reauthSecret())?.tid ?? null
+  );
+}
+
 /** How long a manage token still lives after the page that held it was closed (`shortenManageToken`). */
 export const LEAVE_GRACE_MS = 20_000;
 

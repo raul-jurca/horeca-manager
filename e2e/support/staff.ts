@@ -103,8 +103,28 @@ export async function loginRefused(
 export const memberRow = (page: Page, name: string) =>
   page.getByRole("region", { name: "Team" }).getByRole("listitem").filter({ hasText: name });
 
-/** Rows of the team list as the owner or manager RPC sees them (ids the tests need). */
+/**
+ * Open the manage session in the database (ADR 0016) for this client's JWT session and tenant, the way the unlock form
+ * does. Every `manage_*` call that is meant to succeed needs one (the gate raises MG017 `reauth_required` otherwise);
+ * a role or plan refusal comes first and needs none. Returns the client, so it chains.
+ */
+export async function openManageSession(
+  client: SupabaseClient,
+  tenantId: string,
+  password: string = PASSWORD,
+): Promise<SupabaseClient> {
+  const res = await client.rpc("manage_open_session", {
+    p_tenant_id: tenantId,
+    p_password: password,
+  });
+  if (res.error) throw new Error(`manage_open_session: ${res.error.message}`);
+  if (res.data !== true) throw new Error("manage_open_session: wrong password");
+  return client;
+}
+
+/** Rows of the team list as the owner or manager RPC sees them (ids the tests need). Opens the session first. */
 export async function listMembers(client: SupabaseClient, tenantId: string) {
+  await openManageSession(client, tenantId);
   const res = await client.rpc("manage_list_staff", { p_tenant_id: tenantId });
   if (res.error) throw new Error(`manage_list_staff: ${res.error.message}`);
   return res.data as {
@@ -126,12 +146,24 @@ export async function memberIdOf(client: SupabaseClient, t: StaffTenant, key: st
 /** What a refused database call looks like: SQLSTATE, message (the code word) and detail. */
 export type Refusal = { code: string; message: string; details: string };
 
-/** Call a function as `client` and return its error (the test expects one). */
+/**
+ * Call a function as `client` and return its error (the test expects one). For a `manage_*` function with a tenant
+ * the caller first tries to open the manage session, like a user who unlocked: so a rule of the function (role_rule,
+ * self, last_owner, limits) is what refuses, not the session gate (MG017). The open fails quietly for someone who
+ * is not an active owner or manager of that tenant, and then the function's own 42501 is what comes back. Tests of
+ * the gate itself call `client.rpc` directly.
+ */
 export async function refusal(
   client: SupabaseClient,
   fn: string,
   args: Record<string, unknown>,
 ): Promise<Refusal> {
+  if (fn.startsWith("manage_") && typeof args.p_tenant_id === "string") {
+    await client.rpc("manage_open_session", {
+      p_tenant_id: args.p_tenant_id,
+      p_password: PASSWORD,
+    });
+  }
   const res = await client.rpc(fn, args);
   expect(res.error, `${fn} should be refused`).not.toBeNull();
   return {
@@ -139,6 +171,17 @@ export async function refusal(
     message: res.error!.message,
     details: res.error!.details ?? "",
   };
+}
+
+/** `refusal` without opening a session first: for tests of the session gate itself (MG017). */
+export async function refusalNoSession(
+  client: SupabaseClient,
+  fn: string,
+  args: Record<string, unknown>,
+): Promise<Refusal> {
+  const res = await client.rpc(fn, args);
+  expect(res.error, `${fn} should be refused`).not.toBeNull();
+  return { code: res.error!.code, message: res.error!.message, details: res.error!.details ?? "" };
 }
 
 /** A signed-in supabase-js client for a staff user. */

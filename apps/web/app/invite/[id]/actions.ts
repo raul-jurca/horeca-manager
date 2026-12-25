@@ -8,6 +8,7 @@ import { homePathForRole } from "@/lib/auth/roles";
 import { mapInviteRpcError, type InviteResult } from "@/lib/invite/errors";
 import { currentInvitee } from "@/lib/invite/load";
 import { tenantHref } from "@/lib/routing/tenant-path.server";
+import { signOutEndingManageSessions } from "@/lib/auth/sign-out";
 import { createClient } from "@/lib/supabase/server";
 
 function text(formData: FormData, name: string): string | undefined {
@@ -73,6 +74,6 @@ export async function acceptInvite(
 export async function signOutOfInvite(formData: FormData): Promise<void> {
   const id = acceptInviteInputSchema.shape.invite_id.safeParse(text(formData, "invite_id"));
   await clearReauthToken("manage");
-  await (await createClient()).auth.signOut({ scope: "local" });
+  await signOutEndingManageSessions(await createClient());
   redirect(id.success ? `/invite/${id.data.toLowerCase()}` : "/");
 }

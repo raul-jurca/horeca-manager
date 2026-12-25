@@ -5,6 +5,8 @@ import {
   AREA_GRID_MIN,
   DELETE_TABLE_RESULTS,
   MANAGE_ERROR_CODES,
+  MAX_MAP_ELEMENTS_PER_AREA,
+  MAX_TABLES_PER_TENANT,
   MAP_ELEMENT_LABEL_MAX,
   MAP_ELEMENT_SIZE_MAX,
   TABLES_POSITION_MAX,
@@ -60,6 +62,12 @@ describe("tables: parity with the migrations", () => {
     expect(sql).toContain(`p_width not between 1 and ${MAP_ELEMENT_SIZE_MAX}`);
     expect(sql).toContain(`length(v_label) > ${MAP_ELEMENT_LABEL_MAX}`);
     expect(sql).toContain(`p_x not between 0 and ${TABLES_POSITION_MAX}`);
+  });
+  it("the abuse caps match the SQL", () => {
+    expect(sql).toContain(`d.archived_at is null) >= ${MAX_TABLES_PER_TENANT} then`);
+    expect(sql).toContain(`m.area_id = p_area_id) >= ${MAX_MAP_ELEMENTS_PER_AREA} then`);
+    expect(sql).toContain("'too_many_tables'");
+    expect(sql).toContain("'too_many_map_elements'");
   });
   it("the delete results and the topic match the SQL", () => {
     for (const r of DELETE_TABLE_RESULTS) expect(sql).toContain(`return '${r}'`);

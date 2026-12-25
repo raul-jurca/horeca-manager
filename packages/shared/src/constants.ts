@@ -276,6 +276,9 @@ export const TABLE_SEATS_MAX = 99;
 export const TABLE_SIZE_MAX = 20;
 export const MAP_ELEMENT_SIZE_MAX = 200;
 export const MAP_ELEMENT_LABEL_MAX = 40;
+/** Fixed abuse caps (not plan limits): active tables per tenant, map elements per area. Beyond them: 22023 `too_many_tables` / `too_many_map_elements`. */
+export const MAX_TABLES_PER_TENANT = 100;
+export const MAX_MAP_ELEMENTS_PER_AREA = 100;
 /** The position a writer accepts (anything past the grid is MG004 `bounds`, not `invalid_input`). */
 export const TABLES_POSITION_MAX = 1000;
 /** The private Realtime topic of table, area and map element changes; event `tables`, payload `TablesEvent`. */

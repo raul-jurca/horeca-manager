@@ -10,11 +10,11 @@
 --                                                MG004 (bounds: the new grid leaves an item outside), MG005, MG010
 --   manage_move_area            owner, manager   22023 (to_index), MG010
 --   manage_delete_area          owner, manager   MG003 (tables | map_elements), MG010
---   manage_upsert_table         owner, manager   22023 (area_id, label, label_taken, seats, shape, width, height, pos_x, pos_y,
+--   manage_upsert_table         owner, manager   22023 (too_many_tables on create, area_id, label, label_taken, seats, shape, width, height, pos_x, pos_y,
 --                                                version), MG004 (bounds | overlap), MG005, MG006 (holder), MG010
 --   manage_move_table           owner, manager   22023 (pos_x, pos_y, area_id, version), MG004, MG005, MG006, MG010
 --   manage_delete_table         owner, manager   MG006 (holder), MG010; returns 'deleted' or 'archived'
---   manage_upsert_map_element   owner, manager   22023 (area_id, kind, label, width, height, pos_x, pos_y, version), MG004, MG005, MG010
+--   manage_upsert_map_element   owner, manager   22023 (too_many_map_elements, area_id, kind, label, width, height, pos_x, pos_y, version), MG004, MG005, MG010
 --   manage_move_map_element     owner, manager   22023 (pos_x, pos_y, area_id, version), MG004, MG005, MG010
 --   manage_delete_map_element   owner, manager   MG010
 -- PL001 (feature_not_in_plan), 42501 (forbidden) and MG017 (reauth_required) come from the gate, as everywhere.
@@ -295,6 +295,11 @@ begin
     end if;
   end if;
 
+  -- a fixed abuse cap, not a plan limit: at most 100 active tables per tenant (22023, detail too_many_tables)
+  if p_table_id is null and (select count(*) from public.dining_tables d
+                             where d.tenant_id = p_tenant_id and d.archived_at is null) >= 100 then
+    perform private.manage_raise('invalid_input', 'too_many_tables');
+  end if;
   perform private.tables_check_fit(p_tenant_id, p_area_id, p_table_id, p_pos_x, p_pos_y, p_width, p_height);
   if exists (select 1 from public.dining_tables d
              where d.tenant_id = p_tenant_id and d.label = v_label and d.archived_at is null
@@ -415,6 +420,11 @@ begin
     if not found then perform private.manage_raise('not_found'); end if;
     if v_old.updated_at <> p_version then perform private.manage_raise('stale_version'); end if;
   end if;
+  -- a fixed abuse cap: at most 100 map elements per area (a create, or a move into another area)
+  if (p_element_id is null or p_area_id is distinct from v_old.area_id)
+     and (select count(*) from public.map_elements m where m.tenant_id = p_tenant_id and m.area_id = p_area_id) >= 100 then
+    perform private.manage_raise('invalid_input', 'too_many_map_elements');
+  end if;
   perform private.tables_check_fit(p_tenant_id, p_area_id, p_element_id, p_pos_x, p_pos_y, p_width, p_height);
 
   if p_element_id is null then
@@ -445,6 +455,10 @@ begin
   select * into v_old from public.map_elements m where m.id = p_element_id and m.tenant_id = p_tenant_id for no key update;
   if not found then perform private.manage_raise('not_found'); end if;
   if v_old.updated_at <> p_version then perform private.manage_raise('stale_version'); end if;
+  if p_area_id is distinct from v_old.area_id and p_area_id is not null
+     and (select count(*) from public.map_elements m where m.tenant_id = p_tenant_id and m.area_id = p_area_id) >= 100 then
+    perform private.manage_raise('invalid_input', 'too_many_map_elements');
+  end if;
   perform private.tables_check_fit(p_tenant_id, coalesce(p_area_id, v_old.area_id), p_element_id, p_pos_x, p_pos_y, v_old.width, v_old.height);
   update public.map_elements m set area_id = coalesce(p_area_id, m.area_id), pos_x = p_pos_x, pos_y = p_pos_y
   where m.id = p_element_id and m.tenant_id = p_tenant_id returning * into v_row;

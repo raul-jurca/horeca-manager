@@ -667,6 +667,32 @@ select is((select count(*)::int from realtime.messages), 0, 'a turned-off member
 reset role;
 update public.tenant_members set active = true where tenant_id = pg_temp.t('A') and user_id = pg_temp.u('ha');
 
+-- ================================================================== abuse caps
+-- Tenant X: 99 active tables (and an archived one, which does not count): a 100th is fine, the 101st is refused.
+-- Elements: 100 per area.
+insert into public.tenants (id, slug, name, plan_code, timezone) values ('22000000-0000-0000-0000-0000000000f1', 'mt-x', 'Mt X', 'full', 'UTC');
+insert into public.tenant_members (tenant_id, user_id, role, display_name) values ('22000000-0000-0000-0000-0000000000f1', pg_temp.u('ou'), 'owner', 'Uma X');
+insert into public.areas (id, tenant_id, name, grid_width, grid_height) values
+  ('22a00000-0000-0000-0000-0000000000f1', '22000000-0000-0000-0000-0000000000f1', 'Big', 200, 200),
+  ('22a00000-0000-0000-0000-0000000000f2', '22000000-0000-0000-0000-0000000000f1', 'Big 2', 200, 200);
+insert into public.dining_tables (tenant_id, area_id, label, seats, pos_x, pos_y)
+select '22000000-0000-0000-0000-0000000000f1', '22a00000-0000-0000-0000-0000000000f1', 'X' || g, 2, (g % 50) * 3, (g / 50) * 3 from generate_series(1, 99) g;
+insert into public.dining_tables (tenant_id, area_id, label, seats, pos_x, pos_y, archived_at)
+values ('22000000-0000-0000-0000-0000000000f1', '22a00000-0000-0000-0000-0000000000f1', 'Xold', 2, 0, 190, now());
+insert into public.map_elements (tenant_id, area_id, kind, pos_x, pos_y, width, height)
+select '22000000-0000-0000-0000-0000000000f1', '22a00000-0000-0000-0000-0000000000f1', 'wall', (g % 50) * 3, 100 + (g / 50) * 3, 1, 1 from generate_series(1, 100) g;
+insert into public.map_elements (tenant_id, area_id, kind, pos_x, pos_y, width, height)
+select '22000000-0000-0000-0000-0000000000f1', '22a00000-0000-0000-0000-0000000000f2', 'wall', g * 3, 0, 1, 1 from generate_series(1, 99) g;
+select pg_temp.as_user('ou');
+select is(pg_temp.try($$select public.manage_upsert_table('22000000-0000-0000-0000-0000000000f1', null, null, '22a00000-0000-0000-0000-0000000000f1', 'X100', 2, 'square', 2, 2, 150, 150)$$), 'ok', 'the 100th active table is allowed (the archived one does not count)');
+select is(pg_temp.try($$select public.manage_upsert_table('22000000-0000-0000-0000-0000000000f1', null, null, '22a00000-0000-0000-0000-0000000000f1', 'X101', 2, 'square', 2, 2, 160, 160)$$), '22023/invalid_input/too_many_tables', 'the 101st is refused: too_many_tables');
+select is(pg_temp.try($$select public.manage_upsert_map_element('22000000-0000-0000-0000-0000000000f1', null, null, '22a00000-0000-0000-0000-0000000000f1', 'bar', null, 1, 1, 190, 190)$$), '22023/invalid_input/too_many_map_elements', 'a 101st element in an area: too_many_map_elements');
+select is(pg_temp.try($$select public.manage_upsert_map_element('22000000-0000-0000-0000-0000000000f1', null, null, '22a00000-0000-0000-0000-0000000000f2', 'bar', null, 1, 1, 190, 190)$$), 'ok', 'another area has its own count (the 100th there)');
+select is(pg_temp.try(format($$select public.manage_move_map_element('22000000-0000-0000-0000-0000000000f1', %L, %L, 190, 191, '22a00000-0000-0000-0000-0000000000f1')$$,
+  (select id from public.map_elements where area_id = '22a00000-0000-0000-0000-0000000000f2' order by id limit 1), (select updated_at from public.map_elements where area_id = '22a00000-0000-0000-0000-0000000000f2' order by id limit 1))),
+  '22023/invalid_input/too_many_map_elements', 'moving an element into a full area is refused too');
+reset role;
+
 -- ================================================================== lock order
 select is((select position('order_counters' in d) < position('from public.dining_tables' in d)
            from (select pg_get_functiondef('public.pos_open_order(uuid,uuid,int)'::regprocedure) d) x), true,

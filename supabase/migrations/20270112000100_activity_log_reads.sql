@@ -87,6 +87,10 @@ language sql immutable set search_path = '' as $$
   select jsonb_strip_nulls(jsonb_build_object(
     'table_id', to_jsonb(private.activity_uuid(p_details -> 'table_id')),
     'party', private.activity_scalar(p_details, 'party'),
+    'from_party', private.activity_scalar(p_details, 'from_party'),
+    'to_party', private.activity_scalar(p_details, 'to_party'),
+    'from_table_id', to_jsonb(private.activity_uuid(p_details -> 'from_table_id')),
+    'to_table_id', to_jsonb(private.activity_uuid(p_details -> 'to_table_id')),
     'from_starts_at', private.activity_scalar(p_details, 'from_starts_at'),
     'to_starts_at', private.activity_scalar(p_details, 'to_starts_at'),
     'direction', private.activity_scalar(p_details, 'direction'),
@@ -137,7 +141,9 @@ language sql stable set search_path = '' as $$
     left join public.reservations res on res.tenant_id = e.tenant_id and res.id = e.reservation_id
     where p_res and e.tenant_id = p_tenant_id
       and e.at >= p_from and (p_to is null or e.at < p_to)
-      and (p_table_id is null or coalesce(private.activity_uuid(e.details -> 'table_id'), res.table_id) = p_table_id)
+      and (p_table_id is null or coalesce(private.activity_uuid(e.details -> 'table_id'), res.table_id) = p_table_id
+           or private.activity_uuid(e.details -> 'from_table_id') = p_table_id
+           or private.activity_uuid(e.details -> 'to_table_id') = p_table_id)
       and (p_order_id is null or private.activity_uuid(e.details -> 'order_id') = p_order_id)
       and (p_actor is null or e.actor = p_actor::text)
       and (p_cur_at is null or e.at <= p_cur_at)
@@ -158,7 +164,9 @@ language sql stable set search_path = '' as $$
     left join public.queue_entries qe on qe.tenant_id = e.tenant_id and qe.id = e.entry_id
     where p_qu and e.tenant_id = p_tenant_id
       and e.at >= p_from and (p_to is null or e.at < p_to)
-      and (p_table_id is null or coalesce(private.activity_uuid(e.details -> 'table_id'), qe.table_id) = p_table_id)
+      and (p_table_id is null or coalesce(private.activity_uuid(e.details -> 'table_id'), qe.table_id) = p_table_id
+           or private.activity_uuid(e.details -> 'from_table_id') = p_table_id
+           or private.activity_uuid(e.details -> 'to_table_id') = p_table_id)
       and (p_order_id is null or private.activity_uuid(e.details -> 'order_id') = p_order_id)
       and (p_actor is null or e.actor = p_actor::text)
       and (p_cur_at is null or e.at <= p_cur_at)

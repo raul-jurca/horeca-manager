@@ -147,7 +147,7 @@ export type ActivityTimelineArgs = Functions["manage_order_timeline"]["Args"];
  *   system, guest and admin rows.
  * - `table_label`: the label the table had when an `activity` row was written, the current label for the other two.
  * - `summary`: only the changed fields as `{ field: { from, to } }`, or plain values for an event; for reservation and
- *   queue rows, only the allowlisted details (`table_id`, `party`, `from_starts_at`, `to_starts_at`, `direction`,
+ *   queue rows, only the allowlisted details (`table_id`, `from_table_id`, `to_table_id`, `party`, `from_party`, `to_party`, `from_starts_at`, `to_starts_at`, `direction`,
  *   `reason`, `order_id`). Money is in minor units next to its `currency`.
  */
 export const activityRowSchema = z

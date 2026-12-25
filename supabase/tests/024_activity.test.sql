@@ -517,6 +517,11 @@ insert into public.queue_events (tenant_id, entry_id, actor, action, details, at
   (pg_temp.t('A'), '24f10000-0000-0000-0000-000000000001', 'system', 'expired', '{"phone": "+40722000002", "name": "John Roe"}', now() - interval '2 hours'),
   (pg_temp.t('A'), '24f10000-0000-0000-0000-000000000001', 'guest', 'joined', '{"party": 2, "source": "door"}', now() - interval '3 hours');
 
+-- a table_assigned event moves a booking from T5 to T4 (from_table_id / to_table_id), with a bad uuid and a nested value that must be dropped
+insert into public.reservation_events (tenant_id, reservation_id, actor, action, details, at) values
+  (pg_temp.t('A'), '24f00000-0000-0000-0000-000000000002', pg_temp.u('ha')::text, 'table_assigned',
+   jsonb_build_object('from_table_id', pg_temp.d('A', 'T5'), 'to_table_id', pg_temp.d('A', 'T6'), 'from_party', 2, 'to_party', 3,
+     'phone', '+40722000001', 'extra', jsonb_build_object('to_party', 1)), now() - interval '30 minutes');
 create function pg_temp.feed(p_t text, p_args text default '') returns jsonb language plpgsql as $$
 declare r jsonb;
 begin execute format('select public.manage_activity_feed(%L%s)', pg_temp.t(p_t), p_args) into r; return r; end $$;
@@ -527,14 +532,14 @@ select is((pg_temp.feed('A') -> 'rows' -> 0 ->> 'occurred_at') is not null, true
 select is(jsonb_array_length(pg_temp.feed('A') -> 'rows'), 50, 'a page is 50 rows');
 select is((pg_temp.feed('A') -> 'next') is not null and pg_temp.feed('A') -> 'next' ? 't' and pg_temp.feed('A') -> 'next' ? 's' and pg_temp.feed('A') -> 'next' ? 'id', true, 'and there is a cursor { t, s, id }');
 select is((select count(*)::int from pg_temp.rows_of(pg_temp.feed('A', ', null, null, null, null, null, array[''bookings'']')) x),
-  3, 'group bookings: the reservation rows only (3 within 12 months: arrived x2 and the guest change)');
+  4, 'group bookings: the reservation rows only (4 within 12 months: arrived x2, the guest change, a table assignment)');
 select is((select string_agg(distinct x.r ->> 'source', ',') from pg_temp.rows_of(pg_temp.feed('A', ', null, null, null, null, null, array[''bookings'']')) x), 'reservation', 'from the reservation source');
 select is((select string_agg(distinct x.r ->> 'source', ',') from pg_temp.rows_of(pg_temp.feed('A', ', null, null, null, null, null, array[''queue'']')) x), 'queue', 'group queue: queue rows');
 select is((select count(*)::int from pg_temp.rows_of(pg_temp.feed('A', ', null, null, null, null, null, array[''queue'']')) x), 3, 'three queue events (seated, expired, joined)');
 
 -- the allowlist
 select is((select x.r -> 'summary' from pg_temp.rows_of(pg_temp.feed('A', ', null, null, null, null, null, array[''bookings'']')) x where x.r ->> 'action' = 'changed'),
-  jsonb_build_object('party', 4, 'table_id', pg_temp.d('A', 'T5'), 'reason', 'changed my mind', 'direction', 'up',
+  jsonb_build_object('party', 4, 'from_party', 2, 'table_id', pg_temp.d('A', 'T5'), 'reason', 'changed my mind', 'direction', 'up',
     'from_starts_at', '2027-03-10T18:00:00Z', 'to_starts_at', '2027-03-10T19:00:00Z'),
   'reservation details pass through the allowlist: no name, phone, email, note, subscription, nested object, bad order id or other key');
 select is((select count(*)::int from pg_temp.rows_of(pg_temp.feed('A', ', null, null, null, null, null, null')) x
@@ -550,10 +555,16 @@ select is((select (x.r ->> 'actor_name') || '/' || (x.r ->> 'actor_role') || '/'
 select is((select (x.r ->> 'table_label') from pg_temp.rows_of(pg_temp.feed('A', ', null, null, null, null, null, array[''bookings'']')) x where x.r ->> 'action' = 'changed'), 'T5', 'and the table label from the table now');
 
 -- the 12-month window
-select is((select count(*)::int from pg_temp.rows_of(pg_temp.feed('A', format(', %L, null, null, null, null, array[''bookings'']', now() - interval '14 months'))) x), 3,
+select is((select count(*)::int from pg_temp.rows_of(pg_temp.feed('A', format(', %L, null, null, null, null, array[''bookings'']', now() - interval '14 months'))) x), 4,
   'a range that starts 14 months ago still returns nothing older than 12 months (the 13-month event is not there)');
 
 -- filters: table, order number, staff, group, range
+select is((select x.r -> 'summary' from pg_temp.rows_of(pg_temp.feed('A', ', null, null, null, null, null, array[''bookings'']')) x where x.r ->> 'action' = 'table_assigned'),
+  jsonb_build_object('from_table_id', pg_temp.d('A', 'T5'), 'to_table_id', pg_temp.d('A', 'T6'), 'from_party', 2, 'to_party', 3),
+  'table_assigned: from and to table and party pass the allowlist, nothing else');
+select is((select count(*)::int from pg_temp.rows_of(pg_temp.feed('A', format(', null, null, %L', pg_temp.d('A', 'T6')))) x where x.r ->> 'action' = 'table_assigned'), 1, 'the table filter also matches to_table_id');
+select is((select count(*)::int from pg_temp.rows_of(pg_temp.feed('A', format(', null, null, %L', pg_temp.d('A', 'T5')))) x where x.r ->> 'action' = 'table_assigned'), 1, 'and from_table_id');
+select is((select count(*)::int from pg_temp.rows_of(pg_temp.feed('A', format(', null, null, %L', pg_temp.d('A', 'T2')))) x where x.r ->> 'action' = 'table_assigned'), 0, 'but not another table');
 select is((select count(*)::int from pg_temp.rows_of(pg_temp.feed('A', format(', null, null, %L', pg_temp.d('A', 'T3')))) x where x.r ->> 'table_id' is distinct from pg_temp.d('A', 'T3')::text), 0, 'filter by table: every row is on that table');
 select is((select count(*)::int from pg_temp.rows_of(pg_temp.feed('A', format(', null, null, %L', pg_temp.d('A', 'T3')))) x where x.r ->> 'source' = 'reservation'), 1, 'including the booking that seated it');
 select is((select count(*)::int from pg_temp.rows_of(pg_temp.feed('A', format(', null, null, null, %s', (select number from public.orders where id = pg_temp.id('o6'))))) x), 1, 'filter by order number: o6 only has its opening');

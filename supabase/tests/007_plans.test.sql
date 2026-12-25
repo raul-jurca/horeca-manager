@@ -287,7 +287,7 @@ select throws_ok($$select private.reset_demo_tenant(null)$$, 'PL004', 'not_demo_
 select throws_ok($$select private.reset_demo_tenant(gen_random_uuid())$$, 'PL004', 'not_demo_tenant', 'reset_demo_tenant refuses an unknown tenant');
 select is((select count(*)::int from public.orders where tenant_id = 'eeeeeeee-0000-0000-0000-000000000001'), 1, 'the refused reset deleted nothing');
 select lives_ok($$select private.reset_demo_tenant('dddddddd-0000-0000-0000-000000000001')$$, 'reset_demo_tenant runs on the demo tenant');
-select is((select count(*)::int from public.orders where tenant_id = 'dddddddd-0000-0000-0000-000000000001'), 0, 'demo orders are gone');
+select is((select count(*)::int from public.orders where tenant_id = 'dddddddd-0000-0000-0000-000000000001'), 1, 'demo orders are gone, except the one closed sample order (spec 006 AC 35) this fixture has a table for');
 select is((select count(*)::int from public.order_lines where tenant_id = 'dddddddd-0000-0000-0000-000000000001'), 0, 'demo order lines are gone');
 select is((select count(*)::int from public.payments where tenant_id = 'dddddddd-0000-0000-0000-000000000001'), 0, 'demo payments are gone');
 select is((select count(*)::int from private.demo_plan_changes), 0, 'the rate limit rows are cleared');
@@ -298,7 +298,7 @@ select is((select encrypted_password from auth.users where id = '00000000-0000-0
 select is((select encrypted_password from auth.users where id = '00000000-0000-0000-0000-0000000000e1'), 'not-a-hash', 'a user who is also in a real tenant keeps their password');
 select is((select display_name from public.tenant_members where user_id = '11111111-0000-0000-0000-000000000002' and tenant_id = 'dddddddd-0000-0000-0000-000000000001'), 'Ioana Marin', 'a seeded demo member''s display name is restored');
 select is((select display_name from public.tenant_members where user_id = '00000000-0000-0000-0000-0000000000d1'), 'Renamed Demo', 'a non-seeded member''s name is left alone');
-select is((select last_number from private.order_counters where tenant_id = 'dddddddd-0000-0000-0000-000000000001'), 0, 'the demo order counter is back to 0');
+select is((select last_number from private.order_counters where tenant_id = 'dddddddd-0000-0000-0000-000000000001'), 1, 'the demo order counter restarted (the one closed sample order is number 1)');
 select is((select count(*)::int from public.orders where tenant_id in ('eeeeeeee-0000-0000-0000-000000000001', 'f0f0f0f0-0000-0000-0000-000000000001', 'f1f1f1f1-0000-0000-0000-000000000001', 'f2f2f2f2-0000-0000-0000-000000000001')), 4, 'other tenants'' orders are untouched');
 select is((select count(*)::int from public.order_lines where tenant_id in ('eeeeeeee-0000-0000-0000-000000000001', 'f0f0f0f0-0000-0000-0000-000000000001', 'f1f1f1f1-0000-0000-0000-000000000001', 'f2f2f2f2-0000-0000-0000-000000000001')), 4, 'other tenants'' lines are untouched');
 select is((select count(*)::int from public.payments where tenant_id in ('eeeeeeee-0000-0000-0000-000000000001', 'f0f0f0f0-0000-0000-0000-000000000001', 'f1f1f1f1-0000-0000-0000-000000000001', 'f2f2f2f2-0000-0000-0000-000000000001')), 4, 'other tenants'' payments are untouched');

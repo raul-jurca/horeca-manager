@@ -10,6 +10,7 @@ import type { Database } from "../db.types";
 import { idSchema, timestampSchema } from "./common";
 import {
   currencyCodeSchema,
+  tenantCountrySchema,
   tenantMoneyFormatSchema,
   tenantSlugSchema,
   timezoneSchema,
@@ -102,6 +103,8 @@ export const adminCreateTenantInputSchema = z.object({
   timezone: timezoneSchema,
   currency: isoCurrencyCodeSchema,
   plan_code: planCodeSchema,
+  /** The default country of phone numbers (`tenants.country`, spec 004). */
+  country: tenantCountrySchema.default("RO"),
 });
 export type AdminCreateTenantInput = z.infer<typeof adminCreateTenantInputSchema>;
 
@@ -110,6 +113,8 @@ export const adminUpdateTenantInputSchema = z.object({
   tenant_id: idSchema,
   name: adminTenantNameSchema,
   timezone: timezoneSchema,
+  /** Omitted keeps the current country. */
+  country: tenantCountrySchema.optional(),
 });
 export type AdminUpdateTenantInput = z.infer<typeof adminUpdateTenantInputSchema>;
 

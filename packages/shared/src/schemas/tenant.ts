@@ -4,6 +4,7 @@ import {
   MAX_CURRENCY_SYMBOL_LENGTH,
   RESERVED_SUBDOMAINS,
   SYMBOL_POSITIONS,
+  TENANT_COUNTRIES,
   THOUSANDS_SEPARATORS,
 } from "../constants";
 import type { Database } from "../db.types";
@@ -32,6 +33,9 @@ export const tenantSlugSchema = z
   )
   .refine((s) => !(RESERVED_SUBDOMAINS as readonly string[]).includes(s), "This name is reserved")
   .refine((s) => !IDNA_PREFIX.test(s), "Slugs cannot have '--' in the third and fourth position");
+
+/** `tenants.country`: the default country of phone numbers (one of the countries of `PHONE_COUNTRIES`). */
+export const tenantCountrySchema = z.enum(TENANT_COUNTRIES);
 
 /** Every IANA zone the runtime knows, plus UTC (which Intl.supportedValuesOf omits). */
 const TIMEZONES = new Set<string>([...Intl.supportedValuesOf("timeZone"), "UTC"]);

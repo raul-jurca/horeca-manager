@@ -26,6 +26,7 @@ import {
 } from "@/components/ui";
 import { FormNotice, notice, type FormNoticeValue } from "../FormNotice";
 import { CategoryTabs } from "./CategoryTabs";
+import { MenuTabs } from "./MenuTabs";
 import { CategoryFormDialog, DeleteCategoryDialog } from "./CategoryDialogs";
 import { DeleteItemDialog, ItemFormDialog } from "./ItemDialogs";
 
@@ -148,6 +149,7 @@ export function MenuAdminView({ data }: { data: MenuAdminPageData }) {
           <h1 className="text-title font-semibold text-ink">{C.title}</h1>
           <p className="text-body text-ink-muted">{C.count(total)}</p>
         </div>
+        <MenuTabs current="products" />
         <Button onClick={() => setDialog({ kind: "item", item: null })} disabled={noCategories}>
           {C.items.new}
         </Button>

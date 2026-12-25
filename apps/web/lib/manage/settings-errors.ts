@@ -12,6 +12,7 @@ import { MANAGE_ERROR_CODES } from "@repo/shared";
  * - `hours_overlap` (MG001): `detail` is the weekday (0 = Monday) of the first overlapping pair.
  * - `timezone_blocked` (MG008): `blockers` lists what blocks the change: `orders`, `reservations`, `queue`.
  * - `category_not_empty` (MG002): the category still has non-archived items.
+ * - `too_many_public_items` (MG009): more than four dishes picked for the public page.
  * - `not_found` (MG010): no such category or item here, or the item is archived.
  * - `demo_locked` (MG014): the demo restaurant's name, description, address and phone are read-only.
  * - `unavailable`: anything else (also a malformed answer).
@@ -27,6 +28,7 @@ export const SETTINGS_ACTION_ERRORS = [
   "hours_overlap",
   "timezone_blocked",
   "category_not_empty",
+  "too_many_public_items",
   "not_found",
   "demo_locked",
   "unavailable",
@@ -72,6 +74,9 @@ export const DETAILS = new Set([
   "to_index",
   "featured",
   "profile",
+  "shown",
+  "title",
+  "item_ids",
   "0",
   "1",
   "2",
@@ -110,6 +115,8 @@ export function mapSettingsRpcError(
     }
     case MANAGE_ERROR_CODES.category_not_empty:
       return { ok: false, error: "category_not_empty" };
+    case MANAGE_ERROR_CODES.too_many_public_dishes:
+      return { ok: false, error: "too_many_public_items" };
     case MANAGE_ERROR_CODES.not_found:
       return { ok: false, error: "not_found" };
     case MANAGE_ERROR_CODES.demo_locked:

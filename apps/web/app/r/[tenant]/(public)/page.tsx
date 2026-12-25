@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { getTenantBySlug } from "@/lib/tenant/get-tenant";
+import { getPublicMenuSection } from "@/lib/tenant/get-public-menu-section";
 import { getTenantProfile } from "@/lib/tenant/get-tenant-profile";
 import { getOpeningHours } from "@/lib/tenant/get-opening-hours";
 import { groupHoursByWeekday } from "@/lib/domain/opening-status";
@@ -14,6 +15,7 @@ import { LiveHoursTable, LiveOpenStatus } from "@/components/public/LiveOpening"
 import { BookLink } from "@/components/public/BookLink";
 import { QueueCard } from "@/components/queue/QueueCard";
 import { MenuLink, MenuLinkFallback } from "@/components/public/MenuLink";
+import { MenuHighlights } from "@/components/public/MenuHighlights";
 import { PLACEHOLDER_TENANT } from "./static-params";
 
 // The tenant layout calls notFound() for unknown slugs, so there is no page
@@ -50,8 +52,9 @@ export async function generateMetadata({ params }: PageProps<"/r/[tenant]">): Pr
 export default async function TenantPage({ params }: PageProps<"/r/[tenant]">) {
   const { tenant: slug } = await params;
   const profile = await getTenantProfile({ slug });
-  const { has_menu } = await getTenantBySlug(slug);
+  const { has_menu, format } = await getTenantBySlug(slug);
   const hours = await getOpeningHours(profile.id);
+  const menuSection = await getPublicMenuSection(profile.id);
   const days = groupHoursByWeekday(hours);
 
   return (
@@ -93,6 +96,13 @@ export default async function TenantPage({ params }: PageProps<"/r/[tenant]">) {
           </Suspense>
         </div>
       </header>
+
+      <MenuHighlights
+        shown={menuSection.shown}
+        title={menuSection.title}
+        dishes={menuSection.items}
+        format={format}
+      />
 
       <Suspense fallback={null}>
         <QueueCard slug={slug} />

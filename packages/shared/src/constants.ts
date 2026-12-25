@@ -145,6 +145,33 @@ export const ADMIN_ERROR_CODES = {
 export type AdminErrorCode = keyof typeof ADMIN_ERROR_CODES;
 
 /**
+ * Errors raised by the account functions (`private.account_raise`, migration 20261231000000): `message` is the
+ * code, `code` the SQLSTATE. `invalid_input` carries `detail` = `name`.
+ * `demo_account_locked`: the caller belongs only to demo restaurants (`update_my_display_name`).
+ * `too_many_attempts`: `verify_my_password` saw 5 wrong passwords in 15 minutes. A wrong password is not an
+ * error: it returns false.
+ * The `auth.users` trigger raises `demo_account_locked` with SQLSTATE 42501 for a direct password change.
+ */
+export const ACCOUNT_ERROR_CODES = {
+  forbidden: "42501",
+  invalid_input: "22023",
+  demo_account_locked: "AC001",
+  too_many_attempts: "PW001",
+} as const;
+export type AccountErrorCode = keyof typeof ACCOUNT_ERROR_CODES;
+
+/** `user_settings.theme` values; 'system' follows `prefers-color-scheme`. */
+export const THEMES = ["system", "light", "dark"] as const;
+export type Theme = (typeof THEMES)[number];
+export const DEFAULT_THEME: Theme = "system";
+
+/** Display name length (`update_my_display_name`), trimmed. */
+export const DISPLAY_NAME_MAX = 40;
+/** New password length. 72 is bcrypt's limit (Supabase Auth refuses more). */
+export const PASSWORD_MIN_LENGTH = 10;
+export const PASSWORD_MAX_LENGTH = 72;
+
+/**
  * The ISO 4217 codes `set_tenant_currency` accepts (table `private.iso_currencies`, active codes in
  * December 2026; no funds, metals or test codes). Must match the migration: a test compares them.
  */

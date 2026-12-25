@@ -277,7 +277,10 @@ on conflict do nothing;
 insert into public.tenant_members (tenant_id, user_id, role, display_name) values
   ('dddddddd-0000-0000-0000-000000000001', '11111111-0000-0000-0000-000000000002', 'waiter', 'Renamed Person');
 update public.tenant_members set display_name = 'Renamed Demo' where user_id = '00000000-0000-0000-0000-0000000000d1';
+-- a demo-only account's password is guarded by a trigger (spec 010 AC 7); the flag is the reset path, used here to set up the test
+select set_config('app.demo_reset', 'on', true);
 update auth.users set encrypted_password = 'not-a-hash' where id = '11111111-0000-0000-0000-000000000002';
+select set_config('app.demo_reset', 'off', true);
 update private.order_counters set last_number = 7 where tenant_id = 'dddddddd-0000-0000-0000-000000000001';
 select throws_ok($$select private.reset_demo_tenant('eeeeeeee-0000-0000-0000-000000000001')$$, 'PL004', 'not_demo_tenant', 'reset_demo_tenant refuses a tenant that is not the demo');
 select throws_ok($$select private.reset_demo_tenant(null)$$, 'PL004', 'not_demo_tenant', 'reset_demo_tenant refuses null');

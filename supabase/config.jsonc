@@ -229,7 +229,9 @@
 
     "rate_limit": {
       // Number of emails that can be sent per hour. Requires auth.email.smtp to be enabled.
-      "email_sent": 2,
+      // Raised for local and CI only: one e2e run sends several auth emails (spec 010 AC 13). Hosted projects
+      // keep their own limit.
+      "email_sent": 100,
       // Number of SMS messages that can be sent per hour. Requires auth.sms to be enabled.
       "sms_sent": 30,
       // Number of anonymous sign-ins that can be made per hour per IP address. Requires enable_anonymous_sign_ins = true.
@@ -283,13 +285,24 @@
       //   "sender_name": "Admin"
       // },
 
-      // Uncomment to customize email template
-      // "template": {
-      //   "invite": {
-      //     "subject": "You have been invited",
-      //     "content_path": "./supabase/templates/invite.html"
-      //   }
-      // },
+      // Auth emails (spec 010 AC 9a, plan N3). Each links to {{ .SiteURL }}/auth/confirm with the token hash, so
+      // the link works in any browser (no PKCE verifier cookie). `next` is /auth/reset for a recovery; for an
+      // invite and a sign-in link it is {{ .RedirectTo }}, the redirect_to the server passes when it sends the
+      // email (it must match additional_redirect_urls). Hosted projects set the same templates in the dashboard.
+      "template": {
+        "recovery": {
+          "subject": "Reset your password",
+          "content_path": "./supabase/templates/recovery.html"
+        },
+        "invite": {
+          "subject": "You are invited",
+          "content_path": "./supabase/templates/invite.html"
+        },
+        "magic_link": {
+          "subject": "Your sign-in link",
+          "content_path": "./supabase/templates/magic_link.html"
+        }
+      },
 
       // Uncomment to customize notification email template
       // "notification": {

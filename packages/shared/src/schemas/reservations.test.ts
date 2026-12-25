@@ -1,4 +1,4 @@
-import { existsSync, readFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import {
   MAX_ONLINE_BOOKINGS_PER_HOUR,
@@ -118,13 +118,22 @@ describe("constants match the SQL", () => {
     );
     expect(rules.map((r) => r.country)).toEqual([...TENANT_COUNTRIES]);
   });
-  // phone.ts belongs to the domain task (E2): this runs once both are on one branch (TODO: make it unconditional)
-  const phoneUrl = new URL("../phone.ts", import.meta.url);
-  it.skipIf(!existsSync(phoneUrl))(
-    "countries: the TypeScript phone table equals private.country_phone_rules",
-    () => {
-      const rules = [
-        ...schemaSql.matchAll(/\('([A-Z]{2})', '(\d+)', '(\d*)', (\d+), (\d+)\)/g),
+  it("countries: the TypeScript phone table equals private.country_phone_rules", () => {
+    const rules = [...schemaSql.matchAll(/\('([A-Z]{2})', '(\d+)', '(\d*)', (\d+), (\d+)\)/g)].map(
+      (m) => ({
+        country: m[1]!,
+        code: m[2]!,
+        trunk: m[3]!,
+        min: Number(m[4]),
+        max: Number(m[5]),
+      }),
+    );
+    {
+      const ts = readFileSync(new URL("../phone.ts", import.meta.url), "utf8");
+      const tsRules = [
+        ...ts.matchAll(
+          /([A-Z]{2}): \{ code: "(\d+)", trunk: "(\d*)", length: \[(\d+), (\d+)\] \}/g,
+        ),
       ].map((m) => ({
         country: m[1]!,
         code: m[2]!,
@@ -132,23 +141,9 @@ describe("constants match the SQL", () => {
         min: Number(m[4]),
         max: Number(m[5]),
       }));
-      {
-        const ts = readFileSync(phoneUrl, "utf8");
-        const tsRules = [
-          ...ts.matchAll(
-            /([A-Z]{2}): \{ code: "(\d+)", trunk: "(\d*)", length: \[(\d+), (\d+)\] \}/g,
-          ),
-        ].map((m) => ({
-          country: m[1]!,
-          code: m[2]!,
-          trunk: m[3]!,
-          min: Number(m[4]),
-          max: Number(m[5]),
-        }));
-        expect(tsRules).toEqual(rules);
-      }
-    },
-  );
+      expect(tsRules).toEqual(rules);
+    }
+  });
 });
 
 const id = "10000000-0000-0000-0000-000000000001";

@@ -214,6 +214,7 @@ describe("database errors map to keys", () => {
     ["MG011", "", "invite_exists"],
     ["MG012", "", "invite_not_open"],
     ["MG013", "", "invite_rate_limited"],
+    ["MG013", "tenant", "invite_rate_limited_tenant"],
     ["MG014", "members", "demo_locked_members"],
     ["MG014", "invites", "demo_locked_invites"],
     ["MG014", "demo_account", "demo_locked_account"],
@@ -270,6 +271,29 @@ describe("invite and resend emails", () => {
       error: "email_failed",
       invite_id: INVITE,
     });
+  });
+
+  it("exactly one email per successful call, after the database call, and no retry on failure", async () => {
+    const order: string[] = [];
+    m.rpc.mockImplementation(async () => {
+      order.push("rpc");
+      return { data: [sendRow], error: null };
+    });
+    m.send.mockImplementation(async () => {
+      order.push("email");
+      return false;
+    });
+    await inviteStaff("bistro", { email: "new@bistro.test", role: "waiter" });
+    await resendStaffInvite("bistro", { invite_id: INVITE });
+    expect(order).toEqual(["rpc", "email", "rpc", "email"]);
+    expect(m.send).toHaveBeenCalledTimes(2);
+  });
+
+  it("a rate-limited or otherwise refused call sends no email", async () => {
+    m.rpc.mockResolvedValue(dbError("MG013", "tenant"));
+    await inviteStaff("bistro", { email: "new@bistro.test", role: "waiter" });
+    await resendStaffInvite("bistro", { invite_id: INVITE });
+    expect(m.send).not.toHaveBeenCalled();
   });
 
   it("revoke sends no email", async () => {

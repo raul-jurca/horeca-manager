@@ -15,7 +15,9 @@ import { MANAGE_ERROR_CODES } from "@repo/shared";
  * - `role_not_in_plan`: PL001, the plan does not offer the role the caller sent (the page knows which).
  * - `max_staff`: PL002, "Your plan allows N staff accounts".
  * - `last_owner` (MG007), `not_found` (MG010), `invite_exists` (MG011), `invite_not_open` (MG012),
- *   `invite_rate_limited` (MG013, 5 sends an hour).
+ *   `invite_rate_limited` (MG013, no detail: this invite was sent 5 times in the last hour) and
+ *   `invite_rate_limited_tenant` (MG013, detail `tenant`: the restaurant sent 20 invite emails in the last hour,
+ *   new and resent). The page maps the keys to its own copy; the database `hint` is never shown.
  * - `demo_locked` (MG014); `demo_locked_members`, `demo_locked_invites` and `demo_locked_account` say which.
  * - `invalid_input`: bad input (schema or database).
  * - `email_failed`: the invite is saved and marked sent, but the email could not be sent; Resend tries again.
@@ -40,6 +42,7 @@ export const STAFF_ACTION_ERRORS = [
   "invite_exists",
   "invite_not_open",
   "invite_rate_limited",
+  "invite_rate_limited_tenant",
   "demo_locked_members",
   "demo_locked_invites",
   "demo_locked_account",
@@ -78,7 +81,7 @@ export function mapStaffRpcError(
     case MANAGE_ERROR_CODES.invite_not_open:
       return "invite_not_open";
     case MANAGE_ERROR_CODES.invite_rate_limited:
-      return "invite_rate_limited";
+      return detail === "tenant" ? "invite_rate_limited_tenant" : "invite_rate_limited";
     case MANAGE_ERROR_CODES.demo_locked:
       if (detail === "invites") return "demo_locked_invites";
       if (detail === "demo_account") return "demo_locked_account";

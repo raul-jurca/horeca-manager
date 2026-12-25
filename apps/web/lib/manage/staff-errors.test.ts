@@ -21,6 +21,8 @@ describe("mapStaffRpcError", () => {
     ["MG011", "", "invite_exists"],
     ["MG012", "", "invite_not_open"],
     ["MG013", "", "invite_rate_limited"],
+    ["MG013", "tenant", "invite_rate_limited_tenant"],
+    ["MG013", "other", "invite_rate_limited"],
     ["MG014", "members", "demo_locked_members"],
     ["MG014", "invites", "demo_locked_invites"],
     ["MG014", "demo_account", "demo_locked_account"],

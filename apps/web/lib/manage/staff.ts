@@ -67,7 +67,12 @@ const member = (data: unknown): TenantMember | null => {
   return row.success ? row.data : null;
 };
 
-/** Send the invite email for a row the database just marked sent. The invite exists whatever happens next. */
+/**
+ * Send the invite email for a row the database just marked sent. Called once per successful definer call,
+ * after it has committed (the RPC is its own transaction), and never retried here: the invite exists whatever
+ * happens next, a failure is `email_failed`, and only the person pressing Resend tries again (which the database
+ * counts toward the 5 an hour per invite and 20 an hour per restaurant).
+ */
 async function sendFor(
   row: StaffInviteSendResult,
 ): Promise<StaffActionResult<StaffInviteSendResult>> {

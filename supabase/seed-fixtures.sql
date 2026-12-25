@@ -372,14 +372,14 @@ insert into auth.users (instance_id, id, aud, role, email, encrypted_password, e
   confirmation_token, recovery_token, email_change, email_change_token_new, email_change_token_current, phone_change, phone_change_token, reauthentication_token) values
   ('00000000-0000-0000-0000-000000000000', '11111111-0000-0000-0000-000000000090', 'authenticated', 'authenticated', 'admin@platform.test', crypt('Password@123!', gen_salt('bf')), now(),
    '{"provider":"email","providers":["email"]}', '{}', now(), now(), '', '', '', '', '', '', '', ''),
-  ('00000000-0000-0000-0000-000000000000', '11111111-0000-0000-0000-000000000093', 'authenticated', 'authenticated', 'owner@e2e-format.test', crypt('Password@123!', gen_salt('bf')), now(),
+  ('00000000-0000-0000-0000-000000000000', '11111111-0000-0000-0000-000000000095', 'authenticated', 'authenticated', 'owner@e2e-format.test', crypt('Password@123!', gen_salt('bf')), now(),
    '{"provider":"email","providers":["email"]}', '{}', now(), now(), '', '', '', '', '', '', '', '')
 on conflict do nothing;
 
 
 insert into auth.identities (id, user_id, provider, provider_id, identity_data, last_sign_in_at, created_at, updated_at) values
   ('11111111-0000-0000-0000-000000000090', '11111111-0000-0000-0000-000000000090', 'email', '11111111-0000-0000-0000-000000000090', jsonb_build_object('sub', '11111111-0000-0000-0000-000000000090', 'email', 'admin@platform.test', 'email_verified', true, 'phone_verified', false), now(), now(), now()),
-  ('11111111-0000-0000-0000-000000000093', '11111111-0000-0000-0000-000000000093', 'email', '11111111-0000-0000-0000-000000000093', jsonb_build_object('sub', '11111111-0000-0000-0000-000000000093', 'email', 'owner@e2e-format.test', 'email_verified', true, 'phone_verified', false), now(), now(), now())
+  ('11111111-0000-0000-0000-000000000095', '11111111-0000-0000-0000-000000000095', 'email', '11111111-0000-0000-0000-000000000095', jsonb_build_object('sub', '11111111-0000-0000-0000-000000000095', 'email', 'owner@e2e-format.test', 'email_verified', true, 'phone_verified', false), now(), now(), now())
 on conflict do nothing;
 
 
@@ -388,7 +388,7 @@ on conflict do nothing;
 
 
 insert into public.tenant_members (tenant_id, user_id, role, display_name) values
-  ('10000000-0000-0000-0000-000000000093', '11111111-0000-0000-0000-000000000093', 'owner', 'Format Owner')
+  ('10000000-0000-0000-0000-000000000093', '11111111-0000-0000-0000-000000000095', 'owner', 'Format Owner')
 on conflict do nothing;
 
 
@@ -416,7 +416,7 @@ on conflict do nothing;
 -- One closed order in RON: one served line and one cash payment of the whole total.
 insert into public.orders (id, tenant_id, table_id, status, guest_count, opened_by, opened_at, closed_at) values
   ('b0000000-0000-0000-0093-000000000001', '10000000-0000-0000-0000-000000000093', 'd0000000-0000-0000-0093-000000000001', 'closed', 4,
-   '11111111-0000-0000-0000-000000000093', now() - interval '3 hours', now() - interval '2 hours')
+   '11111111-0000-0000-0000-000000000095', now() - interval '3 hours', now() - interval '2 hours')
 on conflict do nothing;
 
 
@@ -430,5 +430,5 @@ on conflict do nothing;
 
 insert into public.payments (id, tenant_id, order_id, amount_minor, tip_minor, kind, method, client_key, created_by, created_at) values
   ('b2000000-0000-0000-0093-000000000001', '10000000-0000-0000-0000-000000000093', 'b0000000-0000-0000-0093-000000000001',
-   123450, 0, 'amount', 'cash', gen_random_uuid(), '11111111-0000-0000-0000-000000000093', now() - interval '2 hours')
+   123450, 0, 'amount', 'cash', gen_random_uuid(), '11111111-0000-0000-0000-000000000095', now() - interval '2 hours')
 on conflict do nothing;

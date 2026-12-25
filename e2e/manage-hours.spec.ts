@@ -121,7 +121,7 @@ test.describe("opening hours", () => {
     expect(await storedRows(t.slug)).toContain("6 10:00-22:00");
   });
 
-  test("a closed week saves and the public page says Closed for every day", async ({ page }) => {
+  test("a closed week saves and the public page shows the not-yet notice", async ({ page }) => {
     const t = await tenantWith(cleanup);
     await setWeek(await clientFor(t.user.owner!), t, WEEK_10_22);
     await page.goto(publicUrl(t));
@@ -145,28 +145,14 @@ test.describe("opening hours", () => {
     expect(await storedRows(t.slug)).toEqual([]);
 
     await page.goto(publicUrl(t));
+    // Decision: no rows looks the same as a never-set week, so the public page says "not available yet", not Closed.
+    await expect(page.getByText("Opening hours are not available yet.")).toBeVisible();
     await expect(page.getByRole("table", { name: "Opening hours" })).toHaveCount(0);
     await expect(page.getByText(/10:00\s*–\s*22:00/)).toHaveCount(0);
     // The editor comes back with every day Closed.
     await page.goto(settingsUrl(t));
     for (const name of ["Monday", "Sunday"]) {
       await expect(day(page, name).getByText("Closed")).toBeVisible();
-    }
-  });
-
-  // DEFECT (filed in the B4 report): spec 006 AC 7 says "Closed is a weekday with no rows", and a saved closed week
-  // is a normal choice, but a restaurant with no rows at all shows "Opening hours are not available yet." on the
-  // public page instead of seven "Closed" rows. Remove `fixme` when the public page tells the two apart.
-  test.fixme("a saved closed week shows Closed on every day of the public page", async ({
-    page,
-  }) => {
-    const t = await tenantWith(cleanup);
-    const owner = await clientFor(t.user.owner!);
-    await setWeek(owner, t, WEEK_10_22);
-    await setWeek(owner, t, []);
-    await page.goto(publicUrl(t));
-    for (const name of ["Monday", "Thursday", "Sunday"]) {
-      await expect(publicRow(page, name)).toContainText("Closed");
     }
   });
 

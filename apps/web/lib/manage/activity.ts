@@ -9,9 +9,10 @@ import {
   activityTimelineInputSchema,
   activityTimelineResultSchema,
   lowestPlanFor,
-  staffMemberRowSchema,
+  activityActorsResultSchema,
   toActivityFeedArgs,
   type ActionGroup,
+  type ActivityActor,
   type ActivityCursor,
   type ActivityRow,
   type ActivityTimelineResult,
@@ -19,7 +20,7 @@ import {
   type TenantMoneyFormat,
 } from "@repo/shared";
 import { redirectToManageUnlock, requireManagePage } from "@/lib/auth/require-manage";
-import { actorText } from "@/lib/domain/activity/labels";
+import { ACTOR_LABELS, roleText } from "@/lib/domain/activity/labels";
 import {
   parseActivityQuery,
   type ActivityForm,
@@ -106,46 +107,32 @@ function nextOf(path: string, params: RawParams): string {
 const byLabel = (a: { label: string }, b: { label: string }) =>
   a.label.localeCompare(b.label, "en", { numeric: true, sensitivity: "base" });
 
-const emptyMember = {
-  actor_kind: "member",
-  actor_name: null,
-  actor_role: null,
-  actor_active: null,
-  actor_user_id: null,
-} as const;
-
 /**
- * The staff filter: current members (inactive ones marked), then people who only appear in the rows on this page
- * (removed from the team, so no longer listed), then the selected id when nothing knows it. A removed member with no
- * snapshot name is "Former staff".
+ * The staff filter, from `manage_activity_actors`: active members first, with their name and role ("Ana Pop (Waiter)"),
+ * then people who are no longer active, "Dan Rus (former staff)", or "Former staff" when no name survives. The selected
+ * id is kept when the list does not know it (an old link), as "Former staff".
  */
-export function staffOptions(
-  members: readonly { user_id: string; display_name: string; active: boolean }[],
-  rows: readonly ActivityRow[],
-  selected: string,
-): StaffOption[] {
-  const out = new Map<string, StaffOption>();
-  for (const m of members) {
-    out.set(m.user_id, {
-      id: m.user_id,
-      label: m.active ? m.display_name : `${m.display_name} (former staff)`,
-    });
+export function staffOptions(actors: readonly ActivityActor[], selected: string): StaffOption[] {
+  const out: StaffOption[] = actors.map((a) => {
+    const name = a.name?.trim();
+    const role = roleText(a.role);
+    if (!a.active) {
+      return {
+        id: a.user_id,
+        label: name ? `${name} ${ACTOR_LABELS.formerStaffSuffix}` : ACTOR_LABELS.formerStaff,
+      };
+    }
+    return {
+      id: a.user_id,
+      label: name ? (role ? `${name} (${role})` : name) : ACTOR_LABELS.formerStaff,
+    };
+  });
+  if (selected && !out.some((o) => o.id === selected)) {
+    out.push({ id: selected, label: ACTOR_LABELS.formerStaff });
   }
-  for (const r of rows) {
-    if (r.actor_kind !== "member" || !r.actor_user_id || out.has(r.actor_user_id)) continue;
-    out.set(r.actor_user_id, {
-      id: r.actor_user_id,
-      label: actorText({ ...r, actor_active: false }),
-    });
-  }
-  if (selected && !out.has(selected)) {
-    out.set(selected, {
-      id: selected,
-      label: actorText({ ...emptyMember, actor_user_id: selected }),
-    });
-  }
-  return [...out.values()].sort(byLabel);
+  return out; // the database orders active first, then by name
 }
+
 const tableRowSchema = z.object({
   id: z.guid(),
   label: z.string(),
@@ -185,7 +172,7 @@ export async function loadActivityFeed(
 
   const [tables, staff, firstFeed] = await Promise.all([
     supabase.from("dining_tables").select("id,label,archived_at").eq("tenant_id", gate.tenant.id),
-    supabase.rpc("manage_list_staff", { p_tenant_id: gate.tenant.id }),
+    supabase.rpc("manage_activity_actors", { p_tenant_id: gate.tenant.id }),
     callFeed(query.input),
   ]);
   let feed = firstFeed;
@@ -201,8 +188,8 @@ export async function loadActivityFeed(
 
   const parsed = activityFeedResultSchema.safeParse(feed.data);
   const tableRows = z.array(tableRowSchema).safeParse(tables.data);
-  const members = z.array(staffMemberRowSchema).safeParse(staff.data);
-  if (!parsed.success || !tableRows.success || !members.success) {
+  const actors = activityActorsResultSchema.safeParse(staff.data);
+  if (!parsed.success || !tableRows.success || !actors.success) {
     return { ok: false, error: "unavailable" };
   }
 
@@ -217,7 +204,7 @@ export async function loadActivityFeed(
       filtered: query.filtered,
       options: {
         tables: tableOptions(tableRows.data),
-        staff: staffOptions(members.data, parsed.data.rows, query.form.staff),
+        staff: staffOptions(actors.data.actors, query.form.staff),
         groups: ACTION_GROUPS,
       },
       timezone: tz,

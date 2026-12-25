@@ -39,24 +39,24 @@ import { loadActivityFeed, loadOrderTimeline, staffOptions, tableOptions } from 
 
 const gateWith = (features: string[]) => ({ tenant: TENANT, features });
 const FULL = ["menu_admin", "pos", "reservations", "queue"];
-const member = (user_id: string, display_name: string, active = true) => ({
-  member_id: user_id,
+const actor = (
+  user_id: string,
+  name: string | null,
+  active = true,
+  role: string | null = "waiter",
+) => ({
   user_id,
-  display_name,
-  email: "x@example.com",
-  role: "waiter",
+  name,
+  role,
   active,
-  last_seen_at: null,
-  joined_at: "2026-01-01T00:00:00+00:00",
-  is_self: false,
 });
 const TS = "2026-12-24T19:32:00.123456+00:00";
 const feedOf = (rows: ActivityRow[], next: unknown = null) => ({ rows, next });
 
 function route(over: { feed?: unknown; staff?: unknown } = {}) {
   m.rpc.mockImplementation(async (name: string) => {
-    if (name === "manage_list_staff")
-      return over.staff ?? { data: [member(ANA, "Ana Pop")], error: null };
+    if (name === "manage_activity_actors")
+      return over.staff ?? { data: { actors: [actor(ANA, "Ana Pop")] }, error: null };
     return over.feed ?? { data: feedOf([makeActivityRow()]), error: null };
   });
 }
@@ -141,7 +141,7 @@ describe("loadActivityFeed", () => {
   it("resets and asks again when the database answers MG015", async () => {
     let n = 0;
     m.rpc.mockImplementation(async (name: string) => {
-      if (name === "manage_list_staff") return { data: [], error: null };
+      if (name === "manage_activity_actors") return { data: { actors: [] }, error: null };
       n += 1;
       return n === 1 ? { data: null, error: { code: "MG015" } } : { data: feedOf([]), error: null };
     });
@@ -196,40 +196,52 @@ describe("loadActivityFeed", () => {
     });
   });
 
-  it("lists tables with the archived ones marked, and removed staff from the rows", async () => {
+  it("loads the actors in parallel with the feed and lists tables with archived ones marked", async () => {
     route({
-      feed: {
-        data: feedOf([
-          makeActivityRow({ actor_user_id: GONE, actor_name: "Dan Rus", actor_active: false }),
-          makeActivityRow({ id: "2", actor_user_id: ANA }),
-        ]),
-        error: null,
-      },
       staff: {
-        data: [
-          member(ANA, "Ana Pop"),
-          member("ffffffff-ffff-4fff-8fff-ffffffffffff", "Bob", false),
-        ],
+        data: {
+          actors: [
+            actor(ANA, "Ana Pop"),
+            actor(GONE, "Dan Rus", false),
+            actor("ffffffff-ffff-4fff-8fff-ffffffffffff", null, false, null),
+          ],
+        },
         error: null,
       },
     });
     const r = await loadActivityFeed("bistro", {}, { now: NOW });
     if (!r.ok) throw new Error("expected ok");
+    expect(m.rpc).toHaveBeenCalledWith("manage_activity_actors", { p_tenant_id: TENANT.id });
     expect(r.data.options.tables).toEqual([
       { id: TABLE, label: "T4", archived: false },
       { id: OLD_TABLE, label: "T4", archived: true },
     ]);
     expect(r.data.options.staff.map((s) => s.label)).toEqual([
-      "Ana Pop",
-      "Bob (former staff)",
+      "Ana Pop (Waiter)",
       "Dan Rus (former staff)",
+      "Former staff",
     ]);
+  });
+
+  it("sends MG017 from the actors list to the unlock form too, and maps its other errors", async () => {
+    route({ staff: { data: null, error: { code: "MG017" } } });
+    await expect(loadActivityFeed("bistro", {}, { now: NOW })).rejects.toThrow("NEXT_REDIRECT");
+    route({ staff: { data: null, error: { code: "42501" } } });
+    expect(await loadActivityFeed("bistro", {}, { now: NOW })).toEqual({
+      ok: false,
+      error: "forbidden",
+    });
+    route({ staff: { data: { actors: [{ nope: 1 }] }, error: null } });
+    expect(await loadActivityFeed("bistro", {}, { now: NOW })).toEqual({
+      ok: false,
+      error: "unavailable",
+    });
   });
 });
 
 describe("filter option helpers", () => {
   it("keeps a selected staff id nobody knows, as Former staff", () => {
-    expect(staffOptions([], [], GONE)).toEqual([{ id: GONE, label: "Former staff" }]);
+    expect(staffOptions([], GONE)).toEqual([{ id: GONE, label: "Former staff" }]);
   });
   it("sorts tables naturally, archived last", () => {
     const t = (id: string, label: string, archived_at: string | null) => ({

@@ -130,8 +130,8 @@ export async function revokeStaffInvite(slug: string, input: unknown) {
         p_tenant_id: ctx.tenant.id,
         p_invite_id: a.invite_id,
       }),
-    () => undefined as undefined,
-  ) as Promise<StaffActionResult>;
+    () => undefined,
+  );
 }
 
 /** Change a member's role (AC 25). Never to `owner`; the database applies Q-Z, self and last-owner rules. */
@@ -177,8 +177,8 @@ export async function removeMember(slug: string, input: unknown) {
         p_tenant_id: ctx.tenant.id,
         p_member_id: a.member_id,
       }),
-    () => undefined as undefined,
-  ) as Promise<StaffActionResult>;
+    () => undefined,
+  );
 }
 
 /** Rename a member (1 to 60 characters, AC 25). */

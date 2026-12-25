@@ -10,8 +10,9 @@ import { MANAGE_ERROR_CODES } from "@repo/shared";
  * - `self`: nobody changes, turns off or removes themselves.
  * - `owner_invite` / `owner_role`: owners are invited by the platform admin; nobody is made an owner here, and a
  *   restaurant owner can neither resend nor revoke an owner invite ("managed by the platform").
- * - `already_member`: the email already belongs to an active member.
- * - `role_not_in_plan`: PL001, the plan does not offer that role (feature in `detail`).
+ * - `already_member`: the email already belongs to a member, active OR turned off (copy: "already on your team;
+ *   turn them on instead").
+ * - `role_not_in_plan`: PL001, the plan does not offer the role the caller sent (the page knows which).
  * - `max_staff`: PL002, "Your plan allows N staff accounts".
  * - `last_owner` (MG007), `not_found` (MG010), `invite_exists` (MG011), `invite_not_open` (MG012),
  *   `invite_rate_limited` (MG013, 5 sends an hour).

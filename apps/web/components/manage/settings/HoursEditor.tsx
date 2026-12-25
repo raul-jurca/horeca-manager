@@ -16,9 +16,9 @@ import {
   weekFitsRowLimit,
   type EditorWeek,
 } from "@/lib/domain/hours/editor";
-import { Button, Card, ClockIcon } from "@/components/ui";
+import { Button, Card, Checkbox, ClockIcon, Select } from "@/components/ui";
 import { FormNotice, notice, type FormNoticeValue } from "../FormNotice";
-import { selectClass } from "../staff/select-class";
+import { PendingButton } from "../PendingButton";
 
 /**
  * The week editor (spec 006 AC 7). Per day: Closed (no periods), one or more periods in 15-minute steps, or "Open all
@@ -93,18 +93,17 @@ export function HoursEditor({ slug, initial }: { slug: string; initial: EditorWe
                   <p className="text-body font-semibold text-ink">{name}</p>
                 </div>
                 <div className="space-y-3">
-                  <label className="flex min-h-11 items-center gap-3 text-body text-ink">
-                    <input
-                      type="checkbox"
-                      className="size-6 accent-brand"
-                      checked={day.allDay}
-                      onChange={(e) => change(day.weekday, (d) => setAllDay(d, e.target.checked))}
-                    />
-                    <span>
-                      {C.hours.allDay}
-                      <span className="sr-only"> ({name})</span>
-                    </span>
-                  </label>
+                  <Checkbox
+                    id={`${uid}-allday-${day.weekday}`}
+                    label={
+                      <>
+                        {C.hours.allDay}
+                        <span className="sr-only"> ({name})</span>
+                      </>
+                    }
+                    checked={day.allDay}
+                    onChange={(e) => change(day.weekday, (d) => setAllDay(d, e.target.checked))}
+                  />
                   {day.allDay ? null : day.periods.length === 0 ? (
                     <p className="flex items-center gap-2 text-body font-medium text-ink-muted">
                       <ClockIcon size={16} aria-hidden="true" />
@@ -177,9 +176,9 @@ export function HoursEditor({ slug, initial }: { slug: string; initial: EditorWe
         </div>
         <p className="text-body-sm text-ink-muted">{C.hours.note}</p>
         <FormNotice value={result} okPrefix={C.doneNote} errorPrefix={C.errorPrefix} />
-        <Button type="submit" loading={pending}>
-          {pending ? C.hours.saving : C.hours.save}
-        </Button>
+        <PendingButton type="submit" pending={pending} pendingLabel={C.hours.saving}>
+          {C.hours.save}
+        </PendingButton>
       </form>
     </Card>
   );
@@ -199,23 +198,18 @@ function TimeSelect({
 }) {
   const id = useId();
   return (
-    <div className="flex flex-col gap-1">
-      <label htmlFor={id} className="text-body-sm font-medium text-ink">
-        {label}
-        <span className="sr-only"> {context}</span>
-      </label>
-      <select
-        id={id}
-        value={value}
-        onChange={(e) => onChange(e.target.value)}
-        className={selectClass}
-      >
-        {TIME_OPTIONS.map((t) => (
-          <option key={t} value={t}>
-            {t}
-          </option>
-        ))}
-      </select>
-    </div>
+    <Select
+      id={id}
+      label={label}
+      aria-label={`${label} ${context}`}
+      value={value}
+      onChange={(e) => onChange(e.target.value)}
+    >
+      {TIME_OPTIONS.map((t) => (
+        <option key={t} value={t}>
+          {t}
+        </option>
+      ))}
+    </Select>
   );
 }

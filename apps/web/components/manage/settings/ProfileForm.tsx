@@ -5,9 +5,17 @@ import { useEffect, useId, useState, useTransition } from "react";
 import type { ManageProfile, TenantRole } from "@repo/shared";
 import { updateProfileAction } from "@/app/r/[tenant]/manage/settings/actions";
 import { SETTINGS_COPY as C, settingsErrorText } from "@/lib/copy/manage-settings";
-import { Button, Card, FieldError, Input, Label } from "@/components/ui";
+import { Card, DescriptionList, Input, Notice, Select, Textarea } from "@/components/ui";
 import { FormNotice, notice, type FormNoticeValue } from "../FormNotice";
-import { selectClass } from "../staff/select-class";
+import { PendingButton } from "../PendingButton";
+
+/** A read-only value with the note that only the owner changes it. */
+const ownerOnly = (value: string) => (
+  <>
+    <span className="block">{value}</span>
+    <span className="block text-body-sm text-ink-muted">{C.profile.ownerOnly}</span>
+  </>
+);
 
 /**
  * Profile (spec 006 AC 6). Name, description, address and phone are for owners and managers; the timezone and the
@@ -50,10 +58,6 @@ export function ProfileForm({
     if (fieldError) document.getElementById(`${uid}-${fieldError.field}`)?.focus();
   }, [fieldError, uid]);
   const fieldText = (f: string) => (fieldError?.field === f ? C.profile.fieldErrors[f] : undefined);
-  const aria = (f: string) =>
-    fieldError?.field === f
-      ? { "aria-invalid": true as const, "aria-describedby": `${uid}-${f}-error` }
-      : {};
 
   function submit(e: React.FormEvent) {
     e.preventDefault();
@@ -85,11 +89,7 @@ export function ProfileForm({
       <h2 id={`${uid}-title`} className="text-heading font-semibold text-ink">
         {C.profile.title}
       </h2>
-      {isDemo ? (
-        <p className="rounded-lg bg-info-soft px-4 py-3 text-body text-info-ink">
-          {C.profile.demoNote}
-        </p>
-      ) : null}
+      {isDemo ? <Notice tone="info">{C.profile.demoNote}</Notice> : null}
       <form onSubmit={submit} className="grid gap-4 sm:grid-cols-2" noValidate>
         <div className="sm:col-span-2">
           <Input
@@ -103,19 +103,17 @@ export function ProfileForm({
             error={fieldText("name")}
           />
         </div>
-        <div className="flex flex-col gap-1.5 sm:col-span-2">
-          <Label htmlFor={`${uid}-description`}>{C.profile.description}</Label>
-          <textarea
+        <div className="sm:col-span-2">
+          <Textarea
             id={`${uid}-description`}
+            label={C.profile.description}
             value={description}
             onChange={(e) => setDescription(e.target.value)}
             disabled={textLocked}
             maxLength={500}
             rows={3}
-            {...aria("description")}
-            className="rounded-field border border-line-strong bg-surface px-4 py-3 text-base text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-ink disabled:opacity-50"
+            error={fieldText("description")}
           />
-          <FieldError id={`${uid}-description-error`}>{fieldText("description")}</FieldError>
         </div>
         <Input
           id={`${uid}-address`}
@@ -141,70 +139,51 @@ export function ProfileForm({
 
         {isOwner ? (
           <>
-            <div className="flex flex-col gap-1.5">
-              <Label htmlFor={`${uid}-timezone`}>{C.profile.timezone}</Label>
-              <select
-                id={`${uid}-timezone`}
-                value={timezone}
-                onChange={(e) => setTimezone(e.target.value)}
-                {...aria("timezone")}
-                className={selectClass}
-              >
-                {timezones.includes(timezone) ? null : <option value={timezone}>{timezone}</option>}
-                {timezones.map((z) => (
-                  <option key={z} value={z}>
-                    {z}
-                  </option>
-                ))}
-              </select>
-              <FieldError id={`${uid}-timezone-error`}>{fieldText("timezone")}</FieldError>
-            </div>
-            <div className="flex flex-col gap-1.5">
-              <Label htmlFor={`${uid}-country`}>{C.profile.country}</Label>
-              <select
-                id={`${uid}-country`}
-                value={country}
-                onChange={(e) => setCountry(e.target.value)}
-                {...(fieldError?.field === "country"
-                  ? aria("country")
-                  : { "aria-describedby": countryChanged ? `${uid}-country-hint` : undefined })}
-                className={selectClass}
-              >
-                {countries.map((c) => (
-                  <option key={c.code} value={c.code}>
-                    {c.code} (+{c.dialCode})
-                  </option>
-                ))}
-              </select>
-              <FieldError id={`${uid}-country-error`}>{fieldText("country")}</FieldError>
-              {countryChanged && dial ? (
-                <p id={`${uid}-country-hint`} className="text-body-sm text-ink-muted">
-                  {C.profile.countryChange(dial)}
-                </p>
-              ) : null}
-            </div>
+            <Select
+              id={`${uid}-timezone`}
+              label={C.profile.timezone}
+              value={timezone}
+              onChange={(e) => setTimezone(e.target.value)}
+              error={fieldText("timezone")}
+            >
+              {timezones.includes(timezone) ? null : <option value={timezone}>{timezone}</option>}
+              {timezones.map((z) => (
+                <option key={z} value={z}>
+                  {z}
+                </option>
+              ))}
+            </Select>
+            <Select
+              id={`${uid}-country`}
+              label={C.profile.country}
+              value={country}
+              onChange={(e) => setCountry(e.target.value)}
+              error={fieldText("country")}
+              hint={countryChanged && dial ? C.profile.countryChange(dial) : undefined}
+            >
+              {countries.map((c) => (
+                <option key={c.code} value={c.code}>
+                  {c.code} (+{c.dialCode})
+                </option>
+              ))}
+            </Select>
           </>
         ) : (
-          <dl className="grid gap-4 sm:col-span-2 sm:grid-cols-2">
-            <div>
-              <dt className="text-body-sm font-medium text-ink">{C.profile.timezone}</dt>
-              <dd className="text-body text-ink">{profile.timezone}</dd>
-              <dd className="text-body-sm text-ink-muted">{C.profile.ownerOnly}</dd>
-            </div>
-            <div>
-              <dt className="text-body-sm font-medium text-ink">{C.profile.country}</dt>
-              <dd className="text-body text-ink">{profile.country}</dd>
-              <dd className="text-body-sm text-ink-muted">{C.profile.ownerOnly}</dd>
-            </div>
-          </dl>
+          <DescriptionList
+            className="sm:col-span-2"
+            items={[
+              { key: "timezone", term: C.profile.timezone, details: ownerOnly(profile.timezone) },
+              { key: "country", term: C.profile.country, details: ownerOnly(profile.country) },
+            ]}
+          />
         )}
 
         <div className="space-y-3 sm:col-span-2">
           <FormNotice value={result} okPrefix={C.doneNote} errorPrefix={C.errorPrefix} />
           {canSave ? (
-            <Button type="submit" loading={pending}>
-              {pending ? C.profile.saving : C.profile.save}
-            </Button>
+            <PendingButton type="submit" pending={pending} pendingLabel={C.profile.saving}>
+              {C.profile.save}
+            </PendingButton>
           ) : null}
         </div>
       </form>

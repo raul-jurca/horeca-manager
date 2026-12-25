@@ -21,6 +21,7 @@ import {
   Button,
   Card,
   CheckIcon,
+  EmptyState,
   Input,
   StarIcon,
   cn,
@@ -181,7 +182,7 @@ export function MenuAdminView({
           </Button>
         </div>
         {noCategories ? (
-          <p className="text-body text-ink-muted">{C.categories.empty}</p>
+          <EmptyState as="h3" title={C.categories.empty} />
         ) : (
           <>
             <CategoryTabs
@@ -258,11 +259,9 @@ export function MenuAdminView({
           <p className="text-body-sm text-ink-muted">{C.items.moveNote}</p>
         ) : null}
         {noCategories ? (
-          <p className="text-body text-ink-muted">{C.items.chooseCategory}</p>
+          <EmptyState as="h3" title={C.items.chooseCategory} />
         ) : shown.length === 0 ? (
-          <p className="text-body text-ink-muted">
-            {query.trim() ? C.items.noMatch : C.items.empty}
-          </p>
+          <EmptyState as="h3" title={query.trim() ? C.items.noMatch : C.items.empty} />
         ) : (
           <ul className="divide-y divide-line">
             {shown.map((item) => {

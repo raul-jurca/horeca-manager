@@ -194,7 +194,7 @@ describe("PublicMenuEditor", () => {
     fireEvent.click(screen.getByRole("button", { name: "Discard" }));
     expect(pickedNames()).toEqual(["Burrata"]);
     expect((screen.getByLabelText("Section title") as HTMLInputElement).value).toBe("Ours");
-    expect(screen.getByRole("switch").getAttribute("aria-checked")).toBe("true");
+    expect((screen.getByRole("switch") as HTMLInputElement).checked).toBe(true);
     expect(screen.getByText("Published on the page")).toBeTruthy();
   });
 

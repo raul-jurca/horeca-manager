@@ -1,7 +1,6 @@
 import { ACTION_GROUPS } from "@repo/shared";
 import Link from "next/link";
-import { Button, Input, buttonClasses } from "@/components/ui";
-import { SelectField } from "@/components/admin/SelectField";
+import { Button, Checkbox, CheckboxGroup, Input, Select, buttonClasses } from "@/components/ui";
 import { ACTIVITY_COPY } from "@/lib/copy/manage-activity";
 import type { ActivityFeedData } from "@/lib/manage/activity";
 
@@ -44,14 +43,14 @@ export function ActivityFilters({
           defaultValue={form.to}
           required
         />
-        <SelectField id="activity-table" name="table" label={C.table} defaultValue={form.table}>
+        <Select id="activity-table" name="table" label={C.table} defaultValue={form.table}>
           <option value="">{C.allTables}</option>
           {options.tables.map((t) => (
             <option key={t.id} value={t.id}>
               {t.archived ? `${t.label} ${C.archived}` : t.label}
             </option>
           ))}
-        </SelectField>
+        </Select>
         <Input
           id="activity-order"
           name="order"
@@ -61,36 +60,36 @@ export function ActivityFilters({
           pattern="[1-9][0-9]{0,8}"
           defaultValue={form.order}
         />
-        <SelectField id="activity-staff" name="staff" label={C.staff} defaultValue={form.staff}>
+        <Select id="activity-staff" name="staff" label={C.staff} defaultValue={form.staff}>
           <option value="">{C.allStaff}</option>
           {options.staff.map((s) => (
             <option key={s.id} value={s.id}>
               {s.label}
             </option>
           ))}
-        </SelectField>
+        </Select>
       </div>
-      <fieldset className="space-y-1">
-        <legend className="text-body-sm font-medium text-ink">{C.groups}</legend>
-        <p className="text-body-sm text-ink-subtle">{C.groupsHint}</p>
+      <CheckboxGroup id="activity-groups" legend={C.groups} hint={C.groupsHint}>
         <div className="flex flex-wrap gap-x-5">
           {ACTION_GROUPS.map((g) => (
-            <label key={g} className="flex min-h-11 items-center gap-3 text-body text-ink">
-              <input
-                type="checkbox"
-                name="g"
-                value={g}
-                defaultChecked={form.groups.includes(g)}
-                className="size-6 accent-brand focus-ring"
-              />
-              {ACTIVITY_COPY.groups[g]}
-              {unavailable.has(g) ? (
-                <span className="text-body-sm text-ink-subtle">{C.fullPlanOnly}</span>
-              ) : null}
-            </label>
+            <Checkbox
+              key={g}
+              id={`activity-group-${g}`}
+              name="g"
+              value={g}
+              defaultChecked={form.groups.includes(g)}
+              label={
+                <>
+                  {ACTIVITY_COPY.groups[g]}
+                  {unavailable.has(g) ? (
+                    <span className="ml-3 text-body-sm text-ink-subtle">{C.fullPlanOnly}</span>
+                  ) : null}
+                </>
+              }
+            />
           ))}
         </div>
-      </fieldset>
+      </CheckboxGroup>
       <div className="flex flex-wrap items-center gap-3">
         <Button type="submit">{C.apply}</Button>
         {data.filtered ? (

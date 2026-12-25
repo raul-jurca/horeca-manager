@@ -1,16 +1,15 @@
-import { STATS_COPY } from "@/lib/copy/manage-stats";
+import { CardSkeleton, LoadingRegion, Skeleton } from "@/components/ui";
 
+/** The fallback of any `/manage` page without a `loading.tsx` of its own: a title, an intro line and two panels. */
 export default function Loading() {
   return (
-    <div role="status" aria-busy="true" className="space-y-3">
-      <span className="sr-only">{STATS_COPY.loading}</span>
-      <div className="h-10 w-48 animate-pulse rounded-lg bg-surface-sunken" />
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-3">
-        {[0, 1, 2].map((i) => (
-          <div key={i} className="h-24 animate-pulse rounded-ticket bg-surface-sunken" />
-        ))}
+    <LoadingRegion what="the page" className="space-y-6">
+      <div className="space-y-1">
+        <Skeleton.Line text="title" width={30} />
+        <Skeleton.Line width={55} />
       </div>
-      <div className="h-64 animate-pulse rounded-card bg-surface-sunken" />
-    </div>
+      <CardSkeleton />
+      <CardSkeleton />
+    </LoadingRegion>
   );
 }

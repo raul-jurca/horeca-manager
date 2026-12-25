@@ -11,6 +11,7 @@ import {
 } from "@/lib/copy/manage-tables";
 import { Button, Input, Modal } from "@/components/ui";
 import { FormNotice, notice, type FormNoticeValue } from "../FormNotice";
+import { PendingButton } from "../PendingButton";
 
 const validSize = (v: string) => {
   const n = Number(v);
@@ -112,9 +113,13 @@ export function AreaFormDialog({
           <Button variant="outline" onClick={onClose}>
             {C.areas.cancel}
           </Button>
-          <Button type="submit" loading={pending}>
+          <PendingButton
+            type="submit"
+            pending={pending}
+            pendingLabel={area ? C.areas.saving : C.areas.creating}
+          >
             {area ? C.areas.save : C.areas.create}
-          </Button>
+          </PendingButton>
         </div>
       </form>
     </Modal>
@@ -157,9 +162,10 @@ export function DeleteAreaDialog({
           <Button variant="outline" onClick={onClose}>
             {C.areas.cancel}
           </Button>
-          <Button
+          <PendingButton
             variant="danger"
-            loading={pending}
+            pending={pending}
+            pendingLabel={C.areas.deleting}
             disabled={notEmpty}
             onClick={() => {
               setResult(null);
@@ -173,7 +179,7 @@ export function DeleteAreaDialog({
             }}
           >
             {C.areas.delete}
-          </Button>
+          </PendingButton>
         </div>
       </div>
     </Modal>

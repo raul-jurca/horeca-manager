@@ -322,9 +322,12 @@ export const areaTab = (page: Page, name: string) =>
   page.getByRole("group", { name: "Area", exact: true }).getByRole("button", {
     name: new RegExp(`^${name} \\d+$`),
   });
-/** A result line, anywhere on the page (the page line, the panel line or a dialog line). */
+/**
+ * A result line, anywhere on the page (the page line, the panel line or a dialog line). A success is a polite
+ * `status` and an error an `alert` (the `Notice` component), so it matches either.
+ */
 export const notice = (page: Page, text: string | RegExp) =>
-  page.getByRole("status").filter({ hasText: text });
+  page.getByRole("status").or(page.getByRole("alert")).filter({ hasText: text });
 
 /** "Table R1, 4 seats, square, column 2, row 2" -> the cell (0-based). */
 export async function cellOf(tile: Locator): Promise<{ x: number; y: number }> {

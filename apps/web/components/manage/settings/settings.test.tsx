@@ -103,8 +103,7 @@ describe("ProfileForm", () => {
     });
     renderProfile("owner");
     fireEvent.click(screen.getByRole("button", { name: "Save profile" }));
-    const alert = screen.getByRole("status");
-    await waitFor(() => expect(alert.textContent).toContain("an order is open"));
+    const alert = await screen.findByRole("alert");
     expect(alert.textContent).toContain("an order is open");
     expect(alert.textContent).toContain("a reservation is waiting or booked");
     expect(alert.textContent).toContain(
@@ -117,15 +116,14 @@ describe("ProfileForm", () => {
     renderProfile("owner");
     fireEvent.click(screen.getByRole("button", { name: "Save profile" }));
     await waitFor(() =>
-      expect(screen.getByRole("status").textContent).toContain(
+      expect(screen.getByRole("alert").textContent).toContain(
         "Only an owner can change the country",
       ),
     );
     a.profile.mockResolvedValueOnce({ ok: false, error: "demo_locked", detail: "profile" });
-    fireEvent.click(screen.getByRole("button", { name: "Save profile" }));
-    await waitFor(() =>
-      expect(screen.getByRole("status").textContent).toContain("demo restaurant"),
-    );
+    // The button says "Saving…" until the action settles, a moment after the result line shows.
+    fireEvent.click(await screen.findByRole("button", { name: "Save profile" }));
+    await waitFor(() => expect(screen.getByRole("alert").textContent).toContain("demo restaurant"));
   });
 
   it("marks the phone field on an invalid_input about it", async () => {
@@ -327,7 +325,11 @@ describe("MoneyForm", () => {
     render(<MoneyForm slug="bistro" money={DEFAULT_MONEY_FORMAT} />);
     fireEvent.click(screen.getByRole("button", { name: "Save format" }));
     await waitFor(() =>
-      expect(screen.getByRole("status").textContent).toContain("Check the highlighted fields"),
+      expect(
+        screen
+          .getAllByRole("alert")
+          .some((a) => a.textContent?.includes("Check the highlighted fields")),
+      ).toBe(true),
     );
   });
 });

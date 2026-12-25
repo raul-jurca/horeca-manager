@@ -4,7 +4,6 @@ import type { StaffActionError } from "@/lib/manage/staff-errors";
 /** English UI strings of `/manage/staff` (spec 006 AC 19-27). `{max}` is the plan's `max_staff`. */
 export const STAFF_COPY = {
   title: "Staff",
-  loading: "Loading the team…",
   loadError: {
     title: "We could not load the team",
     body: "Nothing was changed. Try again in a moment.",
@@ -44,6 +43,7 @@ export const STAFF_COPY = {
     rename: "Rename",
     nameLabel: (name: string) => `Name of ${name}`,
     save: "Save",
+    saving: "Saving…",
     cancel: "Cancel",
     renamed: (name: string) => `Saved: ${name}.`,
     turnOff: "Turn off",

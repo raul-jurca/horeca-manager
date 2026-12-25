@@ -11,9 +11,9 @@ import {
 import type { TableShape } from "@repo/shared";
 import { TABLES_COPY as C, kindWord } from "@/lib/copy/manage-tables";
 import { applyShapeRules, humanCell } from "@/lib/domain/table-editor";
-import { Button, Input, Label } from "@/components/ui";
+import { Button, Input, Select } from "@/components/ui";
 import { FormNotice, type FormNoticeValue } from "../FormNotice";
-import { selectClass } from "../staff/select-class";
+import { PendingButton } from "../PendingButton";
 import type { EditorItem } from "./items";
 
 const whole = (v: string, min: number, max: number) => {
@@ -148,20 +148,16 @@ export function ItemPanel({
                 required
                 error={errors.seats}
               />
-              <div className="flex flex-col gap-1.5">
-                <Label htmlFor={`${uid}-shape`}>{C.panel.shape}</Label>
-                <select
-                  id={`${uid}-shape`}
-                  value={shape}
-                  onChange={(e) => onShape(e.target.value as TableShape)}
-                  className={selectClass}
-                  style={{ minHeight: 52 }}
-                >
-                  <option value="square">{C.panel.shapes.square}</option>
-                  <option value="rectangle">{C.panel.shapes.rectangle}</option>
-                  <option value="stool">{C.panel.shapes.stool}</option>
-                </select>
-              </div>
+              <Select
+                id={`${uid}-shape`}
+                label={C.panel.shape}
+                value={shape}
+                onChange={(e) => onShape(e.target.value as TableShape)}
+              >
+                <option value="square">{C.panel.shapes.square}</option>
+                <option value="rectangle">{C.panel.shapes.rectangle}</option>
+                <option value="stool">{C.panel.shapes.stool}</option>
+              </Select>
             </div>
             {shape !== "rectangle" ? (
               <p className="text-body-sm text-ink-muted">
@@ -203,22 +199,26 @@ export function ItemPanel({
           />
         </div>
         <FormNotice value={result} okPrefix={C.doneNote} errorPrefix={C.errorPrefix} />
-        <Button type="submit" loading={busy} className="w-full">
+        <PendingButton
+          type="submit"
+          pending={busy}
+          pendingLabel={C.panel.saving}
+          className="w-full"
+        >
           {C.panel.save}
-        </Button>
+        </PendingButton>
       </form>
 
       <div className="space-y-2 border-t border-line pt-4">
-        <div className="flex flex-col gap-1.5">
-          <Label htmlFor={`${uid}-area`}>{C.panel.moveToArea}</Label>
-          <div className="flex gap-2">
-            <select
+        <div className="flex items-end gap-2">
+          <div className="min-w-0 flex-1">
+            <Select
               id={`${uid}-area`}
+              label={C.panel.moveToArea}
               value={target}
               onChange={(e) => setTarget(e.target.value)}
               disabled={others.length === 0}
-              aria-describedby={others.length === 0 ? `${uid}-area-note` : undefined}
-              className={`${selectClass} min-w-0 flex-1`}
+              hint={others.length === 0 ? C.panel.oneArea : undefined}
             >
               <option value="">{C.panel.area}…</option>
               {others.map((a) => (
@@ -226,21 +226,16 @@ export function ItemPanel({
                   {a.name}
                 </option>
               ))}
-            </select>
-            <Button
-              variant="outline"
-              size="sm"
-              disabled={busy || target === ""}
-              onClick={() => onMoveToArea(target)}
-            >
-              {C.panel.moveHere}
-            </Button>
+            </Select>
           </div>
-          {others.length === 0 ? (
-            <p id={`${uid}-area-note`} className="text-body-sm text-ink-muted">
-              {C.panel.oneArea}
-            </p>
-          ) : null}
+          <Button
+            variant="outline"
+            size="sm"
+            disabled={busy || target === ""}
+            onClick={() => onMoveToArea(target)}
+          >
+            {C.panel.moveHere}
+          </Button>
         </div>
         <Button variant="outline" onClick={onDelete} className="w-full">
           {C.panel.delete} {item.title}

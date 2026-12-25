@@ -8,8 +8,8 @@ import {
   rolesViewerMayGive,
   viewerMayManageMember,
 } from "@/lib/domain/staff-rules";
-import { selectClass } from "./select-class";
-import { Badge, Button, CheckIcon, CloseIcon, Input, Label, UserIcon } from "@/components/ui";
+import { PendingButton } from "../PendingButton";
+import { Badge, Button, CheckIcon, CloseIcon, Input, Select, UserIcon } from "@/components/ui";
 
 export type MemberAction =
   | { kind: "role"; role: StaffInviteRole }
@@ -103,9 +103,9 @@ export function StaffMemberItem({
                 onChange={(e) => setName(e.target.value)}
               />
             </div>
-            <Button type="submit" size="sm" disabled={busy}>
+            <PendingButton type="submit" size="sm" pending={busy} pendingLabel={copy.saving}>
               {copy.save}
-            </Button>
+            </PendingButton>
             <Button
               size="sm"
               variant="ghost"
@@ -121,24 +121,21 @@ export function StaffMemberItem({
         ) : (
           <div className="flex flex-wrap items-end gap-2">
             {options.length > 0 ? (
-              <div className="flex flex-col gap-1.5">
-                <Label htmlFor={`role-${member.member_id}`}>{copy.role(member.display_name)}</Label>
-                <select
-                  id={`role-${member.member_id}`}
-                  className={selectClass}
-                  value={member.role}
-                  disabled={busy}
-                  onChange={(e) =>
-                    onAction({ kind: "role", role: e.target.value as StaffInviteRole })
-                  }
-                >
-                  {[...current, ...options].map((r) => (
-                    <option key={r} value={r} disabled={current.includes(r)}>
-                      {STAFF_COPY.roles[r as TenantRole]}
-                    </option>
-                  ))}
-                </select>
-              </div>
+              <Select
+                id={`role-${member.member_id}`}
+                label={copy.role(member.display_name)}
+                value={member.role}
+                disabled={busy}
+                onChange={(e) =>
+                  onAction({ kind: "role", role: e.target.value as StaffInviteRole })
+                }
+              >
+                {[...current, ...options].map((r) => (
+                  <option key={r} value={r} disabled={current.includes(r)}>
+                    {STAFF_COPY.roles[r as TenantRole]}
+                  </option>
+                ))}
+              </Select>
             ) : null}
             <Button
               size="sm"

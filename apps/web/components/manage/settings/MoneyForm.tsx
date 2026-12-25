@@ -6,9 +6,9 @@ import type { MoneyDisplayInput, TenantMoneyFormat } from "@repo/shared";
 import { updateMoneyDisplayAction } from "@/app/r/[tenant]/manage/settings/actions";
 import { SETTINGS_COPY as C, settingsErrorText } from "@/lib/copy/manage-settings";
 import { previewMoneyDisplay } from "@/lib/domain/money-display-preview";
-import { Button, Card, Input, Label } from "@/components/ui";
+import { Card, Checkbox, Input, Select } from "@/components/ui";
 import { FormNotice, notice, type FormNoticeValue } from "../FormNotice";
-import { selectClass } from "../staff/select-class";
+import { PendingButton } from "../PendingButton";
 
 const NBSP = "\u00a0";
 
@@ -97,55 +97,44 @@ export function MoneyForm({ slug, money }: { slug: string; money: TenantMoneyFor
           required
           error={symbolError ? C.money.symbolRequired : undefined}
         />
-        <div className="flex flex-col gap-1.5">
-          <Label htmlFor={`${uid}-position`}>{C.money.position}</Label>
-          <select
-            id={`${uid}-position`}
-            value={position}
-            onChange={(e) => setPosition(e.target.value as typeof position)}
-            className={selectClass}
-          >
-            <option value="prefix">{C.money.before}</option>
-            <option value="suffix">{C.money.after}</option>
-          </select>
-        </div>
-        <label className="flex min-h-11 items-center gap-3 self-end text-body text-ink">
-          <input
-            type="checkbox"
-            className="size-6 accent-brand"
-            checked={space}
-            onChange={(e) => setSpace(e.target.checked)}
-          />
-          {C.money.space}
-        </label>
-        <div className="flex flex-col gap-1.5">
-          <Label htmlFor={`${uid}-decimal`}>{C.money.decimal}</Label>
-          <select
-            id={`${uid}-decimal`}
-            value={decimal}
-            onChange={(e) => setDecimal(e.target.value as typeof decimal)}
-            aria-describedby={same ? `${uid}-same` : undefined}
-            className={selectClass}
-          >
-            <option value=",">{C.money.comma}</option>
-            <option value=".">{C.money.dot}</option>
-          </select>
-        </div>
-        <div className="flex flex-col gap-1.5">
-          <Label htmlFor={`${uid}-thousands`}>{C.money.thousands}</Label>
-          <select
-            id={`${uid}-thousands`}
-            value={thousands}
-            onChange={(e) => setThousands(e.target.value as typeof thousands)}
-            aria-describedby={same ? `${uid}-same` : undefined}
-            className={selectClass}
-          >
-            <option value=".">{C.money.dot}</option>
-            <option value=",">{C.money.comma}</option>
-            <option value={NBSP}>{C.money.thin}</option>
-            <option value="">{C.money.none}</option>
-          </select>
-        </div>
+        <Select
+          id={`${uid}-position`}
+          label={C.money.position}
+          value={position}
+          onChange={(e) => setPosition(e.target.value as typeof position)}
+        >
+          <option value="prefix">{C.money.before}</option>
+          <option value="suffix">{C.money.after}</option>
+        </Select>
+        <Checkbox
+          id={`${uid}-space`}
+          label={C.money.space}
+          checked={space}
+          onChange={(e) => setSpace(e.target.checked)}
+          className="self-end"
+        />
+        <Select
+          id={`${uid}-decimal`}
+          label={C.money.decimal}
+          value={decimal}
+          onChange={(e) => setDecimal(e.target.value as typeof decimal)}
+          aria-describedby={same ? `${uid}-same` : undefined}
+        >
+          <option value=",">{C.money.comma}</option>
+          <option value=".">{C.money.dot}</option>
+        </Select>
+        <Select
+          id={`${uid}-thousands`}
+          label={C.money.thousands}
+          value={thousands}
+          onChange={(e) => setThousands(e.target.value as typeof thousands)}
+          aria-describedby={same ? `${uid}-same` : undefined}
+        >
+          <option value=".">{C.money.dot}</option>
+          <option value=",">{C.money.comma}</option>
+          <option value={NBSP}>{C.money.thin}</option>
+          <option value="">{C.money.none}</option>
+        </Select>
         {same ? (
           <p id={`${uid}-same`} className="text-body-sm font-medium text-danger-ink sm:col-span-2">
             <span aria-hidden="true">! </span>
@@ -167,9 +156,9 @@ export function MoneyForm({ slug, money }: { slug: string; money: TenantMoneyFor
         </div>
         <div className="space-y-3 sm:col-span-2">
           <FormNotice value={result} okPrefix={C.doneNote} errorPrefix={C.errorPrefix} />
-          <Button type="submit" loading={pending}>
-            {pending ? C.money.saving : C.money.save}
-          </Button>
+          <PendingButton type="submit" pending={pending} pendingLabel={C.money.saving}>
+            {C.money.save}
+          </PendingButton>
         </div>
       </form>
     </Card>

@@ -24,6 +24,9 @@ test.afterAll(async () => {
 });
 
 const status = (page: Page) => page.getByRole("status");
+/** An error result line: `Notice` makes an error an `alert`. The field errors are alerts too, so take the notice by its text. */
+const errorLine = (page: Page, text: string) =>
+  page.getByRole("alert").filter({ hasText: text }).first();
 
 test.describe("profile", () => {
   test("the owner edits the profile and the public page shows it at once (cache tag)", async ({
@@ -52,12 +55,12 @@ test.describe("profile", () => {
     await openManagePage(page, t, "owner", settingsUrl(t), "Settings");
     await page.getByLabel("Restaurant name").fill("   ");
     await page.getByRole("button", { name: "Save profile" }).click();
-    await expect(status(page)).toContainText("Check the highlighted fields and try again.");
+    await expect(errorLine(page, "Check the highlighted fields and try again.")).toBeVisible();
 
     await page.getByLabel("Restaurant name").fill("Valid Name");
     await page.getByLabel("Phone").fill("abc");
     await page.getByRole("button", { name: "Save profile" }).click();
-    await expect(status(page)).toContainText("Check the highlighted fields and try again.");
+    await expect(errorLine(page, "Check the highlighted fields and try again.")).toBeVisible();
     const row = await serviceDb().from("tenants").select("name").eq("slug", t.slug).single();
     expect(row.data?.name).toBe(t.name);
   });
@@ -137,9 +140,12 @@ test.describe("profile", () => {
     await openManagePage(page, t, "owner", settingsUrl(t), "Settings");
     await page.getByLabel("Timezone").selectOption("Europe/Berlin");
     await page.getByRole("button", { name: "Save profile" }).click();
-    await expect(status(page)).toContainText(
-      "The timezone cannot change yet: an order is open. Close open orders, move future bookings and clear the queue first.",
-    );
+    await expect(
+      errorLine(
+        page,
+        "The timezone cannot change yet: an order is open. Close open orders, move future bookings and clear the queue first.",
+      ),
+    ).toBeVisible();
     let row = await serviceDb().from("tenants").select("timezone").eq("slug", t.slug).single();
     expect(row.data?.timezone).toBe("Europe/Bucharest");
 
@@ -230,12 +236,12 @@ test.describe("money display", () => {
     await page.getByLabel("Decimal separator").selectOption({ label: "Dot ( . )" });
     await expect(page.getByText("The two separators must differ.")).toBeVisible();
     await page.getByRole("button", { name: "Save format" }).click();
-    await expect(status(page)).toContainText("The two separators must differ.");
+    await expect(errorLine(page, "The two separators must differ.")).toBeVisible();
 
     await page.getByLabel("Decimal separator").selectOption({ label: "Comma ( , )" });
     await page.getByLabel("Currency symbol").fill("  ");
     await page.getByRole("button", { name: "Save format" }).click();
-    await expect(status(page)).toContainText("Type a symbol, 1 to 8 characters.");
+    await expect(errorLine(page, "Type a symbol, 1 to 8 characters.")).toBeVisible();
     const row = await serviceDb()
       .from("tenants")
       .select("currency_symbol")

@@ -15,9 +15,9 @@ import { MENU_COPY as C, settingsErrorText } from "@/lib/copy/manage-settings";
 import { priceInputText } from "@/lib/domain/menu-admin";
 import { formatMoney, parseMoneyInput } from "@/lib/format/money";
 import type { MenuAdminCategory } from "@/lib/manage/menu";
-import { Button, FieldError, Input, Label, Modal } from "@/components/ui";
+import { Button, Checkbox, CheckboxGroup, Input, Modal, Select, Textarea } from "@/components/ui";
 import { FormNotice, notice, type FormNoticeValue } from "../FormNotice";
-import { selectClass } from "../staff/select-class";
+import { PendingButton } from "../PendingButton";
 
 /** Create (`item` null) or edit an item. The price is typed in the restaurant's format and stored in minor units. */
 export function ItemFormDialog({
@@ -127,20 +127,15 @@ export function ItemFormDialog({
           required
           error={errors.name}
         />
-        <div className="flex flex-col gap-1.5">
-          <Label htmlFor={`${uid}-description`}>{C.items.description}</Label>
-          <textarea
-            id={`${uid}-description`}
-            value={description}
-            aria-invalid={errors.description ? true : undefined}
-            aria-describedby={errors.description ? `${uid}-description-error` : undefined}
-            onChange={(e) => setDescription(e.target.value)}
-            maxLength={1000}
-            rows={3}
-            className="rounded-field border border-line-strong bg-surface px-4 py-3 text-base text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-ink"
-          />
-          <FieldError id={`${uid}-description-error`}>{errors.description}</FieldError>
-        </div>
+        <Textarea
+          id={`${uid}-description`}
+          label={C.items.description}
+          value={description}
+          onChange={(e) => setDescription(e.target.value)}
+          maxLength={1000}
+          rows={3}
+          error={errors.description}
+        />
         <div className="grid gap-4 sm:grid-cols-2">
           <Input
             id={`${uid}-price`}
@@ -154,85 +149,62 @@ export function ItemFormDialog({
             error={errors.price}
             className="font-mono tabular-nums"
           />
-          <div className="flex flex-col gap-1.5">
-            <Label htmlFor={`${uid}-category`}>{C.items.category}</Label>
-            <select
-              id={`${uid}-category`}
-              value={categoryId}
-              aria-invalid={errors.category ? true : undefined}
-              aria-describedby={errors.category ? `${uid}-category-error` : undefined}
-              onChange={(e) => setCategoryId(e.target.value)}
-              className={selectClass}
-            >
-              {categories.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.name}
-                </option>
-              ))}
-            </select>
-            <FieldError id={`${uid}-category-error`}>{errors.category}</FieldError>
-          </div>
+          <Select
+            id={`${uid}-category`}
+            label={C.items.category}
+            value={categoryId}
+            onChange={(e) => setCategoryId(e.target.value)}
+            error={errors.category}
+          >
+            {categories.map((c) => (
+              <option key={c.id} value={c.id}>
+                {c.name}
+              </option>
+            ))}
+          </Select>
         </div>
         <div className="space-y-1">
-          <label className="flex min-h-11 items-center gap-3 text-body text-ink">
-            <input
-              type="checkbox"
-              className="size-6 accent-brand"
-              checked={available}
-              onChange={(e) => setAvailable(e.target.checked)}
-              aria-describedby={`${uid}-available-hint`}
-            />
-            {C.items.available}
-          </label>
-          <p id={`${uid}-available-hint`} className="text-body-sm text-ink-muted">
-            {C.items.availableHint}
-          </p>
-          <label className="flex min-h-11 items-center gap-3 text-body text-ink">
-            <input
-              type="checkbox"
-              className="size-6 accent-brand"
-              checked={featured}
-              onChange={(e) => setFeatured(e.target.checked)}
-              aria-describedby={`${uid}-featured-hint`}
-            />
-            {C.items.recommended}
-          </label>
-          <p id={`${uid}-featured-hint`} className="text-body-sm text-ink-muted">
-            {C.items.recommendedHint}
-          </p>
+          <Checkbox
+            id={`${uid}-available`}
+            label={C.items.available}
+            hint={C.items.availableHint}
+            checked={available}
+            onChange={(e) => setAvailable(e.target.checked)}
+          />
+          <Checkbox
+            id={`${uid}-featured`}
+            label={C.items.recommended}
+            hint={C.items.recommendedHint}
+            checked={featured}
+            onChange={(e) => setFeatured(e.target.checked)}
+          />
         </div>
-        <fieldset className="space-y-1">
-          <legend className="text-body-sm font-medium text-ink">{C.items.dietary}</legend>
+        <CheckboxGroup id={`${uid}-dietary`} legend={C.items.dietary}>
           <div className="flex flex-wrap gap-x-5">
             {DIETARY.map((d) => (
-              <label key={d.code} className="flex min-h-11 items-center gap-2 text-body text-ink">
-                <input
-                  type="checkbox"
-                  className="size-5 accent-brand"
-                  checked={dietary.includes(d.code)}
-                  onChange={(e) => setDietary((l) => toggle(l, d.code, e.target.checked))}
-                />
-                {d.label}
-              </label>
+              <Checkbox
+                key={d.code}
+                id={`${uid}-dietary-${d.code}`}
+                label={d.label}
+                checked={dietary.includes(d.code)}
+                onChange={(e) => setDietary((l) => toggle(l, d.code, e.target.checked))}
+              />
             ))}
           </div>
-        </fieldset>
-        <fieldset className="space-y-1">
-          <legend className="text-body-sm font-medium text-ink">{C.items.allergens}</legend>
+        </CheckboxGroup>
+        <CheckboxGroup id={`${uid}-allergens`} legend={C.items.allergens}>
           <div className="grid grid-cols-2 gap-x-4">
             {ALLERGENS.map((a) => (
-              <label key={a.code} className="flex min-h-11 items-center gap-2 text-body text-ink">
-                <input
-                  type="checkbox"
-                  className="size-5 accent-brand"
-                  checked={allergens.includes(a.code)}
-                  onChange={(e) => setAllergens((l) => toggle(l, a.code, e.target.checked))}
-                />
-                {a.label}
-              </label>
+              <Checkbox
+                key={a.code}
+                id={`${uid}-allergen-${a.code}`}
+                label={a.label}
+                checked={allergens.includes(a.code)}
+                onChange={(e) => setAllergens((l) => toggle(l, a.code, e.target.checked))}
+              />
             ))}
           </div>
-        </fieldset>
+        </CheckboxGroup>
         <FormNotice value={result} okPrefix={C.doneNote} errorPrefix={C.errorPrefix} />
         <div className="flex flex-wrap justify-between gap-3">
           {onDelete ? (
@@ -246,9 +218,9 @@ export function ItemFormDialog({
             <Button variant="outline" onClick={onClose}>
               {C.items.cancel}
             </Button>
-            <Button type="submit" loading={pending}>
+            <PendingButton type="submit" pending={pending} pendingLabel={C.items.saving}>
               {C.items.save}
-            </Button>
+            </PendingButton>
           </div>
         </div>
       </form>
@@ -285,9 +257,10 @@ export function DeleteItemDialog({
           <Button variant="outline" onClick={onClose}>
             {C.items.cancel}
           </Button>
-          <Button
+          <PendingButton
             variant="danger"
-            loading={pending}
+            pending={pending}
+            pendingLabel={C.items.deleting}
             onClick={() => {
               setResult(null);
               start(async () => {
@@ -298,7 +271,7 @@ export function DeleteItemDialog({
             }}
           >
             {C.items.deleteConfirm}
-          </Button>
+          </PendingButton>
         </div>
       </div>
     </Modal>

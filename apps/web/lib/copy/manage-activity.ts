@@ -5,7 +5,6 @@ export const ACTIVITY_COPY = {
   title: "Activity",
   intro:
     "Who did what in the restaurant, newest first. Entries are kept for 12 months. Times are in the restaurant's time zone.",
-  loading: "Loading the activity…",
   loadError: {
     title: "We couldn't load the activity",
     body: "Something went wrong on our side. Try again in a moment.",
@@ -62,6 +61,7 @@ export const ACTIVITY_COPY = {
     olderHint: "Older entries",
     newest: "Back to the newest entries",
     pageNote: "You are looking at older entries.",
+    loadingMore: "more entries",
   },
   timeline: {
     title: (n: number) => `Order #${n}`,

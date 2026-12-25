@@ -72,6 +72,10 @@ const pickedNames = (page: Page) =>
 const addList = (page: Page) => page.getByRole("region", { name: "Add from the menu" });
 const statusLine = (page: Page, text: string) =>
   page.getByRole("status").filter({ hasText: text }).first();
+
+/** The switch is a native input kept out of sight by `Switch`; a person turns it by pressing its label. */
+const clickShowSwitch = (page: Page) =>
+  page.locator("label", { hasText: "Show the section on the page" }).click();
 const addDish = (page: Page, name: string) =>
   page.getByRole("button", { name: `Add to the page: ${name}` }).click();
 const sidebarLink = (page: Page, name: string) =>
@@ -236,7 +240,7 @@ test.describe("title and visibility", () => {
     await openManagePage(page, t, "owner", adminUrl(t), "Menu");
     const toggle = page.getByRole("switch", { name: "Show the section on the page" });
     await expect(toggle).toBeChecked();
-    await toggle.click();
+    await clickShowSwitch(page);
     await expect(toggle).not.toBeChecked();
     await expect(
       page.getByText('The section is hidden. The page keeps only the "See the menu" button.'),
@@ -407,7 +411,7 @@ test.describe("draft, discard, leave", () => {
     await addDish(page, "Gnocchi");
     await page.getByRole("button", { name: "Remove from the page: Burrata" }).click();
     await page.getByLabel("Section title").fill("Draft title");
-    await page.getByRole("switch", { name: "Show the section on the page" }).click();
+    await clickShowSwitch(page);
     await expect(statusLine(page, "Unpublished changes")).toBeVisible();
 
     // A guest still sees the last published section.

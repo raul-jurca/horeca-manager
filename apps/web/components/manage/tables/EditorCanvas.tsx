@@ -172,7 +172,7 @@ export function EditorCanvas({
                 if (!d || d.pointerId !== e.pointerId || !sameRef(d.ref, item.ref)) return;
                 drag.current = null;
                 if (!d.moved) return;
-                onDragActive(false);
+                // the editor settles the drop (and any held refresh) when its save ends
                 onCommit(d.ref, cellAt(d, e.clientX, e.clientY));
               }}
               onPointerCancel={() => {

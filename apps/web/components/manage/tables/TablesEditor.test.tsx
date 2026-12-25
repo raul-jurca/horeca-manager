@@ -373,6 +373,19 @@ describe("TablesEditor: live refresh", () => {
     expect(m.moveTable).toHaveBeenCalledTimes(1);
   });
 
+  it("a cancelled drag releases the held refresh and saves nothing", () => {
+    mountEditor();
+    const t4 = item(/^Table T4/);
+    fireEvent.pointerDown(t4, p(300, 20));
+    fireEvent.pointerMove(t4, p(300, 20 + UNIT * 3));
+    act(() => m.onEvent!());
+    expect(m.refresh).not.toHaveBeenCalled();
+    fireEvent.pointerCancel(t4, p(300, 20 + UNIT * 3));
+    expect(m.refresh).toHaveBeenCalledTimes(1);
+    expect(m.moveTable).not.toHaveBeenCalled();
+    expect(item(/^Table T4.*column 5, row 1$/)).toBeTruthy();
+  });
+
   it("does not refresh on the first subscription, but does on a re-subscription", () => {
     mountEditor();
     act(() => m.onSubscribed!());

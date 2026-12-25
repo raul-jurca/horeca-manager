@@ -235,7 +235,10 @@ export function TablesEditor({
   });
 
   function onKey(ref: ItemRef, key: ArrowKey, large: boolean) {
-    if (saving) return;
+    if (saving) {
+      setStatus(C.canvas.saving);
+      return;
+    }
     const item = items.find((i) => sameRef(i.ref, ref));
     if (!item) return;
     const from = preview && sameRef(preview.ref, ref) ? preview.cell : { x: item.x, y: item.y };
@@ -291,7 +294,7 @@ export function TablesEditor({
           }),
         ),
       );
-      if (res.error === "stale_version" || res.error === "not_found") router.refresh();
+      if (res.error === "stale_version" || res.error === "not_found") refresh();
     }
   }
 
@@ -320,7 +323,7 @@ export function TablesEditor({
           tablesErrorText(res.error, { ...errorContext, detail: res.detail, what: "item" }),
         ),
       );
-      if (res.error === "stale_version" || res.error === "not_found") router.refresh();
+      if (res.error === "stale_version" || res.error === "not_found") refresh();
     }
   }
 
@@ -329,6 +332,12 @@ export function TablesEditor({
     const target = areas.find((a) => a.id === targetId);
     if (!item || !target) return;
     setPanelResult(null);
+    // a keyboard move still waiting would write with a version this move is about to replace
+    if (keyTimer.current) clearTimeout(keyTimer.current);
+    keyTimer.current = null;
+    keyPending.current = null;
+    setPreview(null);
+    release();
     const spot = firstFreeSpot(
       item,
       { width: target.grid_width, height: target.grid_height },
@@ -347,6 +356,7 @@ export function TablesEditor({
     if (res.ok) {
       setAreas((cur) => mergeRow(cur, res.data));
       setAreaId(targetId);
+      focusAfter.current = item.ref.id;
       setResult(notice("ok", C.panel.movedArea(item.title, target.name)));
     } else {
       setPanelResult(
@@ -360,7 +370,7 @@ export function TablesEditor({
           }),
         ),
       );
-      if (res.error === "stale_version" || res.error === "not_found") router.refresh();
+      if (res.error === "stale_version" || res.error === "not_found") refresh();
     }
   }
 
@@ -444,10 +454,10 @@ export function TablesEditor({
       const order = res.data.map((r) => r.id);
       setAreas((cur) => [...cur].sort((x, y) => order.indexOf(x.id) - order.indexOf(y.id)));
       setStatus(C.areas.moved(a.name, order.indexOf(id) + 1, order.length));
-      router.refresh();
+      refresh();
     } else {
       setResult(notice("error", tablesErrorText(res.error, errorContext)));
-      if (res.error === "not_found") router.refresh();
+      if (res.error === "not_found") refresh();
     }
   }
 
@@ -607,6 +617,7 @@ export function TablesEditor({
                 onKeyFlush={onKeyFlush}
                 onDragActive={(on) => {
                   if (on) active.current = true;
+                  else release();
                 }}
               />
               <p id="tables-canvas-help" className="text-body-sm text-ink-muted">
@@ -691,7 +702,7 @@ export function TablesEditor({
             setResult(
               notice("ok", created ? C.areas.created(saved.name) : C.areas.saved(saved.name)),
             );
-            router.refresh();
+            refresh();
           }}
         />
       ) : null}
@@ -708,7 +719,7 @@ export function TablesEditor({
             setAreaId(null);
             setSelected(null);
             setResult(notice("ok", C.areas.deleted(name)));
-            router.refresh();
+            refresh();
           }}
         />
       ) : null}
@@ -726,7 +737,7 @@ export function TablesEditor({
             const text =
               outcome === "archived" ? C.del.archived(item.title) : C.del.deleted(item.title);
             setResult(notice("ok", text));
-            router.refresh();
+            refresh();
           }}
         />
       ) : null}

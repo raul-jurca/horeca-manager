@@ -6,7 +6,7 @@ waiters, a kitchen display, online reservations and a queue that mixes online an
 guests. The plan decides which features a restaurant can use. It is a portfolio project
 and a learning project for Next.js and for agent-driven development. All data is fictional.
 
-Status: phase 8 of 13 (queue) is done. Phases 1 to 7 are done too. Phase 9 (`/manage`) is in progress: part 006a (access and staff) is done. See
+Status: phase 8 of 13 (queue) is done. Phases 1 to 7 are done too. Phase 9 (`/manage`) is in progress: parts 006a (access and staff), 006k (kitchen role) and 006b (settings and menu) are done. See
 [docs/ROADMAP.md](docs/ROADMAP.md).
 
 ## Live demo
@@ -108,8 +108,13 @@ Later phases (see [docs/ROADMAP.md](docs/ROADMAP.md)):
   [Reservations](#reservations-phase-7)
 - Phase 8 (done): queue with live position and ETA, a public queue screen and optional
   Web Push. See [Queue](#queue-phase-8)
-- Phase 9 (in progress): `/manage` with password re-login and staff admin (part 006a, done).
-  The menu, the tables editor and the stats follow. See [Manage](#manage-phase-9)
+- Phase 9 (in progress): `/manage` with password re-login, staff admin (006a) and the kitchen
+  role (006k), both done. See [Manage](#manage-phase-9). Part 006b is done too:
+  - Settings: profile, weekly opening hours (overnight rows and "Open all day"), and money
+    display with a live preview
+  - Menu: categories with a station, items with the Recommended star, and delete or archive
+  - Still to come: database-enforced re-login (#167), the public-page menu, the tables editor,
+    stats and the activity log
 - Phase 10: offline order queue (PWA), nightly demo reset, rate limiting, deploy
 - Phase 11 to 13: guest requests from table QR codes, floor and POS extras, and
   multi-language UI (always last)
@@ -159,7 +164,7 @@ Phase 5 is done (spec 009, amendments 1 and 2). The admin:
   at once;
 - sets a restaurant's currency. The menu is relabelled and no price is converted. The change
   is refused while the restaurant has an open order. The symbol resets to the currency code.
-  The owner or manager then sets the symbol and the separators in `/manage` (phase 9);
+  The owner or manager then sets the symbol and the separators in `/manage/settings` (phase 9);
 - reads the last 20 audit entries of a restaurant. Every admin write adds one entry. The log
   holds no passwords or secrets, and it keeps its entries after a restaurant is deleted.
 
@@ -306,7 +311,7 @@ Notes:
   no third-party service is called.
 - Canonical links and JSON-LD use the path form on `NEXT_PUBLIC_SITE_URL`, not the subdomain.
 - In this phase the hours, the restaurant profile and the menu come from the seed only.
-  Editing them in `/manage` and dish photos are phase 9.
+  Editing them in `/manage` came in phase 9 (see [Manage](#manage-phase-9)). Dish photos are not built.
 - Public data is cached for minutes and refreshed by tag. The open or closed line is
   computed for each request. See [ADR 0005](docs/adr/0005-public-page-caching-and-seo.md).
 
@@ -384,8 +389,8 @@ Realtime, bills, splits, tips, the sold-out switch and the open orders list.
 - **Money format.** Each restaurant stores its currency, currency symbol and position, and its
   decimal and thousands separators. The default is RON, written as "lei" after the amount,
   with a comma for decimals and a dot for thousands. The POS shows amounts in the
-  restaurant's format. The platform admin sets the currency (see [Platform admin](#platform-admin)). The
-  owner's display settings come later, in `/manage` (phase 9).
+  restaurant's format. The platform admin sets the currency (see [Platform admin](#platform-admin)). Owners
+  and managers set the symbol and the separators in `/manage/settings` (see [Manage](#manage-phase-9)).
 
 ### POS demo accounts
 
@@ -593,8 +598,9 @@ polling and the push payload run with `pnpm test`.
 
 ## Manage (phase 9)
 
-Phase 9 is in progress (spec 006). Part 006a is done: the unlock, its session rules and the
-staff page. The menu, the tables editor and the stats come in later parts. The area is
+Phase 9 is in progress (spec 006). Parts 006a, 006k and 006b are done: the unlock, its session
+rules, the staff page, the kitchen role, and the settings and menu. The tables editor, the
+public-page menu and the stats come in later parts. The area is
 `/r/<restaurant>/manage`, or `<restaurant>.<root>/manage` through the subdomain. The design is
 in [ADR 0013](docs/adr/0013-manage-token-and-revocation.md) and
 [ADR 0014](docs/adr/0014-turned-off-members.md).
@@ -650,6 +656,41 @@ Owners and managers see it on every plan.
 - **Demo.** The demo restaurant's members cannot be renamed, removed, turned off or given another
   role. A demo manager sees the page read-only, with a note.
 
+### Settings and menu (part 006b)
+
+The settings page is `/r/<restaurant>/manage/settings` and the menu admin is
+`/r/<restaurant>/manage/menu`. Both need the feature `menu_admin`, which every plan has.
+
+- **Profile.** Name, description, address and phone. Owners and managers change them. Only
+  the owner changes the timezone and the country. A changed country applies to the numbers typed
+  from then on. A timezone change is refused while an order is open, a booking is requested or
+  booked in the future, or a queue entry is waiting or called. The demo restaurant's text
+  fields are read-only.
+- **Opening hours.** A week editor in 15-minute steps. A row may end after midnight (18:00 to
+  02:00). Rows of one day may not overlap, and an overnight row may not overlap the next day's
+  rows. Touching rows are allowed. "Open all day" writes two rows (00:00 to 12:00 and 12:00 to
+  00:00) and shows them as one. Saving replaces the whole week. Bookings already made stay, so
+  check To confirm in Reservations.
+- **One open period.** Touching rows form one open period, also across midnight and from Sunday
+  to Monday. Bookings and queue entries end at the end of that period. A whole week of touching
+  rows has no end, so a queue entry gets 12 hours. The database (`private.hours_period_end`) and
+  the app (`periodEnd` in `apps/web/lib/domain/hours/periods.ts`) use the same rule. The shared
+  case table in `packages/shared/src/hours-cases.ts` tests both.
+- **Money display.** The symbol, its position, a space or none, the decimal separator and the
+  thousands separator, with a live preview. The currency is set by the platform and is read-only
+  here.
+- **Categories.** Each has a station, kitchen or bar. A change applies to the lines added later.
+  Reorder with the up and down buttons, or by drag. A category with items cannot be deleted.
+- **Items.** Name, description, price (typed in the restaurant's format, up to 1.000.000,00),
+  category, allergens, dietary tags, available and the Recommended star. A starred item shows
+  "House recommendation" on the QR menu. "Available" is the same switch as the POS sold-out switch.
+- **Delete or archive.** An item that any order line uses is archived. It leaves the menu, the
+  QR menu, the POS and the add list, and it cannot be restored in this phase. An item without
+  history is deleted.
+- **Writes.** The browser has no write grant on the menu, hours or profile tables. Each change
+  is one database function that checks the role, the feature and the tenant. See
+  [ADR 0015](docs/adr/0015-settings-and-menu-writes-through-definers.md).
+
 ## Architecture
 
 ```mermaid
@@ -697,6 +738,9 @@ flowchart LR
   the public functions, not through a route. This keeps the number of server invocations flat
   (spec 005, AC 5a). Queue push goes through the same outbox and `deliver` as reservation
   messages ([ADR 0012](docs/adr/0012-notification-outbox-and-deliver.md), "Queue push").
+- Menu, hours and profile writes go only through database functions. The table write grants
+  are revoked, so the database checks the role, the feature and the tenant on every write
+  ([ADR 0015](docs/adr/0015-settings-and-menu-writes-through-definers.md)).
 
 ## Tech stack
 

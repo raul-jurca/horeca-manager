@@ -317,3 +317,30 @@ The `notifications` outbox is also reused by spec 005.
 - **Q-Q, decided 2026-12-25.** The outbox is written by definer functions, and sent by a
   `server-only` `deliver(ids)` with the service role, through `after()`, with an atomic
   claim (AC 13). It is recorded in an ADR next to 0011.
+
+## Amendment 1 (spec 006, 2026-12-25)
+
+Approved 2026-12-25.
+
+- **Open periods (AC 2).** Opening-hours rows that touch (one closes exactly when the next
+  opens, also across midnight and from Sunday to Monday) form one continuous open period.
+  "A booking must end by that row's closing time" becomes "by the end of the open period its
+  start falls in". Rows are half-open `[opens_at, closes_at)`; a row ending at 00:00 closes at
+  24:00 of its day. A slot still belongs to the row it starts in for the service day.
+- **No end.** If touching rows cover the whole week, the period has no end, and a booking
+  only needs to fit its duration. The period search stops after 7 days (Vitest and pgTAP).
+- **Test.** On an all-day restaurant (00:00–12:00 and 12:00–00:00), an 11:00 booking of 120
+  minutes is offered (Vitest and pgTAP).
+- **No hour ids.** Nothing in this spec references `opening_hours` ids; spec 006 replaces the
+  week with new rows on every save.
+- **Archived tables.** A table with `archived_at` set is never offered, assigned or listed in
+  availability, confirm, change-table or Arrived pickers. Past bookings on it stay.
+- **Tables in use.** Spec 006 refuses deleting, moving or lowering the seats of a table under
+  a future `booked` (or `requested` with that table) booking, and deleting or moving a table
+  with a `seated` booking whose `ends_at` is in the future (MG006).
+- **Timezone.** Spec 006 refuses a timezone change while future `requested` or `booked`
+  bookings exist.
+- **Roles.** Reservation reads and writers stay limited to owner, manager, host and waiter;
+  the new `kitchen` role and turned-off members are refused.
+- **Settings UI.** The reservation settings form stays in `/pos/reservations`; `/manage`
+  only links to it.

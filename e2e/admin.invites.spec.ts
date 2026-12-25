@@ -22,7 +22,8 @@ import {
 // The email-link steps read the NEW templates (supabase/templates/*.html): a link to /auth/confirm?token_hash=...
 // A Supabase Auth started before that config (old templates with /auth/v1/verify links) cannot run them.
 
-const SUBJECT_NEW = "You've been invited";
+// Subjects as configured in supabase/config.jsonc (auth.email.template.*).
+const SUBJECT_NEW = "You are invited";
 const SUBJECT_EXISTING = "Your sign-in link";
 const REFUSED = "This invite can't be used";
 
@@ -66,7 +67,7 @@ test.describe("a new owner accepts an invite", () => {
     }
   });
 
-  test("Send mails the invite: success text with the expiry, subject 'You've been invited'", async () => {
+  test("Send mails the invite: success text with the expiry, subject 'You are invited'", async () => {
     detailsUrl = await createRestaurant(admin, name, slug);
     await storeInvite(admin, detailsUrl, email);
     await sendInvite(admin, email);

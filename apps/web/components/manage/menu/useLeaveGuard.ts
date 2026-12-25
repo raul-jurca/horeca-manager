@@ -18,6 +18,7 @@ export function useLeaveGuard(active: boolean) {
 
   useEffect(() => {
     if (!active) return;
+    leaving.current = false;
     const onClick = (e: MouseEvent) => {
       if (leaving.current || e.defaultPrevented || e.button !== 0) return;
       if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;

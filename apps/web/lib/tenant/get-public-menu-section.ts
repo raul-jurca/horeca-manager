@@ -25,6 +25,13 @@ async function fetchSection(tenantId: string): Promise<PublicPageMenuSection> {
 
 /** Title (null: the default), and up to four dishes in published order. `shown` false or no dish: no section. */
 export const getPublicMenuSection = cache(
-  async (tenantId: string): Promise<PublicPageMenuSection> =>
-    fetchSection(idSchema.parse(tenantId)),
+  async (tenantId: string): Promise<PublicPageMenuSection> => {
+    try {
+      return await fetchSection(idSchema.parse(tenantId));
+    } catch (error) {
+      // An optional section must not take the whole page down; a failure is not cached.
+      console.error("public page menu section failed", error);
+      return { shown: false, title: null, items: [] };
+    }
+  },
 );

@@ -95,9 +95,11 @@ export function PublicMenuEditor({
   }, [view.items, items]);
   const categoryName = (id: string) => categories.find((c) => c.id === id)?.name ?? "";
 
+  // A picked dish that was archived or deleted meanwhile is in neither list: it is neither shown nor sent.
   const picked = draft.ids.flatMap((id) => dishes.get(id) ?? []);
+  const visibleIds = picked.map((d) => d.id);
   const full = picked.length >= MAX;
-  const pool = items.filter((i) => !draft.ids.includes(i.id));
+  const pool = items.filter((i) => !visibleIds.includes(i.id));
   const matches = pool.filter((i) => matchesSearch([i.name, categoryName(i.category_id)], query));
   const live = picked.filter((d) => d.available);
 
@@ -119,7 +121,7 @@ export function PublicMenuEditor({
   }
 
   function add(dish: Dish) {
-    const ids = addDish(draft.ids, dish.id);
+    const ids = addDish(visibleIds, dish.id);
     if (!ids) return;
     change({ ids });
     setQuery("");
@@ -127,12 +129,12 @@ export function PublicMenuEditor({
     pickedHeading.current?.focus();
   }
   function remove(dish: Dish) {
-    change({ ids: removeDish(draft.ids, dish.id) });
+    change({ ids: removeDish(visibleIds, dish.id) });
     setStatus(C.picked.removed(dish.name));
     pickedHeading.current?.focus();
   }
   function move(dish: Dish, dir: "up" | "down") {
-    const ids = moveDish(draft.ids, dish.id, dir);
+    const ids = moveDish(visibleIds, dish.id, dir);
     if (!ids) return;
     focusAfter.current = [`${dir}-${dish.id}`, `${dir === "up" ? "down" : "up"}-${dish.id}`];
     change({ ids });
@@ -152,7 +154,7 @@ export function PublicMenuEditor({
       const res = await publishPublicPageMenuAction(slug, {
         shown: draft.shown,
         title: draftTitle(draft.title),
-        item_ids: draft.ids,
+        item_ids: visibleIds,
       });
       if (res.ok) {
         const next = asDraft(res.data);
@@ -378,7 +380,7 @@ export function PublicMenuEditor({
                 onClick={() => change({ shown: !draft.shown })}
                 className="focus-ring flex min-h-11 items-center gap-2 rounded-pill px-1 text-body-sm font-medium text-ink"
               >
-                <span aria-hidden="true">{draft.shown ? "On" : "Off"}</span>
+                <span aria-hidden="true">{draft.shown ? C.settings.on : C.settings.off}</span>
                 <span
                   aria-hidden="true"
                   className={cn(
@@ -414,7 +416,7 @@ export function PublicMenuEditor({
                 className="focus-ring inline-flex min-h-11 items-center text-body-sm font-semibold text-brand-ink underline underline-offset-4"
               >
                 {C.preview.open}
-                <span className="sr-only"> (opens in a new tab)</span>
+                <span className="sr-only"> {C.preview.newTab}</span>
               </a>
             </div>
             <MenuHighlights

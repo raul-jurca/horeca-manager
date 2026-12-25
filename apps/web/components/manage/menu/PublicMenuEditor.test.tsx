@@ -233,6 +233,42 @@ describe("PublicMenuEditor", () => {
     ).toBeTruthy();
   });
 
+  it("a picked dish that vanishes after a refresh is neither shown nor sent", async () => {
+    const all = [1, 2, 3, 4, 5, 6].map((n) => item(n));
+    const props = (items: MenuItem[], picked: number[]) => ({
+      data: {
+        tenant: { id: id(99), slug: "bistro" },
+        viewerRole: "manager" as const,
+        format: DEFAULT_MONEY_FORMAT,
+        categories: [cat(1, "Starters"), cat(2, "Mains"), cat(3, "Drinks")],
+        items,
+        total: items.length,
+        view: {
+          shown: true,
+          title: "Ours",
+          updated_at: "x",
+          items: picked.map((n) => adminItem(all[n - 1]!)),
+        },
+      },
+      publicHref: "/r/bistro",
+    });
+    const { rerender } = render(<PublicMenuEditor {...props(all, [1, 2])} />);
+    fireEvent.click(addBtn("Piept de rață"));
+    rerender(
+      <PublicMenuEditor
+        {...props(
+          all.filter((i) => i.id !== id(2)),
+          [1],
+        )}
+      />,
+    );
+    expect(screen.getByText("2 of 4")).toBeTruthy();
+    publish.mockResolvedValue({ ok: false, error: "unavailable" });
+    fireEvent.click(publishBtn());
+    await waitFor(() => expect(publish).toHaveBeenCalled());
+    expect(publish.mock.calls[0]![1].item_ids).toEqual([id(1), id(3)]);
+  });
+
   describe("Publish", () => {
     it("sends one call with the draft, then is clean again", async () => {
       setup([1]);

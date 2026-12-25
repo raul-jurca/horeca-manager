@@ -176,9 +176,82 @@ export const queueCopy = {
       avgTurn: "Average time at a table (minutes)",
       callTimeout: "Minutes before a no-show",
       save: "Save settings",
+      loadFailed: "The queue settings could not load. Reload the page to edit them.",
       saved: "Settings saved",
     },
     sessionLost: "Your session ended. Sign in again.",
+    // ---- list, forms and dialogs of /pos/queue (spec 005 AC 7, 10)
+    listLabel: "Queue",
+    summaryEmpty: "Nobody is waiting",
+    nextWait: (minutes: number) =>
+      minutes === 0 ? "next table free now" : `next wait ~${formatWait(minutes)}`,
+    status: { waiting: "Waiting", called: "Called" },
+    groupSize: (n: number) => plural(n, "person", "people"),
+    area: (name: string) => `Prefers ${name}`,
+    tableOf: (label: string) => `Table ${label}`,
+    etaNow: "Table free now",
+    positionLabel: (n: number) => `Position ${n}`,
+    live: "Live",
+    connecting: "Connecting",
+    offline: "Offline, refreshing on focus",
+    loadError: "The queue could not refresh.",
+    retry: "Try again",
+    empty: "The queue is empty",
+    emptyHint: "Add a walk-in, or wait for guests to join online.",
+    busy: "Another change is still running.",
+    seatedNoOrder: (label: string) => `Seated at table ${label}.`,
+    actionsFor: (name: string) => `Actions for ${name}`,
+    moveUpFor: (name: string) => `Move ${name} up`,
+    moveDownFor: (name: string) => `Move ${name} down`,
+    callFor: (name: string) => `Call ${name}`,
+    seatFor: (name: string) => `Seat ${name}`,
+    noShowFor: (name: string) => `Mark ${name} as no-show`,
+    removeFor: (name: string) => `Remove ${name}`,
+    cancel: "Cancel",
+    close: "Close",
+    footnote:
+      "Estimates come from the tables that free up. Guests who joined online get a notification when you call them.",
+    callTitle: (name: string) => `Call ${name}`,
+    callBody: "Optionally pick the table you have in mind. The guest sees it on their page.",
+    callSubmit: "Call group",
+    callNoTable: "No table yet",
+    seatTitle: (name: string) => `Seat ${name}`,
+    seatBody: "Pick a free table that fits.",
+    seatSubmit: "Seat at table",
+    tablesLoading: "Loading free tables",
+    tableSeats: (n: number) => `${n} seats`,
+    tableLegend: "Free tables",
+    removeTitle: (name: string) => `Remove ${name}`,
+    removeSubmit: "Remove from queue",
+    reasonRequired: "Enter a reason.",
+    noShowTitle: (name: string) => `No-show: ${name}`,
+    noShowSubmit: "Mark no-show anyway",
+    walkIn: {
+      title: "Add to the queue",
+      hint: "For guests at the door.",
+      name: "Name",
+      namePlaceholder: "What to call them",
+      party: "Party size",
+      partyLess: "Fewer people",
+      partyMore: "More people",
+      phone: "Phone (optional)",
+      phoneHint: "Only staff see it",
+      area: "Where would they like to sit?",
+      anywhere: "Anywhere",
+      submit: "Add to the queue",
+      submitting: "Adding",
+      nameInvalid: "Enter a name (up to 30 characters).",
+      partyInvalid: (max: number) => `Enter a party size from 1 to ${max}.`,
+      added: (name: string) => `${name} was added to the queue.`,
+      qrTitle: "Tracking link",
+      qrAlt: (name: string) => `QR code to follow ${name}'s place in the queue`,
+      qrBody: "The guest scans this to follow their place on their phone.",
+      qrNoLink: "The tracking link is not available right now.",
+      done: "Done",
+    },
+    settingsForm: {
+      range: (min: number, max: number) => `Enter a whole number from ${min} to ${max}.`,
+    },
   },
   // ---------------------------------------------------------------- action errors
   errors: {
@@ -208,6 +281,13 @@ export const queueCopy = {
     },
   } as Record<string, Record<string, string>>,
 } as const;
+
+/** The estimate of a waiting group for staff: queueCopy.staff.askStaff (no table fits), queueCopy.staff.etaNow or "~25 min". */
+export function staffEtaLabel(minutes: number | null): string {
+  if (minutes === null) return queueCopy.staff.askStaff;
+  if (minutes === 0) return queueCopy.staff.etaNow;
+  return `~${formatWait(minutes)}`;
+}
 
 /** The push notification a guest gets when called (rendered at send time from the template and its params). */
 export const pushCopy = {

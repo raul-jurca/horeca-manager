@@ -43,7 +43,7 @@ const inputs = {
 beforeEach(() => {
   vi.clearAllMocks();
   m.requireFeature.mockResolvedValue({
-    tenant: { id: TENANT, slug: "bistro" },
+    tenant: { id: TENANT, slug: "bistro", timezone: "Europe/Bucharest" },
     role: "host",
   });
 });
@@ -79,6 +79,9 @@ describe("getStaffQueue", () => {
     expect(m.rpc).toHaveBeenCalledWith("queue_staff_list", { p_tenant_id: TENANT });
     expect(m.rpc).toHaveBeenCalledWith("queue_eta_inputs", { p_slug: "bistro" });
     expect(snap.role).toBe("host");
+    // the screen needs these for "Called 19:42" and for the walk-in preview
+    expect(snap.timezone).toBe("Europe/Bucharest");
+    expect(snap.etaInputs).toEqual(inputs);
     expect(snap.groups).toBe(3);
     expect(snap.people).toBe(9);
     // called entry: no estimate; rank 1 takes the free table now, rank 2 waits one turn

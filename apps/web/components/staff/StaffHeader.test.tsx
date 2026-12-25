@@ -74,9 +74,22 @@ describe("StaffHeader", () => {
       "Kitchen",
       "Bar",
       "Reservations",
+      "Queue",
       "Manage",
       "QR code",
     ]);
+  });
+
+  it("shows Queue to every staff role, only with the queue feature", async () => {
+    await setup("host", [...FULL, "queue"]);
+    expect(screen.getByRole("link", { name: "Queue" }).getAttribute("href")).toBe(
+      "/r/bistro/pos/queue",
+    );
+  });
+
+  it("hides Queue on a plan without the queue feature", async () => {
+    await setup("waiter", FULL);
+    expect(screen.queryByRole("link", { name: "Queue" })).toBeNull();
   });
 
   it("shows Reservations only with the reservations feature", async () => {

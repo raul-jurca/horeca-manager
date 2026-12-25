@@ -6,7 +6,7 @@ waiters, a kitchen display, online reservations and a queue that mixes online an
 guests. The plan decides which features a restaurant can use. It is a portfolio project
 and a learning project for Next.js and for agent-driven development. All data is fictional.
 
-Status: phase 8 of 14 (queue) is done. Phases 1 to 7 are done too. Phase 9 (`/manage`) is in progress: parts 006a (access and staff), 006k (kitchen role), 006b (settings and menu), 006e (the menu on the public page), 006c (tables) and 006d (stats) are done. Part 006f (activity log) is left. See
+Status: phase 9 (`/manage`) is done. Parts 006a (access and staff), 006k (kitchen role), 006b (settings and menu), 006e (the menu on the public page), 006c (tables), 006d (stats) and 006f (activity log) are all in. Phases 1 to 8 are done too. Next is phase 9b (design system), then phase 10. See
 [docs/ROADMAP.md](docs/ROADMAP.md).
 
 ## Live demo
@@ -108,7 +108,7 @@ Later phases (see [docs/ROADMAP.md](docs/ROADMAP.md)):
   [Reservations](#reservations-phase-7)
 - Phase 8 (done): queue with live position and ETA, a public queue screen and optional
   Web Push. See [Queue](#queue-phase-8)
-- Phase 9 (in progress): `/manage` with password re-login, staff admin (006a) and the kitchen
+- Phase 9 (done): `/manage` with password re-login, staff admin (006a) and the kitchen
   role (006k), both done. See [Manage](#manage-phase-9). Part 006b is done too:
   - Settings: profile, weekly opening hours (overnight rows and "Open all day"), and money
     display with a live preview
@@ -119,7 +119,7 @@ Later phases (see [docs/ROADMAP.md](docs/ROADMAP.md)):
   - Part 006e is done too: the menu on the public page (screen 13b). See
     [The menu on the public page](#the-menu-on-the-public-page-part-006e)
   - Part 006c (the tables editor) and part 006d (stats, see [Stats](#stats-part-006d)) are done too
-  - Still to come: the activity log (006f)
+  - Part 006f (the activity log, see [Activity log](#activity-log-part-006f)) is done too
 - Phase 10: offline order queue (PWA), nightly demo reset, rate limiting, deploy
 - Phase 11 to 13: guest requests from table QR codes, floor and POS extras, and
   multi-language UI (always last)
@@ -130,11 +130,11 @@ Each restaurant has one plan. The plan decides which features it can use. A lock
 section shows "Not in your plan" and the lowest plan that includes it. The guards are
 the source of truth: the navigation only hides locked sections.
 
-| Plan    | Includes                                                                                                                                                                | Staff / areas |
-| ------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------- |
-| Menu    | Public page, QR menu, menu, hours and profile admin, money display                                                                                                      | 3 / 1         |
-| Service | Menu, plus POS (table map, orders, bills, splits, tips, orders list, sold-out switch), kitchen and bar displays, 2D map editor, today's stats, move order, staff search | 15 / 3        |
-| Full    | Service, plus reservations, queue, guest requests, week and month stats, join tables, Hot and Cold stations, 3D map                                                     | unlimited     |
+| Plan    | Includes                                                                                                                                                                              | Staff / areas |
+| ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------- |
+| Menu    | Public page, QR menu, menu, hours and profile admin, money display                                                                                                                    | 3 / 1         |
+| Service | Menu, plus POS (table map, orders, bills, splits, tips, orders list, sold-out switch), kitchen and bar displays, 2D map editor, today's stats, activity log, move order, staff search | 15 / 3        |
+| Full    | Service, plus reservations, queue, guest requests, week and month stats, join tables, Hot and Cold stations, 3D map                                                                   | unlimited     |
 
 Sign-in works on every plan. The limits are stored now and enforced when staff and areas
 are managed (phases 5 and 9).
@@ -604,9 +604,9 @@ polling and the push payload run with `pnpm test`.
 
 ## Manage (phase 9)
 
-Phase 9 is in progress (spec 006). Parts 006a, 006k, 006b, 006e, 006c and 006d are done: the unlock, its session
+Phase 9 is done (spec 006). Parts 006a, 006k, 006b, 006e, 006c, 006d and 006f are in: the unlock, its session
 rules, the staff page, the kitchen role, the settings and menu, the menu on the public
-page, the tables editor and the stats dashboard. The activity log (006f) comes last. The area is
+page, the tables editor, the stats dashboard and the activity log. The area is
 `/r/<restaurant>/manage`, or `<restaurant>.<root>/manage` through the subdomain. The design is
 in [ADR 0013](docs/adr/0013-manage-token-and-revocation.md) and
 [ADR 0014](docs/adr/0014-turned-off-members.md).
@@ -790,6 +790,49 @@ manager sees it. It has three tabs.
 - **Demo.** The demo restaurant has five closed, paid bills today, so the dashboard is not
   empty after the nightly reset. Its open orders keep the numbers 1 to 4.
 
+### Activity log (part 006f)
+
+The log is at `/r/<restaurant>/manage/activity` (also on the subdomain). Only an owner or a
+manager sees it, behind the `/manage` unlock. It needs the feature `pos`, so Service and Full have
+it. On the Menu plan the page says "Not in your plan". A downgrade hides the page and keeps every row.
+
+- **Where to open it.** The Admin navigation shows the entry only on a plan with `pos`. A row in the
+  log opens its order's timeline, at `/manage/activity/orders/<orderId>`. So does the History link
+  on the bill (`/pos/tables/<tableId>/bill`), which shows for owners and managers only.
+- **What is logged.** Orders (opened, guest count, bill requested, split, closed, cancelled), lines
+  (added, changed, removed, sent, ready, served, voided), kitchen tickets (bumped and recalled),
+  payments (taken and voided, with the tip, the method and the paid items), tables, areas and map
+  elements (created, renamed, moved, resized, archived, deleted). Database triggers write each
+  entry in the same transaction as the change. If an entry cannot be written, the change is rolled
+  back. The log table is append-only and no client role can read or write it directly. Reads go
+  through two database functions that check the role, the plan and the `/manage` session.
+  Void reasons are kept (up to 200 characters). Guest names, phones, emails, line notes and menu
+  edits are not logged. Deleted orders and payments are not logged either, because nothing deletes them.
+- **Bookings and queue.** On the Full plan, reservation and queue events appear in the same feed.
+  Only these details reach the screen: the table, the party size, the times, the direction, the
+  reason and the order. No guest name, phone, email, note or push subscription. On Service these rows
+  are left out.
+- **Who.** A row shows the name and role the person had when the row was written, so a later change
+  does not rewrite history. "(former staff)" is added after the name of someone who is no longer
+  active. "Former staff" shows when no name survives. "Platform admin" marks a platform admin acting on
+  the restaurant. "System" marks a job with no signed-in user. "Guest" marks a guest's reservation or
+  queue row.
+- **Filters.** Table (an archived table shows "(archived)"), order number, staff member, action group
+  and a date range in the restaurant's timezone. The groups are Orders, Lines, Kitchen, Payments,
+  Tables, Bookings and Queue, and all are on by default. The range starts at the last 7 days. A filter
+  the server refuses resets the page to the defaults and says "Those filters aren't valid." "Load 50
+  more" is a link to the next page, 50 rows at a time, and it does not append to the list.
+- **Window.** The log shows the last 12 months only. `private.prune_tenant_activity()` deletes older
+  rows. The nightly job that calls it is part of spec 007 (phase 11). Until that job runs nothing is
+  deleted, but the screen never shows rows older than 12 months.
+- **Demo.** The demo restaurant's log covers today's sample floor: orders opened, lines sent and
+  ready, a void, payments with tips and a table move. The nightly reset rebuilds it.
+- **Measured overhead.** On the local stack the triggers add 0.79 ms (median, p95 0.90 ms) to sending
+  a 20-line order, and about 0.2 ms to each single line added. See
+  [ADR 0018](docs/adr/0018-activity-log-by-statement-triggers.md).
+- **Unknown orders.** A timeline for an order that is not in the restaurant, or a malformed id, gets a
+  real 404 from the proxy, before the page starts to stream.
+
 ## Architecture
 
 ```mermaid
@@ -842,6 +885,9 @@ flowchart LR
   ([ADR 0015](docs/adr/0015-settings-and-menu-writes-through-definers.md)).
 - The dashboard's stats are computed on each request by two read definers. No snapshot table
   exists yet ([ADR 0017](docs/adr/0017-archive-and-stats-known-limit.md)).
+- Every change to an order, a payment, a table, an area or a map element is logged by a database
+  trigger, in the same transaction. The log is append-only and is read only through two definers
+  ([ADR 0018](docs/adr/0018-activity-log-by-statement-triggers.md)).
 
 ## Tech stack
 

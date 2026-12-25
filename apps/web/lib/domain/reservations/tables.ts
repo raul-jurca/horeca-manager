@@ -61,7 +61,7 @@ export function biggestActiveTable(tables: readonly TableInfo[]): number {
 /**
  * The table a new booking gets: the active table with the smallest capacity that is >= `party` and
  * has no overlapping `booked`/`seated` booking in `range`. Ties on capacity go to the lowest `id`
- * (plain string comparison), so the choice is deterministic and the SQL side can `order by
+ * (plain string comparison; equals Postgres uuid order only for lowercase canonical uuids, so SQL should order by the uuid column), so the choice is deterministic and the SQL side can `order by
  * capacity, id`. Returns null when none fits (the time is "Full"). Tables are never combined.
  * `excludeId` ignores one booking, for changing the time, party or table of an existing booking.
  */

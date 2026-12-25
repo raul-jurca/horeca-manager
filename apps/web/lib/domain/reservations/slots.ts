@@ -14,7 +14,8 @@
  *    time that does not exist locally closes at the earlier of the two readings.
  * 5. `full`: no active table with capacity >= party is free in the range. A party larger than the
  *    biggest active table is `full` everywhere and `tooLarge` carries that table size.
- * A day with no opening-hours row has no slots (the UI says closed). `settings.max_party` is not
+ * Rows of one day that overlap are not supported (a deduplicated slot uses the close of the
+ * earlier-opening row). A day with no opening-hours row has no slots (the UI says closed). `settings.max_party` is not
  * applied here: the form and the SQL functions enforce it.
  */
 import {
@@ -99,9 +100,10 @@ export function buildSlots(input: SlotGridInput): SlotGrid {
   for (const row of rows) {
     // Ambiguous close: first occurrence. Nonexistent close: no match, so read it with the later
     // offset (the earlier instant) by stepping back an hour of wall clock.
-    const closeMs = (instantsAtLocal(date, row.closes, timeZone)[0] ??
-      instantsAtLocal(date, row.closes - 60, timeZone)[0] ??
-      0) as number;
+    const closeMs =
+      instantsAtLocal(date, row.closes, timeZone)[0] ??
+      instantsAtLocal(date, row.closes - 60, timeZone)[0];
+    if (closeMs === undefined) throw new RangeError(`Cannot resolve closing time ${row.closes}`);
     for (let m = row.opens; m < row.closes; m += SLOT_STEP_MINUTES) {
       const start = instantsAtLocal(date, m, timeZone)[0];
       if (start === undefined || seen.has(start)) continue;

@@ -213,6 +213,54 @@ export const SLOT_CASES: SlotCase[] = [
   },
   {
     ...base,
+    name: "reason precedence: past and too_soon win over closed",
+    openingHours: WED_AND_THU,
+    now: "2027-06-16T19:30:00.000Z", // 22:30 local
+    day: "2027-06-16",
+    party: 2,
+    expected: {
+      count: 52,
+      tooLarge: null,
+      probes: [
+        probe("22:00", "2027-06-16T19:00:00.000Z", "2027-06-16T21:00:00.000Z", "past"),
+        probe("22:45", "2027-06-16T19:45:00.000Z", "2027-06-16T21:45:00.000Z", "too_soon"),
+      ],
+    },
+  },
+  {
+    ...base,
+    name: "closing time inside the spring gap (03:30 does not exist): closes at 02:30 EET",
+    openingHours: [{ weekday: 5, opens_at: "22:00", closes_at: "03:30" }],
+    now: "2027-03-20T00:00:00.000Z",
+    day: "2027-03-27",
+    party: 2,
+    expected: {
+      count: 22,
+      tooLarge: null,
+      probes: [
+        probe("00:30", "2027-03-27T22:30:00.000Z", "2027-03-28T00:30:00.000Z", null),
+        probe("00:45", "2027-03-27T22:45:00.000Z", "2027-03-28T00:45:00.000Z", "closed"),
+      ],
+    },
+  },
+  {
+    ...base,
+    name: "closing time inside the repeated autumn hour: first occurrence",
+    openingHours: [{ weekday: 5, opens_at: "22:00", closes_at: "03:30" }],
+    now: "2027-10-20T00:00:00.000Z",
+    day: "2027-10-30",
+    party: 2,
+    expected: {
+      count: 22,
+      tooLarge: null,
+      probes: [
+        probe("01:30", "2027-10-30T22:30:00.000Z", "2027-10-31T00:30:00.000Z", null),
+        probe("01:45", "2027-10-30T22:45:00.000Z", "2027-10-31T00:45:00.000Z", "closed"),
+      ],
+    },
+  },
+  {
+    ...base,
     name: "a whole past day is 'past'",
     openingHours: WED_AND_THU,
     now: "2027-06-16T09:00:00.000Z",

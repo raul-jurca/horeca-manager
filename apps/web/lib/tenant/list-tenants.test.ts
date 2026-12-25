@@ -18,7 +18,7 @@ vi.mock("@/lib/supabase/public", () => ({
         table === "menu_items"
           ? {
               eq: (_c: string, id: string) => ({
-                eq: () => ({ limit: () => Promise.resolve(m.items(id)) }),
+                eq: () => ({ is: () => ({ limit: () => Promise.resolve(m.items(id)) }) }),
               }),
             }
           : { order: () => Promise.resolve(m.tenants.data ? m.tenants : m.result) },

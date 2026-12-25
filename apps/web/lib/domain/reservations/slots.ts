@@ -18,6 +18,7 @@
  * earlier-opening row). A day with no opening-hours row has no slots (the UI says closed). `settings.max_party` is not
  * applied here: the form and the SQL functions enforce it.
  */
+import { periodEnd } from "../hours/periods";
 import {
   dayNumber,
   instantsAtLocal,
@@ -98,12 +99,15 @@ export function buildSlots(input: SlotGridInput): SlotGrid {
   const seen = new Set<number>();
   const slots: Slot[] = [];
   for (const row of rows) {
-    // Ambiguous close: first occurrence. Nonexistent close: no match, so read it with the later
-    // offset (the earlier instant) by stepping back an hour of wall clock.
-    const closeMs =
-      instantsAtLocal(date, row.closes, timeZone)[0] ??
-      instantsAtLocal(date, row.closes - 60, timeZone)[0];
-    if (closeMs === undefined) throw new RangeError(`Cannot resolve closing time ${row.closes}`);
+    // The booking must end before the OPEN PERIOD ends, not before this row does (touching rows are one period,
+    // like `private.res_slots`); no end at all (a whole week open) never closes.
+    // (an opening time inside the spring gap does not exist: read the period from an hour later)
+    const opensAt =
+      instantsAtLocal(date, row.opens, timeZone)[0] ??
+      instantsAtLocal(date, row.opens + 60, timeZone)[0];
+    if (opensAt === undefined) throw new RangeError(`Cannot resolve opening time ${row.opens}`);
+    const periodEndAt = periodEnd(input.openingHours, timeZone, opensAt);
+    const closeMs = periodEndAt === null ? Number.POSITIVE_INFINITY : periodEndAt.getTime();
     for (let m = row.opens; m < row.closes; m += SLOT_STEP_MINUTES) {
       const start = instantsAtLocal(date, m, timeZone)[0];
       if (start === undefined || seen.has(start)) continue;

@@ -1,16 +1,21 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const { results, from } = vi.hoisted(() => {
+const { results, from, isCalls } = vi.hoisted(() => {
   const results: Record<string, { data: unknown; error: unknown }> = {};
+  const isCalls: Array<{ table: string; col: string; val: unknown }> = [];
   const from = vi.fn((table: string) => {
     const chain: Record<string, unknown> = {};
     chain.select = () => chain;
     chain.eq = () => chain;
+    chain.is = (col: string, val: unknown) => {
+      isCalls.push({ table, col, val });
+      return chain;
+    };
     chain.order = () => chain;
     chain.then = (resolve: (v: unknown) => unknown) => resolve(results[table]);
     return chain;
   });
-  return { results, from };
+  return { results, from, isCalls };
 });
 
 vi.mock("server-only", () => ({}));
@@ -56,6 +61,12 @@ beforeEach(() => {
 });
 
 describe("getMenu", () => {
+  it("asks only for items that are not archived (spec 006 AC 11)", async () => {
+    isCalls.length = 0;
+    await getMenu(T);
+    expect(isCalls).toEqual([{ table: "menu_items", col: "archived_at", val: null }]);
+  });
+
   it("groups items under their category, keeping order and availability", async () => {
     const menu = await getMenu(T);
     expect(menu.map((c) => c.name)).toEqual(["Starters", "Mains"]);

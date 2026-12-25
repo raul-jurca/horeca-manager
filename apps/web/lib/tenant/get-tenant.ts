@@ -49,6 +49,7 @@ async function fetchTenant(slug: string): Promise<TenantWithFormat | null> {
     .select("id")
     .eq("tenant_id", tenant.id)
     .eq("available", true)
+    .is("archived_at", null)
     .limit(1);
   if (items.error) throw new Error(`Failed to load tenant menu: ${items.error.message}`);
   cacheTag(`tenant:${tenant.id}:menu`);

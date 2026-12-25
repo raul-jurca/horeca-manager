@@ -29,6 +29,7 @@ async function fetchMenu(tenantId: string): Promise<MenuCategoryWithItems[]> {
       .from("menu_items")
       .select("*")
       .eq("tenant_id", tenantId)
+      .is("archived_at", null) // RLS hides archived items already; the filter keeps that visible here (spec 006 AC 11)
       .order("sort_order")
       .order("name"),
   ]);

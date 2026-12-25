@@ -1,0 +1,80 @@
+import { MANAGE_ERROR_CODES } from "@repo/shared";
+
+/**
+ * Why a `/manage/settings` or `/manage/menu` action failed (spec 006 AC 6-13). Codes, not sentences; the pages map
+ * them to copy. The database `hint` is never shown.
+ *
+ * Guard (`requireManage`): `signed_out`, `forbidden`, `access_off`, `not_in_plan`, `reauth_required`.
+ * Database:
+ * - `owner_only`: 42501 with detail `timezone` or `country` (a manager sent a changed value); `detail` says which.
+ * - `invalid_input`: bad input, from the schema or the database (22023). `detail` is the field when the database
+ *   named it (`name`, `phone`, `symbol`, `separators`, `price_minor`, `category_id`, `rows`, `weekday`, ...).
+ * - `hours_overlap` (MG001): `detail` is the weekday (0 = Monday) of the first overlapping pair.
+ * - `timezone_blocked` (MG008): `blockers` lists what blocks the change: `orders`, `reservations`, `queue`.
+ * - `category_not_empty` (MG002): the category still has non-archived items.
+ * - `not_found` (MG010): no such category or item here, or the item is archived.
+ * - `demo_locked` (MG014): the demo restaurant's name, description, address and phone are read-only.
+ * - `unavailable`: anything else (also a malformed answer).
+ */
+export const SETTINGS_ACTION_ERRORS = [
+  "invalid_input",
+  "signed_out",
+  "forbidden",
+  "access_off",
+  "not_in_plan",
+  "reauth_required",
+  "owner_only",
+  "hours_overlap",
+  "timezone_blocked",
+  "category_not_empty",
+  "not_found",
+  "demo_locked",
+  "unavailable",
+] as const;
+export type SettingsActionError = (typeof SETTINGS_ACTION_ERRORS)[number];
+
+export const TIMEZONE_BLOCKERS = ["orders", "reservations", "queue"] as const;
+export type TimezoneBlocker = (typeof TIMEZONE_BLOCKERS)[number];
+
+export type SettingsActionFailure = {
+  ok: false;
+  error: SettingsActionError;
+  /** The field (`invalid_input`, `owner_only`) or the weekday (`hours_overlap`), when there is one. */
+  detail?: string;
+  /** `timezone_blocked` only. */
+  blockers?: TimezoneBlocker[];
+};
+export type SettingsActionResult<T = undefined> = { ok: true; data: T } | SettingsActionFailure;
+
+/** A PostgREST error of a `manage_*` call -> the action failure. `details` is the database's `detail`. */
+export function mapSettingsRpcError(
+  error: { code?: string; details?: string | null } | null | undefined,
+): SettingsActionFailure {
+  const detail = error?.details ? error.details : undefined;
+  switch (error?.code) {
+    case MANAGE_ERROR_CODES.forbidden:
+      return detail === "timezone" || detail === "country"
+        ? { ok: false, error: "owner_only", detail }
+        : { ok: false, error: "forbidden" };
+    case MANAGE_ERROR_CODES.invalid_input:
+      return { ok: false, error: "invalid_input", ...(detail ? { detail } : {}) };
+    case MANAGE_ERROR_CODES.hours_overlap:
+      return { ok: false, error: "hours_overlap", ...(detail ? { detail } : {}) };
+    case MANAGE_ERROR_CODES.timezone_blocked: {
+      const blockers = (detail ?? "")
+        .split(",")
+        .filter((b): b is TimezoneBlocker => (TIMEZONE_BLOCKERS as readonly string[]).includes(b));
+      return { ok: false, error: "timezone_blocked", blockers };
+    }
+    case MANAGE_ERROR_CODES.category_not_empty:
+      return { ok: false, error: "category_not_empty" };
+    case MANAGE_ERROR_CODES.not_found:
+      return { ok: false, error: "not_found" };
+    case MANAGE_ERROR_CODES.demo_locked:
+      return { ok: false, error: "demo_locked", ...(detail ? { detail } : {}) };
+    case "PL001":
+      return { ok: false, error: "not_in_plan" };
+    default:
+      return { ok: false, error: "unavailable" };
+  }
+}

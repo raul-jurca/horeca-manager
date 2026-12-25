@@ -45,6 +45,7 @@ export async function listIndexableTenantSlugs(): Promise<string[]> {
         .select("id")
         .eq("tenant_id", t.id)
         .eq("available", true)
+        .is("archived_at", null)
         .limit(1);
       if (items.error) throw new Error(`Failed to list tenants: ${items.error.message}`);
       return items.data.length > 0;

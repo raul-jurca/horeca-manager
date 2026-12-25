@@ -83,8 +83,20 @@ const rangeData = (over: Partial<StatsRangeData> = {}): StatsRangeData => ({
   ...over,
 });
 
-const renderView = (state: StatsState, tab: "today" | "week" | "month" = "today") =>
-  render(<StatsView tab={tab} state={state} links={[]} currentHref="?period=today" />);
+const renderView = (
+  state: StatsState,
+  tab: "today" | "week" | "month" = "today",
+  fullPlan = true,
+) =>
+  render(
+    <StatsView
+      tab={tab}
+      state={state}
+      links={[]}
+      currentHref="?period=today"
+      fullPlan={fullPlan}
+    />,
+  );
 
 afterEach(cleanup);
 
@@ -219,7 +231,7 @@ describe("StatsView", () => {
   });
 
   it("shows 'On the Full plan' for week and month on Service, without data", () => {
-    renderView({ kind: "locked-full" }, "week");
+    renderView({ kind: "locked-full" }, "week", false);
     expect(screen.getByRole("heading", { name: "On the Full plan" })).toBeTruthy();
     expect(screen.queryByText("Revenue")).toBeNull();
     // the tabs stay, and the locked ones say so in text
@@ -227,6 +239,19 @@ describe("StatsView", () => {
     expect(tabs.getByRole("link", { name: /Week/ }).textContent).toContain("(Full plan)");
     expect(tabs.getByRole("link", { name: /Month/ }).textContent).toContain("(Full plan)");
     expect(tabs.getByRole("link", { name: "Today" }).textContent).not.toContain("(Full plan)");
+  });
+
+  it("marks Week and Month as Full plan on Today when the plan lacks stats_full", () => {
+    renderView({ kind: "day", data: dayData() }, "today", false);
+    const tabs = within(screen.getByRole("navigation", { name: "Period" }));
+    expect(tabs.getByRole("link", { name: "Week (Full plan)" })).toBeTruthy();
+    expect(tabs.getByRole("link", { name: "Month (Full plan)" })).toBeTruthy();
+    expect(tabs.getByRole("link", { name: "Today" })).toBeTruthy();
+  });
+
+  it("has no Full plan marker on the Full plan", () => {
+    renderView({ kind: "day", data: dayData() });
+    expect(screen.queryByText("(Full plan)")).toBeNull();
   });
 
   it("shows 'Not in your plan' on Menu with no tabs, no numbers and links to the rest", () => {
@@ -240,6 +265,7 @@ describe("StatsView", () => {
           { href: "/manage/staff", label: "Staff" },
         ]}
         currentHref="?"
+        fullPlan={false}
       />,
     );
     expect(screen.getByRole("heading", { name: "Not in your plan" })).toBeTruthy();

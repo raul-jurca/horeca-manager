@@ -52,7 +52,7 @@ function PeriodTabs({ active, fullPlan }: { active: StatsTab; fullPlan: boolean 
                 {STATS_COPY.tabs[tab]}
                 {locked ? (
                   <>
-                    <LockIcon size={14} aria-hidden="true" />
+                    <LockIcon size={14} aria-hidden="true" />{" "}
                     <span className="sr-only">{STATS_COPY.needsFullSr}</span>
                   </>
                 ) : null}
@@ -172,6 +172,7 @@ export function StatsView({
   state,
   links,
   currentHref,
+  fullPlan,
 }: {
   tab: StatsTab;
   state: StatsState;
@@ -179,6 +180,8 @@ export function StatsView({
   links: readonly DashboardLink[];
   /** The URL being shown, for "Refresh". */
   currentHref: string;
+  /** The plan has `stats_full` (Full). Without it the Week and Month tabs carry the lock on every view. */
+  fullPlan: boolean;
 }) {
   const showTabs = state.kind !== "locked-stats";
   return (
@@ -187,7 +190,7 @@ export function StatsView({
         <h1 className="font-serif text-4xl leading-tight tracking-tight text-ink">
           {STATS_COPY.title}
         </h1>
-        {showTabs ? <PeriodTabs active={tab} fullPlan={state.kind !== "locked-full"} /> : null}
+        {showTabs ? <PeriodTabs active={tab} fullPlan={fullPlan} /> : null}
       </div>
 
       {state.kind === "day" ? <DayBody data={state.data} currentHref={currentHref} /> : null}

@@ -474,11 +474,12 @@ test.describe("plans", () => {
     await page.goto(statsUrl(t));
     await expect(page.getByText("No closed bills yet today.")).toBeVisible();
     const tabs = page.getByRole("navigation", { name: "Period" });
-    await expect(tabs.getByRole("link", { name: "Week" })).toBeVisible();
-    await expect(tabs.getByRole("link", { name: "Month" })).toBeVisible();
+    // the lock is on the tabs from the first view, named by text (AC 31)
+    await expect(tabs.getByRole("link", { name: "Week (Full plan)" })).toBeVisible();
+    await expect(tabs.getByRole("link", { name: "Month (Full plan)" })).toBeVisible();
 
     for (const tab of ["Week", "Month"] as const) {
-      await tabs.getByRole("link", { name: tab }).click();
+      await tabs.getByRole("link", { name: `${tab} (Full plan)` }).click();
       await expect(page).toHaveURL(new RegExp(`period=${tab.toLowerCase()}`));
       await expect(heading(page, "On the Full plan")).toBeVisible();
       await expect(page.getByText(/Your restaurant is on the Service plan/)).toBeVisible();

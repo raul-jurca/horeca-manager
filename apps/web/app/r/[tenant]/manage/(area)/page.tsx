@@ -72,5 +72,13 @@ export default async function ManagePage({
     const v = first(sp[key]);
     if (v) qs.set(key, v);
   }
-  return <StatsView tab={tab} state={state} links={links} currentHref={`?${qs.toString()}`} />;
+  return (
+    <StatsView
+      tab={tab}
+      state={state}
+      links={links}
+      currentHref={`?${qs.toString()}`}
+      fullPlan={gate.features.includes("stats_full")}
+    />
+  );
 }

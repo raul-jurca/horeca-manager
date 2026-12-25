@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { LinkTabs, Tabs } from "./Tabs";
+import { LinkTabs } from "./LinkTabs";
+import { Tabs } from "./Tabs";
 
 afterEach(cleanup);
 
@@ -103,6 +104,9 @@ describe("Tabs", () => {
     const tab = screen.getByRole("tab", { selected: true });
     expect(panel.getAttribute("aria-labelledby")).toBe(tab.id);
     expect(tab.getAttribute("aria-controls")).toBe(panel.id);
+    expect(screen.getAllByRole("tab").filter((t) => t.hasAttribute("aria-controls"))).toHaveLength(
+      1,
+    );
     fireEvent.click(screen.getByRole("tab", { name: /Beta/ }));
     expect(screen.getByRole("tabpanel").textContent).toBe("Panel B");
   });
@@ -111,5 +115,11 @@ describe("Tabs", () => {
     render(<Tabs label="L" items={items} />);
     expect(screen.queryByRole("tabpanel")).toBeNull();
     expect(screen.getAllByRole("tab")[0]!.hasAttribute("aria-controls")).toBe(false);
+  });
+
+  it("does not break when every tab is disabled", () => {
+    render(<Tabs label="L" items={[{ id: "a", label: "A", disabled: true }]} />);
+    fireEvent.keyDown(screen.getByRole("tablist"), { key: "ArrowRight" });
+    expect(screen.getByRole("tab").getAttribute("aria-selected")).toBe("false");
   });
 });

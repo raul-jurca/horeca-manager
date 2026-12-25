@@ -1,4 +1,4 @@
-import type { CSSProperties, ReactNode } from "react";
+import type { ReactNode } from "react";
 import { cn } from "./cn";
 
 export type DataTableBreakpoint = "sm" | "md" | "lg";
@@ -64,7 +64,7 @@ export type DataTableProps<Row> = {
  * Mobile: the table scrolls horizontally inside its own region and the first column is sticky, so a row
  * keeps its name in view while the rest scrolls. Cards were rejected: they drop table semantics and make
  * the loading skeleton differ from the table. Use `hideBelow` to drop secondary columns on a phone.
- * The first column is the row header (`<th scope="row">`).
+ * The first column is the row header (`<th scope="row">`), so never set `hideBelow` on it.
  * The scroll region is focusable, so a keyboard user can scroll it.
  */
 export function DataTable<Row>({
@@ -102,7 +102,7 @@ export function DataTable<Row>({
               <th
                 key={col.key}
                 scope="col"
-                style={col.width ? ({ width: col.width } as CSSProperties) : undefined}
+                style={col.width ? { width: col.width } : undefined}
                 className={cn(
                   dataTableCellClass(col, dense),
                   "text-label font-medium whitespace-nowrap text-ink-muted",

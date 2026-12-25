@@ -30,7 +30,7 @@ export function DescriptionList({
         <div
           key={item.key ?? i}
           className={cn(
-            "flex min-h-11 gap-x-4",
+            "flex gap-x-4",
             dense ? "py-1.5" : "py-3",
             layout === "inline"
               ? "flex-col justify-center gap-0.5 sm:flex-row sm:items-center sm:justify-between"

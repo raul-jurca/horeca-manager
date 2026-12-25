@@ -293,12 +293,8 @@ describe("staff routes, locked plan feature -> 403 Not in your plan", () => {
 
   it("locks the stations on a plan without kds, and lets kds-only tenants in", async () => {
     const noKds = { role: "waiter", features: ["pos"] } as const;
-    expect(rewrite(await gate("/r/bistro/pos/kitchen", noKds))).toBe(
-      "/r/bistro/not-in-plan/kds",
-    );
-    expect(rewrite(await gate("/r/bistro/pos/bar", noKds))).toBe(
-      "/r/bistro/not-in-plan/kds",
-    );
+    expect(rewrite(await gate("/r/bistro/pos/kitchen", noKds))).toBe("/r/bistro/not-in-plan/kds");
+    expect(rewrite(await gate("/r/bistro/pos/bar", noKds))).toBe("/r/bistro/not-in-plan/kds");
     const kdsOnly = { role: "waiter", features: ["kds"] } as const;
     expect(await gate("/r/bistro/pos/kitchen", kdsOnly)).toBeNull();
     expect(await gate("/r/bistro/pos/bar", kdsOnly)).toBeNull();

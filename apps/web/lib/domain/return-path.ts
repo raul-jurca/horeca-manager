@@ -15,7 +15,10 @@ function hasUnsafeShape(value: string): boolean {
     value.startsWith("//") ||
     value.includes("\\") ||
     CONTROL.test(value) ||
-    value.split(/[?#]/)[0]!.split("/").some((s) => s === "." || s === "..")
+    value
+      .split(/[?#]/)[0]!
+      .split("/")
+      .some((s) => s === "." || s === "..")
   );
 }
 

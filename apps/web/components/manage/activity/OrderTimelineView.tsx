@@ -1,5 +1,14 @@
 import Link from "next/link";
-import { AlertIcon, Badge, CheckIcon, ClockIcon, TableIcon, buttonClasses } from "@/components/ui";
+import {
+  AlertIcon,
+  Badge,
+  CheckIcon,
+  ClockIcon,
+  EmptyState,
+  Notice,
+  TableIcon,
+  buttonClasses,
+} from "@/components/ui";
 import { ACTIVITY_COPY } from "@/lib/copy/manage-activity";
 import { momentText } from "@/lib/domain/activity";
 import type { OrderTimelineData } from "@/lib/manage/activity";
@@ -54,20 +63,10 @@ export function OrderTimelineView({
         <p className="text-body-sm text-ink-subtle">{C.subtitle}</p>
       </div>
 
-      {data.truncated ? (
-        <p
-          role="status"
-          className="rounded-lg bg-warning-soft px-4 py-3 text-body font-medium text-warning-ink"
-        >
-          <span aria-hidden="true">! </span>
-          {C.truncated}
-        </p>
-      ) : null}
+      {data.truncated ? <Notice tone="warning">{C.truncated}</Notice> : null}
 
       {data.rows.length === 0 ? (
-        <p className="rounded-card border border-line bg-surface p-4 text-body text-ink-muted">
-          {C.empty}
-        </p>
+        <EmptyState as="p" title={C.empty} />
       ) : (
         <ActivityList
           rows={data.rows}

@@ -4,7 +4,8 @@ import { useState, useTransition } from "react";
 import { deleteMapElementAction, deleteTableAction } from "@/app/r/[tenant]/manage/tables/actions";
 import { TABLES_COPY as C, tablesErrorText } from "@/lib/copy/manage-tables";
 import type { TableHolderRef } from "@/lib/manage/tables-errors";
-import { AlertIcon, Button, Modal } from "@/components/ui";
+import { Button, Modal, Notice } from "@/components/ui";
+import { PendingButton } from "../PendingButton";
 import type { EditorItem } from "./items";
 
 /**
@@ -57,36 +58,35 @@ export function DeleteItemDialog({
     >
       <div className="space-y-4">
         <p className="text-body text-ink-muted">{isTable ? C.del.tableBody : C.del.elementBody}</p>
-        <div role="status" aria-live="polite" className="empty:hidden">
-          {failure ? (
-            <div className="space-y-2 rounded-field border border-danger bg-danger-soft p-3 text-body font-medium text-danger-ink">
-              <p className="flex items-start gap-2">
-                <AlertIcon size={18} aria-hidden="true" className="mt-0.5 shrink-0" />
-                <span>
-                  <span className="font-semibold">{C.errorPrefix}</span> {failure.text}
-                </span>
+        {failure ? (
+          <Notice tone="danger" label={C.errorPrefix}>
+            {" "}
+            {failure.text}
+            {failure.holder?.kind === "order" ? (
+              <p className="mt-1">
+                <a
+                  href={orderHref}
+                  className="focus-ring inline-flex min-h-11 items-center font-semibold underline"
+                >
+                  {C.del.seeOrder}
+                </a>{" "}
+                <span className="text-body-sm">{C.del.seeOrderNote}</span>
               </p>
-              {failure.holder?.kind === "order" ? (
-                <p>
-                  <a
-                    href={orderHref}
-                    className="focus-ring inline-flex min-h-11 items-center font-semibold underline"
-                  >
-                    {C.del.seeOrder}
-                  </a>{" "}
-                  <span className="text-body-sm">{C.del.seeOrderNote}</span>
-                </p>
-              ) : null}
-            </div>
-          ) : null}
-        </div>
+            ) : null}
+          </Notice>
+        ) : null}
         <div className="flex flex-wrap justify-end gap-3">
           <Button variant="outline" onClick={onClose}>
             {C.del.cancel}
           </Button>
-          <Button variant="danger" loading={pending} onClick={confirm}>
+          <PendingButton
+            variant="danger"
+            pending={pending}
+            pendingLabel={C.del.deleting}
+            onClick={confirm}
+          >
             {C.del.confirm}
-          </Button>
+          </PendingButton>
         </div>
       </div>
     </Modal>

@@ -244,7 +244,7 @@ describe("OrderTimelineView", () => {
     const { unmount } = render(
       <OrderTimelineView data={timeline({ truncated: true })} backHref="/x" />,
     );
-    expect(screen.getByRole("status").textContent).toContain("more than 500 entries");
+    expect(screen.getByRole("alert").textContent).toContain("more than 500 entries");
     unmount();
     render(<OrderTimelineView data={timeline({ rows: [] })} backHref="/x" />);
     expect(screen.getByText("No entries for this order.")).toBeTruthy();

@@ -31,7 +31,7 @@ import {
 } from "@/lib/domain/table-editor";
 import type { TablesEditorData, TablesEditorArea } from "@/lib/manage/tables";
 import { useTablesChannel } from "@/lib/realtime/use-tables-channel";
-import { ArrowDownIcon, ArrowUpIcon, Button, Card } from "@/components/ui";
+import { ArrowDownIcon, ArrowUpIcon, Button, Card, EmptyState } from "@/components/ui";
 import { FormNotice, notice, type FormNoticeValue } from "../FormNotice";
 import { AreaFormDialog, DeleteAreaDialog } from "./AreaDialogs";
 import { AreaTabs } from "./AreaTabs";
@@ -507,12 +507,7 @@ export function TablesEditor({
       </p>
 
       {area === null ? (
-        <Card as="section" aria-labelledby="tables-empty">
-          <h2 id="tables-empty" className="text-heading font-semibold text-ink">
-            {C.areas.title}
-          </h2>
-          <p className="mt-2 text-body text-ink-muted">{C.areas.empty}</p>
-        </Card>
+        <EmptyState title={C.areas.title} text={C.areas.empty} />
       ) : (
         <>
           <Card as="section" aria-labelledby="tables-areas" className="space-y-4">

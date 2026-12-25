@@ -1,11 +1,12 @@
 import Link from "next/link";
 import type { PlanCode } from "@repo/shared";
-import { Card, LockIcon, buttonClasses } from "@/components/ui";
+import { Card, EmptyState, LockIcon, Notice, buttonClasses } from "@/components/ui";
 import { ACTIVITY_COPY } from "@/lib/copy/manage-activity";
 import { activityQuery } from "@/lib/domain/activity";
 import type { ActivityFeedData } from "@/lib/manage/activity";
 import { ActivityFilters } from "./ActivityFilters";
 import { ActivityList } from "./ActivityList";
+import { ActivityLoadMore } from "./ActivityLoadMore";
 
 const C = ACTIVITY_COPY;
 
@@ -54,15 +55,7 @@ export function ActivityView({
         <p className="max-w-prose text-body text-ink-muted">{C.intro}</p>
       </div>
 
-      {data.reset ? (
-        <p
-          role="alert"
-          className="rounded-lg border border-line bg-warning-soft px-4 py-3 text-body font-medium text-warning-ink"
-        >
-          <span aria-hidden="true">! </span>
-          {C.invalidFilters}
-        </p>
-      ) : null}
+      {data.reset ? <Notice tone="warning">{C.invalidFilters}</Notice> : null}
 
       {/* Keyed by the filters: the fields are uncontrolled (defaultValue), so they remount when the URL changes. */}
       <ActivityFilters key={here()} data={data} resetHref={pageHref} />
@@ -81,14 +74,10 @@ export function ActivityView({
       ) : null}
 
       {data.rows.length === 0 ? (
-        <Card as="section" aria-labelledby="activity-empty" className="space-y-1">
-          <h2 id="activity-empty" className="text-heading font-semibold text-ink">
-            {C.empty.title}
-          </h2>
-          <p className="text-body text-ink-muted">
-            {data.filtered || data.paged ? C.empty.bodyFiltered : C.empty.body}
-          </p>
-        </Card>
+        <EmptyState
+          title={C.empty.title}
+          text={data.filtered || data.paged ? C.empty.bodyFiltered : C.empty.body}
+        />
       ) : (
         <ActivityList
           rows={data.rows}
@@ -98,18 +87,7 @@ export function ActivityView({
         />
       )}
 
-      {data.next ? (
-        <nav aria-label={C.more.olderHint} className="flex justify-center">
-          <Link
-            href={here(data.next)}
-            prefetch={false}
-            rel="next"
-            className={buttonClasses({ variant: "outline", size: "lg" })}
-          >
-            {C.more.older}
-          </Link>
-        </nav>
-      ) : null}
+      {data.next ? <ActivityLoadMore href={here(data.next)} /> : null}
     </div>
   );
 }

@@ -315,7 +315,7 @@ describe("MenuAdminView item form", () => {
     fireEvent.change(within(dialog).getByLabelText(/^Price/), { target: { value: "5" } });
     fireEvent.click(within(dialog).getByRole("button", { name: "Save item" }));
     await waitFor(() =>
-      expect(within(dialog).getByRole("status").textContent).toContain("We could not save"),
+      expect(within(dialog).getByRole("alert").textContent).toContain("We could not save"),
     );
     expect(screen.getByRole("dialog")).toBeTruthy();
   });
@@ -355,7 +355,7 @@ describe("MenuAdminView delete", () => {
     const dialog = startDelete("Tartar");
     fireEvent.click(within(dialog).getByRole("button", { name: "Delete" }));
     await waitFor(() =>
-      expect(within(dialog).getByRole("status").textContent).toContain("no longer exists"),
+      expect(within(dialog).getByRole("alert").textContent).toContain("no longer exists"),
     );
   });
 
@@ -367,7 +367,7 @@ describe("MenuAdminView delete", () => {
     const dialog = screen.getByRole("dialog");
     fireEvent.click(within(dialog).getByRole("button", { name: "Delete" }));
     await waitFor(() =>
-      expect(within(dialog).getByRole("status").textContent).toContain(
+      expect(within(dialog).getByRole("alert").textContent).toContain(
         "Move or delete its items first.",
       ),
     );

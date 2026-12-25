@@ -4,7 +4,8 @@ import Link from "next/link";
 import { useActionState, useEffect } from "react";
 import { manageUnlock, type ManageUnlockResult } from "@/app/r/[tenant]/manage/actions";
 import { MANAGE_COPY } from "@/lib/copy/manage";
-import { Button, buttonClasses, Card, Input } from "@/components/ui";
+import { buttonClasses, Card, Input, Notice } from "@/components/ui";
+import { PendingButton } from "./PendingButton";
 
 const PASSWORD_ID = "manage-password";
 
@@ -76,13 +77,19 @@ export function ManageUnlockForm({
           </Link>
         ) : null}
         {demoPassword ? (
-          <p className="rounded-lg bg-info-soft px-4 py-3 text-body text-info-ink">
+          <Notice tone="info">
             {copy.demoNote} <code className="font-mono font-semibold">{demoPassword}</code>
-          </p>
+          </Notice>
         ) : null}
-        <Button type="submit" size="block" loading={pending} disabled={locked}>
-          {pending ? copy.pending : copy.submit}
-        </Button>
+        <PendingButton
+          type="submit"
+          size="block"
+          pending={pending}
+          pendingLabel={copy.pending}
+          disabled={locked}
+        >
+          {copy.submit}
+        </PendingButton>
       </form>
       <p className="text-body-sm text-ink-muted">{copy.sessionNote}</p>
       <Link href={backHref} className={buttonClasses({ variant: "ghost", size: "sm" })}>

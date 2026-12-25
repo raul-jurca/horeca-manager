@@ -5,9 +5,9 @@ import type { Station } from "@repo/shared";
 import { deleteCategoryAction, upsertCategoryAction } from "@/app/r/[tenant]/manage/menu/actions";
 import { MENU_COPY as C, settingsErrorText } from "@/lib/copy/manage-settings";
 import type { MenuAdminCategory } from "@/lib/manage/menu";
-import { Button, Input, Label, Modal } from "@/components/ui";
+import { Button, Input, Modal, Select } from "@/components/ui";
 import { FormNotice, notice, type FormNoticeValue } from "../FormNotice";
-import { selectClass } from "../staff/select-class";
+import { PendingButton } from "../PendingButton";
 
 /** Create or edit a category: name and station. Closing and refreshing are the caller's (`onSaved`). */
 export function CategoryFormDialog({
@@ -59,30 +59,24 @@ export function CategoryFormDialog({
           required
           error={nameError}
         />
-        <div className="flex flex-col gap-1.5">
-          <Label htmlFor={`${uid}-station`}>{C.categories.station}</Label>
-          <select
-            id={`${uid}-station`}
-            value={station}
-            onChange={(e) => setStation(e.target.value as Station)}
-            aria-describedby={`${uid}-station-note`}
-            className={selectClass}
-          >
-            <option value="kitchen">{C.categories.kitchen}</option>
-            <option value="bar">{C.categories.bar}</option>
-          </select>
-          <p id={`${uid}-station-note`} className="text-body-sm text-ink-muted">
-            {C.categories.stationNote}
-          </p>
-        </div>
+        <Select
+          id={`${uid}-station`}
+          label={C.categories.station}
+          value={station}
+          onChange={(e) => setStation(e.target.value as Station)}
+          hint={C.categories.stationNote}
+        >
+          <option value="kitchen">{C.categories.kitchen}</option>
+          <option value="bar">{C.categories.bar}</option>
+        </Select>
         <FormNotice value={result} okPrefix={C.doneNote} errorPrefix={C.errorPrefix} />
         <div className="flex flex-wrap justify-end gap-3">
           <Button variant="outline" onClick={onClose}>
             {C.categories.cancel}
           </Button>
-          <Button type="submit" loading={pending}>
+          <PendingButton type="submit" pending={pending} pendingLabel={C.categories.saving}>
             {C.categories.save}
-          </Button>
+          </PendingButton>
         </div>
       </form>
     </Modal>
@@ -112,9 +106,10 @@ export function DeleteCategoryDialog({
           <Button variant="outline" onClick={onClose}>
             {C.categories.cancel}
           </Button>
-          <Button
+          <PendingButton
             variant="danger"
-            loading={pending}
+            pending={pending}
+            pendingLabel={C.categories.deleting}
             onClick={() => {
               setResult(null);
               start(async () => {
@@ -125,7 +120,7 @@ export function DeleteCategoryDialog({
             }}
           >
             {C.categories.delete}
-          </Button>
+          </PendingButton>
         </div>
       </div>
     </Modal>

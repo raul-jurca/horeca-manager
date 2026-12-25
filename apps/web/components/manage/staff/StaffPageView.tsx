@@ -25,11 +25,22 @@ import {
 } from "@/lib/domain/staff-rules";
 import type { StaffPageData } from "@/lib/manage/staff";
 import type { StaffActionError } from "@/lib/manage/staff-errors";
-import { Badge, Button, Card, ClockIcon, Input, Label, Modal } from "@/components/ui";
-import { selectClass } from "./select-class";
+import {
+  Badge,
+  Button,
+  Card,
+  ClockIcon,
+  EmptyState,
+  Input,
+  Modal,
+  Notice,
+  Select,
+} from "@/components/ui";
+import { PendingButton } from "../PendingButton";
 import { StaffMemberItem, type MemberAction } from "./StaffMemberItem";
 
-type Notice = { tone: "ok" | "error"; text: string } | null;
+type NoticeState = { tone: "ok" | "error"; text: string; id: number } | null;
+let noticeCounter = 0;
 type Result = { ok: true } | { ok: false; error: StaffActionError };
 type Confirm = {
   title: string;
@@ -58,7 +69,7 @@ export function StaffPageView({ data, nowIso }: { data: StaffPageData; nowIso: s
   const router = useRouter();
   const { tenant, viewerRole, summary, members, invites } = data;
   const readOnly = summary.is_demo;
-  const [notice, setNotice] = useState<Notice>(null);
+  const [notice, setNotice] = useState<NoticeState>(null);
   const [confirm, setConfirm] = useState<Confirm | null>(null);
   const [busy, startTransition] = useTransition();
   const [email, setEmail] = useState("");
@@ -79,8 +90,13 @@ export function StaffPageView({ data, nowIso }: { data: StaffPageData; nowIso: s
     return new Promise((resolve) => {
       startTransition(async () => {
         const res = await fn();
-        if (res.ok) setNotice({ tone: "ok", text: done });
-        else setNotice({ tone: "error", text: staffErrorText(res.error, summary.max_staff) });
+        if (res.ok) setNotice({ tone: "ok", text: done, id: ++noticeCounter });
+        else
+          setNotice({
+            tone: "error",
+            text: staffErrorText(res.error, summary.max_staff),
+            id: ++noticeCounter,
+          });
         after?.(res);
         if (res.ok || REFRESH_ON.includes(res.error)) router.refresh();
         resolve(res.ok);
@@ -123,29 +139,20 @@ export function StaffPageView({ data, nowIso }: { data: StaffPageData; nowIso: s
         <p className="text-body text-ink-muted">{STAFF_COPY.intro}</p>
       </header>
 
-      <div role="status" aria-live="polite">
-        {notice?.tone === "ok" ? (
-          <p className="rounded-lg bg-success-soft px-4 py-3 text-body font-medium text-success-ink">
-            <span aria-hidden="true">✓ </span>
-            {STAFF_COPY.doneNote} {notice.text}
-          </p>
-        ) : null}
-      </div>
+      {notice?.tone === "ok" ? (
+        <Notice key={notice.id} tone="success" label={STAFF_COPY.doneNote}>
+          {" "}
+          {notice.text}
+        </Notice>
+      ) : null}
       {notice?.tone === "error" ? (
-        <p
-          role="alert"
-          className="rounded-lg bg-danger-soft px-4 py-3 text-body font-medium text-danger-ink"
-        >
-          <span aria-hidden="true">! </span>
-          {STAFF_COPY.errorPrefix} {notice.text}
-        </p>
+        <Notice key={notice.id} tone="danger" label={STAFF_COPY.errorPrefix}>
+          {" "}
+          {notice.text}
+        </Notice>
       ) : null}
 
-      {readOnly ? (
-        <p className="rounded-lg bg-info-soft px-4 py-3 text-body text-info-ink">
-          {STAFF_COPY.demoNote}
-        </p>
-      ) : null}
+      {readOnly ? <Notice tone="info">{STAFF_COPY.demoNote}</Notice> : null}
 
       <Card as="section" aria-labelledby="seats-title" className="space-y-1">
         <h2 id="seats-title" className="text-heading font-semibold text-ink">
@@ -193,24 +200,27 @@ export function StaffPageView({ data, nowIso }: { data: StaffPageData; nowIso: s
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
               />
-              <div className="flex flex-col gap-1.5">
-                <Label htmlFor="invite-role">{STAFF_COPY.invite.role}</Label>
-                <select
-                  id="invite-role"
-                  className={`${selectClass} min-h-[52px]`}
-                  value={role}
-                  onChange={(e) => setRole(e.target.value as StaffInviteRole)}
-                >
-                  {giveRoles.map((r) => (
-                    <option key={r} value={r}>
-                      {STAFF_COPY.roles[r]}
-                    </option>
-                  ))}
-                </select>
-              </div>
-              <Button type="submit" size="md" loading={busy} disabled={full}>
-                {busy ? STAFF_COPY.invite.pending : STAFF_COPY.invite.submit}
-              </Button>
+              <Select
+                id="invite-role"
+                label={STAFF_COPY.invite.role}
+                value={role}
+                onChange={(e) => setRole(e.target.value as StaffInviteRole)}
+              >
+                {giveRoles.map((r) => (
+                  <option key={r} value={r}>
+                    {STAFF_COPY.roles[r]}
+                  </option>
+                ))}
+              </Select>
+              <PendingButton
+                type="submit"
+                size="md"
+                pending={busy}
+                pendingLabel={STAFF_COPY.invite.pending}
+                disabled={full}
+              >
+                {STAFF_COPY.invite.submit}
+              </PendingButton>
               {full ? (
                 <p className="text-body-sm text-ink-muted sm:col-span-3">{STAFF_COPY.seats.full}</p>
               ) : null}
@@ -247,7 +257,7 @@ export function StaffPageView({ data, nowIso }: { data: StaffPageData; nowIso: s
           </div>
         ) : null}
         {members.length === 0 ? (
-          <p className="text-body text-ink-muted">{STAFF_COPY.members.empty}</p>
+          <EmptyState as="h3" title={STAFF_COPY.members.empty} />
         ) : (
           <ul className="space-y-3">
             {shown.map((m) => (
@@ -271,7 +281,7 @@ export function StaffPageView({ data, nowIso }: { data: StaffPageData; nowIso: s
           {STAFF_COPY.invites.title}
         </h2>
         {invites.length === 0 ? (
-          <p className="text-body text-ink-muted">{STAFF_COPY.invites.empty}</p>
+          <EmptyState as="h3" title={STAFF_COPY.invites.empty} />
         ) : (
           <ul className="space-y-3">
             {invites.map((i) => {

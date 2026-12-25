@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef } from "react";
-import { AlertIcon, CheckIcon } from "@/components/ui";
+import { Notice } from "@/components/ui";
 
 export type FormNoticeValue = { tone: "ok" | "error"; text: string; id: number } | null;
 
@@ -13,9 +13,9 @@ export function notice(tone: "ok" | "error", text: string): FormNoticeValue {
 }
 
 /**
- * The result line of a form. The live region stays in the page and only its content changes, so a screen reader
- * announces it; the line also takes focus when it appears, so a keyboard user lands on the result. Text, an icon and a
- * prefix carry the meaning, not the colour.
+ * The result line of a form: a `Notice` (success is a polite status, an error is an alert, both with an icon and a
+ * word) that is mounted afresh for every result, so a screen reader announces it, and that takes focus when it appears
+ * so a keyboard user lands on the result. `Notice` itself does not move focus; that is all this adds.
  */
 export function FormNotice({
   value,
@@ -26,33 +26,25 @@ export function FormNotice({
   okPrefix: string;
   errorPrefix: string;
 }) {
-  const ref = useRef<HTMLParagraphElement>(null);
+  const ref = useRef<HTMLDivElement>(null);
   const id = value?.id;
   useEffect(() => {
     if (id !== undefined) ref.current?.focus();
   }, [id]);
   return (
-    <div role="status" aria-live="polite" className="empty:hidden">
+    <div className="empty:hidden">
       {value ? (
-        <p
+        <Notice
+          key={value.id}
           ref={ref}
           tabIndex={-1}
-          className={
-            value.tone === "ok"
-              ? "flex items-start gap-2 rounded-field border border-success bg-success-soft p-3 text-body font-medium text-success-ink focus-ring"
-              : "flex items-start gap-2 rounded-field border border-danger bg-danger-soft p-3 text-body font-medium text-danger-ink focus-ring"
-          }
+          tone={value.tone === "ok" ? "success" : "danger"}
+          label={value.tone === "ok" ? okPrefix : errorPrefix}
+          className="focus-ring"
         >
-          {value.tone === "ok" ? (
-            <CheckIcon size={18} aria-hidden="true" className="mt-0.5 shrink-0" />
-          ) : (
-            <AlertIcon size={18} aria-hidden="true" className="mt-0.5 shrink-0" />
-          )}
-          <span>
-            <span className="font-semibold">{value.tone === "ok" ? okPrefix : errorPrefix}</span>{" "}
-            {value.text}
-          </span>
-        </p>
+          {" "}
+          {value.text}
+        </Notice>
       ) : null}
     </div>
   );

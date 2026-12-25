@@ -30,12 +30,15 @@ import {
   Button,
   Card,
   CheckIcon,
+  EmptyState,
   Input,
   Modal,
   SearchIcon,
+  Switch,
   cn,
 } from "@/components/ui";
 import { FormNotice, notice, type FormNoticeValue } from "../FormNotice";
+import { PendingButton } from "../PendingButton";
 import { MenuTabs } from "./MenuTabs";
 import { useLeaveGuard } from "./useLeaveGuard";
 
@@ -204,9 +207,14 @@ export function PublicMenuEditor({
           <Button variant="ghost" size="sm" disabled={!dirty || busy} onClick={discard}>
             {C.discard}
           </Button>
-          <Button disabled={!dirty || titleTooLong} loading={busy} onClick={publish}>
+          <PendingButton
+            disabled={!dirty || titleTooLong}
+            pending={busy}
+            pendingLabel={C.publishing}
+            onClick={publish}
+          >
             {dirty ? C.publish : C.published_label}
-          </Button>
+          </PendingButton>
         </div>
       </header>
 
@@ -236,7 +244,7 @@ export function PublicMenuEditor({
               <span className="text-body-sm text-ink-muted sm:ml-auto">{C.picked.orderNote}</span>
             </div>
             {picked.length === 0 ? (
-              <p className="text-body text-ink-muted">{C.picked.empty}</p>
+              <EmptyState as="h3" title={C.picked.empty} />
             ) : (
               <ol className="divide-y divide-line">
                 {picked.map((dish, i) => (
@@ -327,13 +335,16 @@ export function PublicMenuEditor({
             </div>
             {full ? <p className="text-body-sm text-ink-muted">{C.add.full}</p> : null}
             {matches.length === 0 ? (
-              <p className="text-body text-ink-muted">
-                {items.length === 0
-                  ? C.add.noProducts
-                  : query.trim() && pool.length > 0
-                    ? C.add.noMatch(query.trim())
-                    : C.add.allPicked}
-              </p>
+              <EmptyState
+                as="h3"
+                title={
+                  items.length === 0
+                    ? C.add.noProducts
+                    : query.trim() && pool.length > 0
+                      ? C.add.noMatch(query.trim())
+                      : C.add.allPicked
+                }
+              />
             ) : (
               <ul className="divide-y divide-line">
                 {matches.map((dish) => (
@@ -371,30 +382,14 @@ export function PublicMenuEditor({
 
         <div className="contents @3xl:block @3xl:space-y-6">
           <Card as="section" aria-label={MENU_COPY.tabs.publicPage} className="order-1 space-y-4">
-            <div className="flex items-center justify-between gap-3">
-              <span id="public-show-label" className="text-body font-semibold text-ink">
-                {C.settings.show}
-              </span>
-              <button
-                type="button"
-                role="switch"
-                aria-checked={draft.shown}
-                aria-labelledby="public-show-label"
-                onClick={() => change({ shown: !draft.shown })}
-                className="focus-ring flex min-h-11 items-center gap-2 rounded-pill px-1 text-body-sm font-medium text-ink"
-              >
-                <span aria-hidden="true">{draft.shown ? C.settings.on : C.settings.off}</span>
-                <span
-                  aria-hidden="true"
-                  className={cn(
-                    "flex h-7 w-[46px] items-center rounded-pill p-[3px]",
-                    draft.shown ? "justify-end bg-ink" : "justify-start bg-line-strong",
-                  )}
-                >
-                  <span className="size-[22px] rounded-pill bg-canvas" />
-                </span>
-              </button>
-            </div>
+            <Switch
+              id="public-show"
+              label={C.settings.show}
+              onText={C.settings.on}
+              offText={C.settings.off}
+              checked={draft.shown}
+              onChange={(e) => change({ shown: e.target.checked })}
+            />
             <Input
               id="public-menu-title"
               label={C.settings.title}

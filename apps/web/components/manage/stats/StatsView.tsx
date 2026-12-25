@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { useId } from "react";
 import type { Feature, PlanCode } from "@repo/shared";
-import { Card, LockIcon, cn } from "@/components/ui";
+import { Card, EmptyState, LinkTabs, LockIcon, cn } from "@/components/ui";
 import { STATS_COPY } from "@/lib/copy/manage-stats";
 import { addDays } from "@/lib/domain/stats/days";
 import { dayLabel, formatClock, rangeLabel } from "@/lib/domain/stats/display";
@@ -33,35 +33,23 @@ const stepClass =
 
 function PeriodTabs({ active, fullPlan }: { active: StatsTab; fullPlan: boolean }) {
   return (
-    <nav aria-label={STATS_COPY.periodLabel}>
-      <ul className="flex gap-0.5 rounded-pill border border-line bg-surface p-1">
-        {(["today", "week", "month"] as const).map((tab) => {
-          const current = tab === active;
-          const locked = tab !== "today" && !fullPlan;
-          return (
-            <li key={tab}>
-              <Link
-                href={tabHref(tab)}
-                prefetch={false}
-                aria-current={current ? "page" : undefined}
-                className={cn(
-                  "focus-ring inline-flex min-h-11 min-w-11 items-center justify-center gap-1.5 rounded-pill px-4 text-label font-medium",
-                  current ? "bg-brand text-on-brand" : "text-ink-muted hover:bg-surface-sunken",
-                )}
-              >
-                {STATS_COPY.tabs[tab]}
-                {locked ? (
-                  <>
-                    <LockIcon size={14} aria-hidden="true" />{" "}
-                    <span className="sr-only">{STATS_COPY.needsFullSr}</span>
-                  </>
-                ) : null}
-              </Link>
-            </li>
-          );
-        })}
-      </ul>
-    </nav>
+    <LinkTabs
+      label={STATS_COPY.periodLabel}
+      active={active}
+      items={(["today", "week", "month"] as const).map((tab) => ({
+        id: tab,
+        href: tabHref(tab),
+        prefetch: false,
+        label: STATS_COPY.tabs[tab],
+        suffix:
+          tab !== "today" && !fullPlan ? (
+            <>
+              <LockIcon size={14} aria-hidden="true" />{" "}
+              <span className="sr-only">{STATS_COPY.needsFullSr}</span>
+            </>
+          ) : null,
+      }))}
+    />
   );
 }
 
@@ -147,11 +135,7 @@ function Locked({
 }
 
 function Empty({ text }: { text: string }) {
-  return (
-    <Card as="section" role="status" className="text-center">
-      <p className="text-body text-ink-muted">{text}</p>
-    </Card>
-  );
+  return <EmptyState as="p" title={text} />;
 }
 
 /** Always present so the headings step h1, h2, h3; only seen when there is more than one currency. */

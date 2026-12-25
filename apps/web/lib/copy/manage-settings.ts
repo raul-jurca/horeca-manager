@@ -62,7 +62,6 @@ export function settingsErrorText(
 export const SETTINGS_COPY = {
   title: "Settings",
   intro: "Your restaurant's profile, opening hours and how amounts look.",
-  loading: "Loading settings…",
   loadError: {
     title: "We could not load the settings",
     body: "Nothing was changed. Try again in a moment.",
@@ -143,7 +142,6 @@ export const SETTINGS_COPY = {
 export const MENU_COPY = {
   title: "Menu",
   tabs: { label: "Parts of the menu", products: "Products", publicPage: "Public page" },
-  loading: "Loading the menu…",
   loadError: {
     title: "We could not load the menu",
     body: "Nothing was changed. Try again in a moment.",
@@ -167,9 +165,11 @@ export const MENU_COPY = {
     stationNote: "Changing it affects only lines added from now on.",
     add: "Add category",
     save: "Save",
+    saving: "Saving…",
     cancel: "Cancel",
     rename: "Edit category",
     delete: "Delete",
+    deleting: "Deleting…",
     moveUp: (n: string) => `Move ${n} up`,
     moveDown: (n: string) => `Move ${n} down`,
     saved: (n: string) => `Category ${n} saved.`,
@@ -210,12 +210,14 @@ export const MENU_COPY = {
     categoryInvalid: "Choose a category from the list.",
     nameRequired: "Type a name.",
     save: "Save item",
+    saving: "Saving…",
     cancel: "Cancel",
     delete: "Delete item",
     deleteTitle: (n: string) => `Delete ${n}?`,
     deleteBody:
       "If this item was ordered before, it is archived instead: hidden from the menu, kept in past orders and bills. Archived items cannot be restored.",
     deleteConfirm: "Delete",
+    deleting: "Deleting…",
     saved: (n: string) => `${n} saved.`,
     created: (n: string) => `${n} added.`,
     deleted: (n: string) => `Deleted: ${n}.`,
@@ -232,7 +234,6 @@ export const MENU_COPY = {
 export const PUBLIC_MENU_COPY = {
   title: "Menu",
   metaTitle: "Menu on the public page",
-  loading: "Loading the public page menu…",
   loadError: {
     title: "We could not load the public page menu",
     body: "Nothing was changed. Try again in a moment.",

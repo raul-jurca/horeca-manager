@@ -1,6 +1,9 @@
 import { DISPLAY_NAME_MAX, PASSWORD_MIN_LENGTH, type Theme } from "@repo/shared";
 import type { AccountError } from "@/lib/account/types";
 
+/** The one message for a wrong login and a wrong current password (spec 010 AC 3): it never says which part was wrong. */
+export const WRONG_CREDENTIALS_MESSAGE = "Incorrect email or password.";
+
 /** English UI strings of "My account", forgot password and the reset page (spec 010). One place. */
 export const ACCOUNT_COPY = {
   title: "My account",
@@ -83,7 +86,7 @@ export const ACCOUNT_COPY = {
   /** Error line per code. A wrong current password reads like a wrong login (spec 010 AC 3). */
   errors: {
     invalid_input: "Some of the values are not valid. Check them and try again.",
-    wrong_password: "Incorrect password.",
+    wrong_password: WRONG_CREDENTIALS_MESSAGE,
     too_many_attempts: "Too many wrong attempts. Wait 15 minutes and try again.",
     demo_account_locked: "Demo accounts cannot change this.",
     weak_password: `That password is not accepted. Use at least ${PASSWORD_MIN_LENGTH} characters and one you have not used here.`,

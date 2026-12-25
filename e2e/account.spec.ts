@@ -56,7 +56,7 @@ test.describe("profile", () => {
     await page.locator("#confirm-password").fill(NEW_PASSWORD);
     await page.getByRole("button", { name: "Change password" }).click();
     await expect(
-      status(page).filter({ hasText: /^Error: Incorrect (email or )?password\./ }),
+      status(page).filter({ hasText: "Error: Incorrect email or password." }),
     ).toBeVisible();
 
     // Nothing changed: the old password still signs in, in a fresh session.

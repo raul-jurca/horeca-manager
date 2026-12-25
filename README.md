@@ -6,7 +6,7 @@ waiters, a kitchen display, online reservations and a queue that mixes online an
 guests. The plan decides which features a restaurant can use. It is a portfolio project
 and a learning project for Next.js and for agent-driven development. All data is fictional.
 
-Status: phase 8 of 13 (queue) is done. Phases 1 to 7 are done too. Phase 9 (`/manage`) is in progress: parts 006a (access and staff), 006k (kitchen role), 006b (settings and menu), 006e (the menu on the public page) and 006c (the tables editor) are done. See
+Status: phase 8 of 14 (queue) is done. Phases 1 to 7 are done too. Phase 9 (`/manage`) is in progress: parts 006a (access and staff), 006k (kitchen role), 006b (settings and menu), 006e (the menu on the public page), 006c (tables) and 006d (stats) are done. Part 006f (activity log) is left. See
 [docs/ROADMAP.md](docs/ROADMAP.md).
 
 ## Live demo
@@ -118,9 +118,8 @@ Later phases (see [docs/ROADMAP.md](docs/ROADMAP.md)):
     token cannot call the `manage_*` functions without it (ADR 0016)
   - Part 006e is done too: the menu on the public page (screen 13b). See
     [The menu on the public page](#the-menu-on-the-public-page-part-006e)
-  - Part 006c is done too: the 2D tables editor for areas, tables and map elements. See
-    [Tables](#tables-part-006c)
-  - Still to come: stats and the activity log
+  - Part 006c (the tables editor) and part 006d (stats, see [Stats](#stats-part-006d)) are done too
+  - Still to come: the activity log (006f)
 - Phase 10: offline order queue (PWA), nightly demo reset, rate limiting, deploy
 - Phase 11 to 13: guest requests from table QR codes, floor and POS extras, and
   multi-language UI (always last)
@@ -605,9 +604,9 @@ polling and the push payload run with `pnpm test`.
 
 ## Manage (phase 9)
 
-Phase 9 is in progress (spec 006). Parts 006a, 006k, 006b, 006e and 006c are done: the unlock, its session
-rules, the staff page, the kitchen role, the settings and menu, and the menu on the public
-page, and the tables editor. The stats come in a later part. The area is
+Phase 9 is in progress (spec 006). Parts 006a, 006k, 006b, 006e, 006c and 006d are done: the unlock, its session
+rules, the staff page, the kitchen role, the settings and menu, the menu on the public
+page, the tables editor and the stats dashboard. The activity log (006f) comes last. The area is
 `/r/<restaurant>/manage`, or `<restaurant>.<root>/manage` through the subdomain. The design is
 in [ADR 0013](docs/adr/0013-manage-token-and-revocation.md) and
 [ADR 0014](docs/adr/0014-turned-off-members.md).
@@ -761,6 +760,36 @@ page.
   ([ADR 0016](docs/adr/0016-manage-session-in-the-database.md)). The browser has no write grant on
   these tables, so the floor has no direct-write path left.
 
+### Stats (part 006d)
+
+The dashboard is the first page of `/manage` (`/r/<restaurant>/manage`). Only an owner or a
+manager sees it. It has three tabs.
+
+- **Today (Service and Full).** The day's figures, one block per currency:
+  - revenue (payments, without tips), tips, closed bills, covers, average bill and average per
+    cover;
+  - revenue by hour, in service-day order. The hour in progress has a dashed bar and the text
+    "In progress";
+  - the top 5 items by quantity sold;
+  - tables occupied now, for example "9 of 18", as a card of its own.
+    "Up to HH:MM" shows when the figures were computed. "Refresh" reloads them, and the page also
+    reloads when the tab gets focus (at most every 15 seconds).
+- **Week and Month (Full only).** The last 7 and the last 30 service days, ending on the chosen
+  day, with the totals and a figure for each day. On Service, the tabs show "(Full plan)" and
+  the numbers are not loaded.
+- **Currencies never add up.** A period with more than one currency shows one block per
+  currency, and no total across them.
+- **Service day.** A closed bill belongs to the opening-hours row its closing time falls in. A
+  bill closed at 01:30 after a Friday row from 18:00 to 02:00 counts on Friday. A time outside
+  every row counts on its calendar day.
+- **Known limit.** Past days use the current opening hours. An edit to the hours changes the
+  figures of past days. See [ADR 0017](docs/adr/0017-archive-and-stats-known-limit.md).
+- **Access.** The figures come from two database functions, `stats_day` and `stats_range`. They
+  check the role, the feature and the manage session (ADR 0016). They return totals only: no
+  staff or guest names and no order or payment ids.
+- **Demo.** The demo restaurant has five closed, paid bills today, so the dashboard is not
+  empty after the nightly reset. Its open orders keep the numbers 1 to 4.
+
 ## Architecture
 
 ```mermaid
@@ -811,6 +840,8 @@ flowchart LR
 - Menu, hours, profile, public-page section, area, table and map element writes go only through database functions. The table write grants
   are revoked, so the database checks the role, the feature and the tenant on every write
   ([ADR 0015](docs/adr/0015-settings-and-menu-writes-through-definers.md)).
+- The dashboard's stats are computed on each request by two read definers. No snapshot table
+  exists yet ([ADR 0017](docs/adr/0017-archive-and-stats-known-limit.md)).
 
 ## Tech stack
 

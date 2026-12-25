@@ -1,10 +1,22 @@
 import { expect, test, type Browser, type Page } from "@playwright/test";
 import { demoLogin, root } from "./helpers";
-import { bistroPlan, setBistroPlan } from "./pos-support";
+import {
+  bistroPlan,
+  bistroTable,
+  cleanTables,
+  ITEMS,
+  lineRow,
+  menuTile,
+  orderUrl,
+  orderLines,
+  ordersOn,
+  seedOrder,
+  setBistroPlan,
+} from "./pos-support";
 
 // The demo plan switch (spec 013 AC 15-18), against the demo tenant. It changes bistro's plan for a
 // moment, so it runs alone, after every other project (project `demo-switch`), and always puts the
-// plan back to Full. `set_demo_plan` allows one change per 5 seconds: helpers retry the switch until
+// plan back to Full. Bistro's E2E-1 table is free here: the `pos` project has finished. `set_demo_plan` allows one change per 5 seconds: helpers retry the switch until
 // that window has passed instead of sleeping.
 
 test.describe.configure({ mode: "serial" });
@@ -45,7 +57,7 @@ test("the dropdown locks the POS on a second page within seconds and the nav dro
   await demoLogin(waiter, "bistro", "waiter");
   await waiter.goto("/r/bistro/pos");
   await expect(waiter.getByRole("status").getByText("Live")).toBeVisible();
-  await waiter.evaluate(() => {
+  await manager.evaluate(() => {
     (globalThis as Record<string, unknown>).__noReload = true;
   });
   expect(await navLinks(manager)).toContain("POS");
@@ -58,7 +70,71 @@ test("the dropdown locks the POS on a second page within seconds and the nav dro
   });
   // The manager's own page lost the POS links.
   await expect.poll(() => navLinks(manager), { timeout: 10_000 }).toEqual(["Manage", "QR code"]);
+  // The manager's page followed by router.refresh, not a reload: the marker set before the switch is still there.
+  // (The waiter's /pos is answered by the proxy's 403 document, which the client loads as a full page, so no
+  // marker check there.)
+  expect(await manager.evaluate(() => (globalThis as Record<string, unknown>).__noReload)).toBe(
+    true,
+  );
   expect(await bistroPlan()).toBe("menu");
+});
+
+/**
+ * A waiter's page that was rendered on Full while the plan drops to Menu behind its back (set in the
+ * database, so no refresh message is sent), then adds a line. Returns the page and the order id.
+ */
+async function addLineAfterDowngrade(browser: Browser, baseURL: string | undefined, table: string) {
+  const { orderId } = await seedOrder("bistro", table, [{ id: ITEMS.bistro.a.id }]);
+  const waiter = await newPage(browser, baseURL);
+  await demoLogin(waiter, "bistro", "waiter");
+  await waiter.goto(orderUrl("bistro", table));
+  await expect(lineRow(waiter, ITEMS.bistro.a.name)).toBeVisible();
+  await setBistroPlan("menu");
+  await menuTile(waiter, ITEMS.bistro.b.name).click();
+  return { waiter, orderId };
+}
+
+test("an action started before the refresh is refused (not just hidden), and Full brings the order back", async ({
+  browser,
+  baseURL,
+}) => {
+  const table = bistroTable(1);
+  await cleanTables([table]);
+  try {
+    const { waiter, orderId } = await addLineAfterDowngrade(browser, baseURL, table);
+    // Refused: an error shows, no line was added.
+    await expect(waiter.getByRole("alert")).toBeVisible();
+    await expect(lineRow(waiter, ITEMS.bistro.b.name)).toHaveCount(0);
+    expect(await orderLines(orderId)).toEqual([ITEMS.bistro.a.name]);
+    // Downgrades never delete data: the order is still open, and Full brings it back as it was.
+    await setBistroPlan("full");
+    expect((await ordersOn(table)).map((o) => o.status)).toEqual(["open"]);
+    await waiter.goto(orderUrl("bistro", table));
+    await expect(lineRow(waiter, ITEMS.bistro.a.name)).toBeVisible();
+    await expect(lineRow(waiter, ITEMS.bistro.b.name)).toHaveCount(0);
+  } finally {
+    await setBistroPlan("full");
+    await cleanTables([table]);
+  }
+});
+
+// DEFECT (reported to the tech lead): spec 013 AC 11 says an action in flight shows "Not in your plan
+// (Service)". The proxy answers the Server Action POST with the locked page's 403 HTML first, so the client
+// shows "Something went wrong. Try again." `test.fail` keeps this green while the defect exists and turns
+// red when it is fixed: then drop the `test.fail` line.
+test("the refused action says 'Not in your plan (Service)'", async ({ browser, baseURL }) => {
+  test.fail();
+  const table = bistroTable(2);
+  await cleanTables([table]);
+  try {
+    const { waiter } = await addLineAfterDowngrade(browser, baseURL, table);
+    await expect(waiter.getByRole("alert")).toContainText("Not in your plan (Service)", {
+      timeout: 5_000,
+    });
+  } finally {
+    await setBistroPlan("full");
+    await cleanTables([table]);
+  }
 });
 
 test("a second switch inside 5 seconds shows the rate-limit error", async ({ page }) => {

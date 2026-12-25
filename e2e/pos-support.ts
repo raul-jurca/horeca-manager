@@ -1,7 +1,6 @@
 import { tmpdir } from "node:os";
-import { join } from "node:path";
 import { existsSync } from "node:fs";
-import { resolve } from "node:path";
+import { join, resolve } from "node:path";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { expect, type Page } from "@playwright/test";
 import { PASSWORD } from "./helpers";
@@ -465,3 +464,10 @@ export const SAMPLE_FLOOR_SNAPSHOT = join(
   tmpdir(),
   `horeca-e2e-sample-floor-${process.env.E2E_PORT ?? "3000"}.json`,
 );
+
+/** Names of the lines of an order (service role, assertions only). */
+export async function orderLines(orderId: string): Promise<string[]> {
+  const res = await serviceClient().from("order_lines").select("name").eq("order_id", orderId);
+  if (res.error) throw new Error(res.error.message);
+  return res.data.map((l) => l.name as string).sort();
+}

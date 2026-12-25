@@ -5,7 +5,8 @@ const BASE_URL = `http://localhost:${PORT}`;
 // POS specs write orders on shared tables, so they run only in the `pos` project, after its setup.
 const POS_FILES = /(^|\/)pos([.-][\w-]+)?\.(spec|setup)\.ts$/;
 // The demo plan switch changes bistro's plan, and the sample floor guard checks the end state, so they run
-// alone after everything else (projects `demo-switch`, then `sample-floor-guard`).
+// alone after everything else (a deliberate deviation from the spec's wording: bistro staff specs stay in
+// `desktop`/`tablet`/`pos`, all of which assume Full, and nothing changes the plan until they have finished) (projects `demo-switch`, then `sample-floor-guard`).
 const LAST_FILES = /(demo-switch|sample-floor-guard)\.spec\.ts$|sample-floor\.setup\.ts$/;
 
 export default defineConfig({

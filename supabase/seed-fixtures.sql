@@ -293,7 +293,7 @@ where id = 'b0000000-0000-0000-0002-000000000003' and split_parts is null;
 -- ------------------------------------------------- plan test tenants (spec 013)
 -- e2e-menu (plan Menu) and e2e-service (plan Service) have fixed plans, so e2e tests of plan guards
 -- never depend on the demo tenant's plan. Each has one waiter and one manager (Password@123!), one area, two tables,
--- one category and one item, so /pos can be requested. N = 91 (e2e-menu), 92 (e2e-service).
+-- one category and one item, so /pos can be requested. N = 91 (e2e-menu), 92 (e2e-service); the managers are users 93 (e2e-menu) and 94 (e2e-service).
 insert into public.tenants (id, slug, name, timezone, is_demo, plan_code) values
   ('10000000-0000-0000-0000-000000000091', 'e2e-menu', 'E2E Menu Plan', 'Europe/Bucharest', false, 'menu'),
   ('10000000-0000-0000-0000-000000000092', 'e2e-service', 'E2E Service Plan', 'Europe/Bucharest', false, 'service')

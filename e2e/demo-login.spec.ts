@@ -35,7 +35,9 @@ test.describe("demo login visibility", () => {
       page.getByText("One-click demo logins are only available on the demo restaurant."),
     ).toBeVisible();
     await expect(page).toHaveURL(/\/r\/bistro\/login/);
-    // Nothing was signed in at barul-vechi.
+    // Nothing was signed in, on the page's own tenant or on the target.
+    await page.goto("/r/bistro/manage");
+    await expect(page).toHaveURL(/\/r\/bistro\/login\?next=%2Fmanage$/);
     await page.goto("/r/barul-vechi/manage");
     await expect(page).toHaveURL(/\/r\/barul-vechi\/login\?next=%2Fmanage$/);
   });

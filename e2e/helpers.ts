@@ -18,7 +18,7 @@ export const root = `http://localhost:${PORT}`;
 export async function demoLogin(
   page: Page,
   slug: DemoSlug,
-  role: "manager" | "waiter" | "kitchen" | "host",
+  role: "manager" | "waiter",
   where: "path" | "subdomain" = "path",
 ) {
   await page.goto(where === "path" ? `/r/${slug}/login` : `${subdomain(slug)}/login`);

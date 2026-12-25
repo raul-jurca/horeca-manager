@@ -81,7 +81,8 @@ describe("constants match the SQL", () => {
     expect(schemaSql).toContain(`call_timeout_minutes between 1 and ${QUEUE_CALL_TIMEOUT_MAX}`);
     expect(fnSql).toContain(`length(v_name) not between 1 and ${QUEUE_NAME_MAX}`);
     expect(fnSql).toContain(`length(v_reason) not between 1 and ${QUEUE_REASON_MAX}`);
-    expect(fnSql).toContain(`left(split_part(q.name, ' ', 1), ${QUEUE_SCREEN_NAME_MAX})`);
+    expect(fnSql).toContain(`select left(split_part(regexp_replace(btrim(p_name)`);
+    expect(fnSql).toContain(`' ', 'g'), ' ', 1), ${QUEUE_SCREEN_NAME_MAX});`);
     expect(fnSql).toContain(`w.rk <= ${QUEUE_SCREEN_NEXT_COUNT}`);
   });
   it("settings defaults, table and the fallback row of private.qu_settings", () => {

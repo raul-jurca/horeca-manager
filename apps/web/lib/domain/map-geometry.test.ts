@@ -80,7 +80,17 @@ const SEEDED = seededAreas();
 describe("seeded layouts", () => {
   it("reads every seeded area", () => {
     expect(SEEDED.map((a) => a.name).sort()).toEqual(
-      ["E2E", "E2E", "Grădina", "Main room", "Main room", "Sala mare", "Salon", "Terasă"].sort(),
+      [
+        "E2E",
+        "E2E",
+        "Grădina",
+        "Main room",
+        "Main room",
+        "Main room",
+        "Sala mare",
+        "Salon",
+        "Terasă",
+      ].sort(),
     );
     for (const a of SEEDED) {
       expect(a.tables.length).toBeGreaterThan(0);

@@ -95,7 +95,7 @@ declare
   v_busy int;
 begin
   perform private.manage_require(p_tenant_id, 'stats_basic');
-  if p_day is null then perform private.manage_raise('invalid_input', 'day'); end if;
+  if p_day is null or p_day not between date '2000-01-01' and date '2999-12-31' then perform private.manage_raise('invalid_input', 'day'); end if;
   select t.timezone into v_tz from public.tenants t where t.id = p_tenant_id;
 
   with o as (select * from private.stats_orders(p_tenant_id, p_day, p_day)),
@@ -146,7 +146,9 @@ declare
 begin
   perform private.manage_require(p_tenant_id, 'stats_full');
   if p_from is null or p_to is null then perform private.manage_raise('invalid_input', 'range'); end if;
-  if p_from > p_to or p_to - p_from > 30 then perform private.manage_raise('invalid_input', 'range'); end if;
+  if p_from > p_to or p_to - p_from > 30 or p_from < date '2000-01-01' or p_to > date '2999-12-31' then
+    perform private.manage_raise('invalid_input', 'range');
+  end if;
   select t.timezone into v_tz from public.tenants t where t.id = p_tenant_id;
 
   with o as (select * from private.stats_orders(p_tenant_id, p_from, p_to)),

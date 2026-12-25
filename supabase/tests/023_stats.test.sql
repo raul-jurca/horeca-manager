@@ -167,9 +167,9 @@ select is((select has_function_privilege('anon', 'public.stats_day(uuid, date)',
 select is((select has_function_privilege('authenticated', 'public.stats_day(uuid, date)', 'execute') and has_function_privilege('authenticated', 'public.stats_range(uuid, date, date)', 'execute')),
           true, 'authenticated can');
 select is((select bool_or(has_function_privilege(r, f, 'execute'))
-           from unnest(array['anon', 'authenticated']) r,
+           from unnest(array['anon', 'authenticated', 'service_role']) r,
                 unnest(array['private.stats_orders(uuid, date, date)', 'private.stats_items(uuid, date, date)', 'private.service_day_local(uuid, timestamp)',
-                              'private.seed_demo_closed_orders(uuid)', 'private.seed_demo_open_orders(uuid)', 'private.seed_demo_orders(uuid)']) f),
+                              'private.seed_demo_closed_orders(uuid)', 'private.seed_demo_open_orders(uuid)']) f),
           false, 'the private helpers are closed to clients');
 select is((select count(*)::int from pg_indexes where schemaname = 'public' and tablename = 'payments' and indexdef like '%(tenant_id, created_at)%'), 1,
           'index payments (tenant_id, created_at)');
@@ -241,6 +241,7 @@ select is(pg_temp.try($$select public.stats_range('23000000-0000-0000-0000-00000
 select is(pg_temp.try($$select public.stats_range('23000000-0000-0000-0000-000000000001', date '2027-03-05', date '2027-03-01')$$), '22023/invalid_input/range', 'from after to is refused');
 select is(pg_temp.try($$select public.stats_range('23000000-0000-0000-0000-000000000001', null, date '2027-03-01')$$), '22023/invalid_input/range', 'a null from is refused');
 select is(pg_temp.try($$select public.stats_day('23000000-0000-0000-0000-000000000001', null)$$), '22023/invalid_input/day', 'a null day is refused');
+select is(pg_temp.try($$select public.stats_day('23000000-0000-0000-0000-000000000001', date '5874897-12-31')$$), '22023/invalid_input/day', 'a day near the end of time is refused, not an overflow');
 reset role;
 
 -- ================================================================== roles, session, plan, tenants

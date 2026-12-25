@@ -19,7 +19,8 @@ import {
 } from "./map-geometry";
 
 // ---------------------------------------------------------------- seeded layouts
-// The seeded rooms are read from supabase/seed.sql itself, so this test cannot drift from it.
+// The seeded rooms are read from the SQL itself, so this test cannot drift from it: the demo restaurant lives in
+// the demo seed migration (private.seed_demo_tenant), the other tenants in supabase/seed-fixtures.sql.
 type Seeded = Omit<GeometryArea, "tables" | "elements"> & {
   name: string;
   tenant: string;
@@ -28,7 +29,12 @@ type Seeded = Omit<GeometryArea, "tables" | "elements"> & {
 };
 
 function seededAreas(): Seeded[] {
-  const sql = readFileSync(new URL("../../../../supabase/seed.sql", import.meta.url), "utf8");
+  const sql = [
+    "../../../../supabase/migrations/20261228000000_demo_seed_sample_floor.sql",
+    "../../../../supabase/seed-fixtures.sql",
+  ]
+    .map((path) => readFileSync(new URL(path, import.meta.url), "utf8"))
+    .join("\n");
   const areas = new Map<string, Seeded>();
   for (const m of sql.matchAll(
     /\('(a0[0-9a-f-]+)', '([0-9a-f-]+)', '([^']+)', \d+, (\d+), (\d+)\)/g,

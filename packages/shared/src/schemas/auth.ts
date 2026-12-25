@@ -14,7 +14,8 @@ export const signInSchema = z.object({
 });
 export type SignInInput = z.infer<typeof signInSchema>;
 
-export const DEMO_ROLES = ["manager", "waiter"] as const;
+/** The one-click accounts of the demo tenant (seeded as <role>@<slug>.demo). */
+export const DEMO_ROLES = ["manager", "waiter", "kitchen", "host"] as const;
 
 /** One-click demo login. The server maps (tenant, role) to a seeded user. */
 export const demoSignInSchema = z.object({

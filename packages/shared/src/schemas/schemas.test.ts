@@ -324,7 +324,10 @@ describe("auth schemas", () => {
   it("validates demo sign-in", () => {
     expect(demoSignInSchema.safeParse({ tenant: "bistro", role: "waiter" }).success).toBe(true);
     expect(demoSignInSchema.safeParse({ tenant: "bistro", role: "owner" }).success).toBe(false);
-    expect(demoSignInSchema.safeParse({ tenant: "bistro", role: "host" }).success).toBe(false);
+    for (const role of ["manager", "kitchen", "host"]) {
+      expect(demoSignInSchema.safeParse({ tenant: "bistro", role }).success).toBe(true);
+    }
+    expect(demoSignInSchema.safeParse({ tenant: "bistro", role: "staff" }).success).toBe(false);
     expect(demoSignInSchema.safeParse({ tenant: "x", role: "waiter" }).success).toBe(false);
   });
 

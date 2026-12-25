@@ -2,7 +2,7 @@
 
 import { redirect } from "next/navigation";
 import { demoSignInSchema, signInSchema, tenantSlugSchema, type TenantPublic } from "@repo/shared";
-import { demoCredentials, isDemoMode } from "@/lib/auth/demo";
+import { demoCredentials, isDemoTenant } from "@/lib/auth/demo";
 import { homePathForRole } from "@/lib/auth/roles";
 import { normalizeNext } from "@/lib/auth/safe-next";
 import type { SignInResult } from "@/lib/auth/types";
@@ -87,15 +87,14 @@ export async function signIn(
 /**
  * One-click demo login. Accepts `(formData)` or `(prevState, formData)` so it
  * works as a plain form action wrapper and with useActionState. Only a tenant
- * slug and a role come from the client; email and password are server-side.
+ * slug and a role come from the client; email and password are server-side, and
+ * the tenant must be the demo tenant (`is_demo`).
  */
 export async function demoSignIn(formData: FormData): Promise<SignInResult>;
 export async function demoSignIn(prev: unknown, formData: FormData): Promise<SignInResult>;
 export async function demoSignIn(a: unknown, b?: FormData): Promise<SignInResult> {
   const formData = b ?? a;
   if (!(formData instanceof FormData)) return { ok: false, error: "invalid_input" };
-  if (!isDemoMode()) return { ok: false, error: "demo_disabled" };
-
   const parsed = demoSignInSchema.safeParse({
     tenant: field(formData, "tenant"),
     role: field(formData, "role"),
@@ -103,9 +102,9 @@ export async function demoSignIn(a: unknown, b?: FormData): Promise<SignInResult
   if (!parsed.success) return { ok: false, error: "invalid_input" };
 
   const tenant = await getTenantBySlug(parsed.data.tenant);
-  const credentials = demoCredentials(parsed.data);
-  if (!credentials) return { ok: false, error: "demo_unavailable" };
-  return signInAndRedirect(tenant, credentials, undefined);
+  // One-click logins exist only on the demo tenant; any other tenant is refused here, on the server.
+  if (!isDemoTenant(tenant)) return { ok: false, error: "demo_disabled" };
+  return signInAndRedirect(tenant, demoCredentials(parsed.data), undefined);
 }
 
 /**

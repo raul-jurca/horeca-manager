@@ -4,15 +4,15 @@ import { notFound } from "next/navigation";
 import { cacheLife, cacheTag } from "next/cache";
 import {
   tenantMoneyFormatSchema,
-  tenantPublicSchema,
+  tenantRouteSchema,
   tenantSlugSchema,
   type TenantMoneyFormat,
-  type TenantPublic,
+  type TenantRoute,
 } from "@repo/shared";
 import { createPublicClient } from "@/lib/supabase/public";
 
-/** The public tenant with its money format (spec 009a), cached together under `tenant:<slug>`. */
-export type TenantWithFormat = TenantPublic & { format: TenantMoneyFormat };
+/** The public tenant with its demo flag and money format (spec 009a), cached together under `tenant:<slug>`. */
+export type TenantWithFormat = TenantRoute & { format: TenantMoneyFormat };
 
 /**
  * Cross-request cache (`'use cache'`): tenant identity is public and identical
@@ -30,13 +30,13 @@ async function fetchTenant(slug: string): Promise<TenantWithFormat | null> {
     .from("tenants")
     // select * is denied by column grants; the format columns are readable by anon (spec 009 AC 5)
     .select(
-      "id,slug,name,timezone,currency,currency_symbol,symbol_position,symbol_space,decimal_separator,thousands_separator",
+      "id,slug,name,timezone,is_demo,currency,currency_symbol,symbol_position,symbol_space,decimal_separator,thousands_separator",
     )
     .eq("slug", slug)
     .maybeSingle();
   if (error) throw new Error(`Failed to load tenant: ${error.message}`);
   if (!data) return null;
-  return { ...tenantPublicSchema.parse(data), format: tenantMoneyFormatSchema.parse(data) };
+  return { ...tenantRouteSchema.parse(data), format: tenantMoneyFormatSchema.parse(data) };
 }
 
 /**

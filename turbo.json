@@ -29,5 +29,5 @@
       ]
     }
   },
-  "globalEnv": ["DEMO_MODE", "ROOT_DOMAIN"]
+  "globalEnv": ["ROOT_DOMAIN"]
 }

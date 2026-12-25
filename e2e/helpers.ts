@@ -2,6 +2,8 @@ import { expect, type Page } from "@playwright/test";
 
 export const PORT = process.env.E2E_PORT ?? "3000";
 export const PASSWORD = "Password@123!";
+/** The demo tenant (is_demo): the only one with one-click logins. */
+const DEMO_SLUG = "bistro";
 
 /** Origin of a tenant's subdomain, e.g. http://bistro.localhost:3000 (Chromium resolves *.localhost). */
 export const subdomain = (slug: string) => `http://${slug}.localhost:${PORT}`;
@@ -18,8 +20,14 @@ export async function demoLogin(
   role: "manager" | "waiter",
   where: "path" | "subdomain" = "path",
 ) {
-  await page.goto(where === "path" ? `/r/${slug}/login` : `${subdomain(slug)}/login`);
-  await page.getByRole("button", { name: `Log in as ${role}` }).click();
+  if (slug !== DEMO_SLUG) {
+    // Only the demo tenant has one-click logins (spec 013). Other tenants sign in with email and password.
+    // TODO(P6, #71): move these tests to emailLogin and drop this branch.
+    await emailLogin(page, slug, `${role}@${slug}.demo`, where);
+  } else {
+    await page.goto(where === "path" ? `/r/${slug}/login` : `${subdomain(slug)}/login`);
+    await page.getByRole("button", { name: `Log in as ${role}` }).click();
+  }
   // Wait for the redirect so the session cookie is set before the caller navigates on.
   await page.waitForURL(role === "manager" ? /\/manage$/ : /\/pos$/);
 }

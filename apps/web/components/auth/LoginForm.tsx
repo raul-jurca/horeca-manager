@@ -1,6 +1,7 @@
 "use client";
 
 import { useActionState, useState } from "react";
+import { DEMO_ROLES } from "@repo/shared";
 import type { SignInError, SignInResult } from "@/lib/auth/types";
 import { Button, Input } from "@/components/ui";
 import { demoSignIn, signIn } from "@/app/r/[tenant]/login/actions";
@@ -22,9 +23,7 @@ function messageFor(error: SignInError, tenantName: string): string {
     case "not_a_member":
       return `This account is not staff at ${tenantName}.`;
     case "demo_disabled":
-      return "Demo logins are turned off.";
-    case "demo_unavailable":
-      return "Demo accounts are not available right now. Please try again later.";
+      return "One-click demo logins are only available on the demo restaurant.";
     case "unavailable":
       return "Sign-in is temporarily unavailable. Please try again.";
   }
@@ -88,7 +87,7 @@ export function LoginForm({ tenantSlug, tenantName, next, demo }: Props) {
             Demo accounts
           </h2>
           <div className="grid gap-2.5 sm:grid-cols-2">
-            {(["manager", "waiter"] as const).map((role) => (
+            {DEMO_ROLES.map((role) => (
               <form key={role} action={demoAction}>
                 <input type="hidden" name="tenant" value={tenantSlug} />
                 <input type="hidden" name="role" value={role} />

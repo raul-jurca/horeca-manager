@@ -46,7 +46,7 @@ export default defineConfig({
     cwd: "..",
     // Tenant subdomains (bistro.localhost:<port>) only resolve when ROOT_DOMAIN
     // matches the port the server really listens on.
-    env: { ROOT_DOMAIN: `localhost:${PORT}`, DEMO_MODE: "true" },
+    env: { ROOT_DOMAIN: `localhost:${PORT}` },
     timeout: process.env.CI ? 300_000 : 120_000,
   },
 });

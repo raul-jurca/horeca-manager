@@ -88,6 +88,13 @@ Visitors to the demo can switch the demo tenant's plan and see the guards change
        show unchanged.
      - E2E never relies on the sample orders and never changes them.
      - The sample orders hold no guest personal data.
+   - **Full restore** (product owner decision, 2026-12-25). The reset restores the demo
+     restaurant as seeded, with the same ids, before it reseeds the sample floor. That
+     covers the menu (names, descriptions, categories and availability), the tables,
+     the areas, the map elements, the hours and the profile. pgTAP proves that an edited
+     menu item, a deleted table and a changed hour all come back, and that other tenants
+     are untouched. A visitor's edits stay visible until the next reset; that is an
+     accepted limit of the demo, recorded in the ADR.
    - pgTAP proves it refuses a tenant that isn't the demo, and that it leaves other
      tenants' rows untouched.
 

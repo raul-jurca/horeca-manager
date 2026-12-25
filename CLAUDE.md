@@ -126,9 +126,13 @@ Read the index, then the screen's source, before building or changing a page.
 
 ## Demo mode
 
-`DEMO_MODE=true` enables one-click logins (waiter, manager, guest) on fictional
-data, IP rate limiting on public forms, and a banner saying data resets nightly.
-A GitHub Actions cron runs the reset, which also keeps the Supabase project active.
+The demo is a tenant flagged `is_demo` (spec 013), not an environment switch. Its
+login page offers one-click logins (manager, waiter, kitchen, host) on fictional
+data, its pages show a banner saying data resets nightly, and its visitors can
+switch its plan. `private.reset_demo_tenant` restores it and reseeds the sample
+floor; a GitHub Actions cron runs the reset (phase 10), which also keeps the
+Supabase project active. Never add behaviour that depends on an environment flag
+for the demo.
 
 ## Git workflow
 

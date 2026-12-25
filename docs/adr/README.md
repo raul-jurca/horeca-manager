@@ -13,3 +13,4 @@ and are not rewritten. A new decision that replaces an old one gets a new number
 | [0005](0005-public-page-caching-and-seo.md) | Public page caching, request-time status and SEO | Accepted |
 | [0006](0006-pos-data-model-and-writes.md) | POS data model and writes | Accepted |
 | [0007](0007-pos-table-shapes-and-map-elements.md) | POS table shapes and map elements | Accepted |
+| [0008](0008-demo-tenant.md) | The demo tenant | Accepted |

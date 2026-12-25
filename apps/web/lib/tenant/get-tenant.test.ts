@@ -23,6 +23,7 @@ const row = {
   slug: "bistro",
   name: "Bistro",
   timezone: "Europe/Bucharest",
+  is_demo: false,
 };
 const formatCols = {
   currency: "RON",

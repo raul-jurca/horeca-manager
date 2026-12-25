@@ -8,7 +8,7 @@
 --     per-tenant lock as pos_open_order, is refused while an order is open, updates tenants.currency, resets
 --     currency_symbol to the ISO code (amendment 1 point 3, Q-E), then relabels menu_items.currency. No
 --     price is converted; order_lines (history) are never touched.
---   * private.admin_audit: append-only log of admin actions (set_tenant_currency writes it; 009b2 reuses it).
+--   * private.admin_audit: log of admin actions (no client access) (set_tenant_currency writes it; 009b2 reuses it).
 --     tenant_id has no foreign key on purpose: a row must outlive a deleted tenant.
 --   * private.iso_currencies: the ISO 4217 allow-list that set_tenant_currency validates against (active
 --     codes in December 2026; no funds, metals, test or "no currency" codes). A later migration adds codes.
@@ -24,8 +24,8 @@
 --   not_found         AD001     no such tenant
 --   open_orders       AD002     the tenant has an open order; close or cancel it first
 --
--- set_tenant_currency to the tenant's current currency is a no-op: it returns the format and changes nothing
--- (so a manager's own symbol is not reset), and writes no audit row.
+-- set_tenant_currency to the tenant's current currency is a no-op (checked before open orders, so it never
+-- raises open_orders): it returns the format, changes nothing (a manager's own symbol is kept), no audit row.
 
 -- ============================================================ error helper
 create function private.admin_raise(p_code text, p_detail text default null) returns void
@@ -37,7 +37,7 @@ begin
         when 'invalid_input' then '22023'
         when 'not_found' then 'AD001'
         when 'open_orders' then 'AD002'
-        else 'AD099' end,
+        end,
       hint = case p_code
         when 'forbidden' then 'Not allowed'
         when 'open_orders' then 'Close or cancel the open orders first'
@@ -141,12 +141,12 @@ begin
   insert into private.order_counters (tenant_id, last_number) values (p_tenant_id, 0)
   on conflict (tenant_id) do update set last_number = private.order_counters.last_number;
 
-  if exists (select 1 from public.orders where tenant_id = p_tenant_id and status = 'open') then
-    perform private.admin_raise('open_orders');
-  end if;
-
   select * into v_old from public.tenants where id = p_tenant_id for update;
   if v_old.currency <> p_currency then
+    if exists (select 1 from public.orders where tenant_id = p_tenant_id and status = 'open') then
+      perform private.admin_raise('open_orders');
+    end if;
+
     -- tenants first, so the currency trigger on menu_items accepts the relabel
     update public.tenants t set currency = p_currency, currency_symbol = p_currency where t.id = p_tenant_id;
     update public.menu_items m set currency = p_currency where m.tenant_id = p_tenant_id and m.currency <> p_currency;
@@ -162,3 +162,19 @@ begin
 end $$;
 revoke all on function public.set_tenant_currency(uuid, text) from public, anon;
 grant execute on function public.set_tenant_currency(uuid, text) to authenticated;
+
+-- The tenant row is locked `for update` above. Item and line writers now read it `for share`, so an insert of
+-- a menu item or order line that races with a currency change waits for it and then sees the new currency
+-- (without this, an item could commit in the old currency just after the relabel). Same function as in
+-- 20261227000000, one clause added.
+create or replace function private.enforce_tenant_currency() returns trigger
+language plpgsql security definer set search_path = '' as $$
+declare v_currency text;
+begin
+  select currency into v_currency from public.tenants where id = new.tenant_id for share;
+  -- an unknown tenant is left to the foreign key
+  if v_currency is not null and new.currency is distinct from v_currency then
+    raise exception 'currency_mismatch' using errcode = '23514', hint = 'currency mismatch', detail = 'expected=' || v_currency;
+  end if;
+  return new;
+end $$;

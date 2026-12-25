@@ -1,7 +1,7 @@
 -- Spec 009 (platform admin) + amendment 1: set_tenant_currency, admin_list_tenants, is_platform_admin, the
 -- audit log, and proof that the platform admin has no access to tenant operational data.
 begin;
-select plan(82);
+select plan(83);
 
 -- ================================================================== fixtures
 -- Tenant A (owner, manager, waiter) has a closed RON order with a payment, items and tables. Tenant B has
@@ -147,11 +147,12 @@ select is((select count(*)::int from private.admin_audit), 1, 'a no-op is not au
 -- Concurrency is simulated sequentially (pgTAP has one session). Both functions take the same row lock,
 -- on private.order_counters(tenant_id), first: an opener that arrives first has committed its order by the
 -- time the currency change looks for open orders (refused below); one that arrives after the change waits
--- for its lock and then opens the order in the new currency. A real two-session run was done by hand with psql.
+-- for its lock and then opens the order in the new currency. A real two-session run was done by hand with psql: the opener waited for the currency change to commit.
 select pg_temp.act('00000000-0000-0000-0000-0000000000a2');
 create temp table opened as select id, version from public.pos_open_order('aaaaaaaa-0000-0000-0000-000000000001', 'aaaaaaaa-0000-0000-0000-0000000000d2');
 grant select on opened to public;
 reset role; select pg_temp.act('00000000-0000-0000-0000-0000000000f1');
+select lives_ok($$select * from public.set_tenant_currency('aaaaaaaa-0000-0000-0000-000000000001', 'EUR')$$, 'the same currency is a no-op even while an order is open');
 select throws_ok($$select * from public.set_tenant_currency('aaaaaaaa-0000-0000-0000-000000000001', 'USD')$$, 'AD002', 'open_orders', 'refused while an order is open');
 reset role;
 select is((select currency from public.tenants where slug = 'tenant-a'), 'EUR', 'the refusal changed nothing: tenant');

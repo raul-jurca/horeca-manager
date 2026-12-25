@@ -34,8 +34,12 @@ type RpcClient = {
 // as the function owner. Verify on the hosted project at deploy (phase 10) that `postgres` may do that. If it
 // cannot, the failure shows up here as `reset_failed`, and the fix is to restore the passwords in this module
 // with the service role instead: for each demo account of the tenant (ids 11111111-0000-0000-0000-0000000000xx,
-// see the pattern in reset_demo_tenant), call `client.auth.admin.updateUserById(id, { password })`, and drop
-// the `update auth.users` statement from the SQL function. That is the only service-role use besides this call.
+// see the pattern in reset_demo_tenant), call `client.auth.admin.updateUserById(id, { password_hash })` with
+// the stored bcrypt hash from `private.demo_password_hashes`, NEVER the plain password. GoTrue re-hashes a
+// plain `password` with a new salt, so the result would not equal the stored hash and the guard trigger on
+// `auth.users` (`private.guard_demo_password`, spec 010 N2) would refuse it; the stored hash is what the
+// trigger allows. Then drop the `update auth.users` statement from the SQL function. That is the only
+// service-role use besides this call.
 export async function createOrResetDemoTenant(client?: RpcClient): Promise<DemoResetResult> {
   let rpcClient: RpcClient;
   try {

@@ -42,6 +42,26 @@ describe("routeRequest", () => {
     }
   });
 
+  it("never rewrites /auth/confirm and /auth/reset, on the root host or a tenant subdomain", () => {
+    for (const host of ["localhost:3000", "bistro.localhost:3000", "www.localhost:3000"]) {
+      for (const path of [
+        "/auth/confirm?token_hash=x&type=recovery&next=/auth/reset",
+        "/auth/reset",
+      ]) {
+        const res = routeRequest(req(`http://${host}${path}`, host));
+        expect(rewriteTarget(res)).toBeNull();
+        expect(res.headers.get("x-middleware-next")).toBe("1");
+      }
+    }
+  });
+
+  it("does not widen the /auth exemption: other paths still follow the tenant rules", () => {
+    for (const path of ["/auth/other", "/auth/reset/x", "/auth/../pos", "/authx/reset", "/auth"]) {
+      const res = routeRequest(req(`http://bistro.localhost:3000${path}`, "bistro.localhost:3000"));
+      expect(rewriteTarget(res), path).not.toBeNull();
+    }
+  });
+
   it("does not exempt lookalikes like /apiary", () => {
     const res = routeRequest(req("http://bistro.localhost:3000/apiary", "bistro.localhost:3000"));
     expect(new URL(rewriteTarget(res)!).pathname).toBe("/r/bistro/apiary");

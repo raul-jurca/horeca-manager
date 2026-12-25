@@ -33,6 +33,7 @@ vi.mock("@/lib/supabase/server", () => ({
 }));
 
 import {
+  getReservedBadgesAction,
   assignReservationTable,
   cancelReservation,
   changeReservation,
@@ -400,7 +401,6 @@ describe("updateReservationSettings", () => {
 
 describe("getReservedBadgesAction", () => {
   it("returns the loader's badges, and its empty list without the feature or role", async () => {
-    const { getReservedBadgesAction } = await import("./actions");
     m.getReservedBadges.mockResolvedValueOnce([
       { tableId: "t1", startsAt: "2026-12-25T18:30:00Z" },
     ]);

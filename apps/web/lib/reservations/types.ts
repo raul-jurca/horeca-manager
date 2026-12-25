@@ -89,7 +89,10 @@ export type StaffDaySnapshot = {
   toConfirm: StaffReservationRow[];
   messages: MessageRow[];
   settings: ReservationSettings;
+  /** The tables to pick from: never an archived one. */
   tables: TableOption[];
+  /** Archived tables (spec 006), kept only so a past booking still shows its table's label. */
+  archivedTables: { id: string; label: string }[];
 };
 
 export type ReservedBadge = { tableId: string; startsAt: string };

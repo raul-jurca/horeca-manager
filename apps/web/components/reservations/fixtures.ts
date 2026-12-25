@@ -71,6 +71,7 @@ export function makeSnapshot(over: Partial<StaffDaySnapshot> = {}): StaffDaySnap
       { id: "t1", label: "T1", seats: 4 },
       { id: "t2", label: "T2", seats: 6 },
     ],
+    archivedTables: [],
     ...over,
   };
 }

@@ -4,8 +4,9 @@ import { updateTag } from "next/cache";
 import type { z } from "zod";
 import type { Database } from "@repo/shared";
 import { requireManage, type ManageContext } from "@/lib/auth/require-manage";
+import type { FeatureNeed } from "@/lib/plans/require-feature";
 import { createClient } from "@/lib/supabase/server";
-import { fieldOfIssue, mapSettingsRpcError, type SettingsActionResult } from "./settings-errors";
+import { fieldOfIssue, mapSettingsRpcError, type SettingsActionFailure } from "./settings-errors";
 
 export type Db = SupabaseClient<Database>;
 export type Guarded = { ctx: ManageContext; supabase: Db };
@@ -31,25 +32,39 @@ export const menuTags = (ctx: ManageContext) => [`tenant:${ctx.tenant.id}:menu`]
  * one the ROUTE slug resolved to, never the client's), then `updateTag` for the tags of that writer as soon as the call succeeded (the write is committed even when the
  * answer is malformed).
  */
-export async function runManage<S extends z.ZodType, T>(opts: {
+export async function runManage<
+  S extends z.ZodType,
+  T,
+  F extends { ok: false; error: string } = SettingsActionFailure,
+>(opts: {
   slug: string;
+  /** The plan feature the guard needs; default `menu_admin` (every plan). */
+  feature?: FeatureNeed;
+  /** Another area's error mapping and field names (default: settings and menu). */
+  errors?: {
+    map: (e: { code?: string; details?: string | null }) => F;
+    field: (issue: { path: PropertyKey[] } | undefined) => string | undefined;
+  };
   schema: S;
   input: unknown;
   call: (g: Guarded, args: z.infer<S>) => PromiseLike<{ data: unknown; error: unknown }>;
   shape: (data: unknown) => T | null;
   tags: (ctx: ManageContext) => string[];
-}): Promise<SettingsActionResult<T>> {
-  const g = await requireManage(opts.slug, "menu_admin");
+}): Promise<{ ok: true; data: T } | F | SettingsActionFailure> {
+  const g = await requireManage(opts.slug, opts.feature ?? "menu_admin");
   if (!g.ok) return g;
   const parsed = opts.schema.safeParse(opts.input);
   if (!parsed.success) {
     // name the field of the first issue so the form can highlight it, as for a database refusal
-    const detail = fieldOfIssue(parsed.error.issues[0]);
+    const detail = (opts.errors?.field ?? fieldOfIssue)(parsed.error.issues[0]);
     return { ok: false, error: "invalid_input", ...(detail ? { detail } : {}) };
   }
   const guarded: Guarded = { ctx: g.data, supabase: await createClient() };
   const { data, error } = await opts.call(guarded, parsed.data);
-  if (error) return mapSettingsRpcError(error as { code?: string; details?: string | null });
+  if (error) {
+    const e = error as { code?: string; details?: string | null };
+    return opts.errors ? opts.errors.map(e) : mapSettingsRpcError(e);
+  }
   // The write has committed: the caches go stale whatever the shape of the answer, so drop the tags first.
   for (const tag of opts.tags(g.data)) updateTag(tag);
   const out = opts.shape(data);

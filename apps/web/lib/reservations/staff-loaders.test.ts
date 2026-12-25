@@ -68,6 +68,27 @@ beforeEach(() => {
   h.rpc.mockResolvedValue({ data: settings, error: null });
 });
 
+describe("getStaffDay: tables (spec 006 AC 17)", () => {
+  it("keeps archived tables out of the pickers and returns their labels for history", async () => {
+    h.results.dining_tables = {
+      error: null,
+      data: [
+        { id: TABLE, label: "T1", seats: 4, archived_at: null },
+        { id: R1, label: "Old 9", seats: 2, archived_at: "2027-01-02T10:00:00+00:00" },
+      ],
+    };
+    const day = await getStaffDay("bistro");
+    expect(day.tables).toEqual([{ id: TABLE, label: "T1", seats: 4 }]);
+    expect(day.archivedTables).toEqual([{ id: R1, label: "Old 9" }]);
+  });
+
+  it("reads the tables of the route tenant only", async () => {
+    await getStaffDay("bistro");
+    const call = h.calls.find((c) => c.table === "dining_tables")!;
+    expect(call.ops).toContainEqual(["eq", "tenant_id", T]);
+  });
+});
+
 describe("getStaffDay", () => {
   it("gates on the feature and the four staff roles", async () => {
     await getStaffDay("bistro");

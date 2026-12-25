@@ -8,6 +8,7 @@ import { makeMessage, makeRow, makeSnapshot } from "./fixtures";
 
 const m = vi.hoisted(() => ({
   push: vi.fn(),
+  tablesChannel: { current: null as null | (() => void) },
   channel: { current: null as null | { onChange: () => void; onSubscribed: () => void } },
   getStaffDayAction: vi.fn(),
   confirmReservation: vi.fn(),
@@ -39,6 +40,12 @@ vi.mock("@/app/r/[tenant]/pos/reservations/actions", () => ({
 vi.mock("@/lib/realtime/use-reservations-channel", () => ({
   useReservationsChannel: (o: { onChange: () => void; onSubscribed: () => void }) => {
     m.channel.current = o;
+    return "live";
+  },
+}));
+vi.mock("@/lib/realtime/use-tables-channel", () => ({
+  useTablesChannel: (_tenantId: string, onEvent: () => void) => {
+    m.tablesChannel.current = onEvent;
     return "live";
   },
 }));
@@ -425,6 +432,12 @@ describe("live updates and the day picker", () => {
     await waitFor(() => expect(m.getStaffDayAction).toHaveBeenCalledTimes(1));
     await act(async () => m.channel.current!.onSubscribed());
     await waitFor(() => expect(m.getStaffDayAction).toHaveBeenCalledTimes(2));
+  });
+
+  it("reloads the day when /manage/tables saves (spec 006 AC 18)", async () => {
+    setup(makeSnapshot());
+    await act(async () => m.tablesChannel.current!());
+    await waitFor(() => expect(m.getStaffDayAction).toHaveBeenCalledTimes(1));
   });
 
   it("shows a booking that arrives over the channel", async () => {

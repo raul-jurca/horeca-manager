@@ -9,6 +9,7 @@ import { AlertIcon, Badge, CheckIcon, cn } from "@/components/ui";
 import { formatElapsed } from "@/lib/format/duration";
 import { posCopy } from "@/lib/copy/pos";
 import { clockOffset, elapsedSince } from "@/lib/realtime/clock";
+import { useTablesChannel } from "@/lib/realtime/use-tables-channel";
 import { useTenantChannel } from "@/lib/realtime/use-tenant-channel";
 import type { PosMapTable, PosSnapshot } from "@/lib/pos/types";
 import { TableSummary } from "./TableSummary";
@@ -70,6 +71,8 @@ export function TableMap({
     onChange: reload,
     onSubscribed: reload,
   });
+  // A save in /manage/tables (spec 006 AC 18): redraw the map without a reload of the page.
+  useTablesChannel(snapshot.tenantId, () => void reload(), { onSubscribed: () => void reload() });
 
   const reloadBadges = useCallback(async () => {
     if (!reservations) return;

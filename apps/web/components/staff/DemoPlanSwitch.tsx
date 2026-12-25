@@ -15,7 +15,8 @@ const findSlot = () => document.getElementById(DEMO_PLAN_SLOT_ID);
  * The demo plan dropdown (spec 013 AC 15-16), rendered by the /pos and /manage layouts for a
  * signed-in member of the demo tenant (the layout checks `is_demo`; real tenants never mount it).
  * It portals into the demo banner's slot, so it sits inside the banner without the tenant layout
- * having to read the session. A native `<select>` works with keyboard, touch and screen readers.
+ * having to read the session. The select is a 44 px hit area (transparent 8 px borders, negative margins)
+ * drawn as a 28 px pill, so the banner is no taller than without it (the map needs the height). A native `<select>` works with keyboard, touch and screen readers.
  * The live region is always in the DOM, so changes to it are announced.
  *
  * `currentPlan` is the plan the server rendered; when the Realtime listener refreshes the layout into
@@ -78,7 +79,7 @@ export function DemoPlanSwitch({
         value={selected}
         disabled={pending}
         onChange={(e) => onChange(e.target.value)}
-        className="min-h-11 rounded-field border border-line-strong bg-surface px-3 text-body-sm font-medium text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-ink disabled:opacity-60"
+        className="-my-3 h-11 rounded-pill border-y-8 border-transparent bg-surface bg-clip-padding px-3 text-body-sm font-medium text-ink shadow-[inset_0_0_0_1px_var(--color-line-strong)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-ink disabled:opacity-60"
       >
         {PLAN_CODES.map((code) => (
           <option key={code} value={code}>

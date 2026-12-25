@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { demoLogin, unlockManage } from "./helpers";
+import { watchHydration } from "./support/hydration";
 
 // Spec 006 AC 2, 3, 5: the password form, "Close now" and the demo note. The server-side rules (tenant binding,
 // revocation on leaving, the lockout) are the qa task's (A4); this covers what the screens show.
@@ -29,6 +30,7 @@ test.describe("/manage password gate (UI)", () => {
   });
 
   test("unlocking opens the dashboard; Close now locks it again", async ({ page }) => {
+    const expectNoHydrationWarnings = watchHydration(page);
     await demoLogin(page, "bistro", "manager");
     await unlockManage(page, /\/r\/bistro\/manage$/);
     const nav = page.getByRole("navigation", { name: "Admin" });
@@ -39,6 +41,8 @@ test.describe("/manage password gate (UI)", () => {
     await expect(nav.getByRole("link", { name: /Queue settings/ })).toBeVisible();
     await expect(nav.getByRole("link", { name: /Reservation settings/ })).toBeVisible();
     await expect(page.getByText(/Locked again after 10 minutes/)).toBeVisible();
+    // The staff header is hydrated by now: nothing in the console may say the server HTML differed (#177).
+    expectNoHydrationWarnings();
 
     await page.getByRole("button", { name: "Close now" }).click();
     await expect(page).toHaveURL(/\/r\/bistro\/manage\/unlock$/);

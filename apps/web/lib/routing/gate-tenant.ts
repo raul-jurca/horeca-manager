@@ -198,8 +198,45 @@ export async function gateTenantRequest(
     if (isUserNavigation(request) && isTopLevelNavigation(request)) {
       effects.cookies.push(slideManageCookie(verified.refreshed));
     }
+    // Only after the token: a visitor without one learns nothing about which orders exist.
+    const missingOrder = await orderGate(request, relPath, supabase, tenantId, init);
+    if (missingOrder) return missingOrder;
   }
   return null;
+}
+
+const ORDER_TIMELINE_PATH = /^\/manage\/activity\/orders\/([^/]+)\/?$/;
+
+/**
+ * Real 404 for `/manage/activity/orders/<orderId>` when the id is not an order of this tenant (spec 006 amendment 1
+ * AC 1, MG016). The page's own `notFound()` runs after the prerendered shell has been sent with 200 (see the note at
+ * the top), so the existence check sits here. A malformed id never reaches the database. The lookup is the manager's own
+ * (RLS) and scoped by the tenant resolved from the route; a failed lookup is a 503. The page and the definer still check
+ * everything again.
+ */
+async function orderGate(
+  request: NextRequest,
+  relPath: string,
+  supabase: NonNullable<SessionRefresh["supabase"]>,
+  tenantId: string,
+  init: { request: { headers: Headers } },
+): Promise<NextResponse | null> {
+  const match = ORDER_TIMELINE_PATH.exec(relPath);
+  if (!match) return null;
+  const id = match[1] ?? "";
+  if (idSchema.safeParse(id).success) {
+    const { data, error } = await supabase
+      .from("orders")
+      .select("id")
+      .eq("tenant_id", tenantId)
+      .eq("id", id)
+      .maybeSingle();
+    if (error) return unavailable();
+    if (data) return null;
+  }
+  const url = request.nextUrl.clone();
+  url.pathname = NOT_FOUND_PATH;
+  return NextResponse.rewrite(url, init);
 }
 
 /**

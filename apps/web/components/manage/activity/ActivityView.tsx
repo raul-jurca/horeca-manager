@@ -64,7 +64,8 @@ export function ActivityView({
         </p>
       ) : null}
 
-      <ActivityFilters data={data} resetHref={pageHref} />
+      {/* Keyed by the filters: the fields are uncontrolled (defaultValue), so they remount when the URL changes. */}
+      <ActivityFilters key={here()} data={data} resetHref={pageHref} />
 
       {data.paged ? (
         <p className="flex flex-wrap items-center gap-3 text-body text-ink-muted">

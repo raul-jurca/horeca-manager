@@ -406,15 +406,7 @@ test.describe("filters and paging", () => {
     await expect(entries(page)).toHaveCount(TWO_ORDERS);
   });
 
-  // DEFECT (reported to the tech lead): "Reset filters" is a client-side <Link>. The text and date fields follow the URL, but
-  // the Table and Staff <select>s are uncontrolled (defaultValue) and React does not change a select's selection after
-  // mount, so they keep showing the old filter while the list is reset; the next "Apply filters" sends it again.
-  // Remove `test.fail` when the selects follow the URL.
   test("Reset filters also clears the Table and Staff selects", async ({ page }) => {
-    test.fail(
-      true,
-      "DEFECT: after Reset filters the Table and Staff selects still show the old filter",
-    );
     const { t, r2 } = await twoOrders();
     await openActivity(page, t, `table=${r2}`);
     await expect(entries(page)).toHaveCount(3);
@@ -711,7 +703,7 @@ test.describe("order timeline", () => {
     await expect(entry(page, "Added 1 × Fixture soup")).toHaveCount(1);
   });
 
-  test("an unknown order, a malformed id and another restaurant's order show 'Order not found' and no data", async ({
+  test("an unknown order, a malformed id and another restaurant's order show the 404 page and no data", async ({
     page,
   }) => {
     const a = await full();
@@ -722,8 +714,12 @@ test.describe("order timeline", () => {
     await expectStatus(page, timelineUrl(a, mine.orderId), 200);
     for (const bad of [randomUUID(), "not-an-order", theirs.orderId]) {
       // B's order id on A's route is "not found", not "forbidden": A learns nothing about B
+      // the proxy answers with the tenant 404 page (a real 404); the page's own "Order not found" is only its backstop
       await page.goto(timelineUrl(a, bad));
-      await expect(page.getByText("Order not found").first(), bad).toBeVisible();
+      await expect(
+        page.getByText("We could not find what you were looking for.").first(),
+        bad,
+      ).toBeVisible();
       await expect(entries(page)).toHaveCount(0);
       await expect(page.getByText("Fixture soup")).toHaveCount(0);
     }
@@ -742,13 +738,7 @@ test.describe("order timeline", () => {
   });
 });
 
-// DEFECT (reported to the tech lead): the page streams, so notFound() runs after the 200 status is sent and the answer is a
-// soft 404. Spec 006 amendment 1 AC 1 (MG016 -> 404). Remove `test.fail` when the status is a real 404.
 test("an unknown order answers HTTP 404, not 200 with a not-found page", async ({ page }) => {
-  test.fail(
-    true,
-    "DEFECT: the timeline's not-found is a soft 404 (status 200) because the response is already streaming",
-  );
   const t = await full();
   await loginAndUnlock(page, t, "owner");
   await expectStatus(page, timelineUrl(t, randomUUID()), 404);

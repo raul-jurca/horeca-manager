@@ -36,6 +36,7 @@ function req(
   });
 }
 
+const orderRow = vi.hoisted(() => ({ result: { data: { id: "x" }, error: null } as unknown }));
 function session(role: string | null = "manager", user: { id: string } | null = { id: USER }) {
   const maybeSingle = vi.fn(async () => ({
     data: role
@@ -58,6 +59,14 @@ function session(role: string | null = "manager", user: { id: string } | null = 
         })),
       },
       rpc: vi.fn(() => ({ maybeSingle })),
+      from: vi.fn(() => {
+        const q = {
+          select: () => q,
+          eq: vi.fn(() => q),
+          maybeSingle: vi.fn(async () => orderRow.result),
+        };
+        return q;
+      }),
     } as never,
     requestHeaders: new Headers(),
   };
@@ -320,5 +329,56 @@ describe("a turned-off member (no member_context row)", () => {
     const { res } = await gate(req("/r/bistro/pos"), s);
     expect(res!.status).toBe(307);
     expect(s.rpc).not.toHaveBeenCalled();
+  });
+});
+
+describe("/manage/activity/orders/<id>: a real 404 for an order that is not there (spec 006 amendment 1 AC 1)", () => {
+  const ORDER = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
+  const open = (id: string) => gate(req(`/r/bistro/manage/activity/orders/${id}`, withToken()));
+  beforeEach(() => {
+    orderRow.result = { data: { id: ORDER }, error: null };
+  });
+
+  it("lets an order of the tenant through, asking for it by the route's tenant", async () => {
+    const s = session();
+    const { res } = await gate(req(`/r/bistro/manage/activity/orders/${ORDER}`, withToken()), s);
+    expect(res).toBeNull();
+    const from = (s.supabase as unknown as { from: ReturnType<typeof vi.fn> }).from;
+    expect(from).toHaveBeenCalledWith("orders");
+  });
+
+  it("rewrites an unknown order to the 404 page", async () => {
+    orderRow.result = { data: null, error: null };
+    const { res } = await open(ORDER);
+    expect(res?.headers.get("x-middleware-rewrite")).toMatch(/_not-found-tenant/);
+  });
+
+  it("rewrites a malformed id to the 404 page without asking the database", async () => {
+    const s = session();
+    const { res } = await gate(
+      req("/r/bistro/manage/activity/orders/not-an-order", withToken()),
+      s,
+    );
+    expect(res?.headers.get("x-middleware-rewrite")).toMatch(/_not-found-tenant/);
+    expect(
+      (s.supabase as unknown as { from: ReturnType<typeof vi.fn> }).from,
+    ).not.toHaveBeenCalled();
+  });
+
+  it("answers 503 when the lookup fails", async () => {
+    orderRow.result = { data: null, error: { code: "XX000" } };
+    expect((await open(ORDER)).res?.status).toBe(503);
+  });
+
+  it("asks for the password first: without a token the visitor learns nothing about the order", async () => {
+    orderRow.result = { data: null, error: null };
+    const { res } = await gate(req(`/r/bistro/manage/activity/orders/${ORDER}`));
+    expect(res?.status).toBe(307);
+    expect(location(res)?.pathname).toMatch(/manage\/unlock$/);
+  });
+
+  it("does not look at other pages", async () => {
+    orderRow.result = { data: null, error: null };
+    expect((await gate(req("/r/bistro/manage/activity", withToken()))).res).toBeNull();
   });
 });

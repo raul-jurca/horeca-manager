@@ -253,3 +253,140 @@ export type OwnerState = (typeof OWNER_STATES)[number];
 /** Page size of the admin tenant list (`admin_list_tenants` default and the upper bound it accepts). */
 export const ADMIN_LIST_PAGE_SIZE = 50;
 export const ADMIN_LIST_MAX_LIMIT = 200;
+
+/**
+ * Reservations (spec 004). Each list mirrors the SQL it names in
+ * supabase/migrations/20270103000000_reservations_schema.sql; `schemas/reservations.test.ts` reads the
+ * migrations to prove it.
+ */
+
+/** `reservations.status`. There is no "completed": a seated booking stays seated. */
+export const RESERVATION_STATUSES = [
+  "requested",
+  "booked",
+  "seated",
+  "cancelled",
+  "declined",
+  "no_show",
+] as const;
+export type ReservationStatus = (typeof RESERVATION_STATUSES)[number];
+
+/** `reservations.source`. */
+export const RESERVATION_SOURCES = ["online", "staff"] as const;
+export type ReservationSource = (typeof RESERVATION_SOURCES)[number];
+
+/** `reservations.notify_channel` and `notifications.channel`. */
+export const NOTIFY_CHANNELS = ["email", "phone"] as const;
+export type NotifyChannel = (typeof NOTIFY_CHANNELS)[number];
+
+/** `notifications.status`. `sent` is final; `held` is a row that is deliberately not sent (demo, no provider). */
+export const NOTIFICATION_STATUSES = ["queued", "sending", "held", "sent", "failed"] as const;
+export type NotificationStatus = (typeof NOTIFICATION_STATUSES)[number];
+
+/**
+ * `notifications.template`. The SQL stores the template and `params` (a decline or cancel reason,
+ * `change` = time | table, `previous_starts_at`); the app renders the text from them and the reservation row.
+ */
+export const NOTIFICATION_TEMPLATES = [
+  "reservation_confirmed",
+  "reservation_requested",
+  "reservation_declined",
+  "reservation_cancelled",
+  "reservation_changed",
+] as const;
+export type NotificationTemplate = (typeof NOTIFICATION_TEMPLATES)[number];
+
+/** `reservation_events.action`. */
+export const RESERVATION_EVENT_ACTIONS = [
+  "created",
+  "confirmed",
+  "declined",
+  "table_assigned",
+  "changed",
+  "arrived",
+  "no_show",
+  "cancelled",
+] as const;
+export type ReservationEventAction = (typeof RESERVATION_EVENT_ACTIONS)[number];
+
+/** Why a time cannot be booked, in the order the rules apply (spec AC 3). `null` means free. */
+export const SLOT_REASONS = ["past", "too_soon", "closed", "full"] as const;
+export type SlotReason = (typeof SLOT_REASONS)[number];
+
+/** The Realtime actions of `tenant:<id>:reservations` payloads (`reservation_events.action` plus none else). */
+export const RESERVATION_REALTIME_ACTIONS = RESERVATION_EVENT_ACTIONS;
+
+/**
+ * Errors raised by the reservation functions (`private.res_raise`, migration 20270103000100): `message` is the
+ * code, `code` the SQLSTATE; `detail` is noted per code there. `feature_not_in_plan` (PL001) comes from the plan
+ * guard (`PLAN_ERROR_CODES`). A raw 23P01 (exclusion violation) is what a direct insert gets; every writer maps it
+ * to `slot_taken` ("That time was just taken").
+ */
+export const RESERVATION_ERROR_CODES = {
+  forbidden: "42501",
+  invalid_input: "22023",
+  not_found: "RS001",
+  booking_closed: "RS002",
+  slot_unavailable: "RS003",
+  slot_taken: "RS004",
+  table_unavailable: "RS005",
+  table_occupied: "RS006",
+  invalid_transition: "RS007",
+  limit_reached: "RS008",
+  too_early: "RS009",
+  already_started: "RS010",
+} as const;
+export type ReservationErrorCode = keyof typeof RESERVATION_ERROR_CODES;
+
+/** SQLSTATE of an exclusion constraint violation: two booked/seated rows overlapping on one table. */
+export const EXCLUSION_VIOLATION_SQLSTATE = "23P01";
+
+/** Column and argument limits. Mirror the SQL checks and the checks inside the functions. */
+export const RESERVATION_NAME_MAX = 60;
+export const RESERVATION_NOTE_MAX = 300;
+export const RESERVATION_REASON_MAX = 200;
+/** `reservations_duration_valid` and `reservation_settings.duration`, in minutes. */
+export const RESERVATION_DURATION_MIN = 30;
+export const RESERVATION_DURATION_MAX = 300;
+export const RESERVATION_MIN_LEAD_MAX = 2880;
+export const RESERVATION_HORIZON_DAYS_MAX = 60;
+export const RESERVATION_MAX_PARTY_MAX = 50;
+export const RESERVATION_AUTO_CONFIRM_MAX_MAX = 50;
+/** `reservations.party` upper bound (staff may book up to the biggest table). */
+export const RESERVATION_PARTY_MAX = 99;
+/** Defaults of `reservation_settings` (a pgTAP test keeps `private.res_settings` equal). */
+export const RESERVATION_SETTINGS_DEFAULTS = {
+  duration: 120,
+  min_lead: 60,
+  horizon_days: 14,
+  max_party: 8,
+  auto_confirm_max: 6,
+  accepting: true,
+} as const;
+/** A booking holds its table this long, and no-show is allowed this many minutes after the start. */
+export const NO_SHOW_GRACE_MINUTES = 15;
+/** A guest gets at most this many future active bookings per phone and per email at one restaurant. */
+export const MAX_ACTIVE_BOOKINGS_PER_CONTACT = 2;
+/** The private manage token: 128 random bits as 32 lower-case hex characters. */
+export const MANAGE_TOKEN_PATTERN = /^[0-9a-f]{32}$/;
+
+/** `tenants.country` and `private.country_phone_rules`: the countries of `PHONE_COUNTRIES` (phone.ts). */
+export const TENANT_COUNTRIES = [
+  "RO",
+  "MD",
+  "BG",
+  "HU",
+  "PL",
+  "DE",
+  "AT",
+  "FR",
+  "ES",
+  "PT",
+  "IT",
+  "NL",
+  "BE",
+  "GR",
+  "IE",
+  "GB",
+] as const;
+export type TenantCountry = (typeof TENANT_COUNTRIES)[number];

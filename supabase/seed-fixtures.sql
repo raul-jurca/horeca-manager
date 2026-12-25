@@ -646,3 +646,154 @@ insert into public.queue_events (tenant_id, entry_id, actor, action, details, at
 select q.tenant_id, q.id, case when q.source = 'door' then 'system' else 'guest' end, 'joined',
        jsonb_build_object('source', q.source, 'party', q.party), q.joined_at
 from public.queue_entries q where q.tenant_id = '10000000-0000-0000-0000-000000000002';
+
+-- ------------------------------------------- queue e2e (spec 005, plan Q6)
+-- e2e-queue (N = 94, plan Full, not a demo) is the queue e2e's own restaurant. It is open around the clock, so the
+-- tests never depend on the time of day (barul-vechi has hours, and closes on Mondays): two overlapping rows per
+-- weekday (06:00 to 05:59 the next day, 18:00 to 17:59 the next day) cover every instant with at least 11 hours
+-- left, because one opening-hours row can neither be 24 hours long nor leave no gap. Two areas (so the area
+-- preference shows), eight tables, and one user per queue role (owner, manager, host, waiter), ids ...00b1 to b4.
+insert into public.tenants (id, slug, name, timezone, is_demo, plan_code) values
+  ('10000000-0000-0000-0000-000000000094', 'e2e-queue', 'E2E Queue', 'Europe/Bucharest', false, 'full')
+on conflict do nothing;
+
+insert into auth.users (instance_id, id, aud, role, email, encrypted_password, email_confirmed_at,
+  raw_app_meta_data, raw_user_meta_data, created_at, updated_at,
+  confirmation_token, recovery_token, email_change, email_change_token_new, email_change_token_current, phone_change, phone_change_token, reauthentication_token)
+select '00000000-0000-0000-0000-000000000000', u.id::uuid, 'authenticated', 'authenticated', u.email, crypt('Password@123!', gen_salt('bf')), now(),
+  '{"provider":"email","providers":["email"]}', '{}', now(), now(), '', '', '', '', '', '', '', ''
+from (values
+  ('11111111-0000-0000-0000-0000000000b1', 'owner@e2e-queue.test'),
+  ('11111111-0000-0000-0000-0000000000b2', 'manager@e2e-queue.test'),
+  ('11111111-0000-0000-0000-0000000000b3', 'host@e2e-queue.test'),
+  ('11111111-0000-0000-0000-0000000000b4', 'waiter@e2e-queue.test')
+) as u(id, email)
+on conflict do nothing;
+
+insert into auth.identities (id, user_id, provider, provider_id, identity_data, last_sign_in_at, created_at, updated_at)
+select u.id::uuid, u.id::uuid, 'email', u.id,
+  jsonb_build_object('sub', u.id, 'email', u.email, 'email_verified', true, 'phone_verified', false), now(), now(), now()
+from (values
+  ('11111111-0000-0000-0000-0000000000b1', 'owner@e2e-queue.test'),
+  ('11111111-0000-0000-0000-0000000000b2', 'manager@e2e-queue.test'),
+  ('11111111-0000-0000-0000-0000000000b3', 'host@e2e-queue.test'),
+  ('11111111-0000-0000-0000-0000000000b4', 'waiter@e2e-queue.test')
+) as u(id, email)
+on conflict do nothing;
+
+insert into public.tenant_members (tenant_id, user_id, role, display_name) values
+  ('10000000-0000-0000-0000-000000000094', '11111111-0000-0000-0000-0000000000b1', 'owner', 'Queue Owner'),
+  ('10000000-0000-0000-0000-000000000094', '11111111-0000-0000-0000-0000000000b2', 'manager', 'Queue Manager'),
+  ('10000000-0000-0000-0000-000000000094', '11111111-0000-0000-0000-0000000000b3', 'host', 'Queue Host'),
+  ('10000000-0000-0000-0000-000000000094', '11111111-0000-0000-0000-0000000000b4', 'waiter', 'Queue Waiter')
+on conflict do nothing;
+
+insert into public.areas (id, tenant_id, name, sort_order, grid_width, grid_height) values
+  ('a0000000-0000-0000-0094-000000000001', '10000000-0000-0000-0000-000000000094', 'Sala', 1, 12, 6),
+  ('a0000000-0000-0000-0094-000000000002', '10000000-0000-0000-0000-000000000094', 'Terasa', 2, 12, 6)
+on conflict do nothing;
+
+insert into public.dining_tables (id, tenant_id, area_id, label, seats, shape, width, height, pos_x, pos_y) values
+  ('d0000000-0000-0000-0094-000000000001', '10000000-0000-0000-0000-000000000094', 'a0000000-0000-0000-0094-000000000001', 'Q1', 2, 'square', 2, 2, 1, 1),
+  ('d0000000-0000-0000-0094-000000000002', '10000000-0000-0000-0000-000000000094', 'a0000000-0000-0000-0094-000000000001', 'Q2', 2, 'square', 2, 2, 4, 1),
+  ('d0000000-0000-0000-0094-000000000003', '10000000-0000-0000-0000-000000000094', 'a0000000-0000-0000-0094-000000000001', 'Q3', 4, 'square', 2, 2, 7, 1),
+  ('d0000000-0000-0000-0094-000000000004', '10000000-0000-0000-0000-000000000094', 'a0000000-0000-0000-0094-000000000001', 'Q4', 4, 'square', 2, 2, 1, 4),
+  ('d0000000-0000-0000-0094-000000000005', '10000000-0000-0000-0000-000000000094', 'a0000000-0000-0000-0094-000000000001', 'Q5', 4, 'square', 2, 2, 4, 4),
+  ('d0000000-0000-0000-0094-000000000006', '10000000-0000-0000-0000-000000000094', 'a0000000-0000-0000-0094-000000000001', 'Q6', 6, 'square', 2, 2, 7, 4),
+  ('d0000000-0000-0000-0094-000000000007', '10000000-0000-0000-0000-000000000094', 'a0000000-0000-0000-0094-000000000002', 'T1', 2, 'square', 2, 2, 1, 1),
+  ('d0000000-0000-0000-0094-000000000008', '10000000-0000-0000-0000-000000000094', 'a0000000-0000-0000-0094-000000000002', 'T2', 4, 'square', 2, 2, 4, 1)
+on conflict do nothing;
+
+-- Queue e2e helpers. FIXTURE ONLY, like e2e_res_insert: service_role has no write on the queue tables (spec 005 U3),
+-- so the e2e run creates entries the guests could not (a called one, one on a Menu-plan restaurant), reopens or
+-- closes the hours of e2e-queue and removes everything it made through these definer functions. They work only on
+-- e2e-* restaurants, refuse a demo tenant, and touch only entries whose name starts with "E2E".
+create or replace function public.e2e_queue_insert(
+  p_slug text, p_name text, p_party int, p_phone text, p_status text, p_token text, p_table_label text default null)
+returns uuid
+language plpgsql security definer set search_path = '' as $$
+declare
+  v_tenant uuid;
+  v_table uuid;
+  v_id uuid := gen_random_uuid();
+begin
+  if p_slug not like 'e2e-%' then
+    raise exception 'forbidden' using errcode = '42501', hint = 'only e2e-* restaurants';
+  end if;
+  if p_name is null or left(p_name, 3) <> 'E2E' then
+    raise exception 'forbidden' using errcode = '42501', hint = 'the guest name must start with "E2E"';
+  end if;
+  if p_status not in ('waiting', 'called') then raise exception 'status must be waiting or called'; end if;
+  select t.id into v_tenant from public.tenants t where t.slug = p_slug and not t.is_demo;
+  if not found then
+    raise exception 'forbidden' using errcode = '42501', hint = 'unknown or demo restaurant';
+  end if;
+  if p_table_label is not null then
+    select d.id into v_table from public.dining_tables d where d.tenant_id = v_tenant and d.label = p_table_label;
+    if not found then raise exception 'unknown table %', p_table_label; end if;
+  end if;
+  insert into public.queue_entries (id, tenant_id, name, party, phone, source, status, position, table_id, joined_at,
+    called_at, expires_at)
+  values (v_id, v_tenant, p_name, p_party, p_phone, 'online', p_status,
+    (select coalesce(max(q.position), 0) + 1 from public.queue_entries q where q.tenant_id = v_tenant), v_table,
+    now() - interval '2 minutes', case when p_status = 'called' then now() - interval '1 minute' end,
+    now() + interval '8 hours');
+  insert into public.queue_entry_secrets (entry_id, tenant_id, access_token_hash)
+  values (v_id, v_tenant, extensions.digest(p_token, 'sha256'));
+  insert into public.queue_events (tenant_id, entry_id, actor, action, details)
+  values (v_tenant, v_id, 'guest', 'joined', jsonb_build_object('source', 'online', 'party', p_party));
+  return v_id;
+end $$;
+revoke all on function public.e2e_queue_insert(text, text, int, text, text, text, text) from public, anon, authenticated;
+grant execute on function public.e2e_queue_insert(text, text, int, text, text, text, text) to service_role;
+
+-- Deletes the outbox rows, events, secrets and entries of every group named "E2E..." in a restaurant, puts the queue
+-- settings back to the defaults (no row), and returns the tables of the ones that were seated, so the caller clears
+-- the orders that Seat opened there.
+create or replace function public.e2e_queue_cleanup(p_slug text) returns uuid[]
+language plpgsql security definer set search_path = '' as $$
+declare
+  v_tenant uuid;
+  v_ids uuid[];
+  v_tables uuid[];
+begin
+  if p_slug not like 'e2e-%' then
+    raise exception 'forbidden' using errcode = '42501', hint = 'only e2e-* restaurants';
+  end if;
+  select t.id into v_tenant from public.tenants t where t.slug = p_slug and not t.is_demo;
+  if not found then
+    raise exception 'forbidden' using errcode = '42501', hint = 'unknown or demo restaurant';
+  end if;
+  select coalesce(array_agg(q.id), '{}'), coalesce(array_agg(distinct q.table_id) filter (where q.status = 'seated'), '{}')
+  into v_ids, v_tables
+  from public.queue_entries q where q.tenant_id = v_tenant and q.name like 'E2E%';
+  delete from public.notifications n where n.tenant_id = v_tenant and n.queue_entry_id = any (v_ids);
+  delete from public.queue_events e where e.tenant_id = v_tenant and e.entry_id = any (v_ids);
+  delete from public.queue_entry_secrets s where s.tenant_id = v_tenant and s.entry_id = any (v_ids);
+  delete from public.queue_entries q where q.tenant_id = v_tenant and q.id = any (v_ids);
+  delete from public.queue_settings s where s.tenant_id = v_tenant;
+  return v_tables;
+end $$;
+revoke all on function public.e2e_queue_cleanup(text) from public, anon, authenticated;
+grant execute on function public.e2e_queue_cleanup(text) to service_role;
+
+-- Opens e2e-queue around the clock (p_open) or removes every opening-hours row (closed). Only e2e-queue.
+create or replace function public.e2e_queue_hours(p_open boolean) returns void
+language plpgsql security definer set search_path = '' as $$
+declare
+  v_tenant uuid;
+begin
+  select t.id into v_tenant from public.tenants t where t.slug = 'e2e-queue' and not t.is_demo;
+  if not found then
+    raise exception 'forbidden' using errcode = '42501', hint = 'unknown or demo restaurant';
+  end if;
+  delete from public.opening_hours h where h.tenant_id = v_tenant;
+  if p_open then
+    insert into public.opening_hours (tenant_id, weekday, opens_at, closes_at)
+    select v_tenant, d, t.o, t.c
+    from generate_series(0, 6) d, (values (time '06:00', time '05:59'), (time '18:00', time '17:59')) t(o, c);
+  end if;
+end $$;
+revoke all on function public.e2e_queue_hours(boolean) from public, anon, authenticated;
+grant execute on function public.e2e_queue_hours(boolean) to service_role;
+select public.e2e_queue_hours(true);

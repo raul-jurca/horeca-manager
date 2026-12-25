@@ -788,7 +788,26 @@ export type Database = {
       [_ in never]: never;
     };
     Functions: {
+      admin_list_tenants: {
+        Args: Record<PropertyKey, never>;
+        Returns: {
+          created_at: string;
+          currency: string;
+          currency_symbol: string;
+          decimal_separator: string;
+          id: string;
+          is_demo: boolean;
+          name: string;
+          plan_code: string;
+          slug: string;
+          symbol_position: string;
+          symbol_space: boolean;
+          thousands_separator: string;
+          timezone: string;
+        }[];
+      };
       demo_create_or_reset: { Args: Record<PropertyKey, never>; Returns: string };
+      is_platform_admin: { Args: Record<PropertyKey, never>; Returns: boolean };
       member_context: {
         Args: { p_tenant_id: string };
         Returns: {
@@ -1396,6 +1415,17 @@ export type Database = {
           isOneToOne: true;
           isSetofReturn: false;
         };
+      };
+      set_tenant_currency: {
+        Args: { p_currency: string; p_tenant_id: string };
+        Returns: {
+          currency: string;
+          currency_symbol: string;
+          decimal_separator: string;
+          symbol_position: string;
+          symbol_space: boolean;
+          thousands_separator: string;
+        }[];
       };
     };
     Enums: {

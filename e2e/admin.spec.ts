@@ -30,6 +30,18 @@ async function adminSignIn(page: Page, next = "/admin") {
   }
 }
 
+/**
+ * Remove the manage token from the browser. The gate slides the cookie forward on EVERY passing admin
+ * request, including the router's RSC prefetches that start right after a page loads. A response that
+ * lands after a plain clearCookies() would put the token back (seen in CI, where the server is slower),
+ * so wait until the page has no request in flight first.
+ */
+async function dropReauthCookie(page: Page) {
+  await page.waitForLoadState("networkidle");
+  await page.context().clearCookies({ name: "hm_admin" });
+  expect((await page.context().cookies()).some((c) => c.name === "hm_admin")).toBe(false);
+}
+
 async function jsonLd(page: Page): Promise<Record<string, unknown>[]> {
   const bodies = await page.locator('script[type="application/ld+json"]').allTextContents();
   return bodies.map((b) => JSON.parse(b) as Record<string, unknown>);
@@ -113,13 +125,12 @@ test.describe("platform admin", () => {
 
   test("re-auth: without the hm_admin cookie a page sends the admin to /admin/reauth and back", async ({
     page,
-    context,
   }) => {
     await adminSignIn(page, DETAILS);
     await expect(page).toHaveURL(new RegExp(`${DETAILS}$`));
     await expect(page.getByLabel(/Currency code/)).toBeVisible();
 
-    await context.clearCookies({ name: "hm_admin" });
+    await dropReauthCookie(page);
     await page.goto(DETAILS);
     await expect(page).toHaveURL(/\/admin\/reauth\?next=/);
     await expect(page.getByLabel("Password")).toBeVisible();
@@ -136,11 +147,11 @@ test.describe("platform admin", () => {
     await expect(page.getByLabel(/Currency code/)).toBeVisible();
   });
 
-  test("a currency change without the re-auth cookie is refused", async ({ page, context }) => {
+  test("a currency change without the re-auth cookie is refused", async ({ page }) => {
     await adminSignIn(page, DETAILS);
     const field = page.getByLabel(/Currency code/);
     await field.fill("EUR");
-    await context.clearCookies({ name: "hm_admin" });
+    await dropReauthCookie(page);
     const answered = page.waitForResponse((r) => r.request().method() === "POST");
     await page.getByRole("button", { name: "Save currency" }).click();
     await answered;

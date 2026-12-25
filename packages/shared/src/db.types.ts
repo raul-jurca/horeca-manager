@@ -834,6 +834,28 @@ export type Database = {
           },
         ];
       };
+      user_settings: {
+        Row: {
+          created_at: string;
+          theme: string;
+          updated_at: string;
+          user_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          created_at?: string;
+          theme?: string;
+          updated_at?: string;
+          user_id: string;
+        };
+        Update: {
+          created_at?: string;
+          theme?: string;
+          updated_at?: string;
+          user_id?: string;
+        };
+        Relationships: [];
+      };
     };
     Views: {
       [_ in never]: never;
@@ -1655,6 +1677,8 @@ export type Database = {
           thousands_separator: string;
         }[];
       };
+      update_my_display_name: { Args: { p_name: string; p_tenant_id: string }; Returns: string };
+      verify_my_password: { Args: { p: string }; Returns: boolean };
     };
     Enums: {
       tenant_role: "owner" | "manager" | "waiter" | "host";

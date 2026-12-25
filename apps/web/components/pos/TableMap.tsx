@@ -2,6 +2,9 @@
 
 import { useCallback, useMemo, useRef, useState } from "react";
 import { getPosSnapshotAction } from "@/app/r/[tenant]/pos/actions";
+import { getReservedBadgesAction } from "@/app/r/[tenant]/pos/reservations/actions";
+import { reservedTimes } from "@/lib/domain/reservations/staff-view";
+import { ReservedBadgeSync } from "./ReservedBadgeSync";
 import { AlertIcon, Badge, CheckIcon, cn } from "@/components/ui";
 import { formatElapsed } from "@/lib/format/duration";
 import { posCopy } from "@/lib/copy/pos";
@@ -24,19 +27,20 @@ export function TableMap({
   initial,
   tablesHref,
   readOnly = false,
-  reservedAt,
+  reservations,
 }: {
   slug: string;
   initial: PosSnapshot;
   /** Tenant-aware base URL of the order screens, e.g. `/r/bistro/pos/tables`. */
   tablesHref: string;
   readOnly?: boolean;
-  /** Table id -> "HH:MM" for the "Reserved 20:30" badge; undefined without the reservations feature. */
-  reservedAt?: Readonly<Record<string, string>>;
+  /** The "Reserved 20:30" badges (table id -> time), kept live. Undefined without the reservations feature. */
+  reservations?: { initial: Readonly<Record<string, string>>; timezone: string };
 }) {
   const [snapshot, setSnapshot] = useState(initial);
   const [offset, setOffset] = useState(() => clockOffset(initial.serverTime, Date.now()));
   const [error, setError] = useState<string | null>(null);
+  const [reservedAt, setReservedAt] = useState(reservations?.initial);
   const [areaId, setAreaId] = useState<string | null>(null);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const now = useNow();
@@ -67,6 +71,16 @@ export function TableMap({
     onSubscribed: reload,
   });
 
+  const reloadBadges = useCallback(async () => {
+    if (!reservations) return;
+    try {
+      const badges = await getReservedBadgesAction(slug);
+      setReservedAt(reservedTimes(badges, reservations.timezone));
+    } catch {
+      // keep the badges on screen; the next change or tick retries
+    }
+  }, [slug, reservations]);
+
   const area = snapshot.areas.find((a) => a.id === areaId) ?? snapshot.areas[0];
   const selected = useMemo(() => {
     for (const a of snapshot.areas) {
@@ -83,6 +97,9 @@ export function TableMap({
 
   return (
     <div className={cn("flex flex-col gap-3", selected && "pb-48 lg:pb-0")}>
+      {reservations ? (
+        <ReservedBadgeSync tenantId={snapshot.tenantId} onRefresh={reloadBadges} />
+      ) : null}
       <div className="flex flex-wrap items-center gap-3">
         <h1 className="mr-2 text-title font-semibold text-ink">{posCopy.title}</h1>
         {snapshot.areas.length > 1 ? (

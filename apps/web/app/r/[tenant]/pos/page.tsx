@@ -32,7 +32,7 @@ async function PosMap({ params }: { params: PageProps<"/r/[tenant]/pos">["params
   const { tenant: slug } = await params;
   // A layout is not re-rendered on client navigation: the page checks its own feature.
   // The badges are empty without the feature, the role or a session, never an error (spec 004 AC 11).
-  const [snapshot, tablesHref, { role, tenant }, badges] = await Promise.all([
+  const [snapshot, tablesHref, { role, tenant, features }, badges] = await Promise.all([
     getPosSnapshot(slug),
     tenantHref(slug, "/pos/tables"),
     requireFeature(slug, "pos", areaRoles("pos"), { next: "/pos" }),
@@ -44,7 +44,11 @@ async function PosMap({ params }: { params: PageProps<"/r/[tenant]/pos">["params
       initial={snapshot}
       tablesHref={tablesHref}
       readOnly={!roleMayWrite(role)}
-      reservedAt={reservedTimes(badges, tenant.timezone)}
+      reservations={
+        features.includes("reservations")
+          ? { initial: reservedTimes(badges, tenant.timezone), timezone: tenant.timezone }
+          : undefined
+      }
     />
   );
 }

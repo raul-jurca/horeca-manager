@@ -19,9 +19,15 @@ import {
   runGuarded,
   runReservationWrite,
 } from "@/lib/reservations/run-reservation-action";
-import { getFreeTables, getStaffAvailability, getStaffDay } from "@/lib/reservations/staff-loaders";
+import {
+  getFreeTables,
+  getReservedBadges,
+  getStaffAvailability,
+  getStaffDay,
+} from "@/lib/reservations/staff-loaders";
 import type {
   ReservationActionResult,
+  ReservedBadge,
   StaffDaySnapshot,
   StaffWriteData,
 } from "@/lib/reservations/types";
@@ -192,4 +198,9 @@ export async function getFreeTablesAction(
   query: unknown,
 ): Promise<ReservationActionResult<FreeTable[]>> {
   return getFreeTables(slug, query);
+}
+
+/** The map badges again, for the live table map. Empty without the feature, the role or a session. */
+export async function getReservedBadgesAction(slug: string): Promise<ReservedBadge[]> {
+  return getReservedBadges(slug);
 }

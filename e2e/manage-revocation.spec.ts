@@ -75,8 +75,22 @@ test.describe("/manage token revocation", () => {
       .click();
     await expect(page).toHaveURL(/\/r\/bistro\/pos\/queue$/);
     await expect.poll(() => hasToken(context)).toBe(false);
+    // The /pos header links to /manage: its (production) prefetches must not bring the token back.
+    await page.waitForLoadState("networkidle");
+    await page.waitForTimeout(3_000);
+    expect(await hasToken(context)).toBe(false);
     await page.goto("/r/bistro/manage");
     await expect(page.getByRole("heading", { level: 1, name: MANAGE_UNLOCK_TITLE })).toBeVisible();
+  });
+
+  test("client-side moves inside /manage keep sliding the token", async ({ page, context }) => {
+    await page.waitForLoadState("networkidle");
+    await page
+      .getByRole("navigation", { name: "Admin" })
+      .getByRole("link", { name: "QR code" })
+      .click();
+    await expect(page).toHaveURL(/\/r\/bistro\/manage\/qr$/);
+    await expect.poll(() => tokenIdleMs(context)).toBeLessThan(5_000);
   });
 
   test("a full page load of /pos clears the token", async ({ page, context }) => {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isSameOriginBeacon } from "./same-origin";
+import { isNotCrossOrigin, isSameOriginBeacon } from "./same-origin";
 
 const h = (o: Record<string, string>) => new Headers(o);
 
@@ -30,5 +30,19 @@ describe("isSameOriginBeacon", () => {
     expect(isSameOriginBeacon(h({}))).toBe(false);
     expect(isSameOriginBeacon(h({ host: "bistro.test" }))).toBe(false);
     expect(isSameOriginBeacon(h({ origin: "http://bistro.test" }))).toBe(false);
+  });
+});
+
+describe("isNotCrossOrigin (calls that can only weaken access)", () => {
+  it("lets a header-less request through, refuses an explicit other origin", () => {
+    expect(isNotCrossOrigin(h({}))).toBe(true);
+    expect(isNotCrossOrigin(h({ "sec-fetch-site": "same-origin" }))).toBe(true);
+    for (const site of ["cross-site", "same-site", "none"]) {
+      expect(isNotCrossOrigin(h({ "sec-fetch-site": site }))).toBe(false);
+    }
+    expect(isNotCrossOrigin(h({ origin: "http://a.test", host: "a.test" }))).toBe(true);
+    expect(isNotCrossOrigin(h({ origin: "https://evil.test", host: "a.test" }))).toBe(false);
+    expect(isNotCrossOrigin(h({ origin: "not a url", host: "a.test" }))).toBe(false);
+    expect(isNotCrossOrigin(h({ origin: "http://a.test" }))).toBe(false);
   });
 });

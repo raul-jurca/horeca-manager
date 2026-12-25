@@ -3,8 +3,11 @@ import { render } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const m = vi.hoisted(() => ({
+  pathname: "/manage",
   manageRevoke: vi.fn(async () => new Response(null, { status: 204 })),
 }));
+
+vi.mock("next/navigation", () => ({ usePathname: () => window.location.pathname }));
 
 import { ManageExit, MANAGE_LEAVE_BEACON, MANAGE_REVOKE_URL, MANAGE_STAY_URL } from "./ManageExit";
 
@@ -88,6 +91,19 @@ describe("ManageExit", () => {
       MANAGE_STAY_URL,
       expect.objectContaining({ method: "POST" }),
     );
+  });
+
+  it("slides again on every move inside /manage (the proxy does not slide on client navigations)", () => {
+    at("/manage");
+    const { rerender } = render(<ManageExit tenantSlug="bistro" />);
+    const stays = () =>
+      m.manageRevoke.mock.calls.filter((c) => (c as unknown[])[0] === MANAGE_STAY_URL);
+    expect(stays()).toHaveLength(1);
+    at("/manage/qr");
+    rerender(<ManageExit tenantSlug="bistro" />);
+    expect(stays()).toHaveLength(2);
+    rerender(<ManageExit tenantSlug="bistro" />); // same path: nothing new
+    expect(stays()).toHaveLength(2);
   });
 
   it("renders nothing", () => {

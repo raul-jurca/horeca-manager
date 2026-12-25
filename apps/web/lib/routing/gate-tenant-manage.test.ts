@@ -134,8 +134,10 @@ describe("/manage without a manage token", () => {
 });
 
 describe("/manage with a manage token", () => {
-  it("passes and slides the token on a real navigation", async () => {
-    const { res, effects } = await gate(req("/r/bistro/manage", withToken()));
+  const DOC = { "sec-fetch-mode": "navigate", "sec-fetch-dest": "document" };
+
+  it("passes and slides the token on a top-level page load", async () => {
+    const { res, effects } = await gate(req("/r/bistro/manage", { ...withToken(), ...DOC }));
     expect(res).toBeNull();
     expect(effects.cookies).toHaveLength(1);
     expect(effects.cookies[0]).toMatchObject({
@@ -145,9 +147,20 @@ describe("/manage with a manage token", () => {
     expect(effects.cookies[0]!.value).not.toBe("");
   });
 
-  it("slides on an RSC client navigation, but not on a Server Action POST (the action slides it itself)", async () => {
-    const rsc = await gate(req("/r/bistro/manage", { ...withToken(), rsc: "1" }));
-    expect(rsc.effects.cookies).toHaveLength(1);
+  it("does NOT slide on an RSC fetch (production cannot tell it from a prefetch; ManageExit slides on client moves) nor on a Server Action POST (the action slides it itself)", async () => {
+    const rsc = await gate(
+      req("/r/bistro/manage", {
+        ...withToken(),
+        rsc: "1",
+        "sec-fetch-mode": "cors",
+        "sec-fetch-dest": "empty",
+      }),
+    );
+    expect(rsc.res).toBeNull();
+    expect(rsc.effects.cookies).toEqual([]);
+    const bare = await gate(req("/r/bistro/manage", withToken()));
+    expect(bare.res).toBeNull();
+    expect(bare.effects.cookies).toEqual([]);
     const action = await gate(
       req("/r/bistro/manage", { ...withToken(), "next-action": "a" }, "POST"),
     );
@@ -162,7 +175,7 @@ describe("/manage with a manage token", () => {
     ["Sec-Purpose", "prefetch"],
   ])("passes but does NOT slide on a prefetch (%s)", async (name, value) => {
     const { res, effects } = await gate(
-      req("/r/bistro/manage/qr", { ...withToken(), [name]: value }),
+      req("/r/bistro/manage/qr", { ...withToken(), ...DOC, [name]: value }),
     );
     expect(res).toBeNull();
     expect(effects.cookies).toEqual([]);

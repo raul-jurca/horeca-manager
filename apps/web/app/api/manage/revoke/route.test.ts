@@ -26,11 +26,14 @@ describe("POST /api/manage/revoke (client exit)", () => {
     expect((await call({ origin: "http://localhost:3113" })).status).toBe(204);
   });
 
-  it("refuses cross-site and header-less callers and leaves the cookie alone", async () => {
+  it("clears even without Fetch Metadata or Origin (revocation must not depend on a header)", async () => {
+    expect((await call({})).status).toBe(204);
+  });
+
+  it("refuses an explicit cross-site caller and leaves the cookie alone", async () => {
     const bad: Record<string, string>[] = [
       { "sec-fetch-site": "cross-site" },
       { origin: "https://evil.test" },
-      {},
     ];
     for (const h of bad) {
       const res = await call(h);

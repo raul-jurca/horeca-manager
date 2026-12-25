@@ -1,5 +1,6 @@
 "use client";
 
+import { usePathname } from "next/navigation";
 import { useEffect } from "react";
 import { isManagePathname } from "@/lib/domain/manage-area";
 
@@ -28,10 +29,14 @@ export const MANAGE_REVOKE_URL = "/api/manage/revoke";
  * backstop for everything else.
  */
 export function ManageExit({ tenantSlug }: { tenantSlug: string }) {
+  const pathname = usePathname();
+  // On mount and on every move inside /manage: the user is here, slide the token. The proxy slides only on page
+  // loads (it cannot tell a production prefetch from a client navigation), so this is what keeps a session of
+  // client-side clicks open. It also undoes the previous page's beacon after a reload.
   useEffect(() => {
-    // A reload or full load of a /manage page: the old page's pagehide beacon shortened the token after the
-    // new page's response set it. Slide it back now that this page is on screen.
     void fetch(MANAGE_STAY_URL, { method: "POST", keepalive: true }).catch(() => {});
+  }, [pathname]);
+  useEffect(() => {
     const onPageHide = () => {
       navigator.sendBeacon?.(MANAGE_LEAVE_BEACON);
     };

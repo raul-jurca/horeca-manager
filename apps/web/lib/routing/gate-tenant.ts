@@ -22,6 +22,7 @@ import {
   slideManageCookie,
   type ResponseEffects,
 } from "./manage-token";
+import { isTopLevelNavigation } from "./real-navigation";
 import { rootDomain } from "./route-request";
 import { buildTenantHref } from "./tenant-path";
 
@@ -177,9 +178,11 @@ export async function gateTenantRequest(
       const here = loginNextFor(relPath, request.nextUrl.search);
       return redirectToUnlock({ request, slug, host, root, next: safeManageNext(here) });
     }
-    // Only a real navigation slides here: a prefetch must not keep a forgotten tablet unlocked, and a Server
-    // Action slides the token itself (`requireManage`), so its own cookie writes (Close now) are not raced.
-    if (isUserNavigation(request)) {
+    // Only a top-level page load slides here. Production strips Next's prefetch headers, so an RSC fetch of
+    // /manage cannot be told from a prefetch (a /manage link prefetched from /pos would otherwise bring a
+    // revoked token back): `ManageExit` slides the token on every client-side move inside /manage instead,
+    // and a Server Action slides it itself (`requireManage`), so its own cookie writes (Close now) are not raced.
+    if (isUserNavigation(request) && isTopLevelNavigation(request)) {
       effects.cookies.push(slideManageCookie(verified.refreshed));
     }
   }

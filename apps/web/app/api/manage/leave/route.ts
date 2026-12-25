@@ -4,7 +4,7 @@ import {
   reauthCookieOptions,
   shortenManageToken,
 } from "@/lib/auth/reauth-token-core";
-import { isSameOriginBeacon } from "@/lib/routing/same-origin";
+import { isNotCrossOrigin } from "@/lib/routing/same-origin";
 
 /**
  * `pagehide` beacon of `/manage` (spec 006 AC 3, decision U16): the page that held the manage token is going
@@ -19,7 +19,7 @@ import { isSameOriginBeacon } from "@/lib/routing/same-origin";
  */
 export async function POST(request: NextRequest) {
   const res = new NextResponse(null, { status: 204, headers: { "cache-control": "no-store" } });
-  if (!isSameOriginBeacon(request.headers)) return new NextResponse(null, { status: 403 });
+  if (!isNotCrossOrigin(request.headers)) return new NextResponse(null, { status: 403 });
   let shortened: string | null = null;
   try {
     shortened = shortenManageToken(request.cookies.get(REAUTH_COOKIES.manage.name)?.value);

@@ -118,4 +118,29 @@ describe("StaffHeader", () => {
     await setup("waiter", ["public_page", "menu_admin"]);
     expect(navLinks()).toHaveLength(0);
   });
+
+  it("never prefetches a link across the /manage boundary, in either direction (decision U16)", async () => {
+    const itemsOf = async (inManage: boolean) => {
+      const el = (await StaffHeader({
+        tenantName: "Bistro",
+        tenantSlug: "bistro",
+        displayName: "Ana",
+        role: "manager",
+        features: FULL,
+        inManage,
+      })) as ReactElement<{ nav: ReactElement<{ items: { href: string; prefetch?: boolean }[] }> }>;
+      return el.props.nav.props.items;
+    };
+    const outside = await itemsOf(false);
+    const manageLinks = outside.filter((i) => i.href.includes("/manage"));
+    expect(manageLinks.length).toBeGreaterThan(0);
+    for (const i of manageLinks) expect(i.prefetch).toBe(false);
+    for (const i of outside.filter((i) => !i.href.includes("/manage")))
+      expect(i.prefetch).toBeUndefined();
+    const inside = await itemsOf(true);
+    for (const i of inside.filter((i) => !i.href.includes("/manage")))
+      expect(i.prefetch).toBe(false);
+    for (const i of inside.filter((i) => i.href.includes("/manage")))
+      expect(i.prefetch).toBeUndefined();
+  });
 });

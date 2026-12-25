@@ -74,7 +74,9 @@ export async function StaffHeader({
       href: await tenantHref(tenantSlug, c.path),
       label: c.label,
       icon: c.icon,
-      prefetch: inManage && !c.path.startsWith("/manage") ? false : undefined,
+      // A link across the /manage boundary is never prefetched, in either direction (decision U16). The proxy
+      // cannot tell a production prefetch from a navigation, and a prefetch must neither revoke nor slide the token.
+      prefetch: inManage !== c.path.startsWith("/manage") ? false : undefined,
     })),
   );
   const accountHref = await tenantHref(tenantSlug, "/account");

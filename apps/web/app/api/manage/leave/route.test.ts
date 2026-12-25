@@ -54,12 +54,11 @@ describe("POST /api/manage/leave (pagehide beacon)", () => {
     expect(verifyReauthToken(v, manage, { now: Date.now() + 5_000 })).toBeNull();
   });
 
-  it("refuses cross-site and header-less callers, without touching the cookie", async () => {
+  it("refuses explicit cross-site callers, without touching the cookie", async () => {
     const token = signReauthToken(manage);
     const bad: Record<string, string>[] = [
       { "sec-fetch-site": "cross-site" },
       { origin: "https://evil.test" },
-      {},
     ];
     for (const h of bad) {
       const res = await call(h, token);

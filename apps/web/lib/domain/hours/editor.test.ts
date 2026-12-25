@@ -133,7 +133,13 @@ describe("editor helpers for the UI", () => {
       allDay: false,
       periods: [{ opens_at: "12:00", closes_at: "23:00" }],
     };
-    expect(addPeriod(late).periods[1]).toEqual({ opens_at: "18:00", closes_at: "22:00" });
+    expect(addPeriod(late).periods[1]).toEqual({ opens_at: "23:00", closes_at: "23:45" });
+    const overnight = {
+      weekday: 0,
+      allDay: false,
+      periods: [{ opens_at: "18:00", closes_at: "02:00" }],
+    };
+    expect(addPeriod(overnight).periods[1]).toEqual({ opens_at: "18:00", closes_at: "22:00" });
   });
 
   it("removes and updates a period, and flags an empty one", () => {

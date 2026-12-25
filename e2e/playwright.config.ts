@@ -4,6 +4,9 @@ const BASE_URL = `http://localhost:${PORT}`;
 
 // POS specs write orders on shared tables, so they run only in the `pos` project, after its setup.
 const POS_FILES = /(^|\/)pos([.-][\w-]+)?\.(spec|setup)\.ts$/;
+// The demo plan switch changes bistro's plan, and the sample floor guard checks the end state, so they run
+// alone after everything else (projects `demo-switch`, then `sample-floor-guard`).
+const LAST_FILES = /(demo-switch|sample-floor-guard)\.spec\.ts$|sample-floor\.setup\.ts$/;
 
 export default defineConfig({
   testDir: ".",
@@ -13,11 +16,17 @@ export default defineConfig({
   reporter: process.env.CI ? "github" : "list",
   use: { baseURL: BASE_URL, trace: "on-first-retry" },
   projects: [
-    { name: "desktop", testIgnore: POS_FILES, use: { ...devices["Desktop Chrome"] } },
+    {
+      name: "desktop",
+      testIgnore: [POS_FILES, LAST_FILES],
+      dependencies: ["sample-floor-setup"],
+      use: { ...devices["Desktop Chrome"] },
+    },
     // 10" tablet (1280x800), touch. Chromium only: CI installs just Chromium.
     {
       name: "tablet",
-      testIgnore: POS_FILES,
+      testIgnore: [POS_FILES, LAST_FILES],
+      dependencies: ["sample-floor-setup"],
       use: {
         ...devices["Desktop Chrome"],
         viewport: { width: 1280, height: 800 },
@@ -33,7 +42,25 @@ export default defineConfig({
       name: "pos",
       testMatch: /(^|\/)pos(-[\w-]+)?\.spec\.ts$/,
       fullyParallel: false,
-      dependencies: ["pos-setup"],
+      dependencies: ["pos-setup", "sample-floor-setup"],
+      use: { ...devices["Desktop Chrome"] },
+    },
+    // Records the demo tenant's sample orders before anything runs.
+    { name: "sample-floor-setup", testMatch: /sample-floor\.setup\.ts$/ },
+    // The demo plan switch: one worker, after every other project, restores Full.
+    {
+      name: "demo-switch",
+      testMatch: /demo-switch\.spec\.ts$/,
+      fullyParallel: false,
+      workers: 1,
+      dependencies: ["desktop", "tablet", "pos"],
+      use: { ...devices["Desktop Chrome"] },
+    },
+    // Last: the sample orders are unchanged.
+    {
+      name: "sample-floor-guard",
+      testMatch: /sample-floor-guard\.spec\.ts$/,
+      dependencies: ["demo-switch"],
       use: { ...devices["Desktop Chrome"] },
     },
   ],

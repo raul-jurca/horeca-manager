@@ -1,0 +1,136 @@
+import { expect, test, type Browser, type Page } from "@playwright/test";
+import { demoLogin, root } from "./helpers";
+import { bistroPlan, setBistroPlan } from "./pos-support";
+
+// The demo plan switch (spec 013 AC 15-18), against the demo tenant. It changes bistro's plan for a
+// moment, so it runs alone, after every other project (project `demo-switch`), and always puts the
+// plan back to Full. `set_demo_plan` allows one change per 5 seconds: helpers retry the switch until
+// that window has passed instead of sleeping.
+
+test.describe.configure({ mode: "serial" });
+
+const STATUS_RATE_LIMITED = "Wait a moment before switching again";
+
+test.beforeEach(async () => {
+  await setBistroPlan("full");
+});
+test.afterAll(async () => {
+  await setBistroPlan("full");
+});
+
+async function newPage(browser: Browser, baseURL: string | undefined): Promise<Page> {
+  const context = await browser.newContext({ baseURL });
+  return context.newPage();
+}
+
+const navLinks = (page: Page) =>
+  page.getByRole("navigation", { name: "Staff areas" }).getByRole("link").allInnerTexts();
+
+/** Pick a plan in the banner dropdown; when the 5 s window is still open, try again until it is not. */
+async function pickPlan(page: Page, plan: "Menu" | "Service" | "Full") {
+  const select = page.getByLabel("Demo plan");
+  await expect(async () => {
+    await select.selectOption({ label: plan });
+    await expect(page.getByText(`Plan switched to ${plan}`)).toBeVisible({ timeout: 2_000 });
+  }).toPass({ intervals: [1_000], timeout: 20_000 });
+}
+
+test("the dropdown locks the POS on a second page within seconds and the nav drops its links", async ({
+  browser,
+  baseURL,
+}) => {
+  const manager = await newPage(browser, baseURL);
+  await demoLogin(manager, "bistro", "manager");
+  const waiter = await newPage(browser, baseURL);
+  await demoLogin(waiter, "bistro", "waiter");
+  await waiter.goto("/r/bistro/pos");
+  await expect(waiter.getByRole("status").getByText("Live")).toBeVisible();
+  await waiter.evaluate(() => {
+    (globalThis as Record<string, unknown>).__noReload = true;
+  });
+  expect(await navLinks(manager)).toContain("POS");
+
+  await pickPlan(manager, "Menu");
+
+  // The waiter's open page is refreshed (no reload) into the locked state.
+  await expect(waiter.getByRole("heading", { name: "Not in your plan" })).toBeVisible({
+    timeout: 10_000,
+  });
+  // The manager's own page lost the POS links.
+  await expect.poll(() => navLinks(manager), { timeout: 10_000 }).toEqual(["Manage", "QR code"]);
+  expect(await bistroPlan()).toBe("menu");
+});
+
+test("a second switch inside 5 seconds shows the rate-limit error", async ({ page }) => {
+  await demoLogin(page, "bistro", "manager");
+  await pickPlan(page, "Menu");
+  // Right after a success: refused.
+  await page.getByLabel("Demo plan").selectOption({ label: "Service" });
+  await expect(page.getByRole("status")).toContainText(`Error: ${STATUS_RATE_LIMITED}`);
+  expect(await bistroPlan()).toBe("menu");
+  // The select goes back to the real plan.
+  await expect(page.getByLabel("Demo plan")).toHaveValue("menu");
+});
+
+test("the locked page's switch form brings the plan back and returns to /pos", async ({
+  browser,
+  baseURL,
+}) => {
+  await setBistroPlan("menu");
+  const waiter = await newPage(browser, baseURL);
+  await demoLogin(waiter, "bistro", "waiter");
+  await waiter.goto("/r/bistro/pos");
+  await expect(waiter.getByRole("heading", { name: "Switch the demo plan" })).toBeVisible();
+  const full = waiter.getByRole("button", { name: "Switch to Full" });
+  // The form posts (303 back to /pos). If an earlier test's 5 s window is open the page re-renders
+  // with the error; click again until it is not.
+  await expect(async () => {
+    await full.click();
+    await expect(waiter).toHaveURL(/\/r\/bistro\/pos$/, { timeout: 3_000 });
+    await expect(waiter.getByRole("heading", { name: "Not in your plan" })).toHaveCount(0, {
+      timeout: 3_000,
+    });
+  }).toPass({ intervals: [1_000], timeout: 20_000 });
+  expect(await bistroPlan()).toBe("full");
+  await expect(waiter.getByRole("status").getByText("Live")).toBeVisible();
+});
+
+test.describe("the locked page's POST route", () => {
+  test("a POST with a foreign Origin is 403 and changes nothing", async ({ page }) => {
+    await setBistroPlan("menu");
+    await demoLogin(page, "bistro", "waiter");
+    const res = await page.request.post("/r/bistro/not-in-plan", {
+      headers: { origin: "http://evil.test" },
+      form: { plan_code: "full", feature: "pos" },
+      maxRedirects: 0,
+    });
+    expect(res.status()).toBe(403);
+    expect(await bistroPlan()).toBe("menu");
+  });
+
+  test("return_to=//evil.test is not followed: 303 to the restaurant page", async ({ page }) => {
+    await setBistroPlan("menu");
+    await demoLogin(page, "bistro", "waiter");
+    await expect(async () => {
+      const res = await page.request.post("/r/bistro/not-in-plan", {
+        headers: { origin: root },
+        form: { plan_code: "full", feature: "pos", return_to: "//evil.test" },
+        maxRedirects: 0,
+      });
+      expect(res.status()).toBe(303); // 429 while the 5 s window of an earlier switch is open
+      expect(res.headers().location).toBe("/r/bistro");
+    }).toPass({ intervals: [1_000], timeout: 20_000 });
+    expect(await bistroPlan()).toBe("full");
+  });
+
+  test("signed out, the POST is refused and the plan is unchanged", async ({ request }) => {
+    await setBistroPlan("menu");
+    const res = await request.post("/r/bistro/not-in-plan", {
+      headers: { origin: root },
+      form: { plan_code: "full", feature: "pos" },
+      maxRedirects: 0,
+    });
+    expect(res.status()).toBe(403);
+    expect(await bistroPlan()).toBe("menu");
+  });
+});

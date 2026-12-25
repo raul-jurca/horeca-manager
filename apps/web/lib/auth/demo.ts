@@ -54,3 +54,15 @@ export function guardDemoAccount(tenant: {
     throw e;
   }
 }
+
+/**
+ * Is `email` one of the seeded demo accounts? They are `<role>@<slug>.demo` and `.demo` is a reserved
+ * top-level domain that can never receive mail, so no real person has such an address. The forgot-password
+ * action uses it to send nothing for demo accounts without looking anyone up (a lookup by email needs the
+ * service role and would reveal who exists). The reset page still re-checks by membership
+ * (`isDemoOnlyAccount`), so this is a shortcut for the mail, not the guard.
+ */
+export function isDemoAccountEmail(email: string): boolean {
+  const domain = email.trim().toLowerCase().split("@").pop() ?? "";
+  return domain === "demo" || domain.endsWith(".demo");
+}

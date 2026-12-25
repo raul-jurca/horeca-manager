@@ -1,5 +1,6 @@
 import type { NextRequest } from "next/server";
 import { gateAdminRequest } from "@/lib/routing/gate-admin";
+import { isAuthPath } from "@/lib/routing/auth-path";
 import { gateTenantRequest } from "@/lib/routing/gate-tenant";
 import { routeRequest } from "@/lib/routing/route-request";
 import { refreshSession } from "@/lib/supabase/proxy";
@@ -14,6 +15,8 @@ export async function proxy(request: NextRequest) {
   // Refresh first so the same request's render sees the new cookies, then route.
   const session = await refreshSession(request);
   const routed = routeRequest(request, session.requestHeaders);
+  // /auth/confirm and /auth/reset: same on every host, no tenant, staff or admin gate (spec 010 N4).
+  if (isAuthPath(request.nextUrl.pathname)) return session.apply(routed);
   // 404 / 307 / 403 must be decided here: with cacheComponents a layout or page
   // can no longer change the status once the static shell is streaming (issue #18).
   // The admin gate runs first: /admin lives on the root host only and is never a tenant route.

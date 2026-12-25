@@ -1,14 +1,15 @@
 # Spec 014: Loading states with animated skeletons
 
-Author: tech lead, from the product brief of 2026-12-25 (product owner agent) · Status: approved (product owner agent, 2026-12-25)
+Author: tech lead, from the product brief of 2026-12-25 (product owner agent) · Status: approved (product owner agent, 2026-12-25; tech review 2026-12-25, with 8 edits applied)
 
-Builds on issue #202 (design-system components). Delivered with #202, after phase 9 (006f)
-and before phase 10 (009 amendment 3).
+Builds on issue #202 (design-system components). It starts after #202's component PR, after
+phase 9 (006f) and before phase 10 (009 amendment 3). See Delivery.
 
 ## Problem
 
-Today 16 route `loading.tsx` files exist. Only 8 show a placeholder, each one an `animate-pulse`
-block drawn by hand, and most `/manage` pages have no loading state at all. When a page or a
+Today the route `loading.tsx` files are drawn by hand, some with an `animate-pulse` block and
+some with plain text, and there is no shared skeleton component. `/manage` pages without a file of
+their own fall back to the `manage/(area)` one, whatever their shape. When a page or a
 section loads, a guest or staff member sees a blank area or a jump when the content arrives.
 On the POS, a flashing placeholder during a refresh would interrupt staff at work.
 
@@ -48,10 +49,17 @@ On the POS, a flashing placeholder during a refresh would interrupt staff at wor
 
 5. Given any route with a `loading.tsx`, when it loads, a skeleton shaped like the page's content
    is shown. This covers:
-   - the 16 existing files, with the 8 hand-drawn ones replaced;
-   - a new `loading.tsx` for every `/manage` page that has none.
-6. Given a Suspense boundary inside a page that streams data, when it is pending, its fallback is
-   a composed skeleton.
+   - every `app/**/loading.tsx` (found by glob), with the hand-drawn ones replaced;
+   - a page-specific `loading.tsx` for each `/manage` page whose shape differs from the
+     `manage/(area)` one.
+6. Given a Suspense boundary inside a page that streams its own section, when it is pending, its
+   fallback is a composed skeleton.
+   - **One top-level placeholder per route.** Where a route has a `loading.tsx` and the page also
+     wraps its content in an outer `<Suspense>`, either both render the same composed skeleton
+     inside the same wrapper element (so React keeps the DOM and the animation), or the page drops
+     its outer Suspense and relies on `loading.tsx`. The skeleton must never disappear and come
+     back during one navigation.
+   - Inner Suspense boundaries are only for sections that stream on their own.
 7. Given a form submit or a POS action, when it is pending, no skeleton is shown:
    - the button shows its pending label ("Saving…", "Sending…");
    - it stays disabled and keeps its width;
@@ -62,7 +70,14 @@ On the POS, a flashing placeholder during a refresh would interrupt staff at wor
    text label next to "Up to HH:MM". No skeleton is shown.
 10. Given a polling or Realtime refresh on the POS, the kitchen and bar display, the queue screens
     or the TV screen, when new data arrives, the content updates in place. A skeleton is never
-    shown.
+    shown. To guarantee it:
+    - a refresh is a client state update, or `router.refresh()` inside a transition, which keeps
+      committed Suspense content;
+    - a refresh never changes the key of a Suspense boundary or its parent, and never remounts it;
+    - polling and Realtime handlers never call `router.push` or `router.replace` to the same URL.
+
+    Moving between tables (`/pos/tables/A` to `/pos/tables/B`) is a navigation and may show the
+    skeleton.
 
 ### Motion and accessibility
 
@@ -74,7 +89,13 @@ On the POS, a flashing placeholder during a refresh would interrupt staff at wor
 
     They become `--hm-` CSS variables like the other tokens. `docs/design/README.md` gains a
     "Loading" section with these rules and one reference example.
-13. Given `prefers-reduced-motion: reduce`, the placeholder is static, with no animation.
+13. Given `prefers-reduced-motion: reduce`, the pulse is off and the placeholder is static.
+    - The appearance (opacity 0 to 1 after `skeleton-delay`) is a separate animation from the
+      pulse, with `animation-fill-mode: backwards`.
+    - Under reduced motion the appearance becomes a step with no fade, and the 150 ms delay
+      stays (AC 17).
+    - While invisible, the skeleton keeps its box: it is hidden with opacity, never with
+      `display` or `visibility`, so AC 15 holds.
 14. The loading region has `aria-busy="true"` and one visually hidden `role="status"` label,
     "Loading <what>…" (for example "Loading orders…"). The skeleton shapes are `aria-hidden`.
     When the content arrives, `aria-busy` is removed.
@@ -89,25 +110,35 @@ On the POS, a flashing placeholder during a refresh would interrupt staff at wor
     nothing.
 18. There is no minimum time on screen. Real content is never held back.
 19. Given a load still pending after 10 s, the status label changes to "Still loading…" and a
-    "Try again" button refreshes the route.
+    "Try again" button appears.
+    - The timer is a small client component inside the (server) `loading.tsx`. It is cleared when
+      the fallback unmounts.
+    - "Try again" reloads the current URL with a full document load (`location.reload()`), because
+      `router.refresh()` does not restart a navigation that is still pending.
 20. An error goes to the route's `error.tsx`, as today.
 
-### Offline
+### Failed refreshes and offline
 
-21. Offline never shows a skeleton. The cached content stays, with a persistent text banner that
-    uses the `Notice` component from #202. The offline order queue, its wording and the sync
-    state belong to 007.
+21. When a poll or Realtime refresh fails, or the device is offline, the current content stays
+    (AC 10). The offline banner, the offline order queue and its wording belong to 007.
 
 ### Tests
 
-22. One parametrised Vitest test runs over the list of routes. It checks that every `loading.tsx`
-    renders `aria-busy="true"` and the `role="status"` label.
+22. One Vitest test builds its route list by globbing `app/**/loading.tsx`, so a new route is
+    covered without editing a list. It fails if a file does not render `aria-busy="true"` and the
+    `role="status"` label. Announcements themselves are not tested, only the attributes.
 23. For each composed skeleton, a Vitest test checks that it has the same rows and columns as its
     real component for the same props.
 24. Playwright checks three things:
-    - with reduced motion emulated, no skeleton animates;
-    - CLS is 0.1 or less, measured with a `PerformanceObserver`, on the three pages in AC 15;
-    - a POS poll refresh shows no skeleton.
+    - **Reduced motion:** under `emulateMedia({ reducedMotion: "reduce" })`, the computed
+      `animation-name` of the pulse is `none`.
+    - **Layout shift:** on a hard load in Chromium, on the seeded tenant, the sum of the
+      `layout-shift` entries without `hadRecentInput`, from navigation start until the content's
+      test id is visible, is 0.1 or less on the three pages in AC 15.
+    - **No skeleton on refresh:** a `MutationObserver` records any `[aria-busy="true"]` or skeleton
+      test id. A real refresh is triggered: a second page writes an order through the POS and the
+      test waits for the Realtime update, or the poll is reached by advancing the clock with
+      `page.clock`. The observer must record nothing.
 
     No pixel snapshots.
 
@@ -132,12 +163,18 @@ None. No schema or server changes.
 
 ## Delivery
 
-One part, together with #202, in at most 50 files. That covers the components and tokens plus
-about 20 `loading.tsx` files. If it doesn't fit, it is split into:
+014 starts after #202's component PR, which brings `DataTable` and `Notice`. `DataTableSkeleton`
+takes its columns from `DataTable`'s props, so it can only be built after it.
 
-1. components, tokens and the README section;
-2. adoption in the routes, the client-side waits and the tests.
+1. **Part 1:** the skeleton primitives, the composed skeletons, the tokens and the README
+   "Loading" section. The README example shows a skeleton on `surface` and says not to place
+   skeletons on `surface-sunken` panels, where they would not be visible.
+2. **Part 2:** adoption per area, in or after #202's PR for that area, so the two never edit the
+   same files in parallel. Each PR changes at most 50 files.
+
+AC 8 needs the 006f activity page, which is merged (#204).
 
 ## Open questions
 
-- None. Every decision is taken in the product brief of 2026-12-25.
+- None. Every decision is taken in the product brief of 2026-12-25 and the tech review of the
+  same day.

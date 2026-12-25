@@ -11,6 +11,7 @@ const a = vi.hoisted(() => ({
   moveCategory: vi.fn(),
   deleteCategory: vi.fn(),
   upsertItem: vi.fn(),
+  setItemFeatured: vi.fn(),
   moveItem: vi.fn(),
   deleteItem: vi.fn(),
 }));
@@ -19,6 +20,7 @@ vi.mock("@/app/r/[tenant]/manage/menu/actions", () => ({
   moveCategoryAction: a.moveCategory,
   deleteCategoryAction: a.deleteCategory,
   upsertItemAction: a.upsertItem,
+  setItemFeaturedAction: a.setItemFeatured,
   moveItemAction: a.moveItem,
   deleteItemAction: a.deleteItem,
 }));
@@ -145,22 +147,13 @@ describe("MenuAdminView list", () => {
     expect(off.textContent).toBe("Recommend");
   });
 
-  it("toggles the star with the item's own values and null availability", async () => {
-    a.upsertItem.mockResolvedValue({ ok: true, data: item(2, 1, { featured: true }) });
+  it("toggles the star with the item id and the new value only", async () => {
+    a.setItemFeatured.mockResolvedValue({ ok: true, data: item(2, 1, { featured: true }) });
     render(<MenuAdminView data={data()} />);
     fireEvent.click(within(row("Tartar")).getByRole("button", { name: "Recommended: Tartar" }));
-    await waitFor(() => expect(a.upsertItem).toHaveBeenCalled());
-    expect(a.upsertItem.mock.calls[0]![1]).toEqual({
-      item_id: id(2),
-      category_id: id(1),
-      name: "Tartar",
-      description: null,
-      price_minor: 1402,
-      allergens: [],
-      dietary: [],
-      available: null,
-      featured: true,
-    });
+    await waitFor(() => expect(a.setItemFeatured).toHaveBeenCalled());
+    expect(a.setItemFeatured.mock.calls[0]![1]).toEqual({ item_id: id(2), featured: true });
+    expect(a.upsertItem).not.toHaveBeenCalled();
     await waitFor(() => expect(refresh).toHaveBeenCalled());
   });
 });

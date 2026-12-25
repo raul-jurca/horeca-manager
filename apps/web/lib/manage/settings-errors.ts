@@ -70,6 +70,7 @@ const DETAILS = new Set([
   "allergens",
   "dietary",
   "to_index",
+  "featured",
   "profile",
   "0",
   "1",

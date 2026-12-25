@@ -62,20 +62,7 @@ export function dropIndexAt(boxes: readonly Box[], x: number, y: number, fallbac
   return best;
 }
 
-/**
- * The input of the one call that flips the Recommended star (the other fields are the item's own, `available` null
- * leaves it as it is). THE ONE PLACE to swap when a featured-only action exists.
- */
-export function featuredToggleInput(item: MenuItem) {
-  return {
-    item_id: item.id,
-    category_id: item.category_id,
-    name: item.name,
-    description: item.description,
-    price_minor: item.price_minor,
-    allergens: item.allergens,
-    dietary: item.dietary,
-    available: null,
-    featured: !item.featured,
-  };
+/** The input of the call that flips the Recommended star: the item id and the new value, nothing else. */
+export function featuredToggleInput(item: Pick<MenuItem, "id" | "featured">) {
+  return { item_id: item.id, featured: !item.featured };
 }

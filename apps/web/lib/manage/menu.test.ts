@@ -65,6 +65,7 @@ import {
   loadMenuAdminPage,
   moveCategory,
   moveItem,
+  setItemFeatured,
   upsertCategory,
   upsertItem,
 } from "./menu";
@@ -146,6 +147,12 @@ describe("every menu writer starts with requireManage and drops only the menu ta
       () => upsertItem("bistro", itemInput),
       "manage_upsert_item",
       item(I1, C1, "Pizza", 0),
+    ],
+    [
+      "setItemFeatured",
+      () => setItemFeatured("bistro", { item_id: I1, featured: true }),
+      "manage_set_item_featured",
+      item(I1, C1, "Pizza", 0, { featured: true }),
     ],
     [
       "moveItem",
@@ -303,6 +310,38 @@ describe("items", () => {
     await expect(upsertItem("bistro", itemInput)).resolves.toEqual({
       ok: false,
       error: "not_in_plan",
+    });
+  });
+
+  it("setItemFeatured sends the id and the star only, from the route tenant", async () => {
+    m.rpc.mockResolvedValue({ data: item(I1, C1, "Pizza", 0, { featured: true }), error: null });
+    const res = await setItemFeatured("bistro", {
+      item_id: I1,
+      featured: true,
+      tenant_id: OTHER,
+      price_minor: 1,
+    });
+    expect(res).toMatchObject({ ok: true, data: { featured: true } });
+    expect(m.rpc).toHaveBeenCalledWith("manage_set_item_featured", {
+      p_tenant_id: TENANT.id,
+      p_item_id: I1,
+      p_featured: true,
+    });
+    for (const bad of [
+      { item_id: I1 },
+      { item_id: "x", featured: true },
+      { item_id: I1, featured: "yes" },
+    ]) {
+      await expect(setItemFeatured("bistro", bad)).resolves.toEqual({
+        ok: false,
+        error: "invalid_input",
+      });
+    }
+    m.rpc.mockResolvedValue(dbError("22023", "featured"));
+    await expect(setItemFeatured("bistro", { item_id: I1, featured: true })).resolves.toEqual({
+      ok: false,
+      error: "invalid_input",
+      detail: "featured",
     });
   });
 

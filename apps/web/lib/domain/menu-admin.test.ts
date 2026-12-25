@@ -64,18 +64,12 @@ describe("dropIndexAt", () => {
 });
 
 describe("featuredToggleInput", () => {
-  it("flips the star and leaves availability alone", () => {
-    const input = featuredToggleInput({
-      id: "i",
-      category_id: "c",
-      name: "N",
-      description: null,
-      price_minor: 5,
-      allergens: [],
-      dietary: [],
+  it("sends the id and the flipped star only", () => {
+    const item = { id: "i", featured: false, name: "N", price_minor: 5 } as never;
+    expect(featuredToggleInput(item)).toEqual({ item_id: "i", featured: true });
+    expect(featuredToggleInput({ id: "i", featured: true })).toEqual({
+      item_id: "i",
       featured: false,
-      available: false,
-    } as never);
-    expect(input).toMatchObject({ item_id: "i", featured: true, available: null, price_minor: 5 });
+    });
   });
 });

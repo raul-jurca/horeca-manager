@@ -6,7 +6,7 @@ import type { MenuItem } from "@repo/shared";
 import {
   moveCategoryAction,
   moveItemAction,
-  upsertItemAction,
+  setItemFeaturedAction,
 } from "@/app/r/[tenant]/manage/menu/actions";
 import { MENU_COPY as C, settingsErrorText } from "@/lib/copy/manage-settings";
 import { featuredToggleInput, filterItems, neighbourIndex } from "@/lib/domain/menu-admin";
@@ -127,7 +127,7 @@ export function MenuAdminView({ data }: { data: MenuAdminPageData }) {
   function toggleFeatured(item: MenuItem) {
     setResult(null);
     start(async () => {
-      const res = await upsertItemAction(slug, featuredToggleInput(item));
+      const res = await setItemFeaturedAction(slug, featuredToggleInput(item));
       if (res.ok) {
         focusAfter.current = [`star-${item.id}`];
         setMoveStatus(

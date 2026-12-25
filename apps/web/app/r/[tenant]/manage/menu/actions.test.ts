@@ -5,6 +5,7 @@ const m = vi.hoisted(() => ({
   moveCategory: vi.fn(async () => "b"),
   deleteCategory: vi.fn(async () => "c"),
   upsertItem: vi.fn(async () => "d"),
+  setItemFeatured: vi.fn(async () => "g"),
   moveItem: vi.fn(async () => "e"),
   deleteItem: vi.fn(async () => "f"),
 }));
@@ -18,6 +19,7 @@ describe("menu Server Actions delegate to lib/manage/menu with the slug and the 
     ["moveCategoryAction", "moveCategory"],
     ["deleteCategoryAction", "deleteCategory"],
     ["upsertItemAction", "upsertItem"],
+    ["setItemFeaturedAction", "setItemFeatured"],
     ["moveItemAction", "moveItem"],
     ["deleteItemAction", "deleteItem"],
   ] as const)("%s -> %s", async (action, fn) => {

@@ -130,15 +130,15 @@ select set_config('t.demo0', pg_temp.demo_projection(), false);
 select is(
   (select array_agg(p.proname::text order by p.proname) from pg_proc p where p.pronamespace = 'public'::regnamespace
    and p.proname in ('manage_update_profile', 'set_tenant_money_display', 'manage_replace_hours', 'manage_upsert_category',
-     'manage_move_category', 'manage_delete_category', 'manage_upsert_item', 'manage_move_item', 'manage_delete_item')
+     'manage_move_category', 'manage_delete_category', 'manage_upsert_item', 'manage_move_item', 'manage_delete_item', 'manage_set_item_featured')
    and p.prosecdef and p.proconfig @> array['search_path=""'] and has_function_privilege('authenticated', p.oid, 'execute')
    and not has_function_privilege('anon', p.oid, 'execute') and not has_function_privilege('public', p.oid, 'execute')),
-  array['manage_delete_category', 'manage_delete_item', 'manage_move_category', 'manage_move_item', 'manage_replace_hours',
+  array['manage_delete_category', 'manage_delete_item', 'manage_move_category', 'manage_move_item', 'manage_replace_hours', 'manage_set_item_featured',
         'manage_update_profile', 'manage_upsert_category', 'manage_upsert_item', 'set_tenant_money_display'],
-  'the nine writers are security definers with an empty search_path, executable by authenticated only');
+  'the ten writers are security definers with an empty search_path, executable by authenticated only');
 select is((select count(*)::int from pg_proc p where p.pronamespace = 'public'::regnamespace
    and p.proname in ('manage_update_profile', 'set_tenant_money_display', 'manage_replace_hours', 'manage_upsert_category',
-     'manage_move_category', 'manage_delete_category', 'manage_upsert_item', 'manage_move_item', 'manage_delete_item')), 9, 'and have no overloads');
+     'manage_move_category', 'manage_delete_category', 'manage_upsert_item', 'manage_move_item', 'manage_delete_item', 'manage_set_item_featured')), 10, 'and have no overloads');
 select is((select count(*)::int from pg_proc p where p.pronamespace = 'private'::regnamespace
    and p.proname in ('hours_period_end', 'hours_period_end_local', 'hours_overlap_weekday', 'hours_validate', 'menu_begin', 'manage_text_ok')
    and (has_function_privilege('authenticated', p.oid, 'execute') or has_function_privilege('anon', p.oid, 'execute'))), 0,
@@ -202,6 +202,7 @@ insert into calls values
   ('delete_category', $$select public.manage_delete_category('19000000-0000-0000-0000-000000000001', '19c00000-0000-0000-0000-00000000000b')$$),
   ('upsert_item', $$select public.manage_upsert_item('19000000-0000-0000-0000-000000000001', null, '19c00000-0000-0000-0000-00000000000a', 'X', null, 1, null, null, null, null)$$),
   ('move_item', $$select public.manage_move_item('19000000-0000-0000-0000-000000000001', '19e00000-0000-0000-0000-000000000001', 1)$$),
+  ('set_item_featured', $$select public.manage_set_item_featured('19000000-0000-0000-0000-000000000001', '19e00000-0000-0000-0000-000000000001', true)$$),
   ('delete_item', $$select public.manage_delete_item('19000000-0000-0000-0000-000000000001', '19e00000-0000-0000-0000-000000000003')$$);
 select pg_temp.as_user('ha');
 select is((select count(*)::int from calls where pg_temp.try(sql) not like '42501/%'), 0, 'host: every writer is refused (42501)');
@@ -589,6 +590,20 @@ select is(pg_temp.try($$select public.manage_move_item('19000000-0000-0000-0000-
 select is(pg_temp.try(format($$select public.manage_move_item('19000000-0000-0000-0000-000000000001', %L, 0)$$, pg_temp.item_id('B', 'Schnitzel B'))), 'MG010/not_found/', 'an item of another tenant cannot be moved');
 reset role;
 
+-- ---- the star on its own (manage_set_item_featured)
+select pg_temp.as_user('ma');
+select is((select featured from public.manage_set_item_featured(pg_temp.t('A'), pg_temp.item_id('A', 'Schnitzel'), true)), true, 'a manager stars an item');
+reset role;
+update public.menu_items set name = 'Schnitzel XL', price_minor = 4800 where id = pg_temp.item_id('A', 'Schnitzel');
+select pg_temp.as_user('ma');
+select is((select row(name, price_minor, featured)::text from public.manage_set_item_featured(pg_temp.t('A'), pg_temp.item_id('A', 'Schnitzel XL'), false)), '("Schnitzel XL",4800,f)', 'taking the star off keeps a concurrent edit of name and price');
+select is(pg_temp.try(format($$select public.manage_set_item_featured('19000000-0000-0000-0000-000000000001', %L, null)$$, pg_temp.item_id('A', 'Schnitzel XL'))), '22023/invalid_input/featured', 'a null flag is refused');
+select is(pg_temp.try(format($$select public.manage_set_item_featured('19000000-0000-0000-0000-000000000001', %L, true)$$, pg_temp.item_id('B', 'Schnitzel B'))), 'MG010/not_found/', 'another tenant''s item is not found');
+select is(pg_temp.try($$select public.manage_set_item_featured('19000000-0000-0000-0000-000000000001', gen_random_uuid(), true)$$), 'MG010/not_found/', 'an unknown item is not found');
+reset role;
+update public.menu_items set name = 'Schnitzel' where id = pg_temp.item_id('A', 'Schnitzel XL');
+update public.menu_items set price_minor = 4500 where id = pg_temp.item_id('A', 'Schnitzel');
+
 -- ================================================================== archive or delete (Q-W, AC 10-11)
 -- Soup is on an open order: it is archived. Goulash never was ordered: it is deleted.
 select set_config('t.line_before', (select md5(row(name, unit_price_minor, currency, station, quantity, status, menu_item_id)::text) from public.order_lines where id = '19f00000-0000-0000-0000-000000000001'), false);
@@ -598,6 +613,7 @@ select is((select public.manage_delete_item(pg_temp.t('A'), pg_temp.item_id('A',
 select is(pg_temp.try(format($$select public.manage_delete_item('19000000-0000-0000-0000-000000000001', %L)$$, pg_temp.item_id('A', 'Soup'))), 'MG010/not_found/', 'an archived item cannot be deleted again (no restore either)');
 select is(pg_temp.try(format($$select public.manage_upsert_item('19000000-0000-0000-0000-000000000001', %L, '19c00000-0000-0000-0000-00000000000a', 'Soup', null, 1, null, null, null, null)$$, pg_temp.item_id('A', 'Soup'))), 'MG010/not_found/', 'nor edited');
 select is(pg_temp.try(format($$select public.manage_move_item('19000000-0000-0000-0000-000000000001', %L, 0)$$, pg_temp.item_id('A', 'Soup'))), 'MG010/not_found/', 'nor moved');
+select is(pg_temp.try(format($$select public.manage_set_item_featured('19000000-0000-0000-0000-000000000001', %L, true)$$, pg_temp.item_id('A', 'Soup'))), 'MG010/not_found/', 'nor starred');
 select is(pg_temp.try(format($$select public.manage_delete_item('19000000-0000-0000-0000-000000000001', %L)$$, pg_temp.item_id('B', 'Schnitzel B'))), 'MG010/not_found/', 'an item of another tenant is not found');
 reset role;
 select is((select count(*)::int from public.menu_items where tenant_id = pg_temp.t('A') and name = 'Goulash'), 0, 'the deleted item is gone');

@@ -13,8 +13,13 @@ const ID = "0b9f2c1e-4d3a-4f5b-8c7d-1e2f3a4b5c6d";
 afterEach(cleanup);
 beforeEach(() => vi.clearAllMocks());
 
-const form = (newInvitee: boolean) => (
-  <AcceptInviteForm inviteId={ID} restaurant="Run Xyz" email="o@x.test" newInvitee={newInvitee} />
+const form = (needsPassword: boolean) => (
+  <AcceptInviteForm
+    inviteId={ID}
+    restaurant="Run Xyz"
+    email="o@x.test"
+    needsPassword={needsPassword}
+  />
 );
 
 describe("AcceptInviteForm", () => {
@@ -26,7 +31,7 @@ describe("AcceptInviteForm", () => {
     expect(screen.getByRole("button", { name: "Accept invitation" })).toBeTruthy();
   });
 
-  it("a new invitee also sets a password, typed twice, with the right autocomplete", () => {
+  it("someone without a password also sets a password, typed twice, with the right autocomplete", () => {
     render(form(true));
     const pw = screen.getByLabelText(/^Password/, { selector: "#invite-new-password" });
     expect(pw.getAttribute("type")).toBe("password");
@@ -53,6 +58,23 @@ describe("AcceptInviteForm", () => {
     fireEvent.click(screen.getByRole("button", { name: "Accept invitation" }));
     await waitFor(() => expect(region.textContent).toContain("Error:"));
     expect(region.textContent).toContain("This invite can't be used");
+  });
+
+  it("keeps the typed values and shows the set-a-password-first message on password_required", async () => {
+    m.acceptInvite.mockResolvedValue({ ok: false, error: "password_required" });
+    render(form(true));
+    for (const id of ["invite-new-password", "invite-confirm-password"]) {
+      fireEvent.change(document.getElementById(id)!, { target: { value: "Str0ng!pass1" } });
+    }
+    fireEvent.change(screen.getByLabelText(/Display name/), { target: { value: "Ana" } });
+    fireEvent.click(screen.getByRole("button", { name: "Accept invitation" }));
+    await waitFor(() =>
+      expect(screen.getByRole("status").textContent).toContain("Set a password first"),
+    );
+    expect((screen.getByLabelText(/Display name/) as HTMLInputElement).value).toBe("Ana");
+    expect((document.getElementById("invite-new-password") as HTMLInputElement).value).toBe(
+      "Str0ng!pass1",
+    );
   });
 
   it("shows the password rule message from the server", async () => {

@@ -5,39 +5,39 @@ vi.mock("server-only", () => ({}));
 import { currentInvitee, loadMyOpenInvites } from "./load";
 
 const ID = "0b9f2c1e-4d3a-4f5b-8c7d-1e2f3a4b5c6d";
-const now = Math.floor(Date.now() / 1000);
 
-function client(over: { user?: unknown; amr?: unknown; rows?: unknown; error?: unknown }) {
+function client(over: {
+  user?: unknown;
+  has?: unknown;
+  hasError?: unknown;
+  rows?: unknown;
+  error?: unknown;
+}) {
   return {
-    auth: {
-      getUser: async () => ({ data: { user: over.user ?? null } }),
-      getClaims: async () => ({ data: { claims: { amr: over.amr } } }),
-    },
-    rpc: async () => ({ data: over.rows ?? null, error: over.error ?? null }),
+    auth: { getUser: async () => ({ data: { user: over.user ?? null } }) },
+    rpc: async (name: string) =>
+      name === "my_has_password"
+        ? { data: over.has ?? null, error: over.hasError ?? null }
+        : { data: over.rows ?? null, error: over.error ?? null },
   } as never;
 }
-const otp = [{ method: "otp", timestamp: now - 10 }];
+const user = { id: "u", email: "o@x.test" };
 
 describe("currentInvitee", () => {
   it("is null when signed out", async () => {
     expect(await currentInvitee(client({}))).toBeNull();
   });
-  it("a fresh one-time-link session of an invited user is a new invitee", async () => {
-    const user = { id: "u", email: "o@x.test", invited_at: "2027-01-01T00:00:00Z" };
-    expect(await currentInvitee(client({ user, amr: otp }))).toEqual({
+  it("needs a password exactly when my_has_password() is false", async () => {
+    expect(await currentInvitee(client({ user, has: false }))).toEqual({
       userId: "u",
       email: "o@x.test",
-      newInvitee: true,
+      needsPassword: true,
     });
+    expect((await currentInvitee(client({ user, has: true })))?.needsPassword).toBe(false);
   });
-  it("a password session, an old link session, or a user never invited is not", async () => {
-    const invited = { id: "u", email: "o@x.test", invited_at: "2027-01-01T00:00:00Z" };
-    const plain = { id: "u", email: "o@x.test" };
-    const pw = [{ method: "password", timestamp: now - 10 }];
-    const old = [{ method: "otp", timestamp: now - 4 * 3600 }];
-    expect((await currentInvitee(client({ user: invited, amr: pw })))?.newInvitee).toBe(false);
-    expect((await currentInvitee(client({ user: invited, amr: old })))?.newInvitee).toBe(false);
-    expect((await currentInvitee(client({ user: plain, amr: otp })))?.newInvitee).toBe(false);
+  it("never guesses when the check fails", async () => {
+    await expect(currentInvitee(client({ user, hasError: { code: "x" } }))).rejects.toThrow();
+    await expect(currentInvitee(client({ user, has: null }))).rejects.toThrow();
   });
 });
 

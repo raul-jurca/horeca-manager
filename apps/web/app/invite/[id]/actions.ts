@@ -20,7 +20,7 @@ function text(formData: FormData, name: string): string | undefined {
  *
  * 1. Zod parse of the id and display name (trimmed, 1 to 40 characters).
  * 2. The session (`getUser`). Signed out: `signed_out`.
- * 3. A NEW invitee (came through the invite email, fresh one-time session) must first choose a password with
+ * 3. Someone with no password yet (`my_has_password()` is false: a new invitee) must first choose a password with
  *    the AC 3 rules, typed twice (`setNewPassword`). It runs before `accept_invite` on purpose: if accepting
  *    is then refused, nothing was granted and the user only has a password for their own verified address.
  * 4. `accept_invite` runs as the user (the authenticated client, not the service role). It checks the verified
@@ -46,7 +46,7 @@ export async function acceptInvite(
   const me = await currentInvitee(supabase);
   if (!me) return { ok: false, error: "signed_out" };
 
-  if (me.newInvitee) {
+  if (me.needsPassword) {
     const done = await setNewPassword(
       { supabase, userId: me.userId, locked: false },
       {

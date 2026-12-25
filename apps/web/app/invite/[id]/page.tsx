@@ -77,7 +77,7 @@ export default async function InvitePage({ params }: PageProps<"/invite/[id]">) 
         inviteId={invite.id}
         restaurant={invite.tenant_name}
         email={me.email}
-        newInvitee={me.newInvitee}
+        needsPassword={me.needsPassword}
       />
     </AuthCard>
   );

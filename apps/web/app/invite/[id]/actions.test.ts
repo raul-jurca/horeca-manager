@@ -36,7 +36,7 @@ const accepted = { tenant_slug: "run-xyz", tenant_name: "Run Xyz", member_role: 
 
 beforeEach(() => {
   vi.clearAllMocks();
-  m.invitee.mockResolvedValue({ userId: USER, email: "a@b.test", newInvitee: false });
+  m.invitee.mockResolvedValue({ userId: USER, email: "a@b.test", needsPassword: false });
   m.rpc.mockResolvedValue({ data: [accepted], error: null });
   m.setPassword.mockResolvedValue({ ok: true, data: undefined });
 });
@@ -51,8 +51,8 @@ describe("acceptInvite", () => {
     expect(m.setPassword).not.toHaveBeenCalled();
   });
 
-  it("a new invitee sets the password first, then accepts", async () => {
-    m.invitee.mockResolvedValue({ userId: USER, email: "a@b.test", newInvitee: true });
+  it("someone with no password sets it first, then accepts", async () => {
+    m.invitee.mockResolvedValue({ userId: USER, email: "a@b.test", needsPassword: true });
     const order: string[] = [];
     m.setPassword.mockImplementation(async () => {
       order.push("password");
@@ -76,7 +76,7 @@ describe("acceptInvite", () => {
   });
 
   it("a new invitee with a refused password is not accepted", async () => {
-    m.invitee.mockResolvedValue({ userId: USER, email: "a@b.test", newInvitee: true });
+    m.invitee.mockResolvedValue({ userId: USER, email: "a@b.test", needsPassword: true });
     m.setPassword.mockResolvedValue({
       ok: false,
       error: "invalid_input",
@@ -123,6 +123,7 @@ describe("acceptInvite", () => {
   it.each([
     ["IV003", "email_mismatch"],
     ["IV001", "invite_unusable"],
+    ["IV009", "password_required"],
     ["IV002", "invite_unusable"],
     ["IV004", "invite_unusable"],
     ["IV005", "invite_unusable"],

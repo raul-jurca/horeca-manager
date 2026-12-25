@@ -6,9 +6,10 @@ import type { AccountError } from "@/lib/account/types";
  * - `email_mismatch`: signed in with another address than the invite's (IV003). The page offers to sign out.
  * - `invite_unusable`: not found, accepted, revoked, not sent, expired, demo, or the address is not verified
  *   (IV001, IV002, IV004 to IV008, and a restaurant deleted at the same moment, 23503). One text for all.
+ * - `password_required`: the caller has no password yet (IV009). The form keeps its values and asks for one.
  * Password and session problems reuse the account codes.
  */
-export type InviteError = AccountError | "email_mismatch" | "invite_unusable";
+export type InviteError = AccountError | "email_mismatch" | "invite_unusable" | "password_required";
 
 export type InviteResult<T = undefined> =
   { ok: true; data: T } | { ok: false; error: InviteError; detail?: string };
@@ -22,6 +23,8 @@ export function mapInviteRpcError(code: string | undefined): InviteError {
       return "invalid_input";
     case INVITE_ERROR_CODES.invite_email_mismatch:
       return "email_mismatch";
+    case INVITE_ERROR_CODES.invite_password_required:
+      return "password_required";
     case INVITE_ERROR_CODES.email_not_verified:
     case INVITE_ERROR_CODES.invite_not_found:
     case INVITE_ERROR_CODES.invite_accepted:

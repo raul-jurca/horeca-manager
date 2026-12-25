@@ -45,6 +45,7 @@ export const INVITE_COPY = {
     ...ACCOUNT_COPY.errors,
     email_mismatch:
       "You are signed in with a different email than the one invited. Sign out and use the invited address.",
+    password_required: "Set a password first, then accept the invitation.",
     invite_unusable: "This invite can't be used. Ask the platform administrator to send it again.",
   } satisfies Record<InviteError, string>,
 } as const;

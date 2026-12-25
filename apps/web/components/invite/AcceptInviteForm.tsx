@@ -8,7 +8,7 @@ import { DEFAULT_OWNER_NAME, INVITE_COPY, inviteErrorMessage } from "@/lib/copy/
 import type { InviteResult } from "@/lib/invite/errors";
 
 /**
- * Accept form of `/invite/<id>` (spec 010 AC 10). A new invitee also sets a password (typed twice, AC 3
+ * Accept form of `/invite/<id>` (spec 010 AC 10). Someone without a password also sets a password (typed twice, AC 3
  * rules); an existing user only confirms the display name. On success the server redirects, so this only
  * ever shows an error, in a live region that is always in the page.
  */
@@ -16,12 +16,12 @@ export function AcceptInviteForm({
   inviteId,
   restaurant,
   email,
-  newInvitee,
+  needsPassword,
 }: {
   inviteId: string;
   restaurant: string;
   email: string;
-  newInvitee: boolean;
+  needsPassword: boolean;
 }) {
   const [state, action, pending] = useActionState<InviteResult | null, FormData>(
     acceptInvite,
@@ -39,7 +39,7 @@ export function AcceptInviteForm({
       <p className="text-body text-ink-muted">{c.body(restaurant)}</p>
       <p className="text-body-sm font-medium text-ink">{c.signedInAs(email)}</p>
       <input type="hidden" name="invite_id" value={inviteId} />
-      {newInvitee ? (
+      {needsPassword ? (
         <>
           <p className="text-body text-ink-muted">{c.newPasswordIntro}</p>
           <Input

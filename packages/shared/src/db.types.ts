@@ -781,6 +781,12 @@ isOneToOne: false
 "is_platform_admin":
 { Args: Record<PropertyKey, never>; Returns: boolean
                            },
+"manage_close_my_sessions":
+{ Args: { "p_all"?: boolean }; Returns: undefined
+                           },
+"manage_close_session":
+{ Args: { "p_tenant_id": string }; Returns: undefined
+                           },
 "manage_delete_category":
 { Args: { "p_category_id": string,"p_tenant_id": string }; Returns: string
                            },
@@ -850,6 +856,9 @@ isOneToOne: false
         isOneToOne: false
         isSetofReturn: true
       } },
+"manage_open_session":
+{ Args: { "p_password": string,"p_tenant_id": string }; Returns: boolean
+                           },
 "manage_remove_member":
 { Args: { "p_member_id": string,"p_tenant_id": string }; Returns: undefined
                            },
@@ -959,6 +968,9 @@ isOneToOne: false
 { Args: { "p_tenant_id": string }; Returns: {
               "active_members": number,"invitable_roles": (string)[],"is_demo": boolean,"max_staff": number,"open_invites": number,"plan_code": string
             }[]
+                           },
+"manage_touch_session":
+{ Args: { "p_tenant_id": string }; Returns: boolean
                            },
 "manage_update_profile":
 { Args: { "p_address": string,"p_country"?: string,"p_description": string,"p_name": string,"p_phone": string,"p_tenant_id": string,"p_timezone"?: string }; Returns: Database["public"]['CompositeTypes']["manage_profile"]

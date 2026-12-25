@@ -209,7 +209,8 @@ export const MEMBER_SEEN_MIN_AGE_MINUTES = 5;
 /**
  * Errors raised by the manage functions (`private.manage_raise`, migration 20270105000000): `message` is the code,
  * `code` the SQLSTATE; `detail` is noted per code. MG001 to MG009 are the spec's list (the later parts raise them);
- * MG010 to MG014 are the staff functions' own.
+ * MG010 to MG014 are the staff functions' own. MG015 and MG016 are reserved for the activity log (006f).
+ * MG017 is the manage session gate (issue #167, migration 20270108000000).
  *   forbidden: not allowed; `detail` is role_rule (Q-Z), self, owner_invite or owner_role.
  *   invalid_input: `detail` is email, role, name, member_id, invite_id, active or already_member.
  *   last_owner (MG007): the change would leave no active owner.
@@ -217,6 +218,9 @@ export const MEMBER_SEEN_MIN_AGE_MINUTES = 5;
  *   invite_exists (MG011), invite_not_open (MG012: accepted or revoked), invite_rate_limited (MG013: 5 sends of one invite an hour; detail `tenant`: 20 sends by the tenant an hour).
  *   demo_locked (MG014): the demo tenant's members and invites are read-only; `detail` is members, invites or
  *   demo_account (the invited email is a demo-only account).
+ *   reauth_required (MG017, detail `reauth`): the caller has no live manage session for this restaurant (never opened,
+ *   idle for 10 minutes, older than 8 hours, closed, or the membership changed). Open one with `manage_open_session`.
+ *   The app maps it to the guard error `reauth_required` (`ManageAccessError`).
  * `feature_not_in_plan` (PL001, detail: the feature key) and `limit_reached` (PL002, detail `max_staff`) come from
  * `PLAN_ERROR_CODES`.
  */
@@ -237,6 +241,7 @@ export const MANAGE_ERROR_CODES = {
   invite_not_open: "MG012",
   invite_rate_limited: "MG013",
   demo_locked: "MG014",
+  reauth_required: "MG017",
 } as const;
 export type ManageErrorCode = keyof typeof MANAGE_ERROR_CODES;
 

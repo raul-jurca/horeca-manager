@@ -81,10 +81,21 @@ insert into public.opening_hours (tenant_id, weekday, opens_at, closes_at)
 select pg_temp.t('B'), d, '10:00', '22:00' from generate_series(0, 6) d;
 
 -- ---- helpers
-create function pg_temp.as_user(p_k text) returns void language sql as $$
-  select set_config('request.jwt.claims', json_build_object('sub', pg_temp.u(p_k), 'role', 'authenticated')::text, true),
-         set_config('role', 'authenticated', true);
+-- a live manage session (issue #167): one fixed JWT session id per user, opened in every tenant the user belongs to
+create function pg_temp.sid(p_user uuid) returns uuid language sql immutable as $$ select ('5e550000' || substr(p_user::text, 9))::uuid $$;
+create function pg_temp.open_manage_session(p_user uuid) returns uuid language sql security definer as $$
+  insert into private.manage_sessions (user_id, tenant_id, session_id)
+  select m.user_id, m.tenant_id, pg_temp.sid(p_user) from public.tenant_members m where m.user_id = p_user
+  on conflict (user_id, tenant_id, session_id) do update set issued_at = now(), last_seen_at = now(), revoked_at = null;
+  select pg_temp.sid(p_user);
 $$;
+create function pg_temp.as_user(p_k text) returns void language plpgsql as $$
+declare v uuid := pg_temp.u(p_k);
+begin
+  perform pg_temp.open_manage_session(v);
+  perform set_config('request.jwt.claims', json_build_object('sub', v, 'role', 'authenticated', 'session_id', pg_temp.sid(v))::text, true);
+  perform set_config('role', 'authenticated', true);
+end $$;
 create function pg_temp.as_anon() returns void language sql as $$
   select set_config('request.jwt.claims', '', true), set_config('role', 'anon', true);
 $$;
@@ -227,6 +238,18 @@ select pg_temp.as_user('mm');
 select is(pg_temp.try($$select public.manage_replace_hours('19000000-0000-0000-0000-000000000004', '[]')$$), '42501/forbidden/', 'a turned-off manager is refused');
 reset role;
 update public.tenant_members set active = true where tenant_id = pg_temp.t('M') and user_id = pg_temp.u('mm');
+-- the same for every writer in `calls`: a turned-off manager of A, and then a plan without menu_admin (PL001)
+update public.tenant_members set active = false where tenant_id = pg_temp.t('A') and user_id = pg_temp.u('ma');
+select pg_temp.as_user('ma');
+select is((select count(*)::int from calls where pg_temp.try(sql) not like '42501/forbidden/%'), 0, 'a turned-off manager: every writer is refused (42501 forbidden)');
+reset role;
+update public.tenant_members set active = true where tenant_id = pg_temp.t('A') and user_id = pg_temp.u('ma');
+create temp table plan_features_saved as select * from public.plan_features where plan_code = 'full' and feature = 'menu_admin';
+delete from public.plan_features where plan_code = 'full' and feature = 'menu_admin';
+select pg_temp.as_user('oa');
+select is((select count(*)::int from calls where pg_temp.try(sql) not like 'PL001/feature_not_in_plan/menu_admin'), 0, 'a plan without menu_admin: every writer is PL001 (detail menu_admin), even for the owner with a live session');
+reset role;
+insert into public.plan_features select * from plan_features_saved;
 
 -- ================================================================== profile (AC 6)
 select pg_temp.as_user('ma');
@@ -324,7 +347,8 @@ reset role;
 -- ---- demo profile (Q-Y)
 select is((select count(*)::int from public.tenants where slug = 'bistro' and is_demo), 1, 'the demo restaurant is seeded');
 select set_config('t.demo', (select id::text from public.tenants where slug = 'bistro'), false);
-select set_config('request.jwt.claims', '{"sub":"11111111-0000-0000-0000-000000000001","role":"authenticated"}', true), set_config('role', 'authenticated', true);
+select pg_temp.open_manage_session('11111111-0000-0000-0000-000000000001');  -- the demo manager's live manage session
+select set_config('request.jwt.claims', '{"sub":"11111111-0000-0000-0000-000000000001","role":"authenticated","session_id":"5e550000-0000-0000-0000-000000000001"}', true), set_config('role', 'authenticated', true);
 select is(pg_temp.try(format($$select public.manage_update_profile(%L, 'Renamed demo', null, null, null)$$, current_setting('t.demo'))), 'MG014/demo_locked/profile', 'Q-Y: the demo name is read-only');
 select is(pg_temp.try(format($$select public.manage_update_profile(%L, 'Bistro Central', 'Hacked', null, null)$$, current_setting('t.demo'))), 'MG014/demo_locked/profile', 'so is the description');
 select is(pg_temp.try(format($$select public.manage_update_profile(%L, 'Bistro Central', (select description from public.tenants where slug = 'bistro'), 'Elsewhere 1', null)$$, current_setting('t.demo'))), 'MG014/demo_locked/profile', 'the address');
@@ -341,7 +365,7 @@ reset role;
 select pg_temp.as_user('mm');
 select is((select country from public.manage_get_profile(pg_temp.t('M'))), 'RO', 'a manager on the Menu plan reads it too (menu_admin is on every plan)');
 reset role;
-select set_config('request.jwt.claims', '{"sub":"11111111-0000-0000-0000-000000000001","role":"authenticated"}', true), set_config('role', 'authenticated', true);
+select set_config('request.jwt.claims', '{"sub":"11111111-0000-0000-0000-000000000001","role":"authenticated","session_id":"5e550000-0000-0000-0000-000000000001"}', true), set_config('role', 'authenticated', true);
 select is((select is_demo from public.manage_get_profile(current_setting('t.demo')::uuid)), true, 'the demo profile says is_demo');
 reset role;
 
@@ -372,7 +396,7 @@ select pg_temp.as_user('oa');
 select is(pg_temp.try($$select public.set_tenant_currency(gen_random_uuid(), '19000000-0000-0000-0000-000000000001', 'EUR')$$), '42501/permission denied for function set_tenant_currency/', 'an owner still cannot call set_tenant_currency');
 reset role;
 -- the demo manager may change the money display (menu, hours, money display stay editable on the demo)
-select set_config('request.jwt.claims', '{"sub":"11111111-0000-0000-0000-000000000001","role":"authenticated"}', true), set_config('role', 'authenticated', true);
+select set_config('request.jwt.claims', '{"sub":"11111111-0000-0000-0000-000000000001","role":"authenticated","session_id":"5e550000-0000-0000-0000-000000000001"}', true), set_config('role', 'authenticated', true);
 select is(pg_temp.try(format($$select public.set_tenant_money_display(%L, '€', 'prefix', true, ',', '.')$$, current_setting('t.demo'))), 'ok', 'the demo manager sets the money display');
 reset role;
 
@@ -653,7 +677,7 @@ select is((select count(*)::int from public.menu_items where tenant_id = '100000
 select pg_temp.as_anon();
 select is((select count(*)::int from public.menu_items where tenant_id = '10000000-0000-0000-0000-000000000001'), 28, 'which the public does not see (28 dishes)');
 reset role;
-select set_config('request.jwt.claims', '{"sub":"11111111-0000-0000-0000-000000000001","role":"authenticated"}', true), set_config('role', 'authenticated', true);
+select set_config('request.jwt.claims', '{"sub":"11111111-0000-0000-0000-000000000001","role":"authenticated","session_id":"5e550000-0000-0000-0000-000000000001"}', true), set_config('role', 'authenticated', true);
 select lives_ok(format($$select public.set_tenant_money_display(%L, '€', 'prefix', false, '.', ',')$$, current_setting('t.demo')), 'the demo manager changes the money display');
 select lives_ok(format($$select public.manage_replace_hours(%L, '[{"weekday":0,"opens_at":"08:00","closes_at":"09:00"}]')$$, current_setting('t.demo')), 'the hours');
 select lives_ok(format($$select public.manage_upsert_category(%L, 'c0000000-0000-0000-0001-000000000005', 'Drinks renamed', 'kitchen')$$, current_setting('t.demo')), 'a category');

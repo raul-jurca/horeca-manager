@@ -29,10 +29,20 @@ insert into public.menu_items (id, tenant_id, category_id, name, price_minor) va
   ('aaaaaaaa-0000-0000-0000-0000000000e1', 'aaaaaaaa-0000-0000-0000-000000000001', 'aaaaaaaa-0000-0000-0000-0000000000c1', 'Schnitzel', 4500),
   ('aaaaaaaa-0000-0000-0000-0000000000e2', 'aaaaaaaa-0000-0000-0000-000000000001', 'aaaaaaaa-0000-0000-0000-0000000000c1', 'Soup', 1500);
 
-create function pg_temp.act(p_uid uuid) returns void language sql as $$
-  select set_config('request.jwt.claims', json_build_object('sub', p_uid, 'role', 'authenticated')::text, true),
-         set_config('role', 'authenticated', true);
+-- a live manage session (issue #167): one fixed JWT session id per user, opened in every tenant the user belongs to
+create function pg_temp.sid(p_user uuid) returns uuid language sql immutable as $$ select ('5e550000' || substr(p_user::text, 9))::uuid $$;
+create function pg_temp.open_manage_session(p_user uuid) returns uuid language sql security definer as $$
+  insert into private.manage_sessions (user_id, tenant_id, session_id)
+  select m.user_id, m.tenant_id, pg_temp.sid(p_user) from public.tenant_members m where m.user_id = p_user
+  on conflict (user_id, tenant_id, session_id) do update set issued_at = now(), last_seen_at = now(), revoked_at = null;
+  select pg_temp.sid(p_user);
 $$;
+create function pg_temp.act(p_uid uuid) returns void language plpgsql as $$
+begin
+  perform pg_temp.open_manage_session(p_uid);
+  perform set_config('request.jwt.claims', json_build_object('sub', p_uid, 'role', 'authenticated', 'session_id', pg_temp.sid(p_uid))::text, true);
+  perform set_config('role', 'authenticated', true);
+end $$;
 
 -- ============================================================ defaults
 select results_eq($$select currency, currency_symbol, symbol_position, symbol_space, decimal_separator, thousands_separator from public.tenants where id = 'aaaaaaaa-0000-0000-0000-000000000001'$$,

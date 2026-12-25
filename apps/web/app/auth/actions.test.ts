@@ -164,7 +164,10 @@ describe("resetPassword", () => {
 
   it("one restaurant: sets the password (no current one), ends other sessions, goes to its /pos", async () => {
     await expect(resetPassword(null, form(set))).rejects.toThrow("REDIRECT:/r/bar/pos");
-    expect(m.updateUser).toHaveBeenCalledWith({ password: "new-password-12" });
+    expect(m.updateUser).toHaveBeenCalledWith({
+      password: "new-password-12",
+      data: { password_set: true },
+    });
     expect(m.signOut).toHaveBeenCalledWith({ scope: "others" });
   });
 

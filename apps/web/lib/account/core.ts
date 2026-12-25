@@ -24,6 +24,14 @@ export type Actor = {
   locked: boolean;
 };
 
+/**
+ * Written in the SAME `updateUser` call as every password the user chooses (reset, invite, change). Auth stores
+ * a random temporary hash when an invite link is verified, so "has a password" cannot be read from the hash
+ * alone: `my_has_password()` also wants `raw_user_meta_data.password_set = 'true'` for invited users.
+ * The user can write their own metadata; that only concerns their own account, whose email is already proven.
+ */
+const PASSWORD_SET = { password_set: true } as const;
+
 type AuthErrorLike = { status?: number; code?: string } | null;
 
 /** `invalid_input` with the first message of our own schema (never the submitted values). */
@@ -82,7 +90,11 @@ export async function changePassword(actor: Actor, raw: unknown): Promise<Accoun
   }
   if (check.data !== true) return { ok: false, error: "wrong_password" };
 
-  const update = await actor.supabase.auth.updateUser({ password: new_password, current_password });
+  const update = await actor.supabase.auth.updateUser({
+    password: new_password,
+    current_password,
+    data: PASSWORD_SET,
+  });
   if (update.error) return { ok: false, error: passwordUpdateError(update.error) };
 
   const others = await actor.supabase.auth.signOut({ scope: "others" });
@@ -99,7 +111,10 @@ export async function setNewPassword(actor: Actor, raw: unknown): Promise<Accoun
   if (actor.locked) return { ok: false, error: "demo_account_locked" };
   const parsed = setPasswordInputSchema.safeParse(raw);
   if (!parsed.success) return invalid(parsed.error);
-  const update = await actor.supabase.auth.updateUser({ password: parsed.data.new_password });
+  const update = await actor.supabase.auth.updateUser({
+    password: parsed.data.new_password,
+    data: PASSWORD_SET,
+  });
   if (update.error) return { ok: false, error: passwordUpdateError(update.error) };
   // A reset also ends every other session: whoever knew the old password is out.
   const others = await actor.supabase.auth.signOut({ scope: "others" });

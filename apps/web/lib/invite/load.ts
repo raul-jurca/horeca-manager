@@ -17,10 +17,11 @@ export async function loadMyOpenInvites(
 }
 
 /**
- * The signed-in user and whether they still need to choose a password (`my_has_password()`, which looks at
- * `auth.users.encrypted_password` for the caller). A new invitee has none; an existing user with a password is
- * never asked to replace it. The server decides this, never the browser. A failed check is null (callers must
- * not guess "has a password").
+ * The signed-in user and whether they still need to choose a password (`my_has_password()`: a hash is not enough,
+ * because Auth stores a random temporary one when an invite link is verified; an invited user counts only
+ * once `raw_user_meta_data.password_set` was written with the password (`PASSWORD_SET` in
+ * lib/account/core.ts). A new invitee has none; an existing user with a password is never asked to replace it.
+ * The server decides this, never the browser. A failed check throws: callers must not guess "has a password".
  */
 export async function currentInvitee(
   supabase: SupabaseClient<Database>,

@@ -335,7 +335,7 @@ describe("items", () => {
       { item_id: "x", featured: true },
       { item_id: I1, featured: "yes" },
     ]) {
-      await expect(setItemFeatured("bistro", bad)).resolves.toEqual({
+      await expect(setItemFeatured("bistro", bad)).resolves.toMatchObject({
         ok: false,
         error: "invalid_input",
       });

@@ -9,8 +9,9 @@ const POS_FILES = /(^|\/)pos([.-][\w-]+)?\.(spec|setup)\.ts$/;
 // `desktop`/`tablet`/`pos`, all of which assume Full, and nothing changes the plan until they have finished) (projects `demo-switch`, then `sample-floor-guard`).
 // Platform admin specs change e2e-format's currency: only the `admin` project (own setup and teardown) runs them.
 const ADMIN_FILES = /(^|\/)admin(\.[\w-]+)?\.(spec|setup|teardown)\.ts$/;
-// Reservation specs (spec 004) book on the Barul Vechi fixture and clean up after themselves; they run one at a time
-// in their own projects (desktop, then tablet viewport) so no two of them ever hold the same table.
+// Reservation specs (spec 004) book on the Barul Vechi fixture and clean up after themselves. One worker per project
+// (desktop, then tablet viewport), so two of them never book at once; they run alongside the other projects, on
+// tables no other spec uses (Sala mare 4, 6 and 7, and G5).
 const RESERVATIONS_FILES = /(^|\/)reservations([.-][\w-]+)?\.spec\.ts$/;
 const LAST_FILES = /(demo-switch|sample-floor-guard)\.spec\.ts$|sample-floor\.setup\.ts$/;
 

@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { subdomain } from "./helpers";
 import { login } from "./pos-support";
 import {
   MENU_SLUG,
@@ -14,7 +15,6 @@ import {
   guestEmail,
   guestPhone,
   insertBooking,
-  localDay,
   linkTitle,
   minutesFromNow,
   openStaffScreen,
@@ -135,13 +135,18 @@ test.describe("guest booking and the private link", () => {
     await page
       .getByRole("group", { name: "Day" })
       .getByRole("button")
-      .nth(daysBetween(localDay(new Date()), slot.day))
+      .nth(daysBetween(slot.today, slot.day))
       .click();
     const full = page.getByRole("button", { name: new RegExp(`^${slot.time}\\s*Full$`) });
     await expect(full).toBeVisible();
     await expect(full).toBeDisabled();
-    // the reason is text, and the grid still offers other times (never an empty day by accident)
-    await expect(full).toContainText("Full");
+    // the reason is text, and the day still offers other times (a closed or empty day would prove nothing)
+    await expect(
+      page
+        .getByRole("button", { name: /^\d{2}:\d{2}$/ })
+        .and(page.locator(":enabled"))
+        .first(),
+    ).toBeVisible();
   });
 
   test("the demo restaurant says nothing is sent and prefills a fictional guest; a real one does not", async ({
@@ -179,17 +184,16 @@ test.describe("guest booking and the private link", () => {
     });
     // its own restaurant: path and subdomain
     expect((await request.get(`/r/${SLUG}/book/${token}`)).status()).toBe(200);
-    await page.goto(`http://${SLUG}.localhost:${process.env.E2E_PORT ?? "3000"}/book/${token}`);
+    await page.goto(`${subdomain(SLUG)}/book/${token}`);
     await expect(linkTitle(page)).toHaveText("Your booking is confirmed");
     // another restaurant: the same "not found" as an unknown token, by path and by subdomain, and no calendar
     // file. (The page answers HTTP 200 for these, because its loading shell streams first: reported as a defect,
     // so the tests assert what the guest sees and the real 404 of the calendar route.)
-    const port = process.env.E2E_PORT ?? "3000";
     const notFound = (title: string) => page.getByRole("heading", { name: title });
     for (const url of [
       `/r/bistro/book/${token}`,
       `/r/bistro/book/${"0".repeat(32)}`,
-      `http://bistro.localhost:${port}/book/${token}`,
+      `${subdomain("bistro")}/book/${token}`,
       `/r/${SLUG}/book/${"0".repeat(32)}`,
     ]) {
       await page.goto(url);

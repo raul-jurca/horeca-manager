@@ -562,7 +562,8 @@ where r.tenant_id = '10000000-0000-0000-0000-000000000002' and r.status = 'reque
 -- Reservation e2e helpers (spec 004, plan E6). FIXTURE ONLY, like e2e_drop_tenant: they live here and never in
 -- supabase/migrations. service_role has no insert or delete on the reservation tables (that is the point of the
 -- spec 004 grants), so the e2e run creates its own bookings, past ones included, and removes them through these
--- two definer functions. Both refuse a demo tenant and any guest name that does not start with "E2E Res".
+-- two definer functions. Both work only on barul-vechi and the e2e-* restaurants, refuse a demo tenant, and
+-- insert or delete only guests whose name starts with "E2E Res".
 create or replace function public.e2e_res_insert(
   p_slug text, p_starts_at timestamptz, p_party int, p_name text, p_phone text, p_email text, p_channel text,
   p_status text, p_table_label text, p_token text, p_minutes int default 90) returns uuid
@@ -572,6 +573,9 @@ declare
   v_table uuid;
   v_res public.reservations;
 begin
+  if p_slug is distinct from 'barul-vechi' and p_slug not like 'e2e-%' then
+    raise exception 'forbidden' using errcode = '42501', hint = 'only barul-vechi and e2e-* restaurants';
+  end if;
   if p_name is null or left(p_name, 7) <> 'E2E Res' then
     raise exception 'forbidden' using errcode = '42501', hint = 'the guest name must start with "E2E Res"';
   end if;
@@ -606,6 +610,9 @@ declare
   v_ids uuid[];
   v_tables uuid[];
 begin
+  if p_slug is distinct from 'barul-vechi' and p_slug not like 'e2e-%' then
+    raise exception 'forbidden' using errcode = '42501', hint = 'only barul-vechi and e2e-* restaurants';
+  end if;
   select t.id into v_tenant from public.tenants t where t.slug = p_slug and not t.is_demo;
   if not found then
     raise exception 'forbidden' using errcode = '42501', hint = 'unknown or demo restaurant';

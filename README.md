@@ -501,7 +501,7 @@ row so it is never sent twice, and hands it to a channel adapter. See
 ### Run the reservation tests locally
 
 The Playwright tests are in the `reservations` project (desktop) and `reservations-tablet`
-(1280 by 800, touch). They run one test at a time on the Barul Vechi fixture, pick days and
+(1280 by 800, touch). They run one test at a time (one worker per project) on the Barul Vechi fixture, on tables no other spec uses, pick days and
 times from the availability the guest page reads (so they do not depend on the time of day),
 and delete their bookings afterwards. The service role has no insert or delete on the
 reservation tables, so the tests create and remove bookings through two functions that exist
@@ -689,7 +689,7 @@ All scripts are in the root `package.json`.
 - `pnpm test:e2e`: Playwright tests in Chromium, for the desktop and 10-inch tablet
   viewports. The platform admin and invite tests run in their own `admin` project, desktop
   only, and need the service role key too (see "Run the POS tests locally"). The reservation
-  tests run in their own `reservations` and `reservations-tablet` projects, one test at a time
+  tests run in their own `reservations` and `reservations-tablet` projects, one worker each
   (see "Run the reservation tests locally"). The config starts its own dev server. Needs `supabase start` and
   `pnpm db:reset`. The first run may need `pnpm exec playwright install chromium`.
   If port 3000 is busy, run `E2E_PORT=3111 pnpm test:e2e`. The POS tests need the service

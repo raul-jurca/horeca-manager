@@ -13,6 +13,7 @@ import { TENANT_ID, cleanTables, localSupabaseUrl } from "./pos-support";
 export const SLUG = "barul-vechi" as const;
 /** The Menu-plan fixture: no reservations feature. */
 export const MENU_SLUG = "e2e-menu";
+/** The fixtures' time zone (every seeded restaurant is on Europe/Bucharest). */
 export const TZ = "Europe/Bucharest";
 export const NAME = "E2E Res";
 
@@ -82,7 +83,13 @@ export function guestPhone(): { typed: string; stored: string } {
 export const guestEmail = (tag: string) =>
   `e2e-res-${tag}-${randomBytes(3).toString("hex")}@example.com`;
 
-export type Slot = { day: string; startsAt: string; time: string };
+export type Slot = {
+  day: string;
+  startsAt: string;
+  time: string;
+  /** The local date the day offsets were counted from (a day chip's index is its distance from this date). */
+  today: string;
+};
 
 /**
  * The first bookable time for a party, from `fromOffset` days after today on, read from the same public
@@ -106,7 +113,7 @@ export async function firstFreeSlot(
     if (res.error) throw new Error(`availability ${day}: ${res.error.message}`);
     const rows = res.data as { starts_at: string; local_time: string; available: boolean }[];
     const free = rows.find((r) => r.available && !opts.skipTimes?.includes(r.local_time));
-    if (free) return { day, startsAt: free.starts_at, time: free.local_time };
+    if (free) return { day, startsAt: free.starts_at, time: free.local_time, today };
   }
   throw new Error(`no free time for ${slug}, party ${party}, from +${fromOffset} days`);
 }
@@ -215,7 +222,7 @@ export async function bookAsGuest(
   for (let i = 2; i < party; i++) await more.click();
   await expect(page.getByTestId("party-value")).toContainText(String(party));
   const chip = page.getByRole("group", { name: "Day" }).getByRole("button");
-  await chip.nth(daysBetween(localDay(new Date()), slot.day)).click();
+  await chip.nth(daysBetween(slot.today, slot.day)).click();
   await page.getByRole("button", { name: new RegExp(`^${slot.time}$`) }).click();
   await page.locator("#book-name").fill(who.name);
   await page.locator("#book-phone").fill(who.phone);

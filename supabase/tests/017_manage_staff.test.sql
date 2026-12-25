@@ -710,6 +710,31 @@ select pg_temp.as_user('nuw');
 select is(pg_temp.try($$select public.update_my_display_name(pg_temp.t('A'), 'Nuw Prime')$$), 'ok', 'an active member still can');
 reset role;
 
+-- ================================================================== per-tenant send cap (20 an hour)
+-- tenant S (Service, max 15) so the cap, not max_staff, is what stops us: invite then revoke, 20 times
+select pg_temp.as_user('os');
+select is(
+  (select string_agg(r, ',') from (
+     select pg_temp.try(format($$select * from public.manage_invite_staff(pg_temp.t('S'), %L, 'waiter')$$, 'loop' || g || '@st.local')) ||
+            pg_temp.try(format($$select public.manage_revoke_invite(pg_temp.t('S'), %L)$$, pg_temp.invite_id('S', 'loop' || g || '@st.local'))) as r
+     from generate_series(1, 18) g) x where r <> 'okok'),
+  null, 'S: 18 invite/revoke loops all pass (with the 2 earlier sends that is 20)');
+select is(pg_temp.audits('send_invite', 'S'), 20, 'S: 20 sends are logged in the hour');
+select is(pg_temp.try($$select * from public.manage_invite_staff(pg_temp.t('S'), 'loop99@st.local', 'waiter')$$), 'MG013/invite_rate_limited/tenant',
+  'S: the 21st send, a new invite after revoked ones, is refused (MG013, detail tenant)');
+select is(pg_temp.try(format($$select * from public.manage_resend_invite(pg_temp.t('S'), %L)$$, pg_temp.invite_id('S', 'sh@st.local'))), 'MG013/invite_rate_limited/tenant',
+  'and so is a resend');
+reset role;
+select is(pg_temp.members('S'), 2, 'nothing was created');
+select pg_temp.as_user('oa1');
+select is(pg_temp.try($$select * from public.manage_invite_staff(pg_temp.t('A'), 'otherok@st.local', 'waiter')$$), 'ok', 'another tenant is unaffected');
+reset role;
+-- sends older than an hour stop counting
+update private.admin_audit set at = now() - interval '61 minutes' where tenant_id = pg_temp.t('S') and action = 'send_invite';
+select pg_temp.as_user('os');
+select is(pg_temp.try($$select * from public.manage_invite_staff(pg_temp.t('S'), 'loop99@st.local', 'waiter')$$), 'ok', 'S: after an hour the cap is open again');
+reset role;
+
 -- ================================================================== counts
 select is(private.staff_count(pg_temp.t('M3')), 3, 'staff_count(M3): 3 active members, no open invites');
 select is(private.staff_count(pg_temp.t('M2')), 3, 'staff_count(M2): 3 members, the revoked invite is not counted');

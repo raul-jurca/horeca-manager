@@ -68,7 +68,7 @@
 --   not_found                 MG010 +   no such member or invite in this tenant
 --   invite_exists             MG011 +   an open, unexpired invite for this email exists
 --   invite_not_open           MG012 +   the invite is accepted or revoked
---   invite_rate_limited       MG013 +   5 sends of this invite in the last hour
+--   invite_rate_limited       MG013 +   5 sends of this invite in the last hour, or (detail tenant) 20 sends by the tenant
 --   demo_locked               MG014 +   the demo tenant's members and invites are read-only
 -- and from the existing helpers: feature_not_in_plan PL001 and limit_reached PL002 (private.plan_raise),
 -- member_turned_off IV010 (private.invite_raise, accept_invite).
@@ -293,6 +293,19 @@ begin
 end $$;
 revoke all on function private.staff_plan_fit(uuid, text) from public, anon, authenticated;
 
+-- At most 20 invite emails per tenant per rolling hour (new invites and resends; revoked invites still count, the
+-- count comes from the audit rows, not the invite rows). Protects the shared Auth email quota from
+-- invite, revoke, invite loops. Call under the staff lock.
+create function private.staff_send_cap(p_tenant_id uuid) returns void
+language plpgsql security definer set search_path = '' as $$
+begin
+  if (select count(*) from private.admin_audit a
+      where a.tenant_id = p_tenant_id and a.action = 'send_invite' and a.at > now() - interval '1 hour') >= 20 then
+    perform private.manage_raise('invite_rate_limited', 'tenant');
+  end if;
+end $$;
+revoke all on function private.staff_send_cap(uuid) from public, anon, authenticated;
+
 create function private.staff_audit(p_tenant_id uuid, p_action text, p_details jsonb) returns void
 language sql security definer set search_path = '' as $$
   insert into private.admin_audit (admin_user_id, action, tenant_id, details)
@@ -408,6 +421,7 @@ begin
                and (i.expires_at is null or i.expires_at >= now())) then
     perform private.manage_raise('invite_exists');
   end if;
+  perform private.staff_send_cap(p_tenant_id);
   v_limit := private.tenant_limit(p_tenant_id, 'max_staff');
   if v_limit is not null and private.staff_count(p_tenant_id) + 1 > v_limit then
     perform private.plan_raise('limit_reached', 'max_staff');
@@ -481,6 +495,7 @@ begin
         and a.details ->> 'invite_id' = p_invite_id::text and a.at > now() - interval '1 hour') >= 5 then
     perform private.manage_raise('invite_rate_limited');
   end if;
+  perform private.staff_send_cap(p_tenant_id);
   -- an expired invite no longer holds a seat: sending it again takes one, like a new invite
   if v_inv.expires_at is not null and v_inv.expires_at < now() then
     v_limit := private.tenant_limit(p_tenant_id, 'max_staff');

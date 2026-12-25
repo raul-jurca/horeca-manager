@@ -24,12 +24,15 @@ export function TableMap({
   initial,
   tablesHref,
   readOnly = false,
+  reservedAt,
 }: {
   slug: string;
   initial: PosSnapshot;
   /** Tenant-aware base URL of the order screens, e.g. `/r/bistro/pos/tables`. */
   tablesHref: string;
   readOnly?: boolean;
+  /** Table id -> "HH:MM" for the "Reserved 20:30" badge; undefined without the reservations feature. */
+  reservedAt?: Readonly<Record<string, string>>;
 }) {
   const [snapshot, setSnapshot] = useState(initial);
   const [offset, setOffset] = useState(() => clockOffset(initial.serverTime, Date.now()));
@@ -136,6 +139,7 @@ export function TableMap({
                 selectedId={selectedId}
                 onSelect={setSelectedId}
                 elapsedLabel={elapsedLabel}
+                reservedAt={reservedAt}
               />
             ) : (
               <p className="rounded-card border border-line bg-surface p-6 text-body text-ink-muted">
@@ -149,6 +153,7 @@ export function TableMap({
             elapsed={selected ? elapsedLabel(selected) : null}
             orderHref={selected ? `${tablesHref}/${selected.id}` : null}
             readOnly={readOnly}
+            reservedAt={selected ? (reservedAt?.[selected.id] ?? null) : null}
             onClose={() => setSelectedId(null)}
           />
         </div>

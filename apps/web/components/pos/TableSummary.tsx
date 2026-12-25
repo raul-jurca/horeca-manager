@@ -1,5 +1,13 @@
 import Link from "next/link";
-import { Badge, Button, CloseIcon, buttonClasses, type BadgeTone } from "@/components/ui";
+import {
+  Badge,
+  Button,
+  ClockIcon,
+  CloseIcon,
+  buttonClasses,
+  type BadgeTone,
+} from "@/components/ui";
+import { reservationsCopy } from "@/lib/copy/reservations";
 import { TABLE_STATE_LABELS, type TableState } from "@/lib/domain/table-state";
 import { posCopy } from "@/lib/copy/pos";
 import type { PosMapTable } from "@/lib/pos/types";
@@ -21,6 +29,7 @@ export function TableSummary({
   elapsed,
   orderHref,
   readOnly = false,
+  reservedAt = null,
   onClose,
 }: {
   table: PosMapTable | null;
@@ -29,6 +38,8 @@ export function TableSummary({
   orderHref: string | null;
   /** A role that cannot open orders (host): the link only views the table. */
   readOnly?: boolean;
+  /** "20:30" when a booking on this table starts soon. */
+  reservedAt?: string | null;
   onClose: () => void;
 }) {
   const base =
@@ -72,6 +83,13 @@ export function TableSummary({
           </Button>
         </div>
       </div>
+      {reservedAt ? (
+        <p className="mt-3">
+          <Badge tone="info" icon={<ClockIcon size={14} />}>
+            {reservationsCopy.staff.reservedBadge(reservedAt)}
+          </Badge>
+        </p>
+      ) : null}
       {order ? (
         <dl className="tn mt-3 grid grid-cols-2 gap-x-4 gap-y-1 text-body">
           <dt className="text-ink-muted">{posCopy.summary.guests}</dt>

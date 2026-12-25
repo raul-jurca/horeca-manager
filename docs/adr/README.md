@@ -22,3 +22,4 @@ and are not rewritten. A new decision that replaces an old one gets a new number
 | [0014](0014-turned-off-members.md) | Turned-off members are enforced in `is_member` and `has_role` | Accepted |
 | [0015](0015-settings-and-menu-writes-through-definers.md) | Settings and menu writes only through definer functions; used items are archived | Accepted |
 | [0016](0016-manage-session-in-the-database.md) | The /manage re-auth is enforced in the database | Accepted |
+| [0017](0017-archive-and-stats-known-limit.md) | Archive instead of delete for rows with history; stats use the current opening hours | Accepted |

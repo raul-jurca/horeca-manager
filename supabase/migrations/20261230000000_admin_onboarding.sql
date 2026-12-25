@@ -119,13 +119,16 @@ begin
     where n.nspname in ('public', 'private') and c.relkind in ('r', 'p')
       and not (n.nspname = 'public' and c.relname = 'tenant_invites')
       and not (n.nspname = 'private' and c.relname = 'admin_audit')
+      and not (n.nspname = 'private' and c.relname = 'order_counters')  -- see below
     order by 1, 2
   loop
     execute format('select exists (select 1 from %I.%I where tenant_id = $1)', r.schema_name, r.table_name)
       into v_found using p_tenant_id;
     if v_found then return true; end if;
   end loop;
-  return false;
+  -- set_tenant_currency (and pos_open_order) create the order counter row. A counter that has never issued a
+  -- number (last_number = 0) is not data: admin_delete_tenant removes it. One that has issued a number counts.
+  return exists (select 1 from private.order_counters where tenant_id = p_tenant_id and last_number > 0);
 end $$;
 revoke all on function private.tenant_has_rows(uuid) from public, anon, authenticated;
 
@@ -252,6 +255,7 @@ begin
 
   begin
     delete from public.tenant_invites where tenant_id = p_tenant_id;
+    delete from private.order_counters where tenant_id = p_tenant_id and last_number = 0;
     delete from public.tenants where id = p_tenant_id;
   exception when foreign_key_violation then
     perform private.admin_raise('tenant_not_empty');

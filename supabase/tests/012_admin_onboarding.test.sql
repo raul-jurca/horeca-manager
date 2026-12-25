@@ -381,14 +381,14 @@ insert into public.areas (id, tenant_id, name) values
 insert into public.dining_tables (tenant_id, area_id, label, seats) values (pg_temp.tid('with-table'), 'eeeeeeee-0000-0000-0000-0000000000a2', 'T1', 2);
 insert into public.menu_categories (tenant_id, name) values (pg_temp.tid('with-menu'), 'Starters');
 insert into public.opening_hours (tenant_id, weekday, opens_at, closes_at) values (pg_temp.tid('with-hours'), 1, '09:00', '17:00');
-insert into private.order_counters (tenant_id, last_number) values (pg_temp.tid('with-counter'), 0);
+insert into private.order_counters (tenant_id, last_number) values (pg_temp.tid('with-counter'), 1);
 insert into public.tenant_members (tenant_id, user_id, role) values (pg_temp.tid('with-member'), '00000000-0000-0000-0000-0000000000f2', 'owner');
 insert into public.tenant_invites (tenant_id, email, sent_at, expires_at, accepted_at) values (pg_temp.tid('with-accepted'), 'in@test.local', now(), now() + interval '7 days', now());
 
 select pg_temp.act('00000000-0000-0000-0000-0000000000f1');
 select throws_ok(format($$select public.admin_delete_tenant(%L)$$, pg_temp.tid(s)), 'AD005', null, 'delete refused with tenant_not_empty: ' || why)
   from (values ('with-area', 'only one area'), ('with-table', 'a table (and its area)'), ('with-menu', 'only a menu category'),
-               ('with-hours', 'only opening hours'), ('with-counter', 'only the order counter row'),
+               ('with-hours', 'only opening hours'), ('with-counter', 'an order counter that has issued a number'),
                ('with-member', 'only a member'), ('with-accepted', 'only an accepted invite'),
                ('tenant-a', 'a busy restaurant'), ('tenant-demo', 'the demo tenant')) as v(s, why);
 reset role;
@@ -403,6 +403,36 @@ select lives_ok(format($$select public.admin_delete_tenant(%L)$$, pg_temp.tid('w
 select lives_ok(format($$select public.admin_delete_tenant(%L)$$, pg_temp.tid('with-table')), 'delete: succeeds once the table and area are removed');
 reset role;
 select is((select count(*)::int from public.tenants where slug in ('with-area', 'with-table')), 0, 'delete: both are gone');
+
+-- create, change the currency, delete: the counter row set_tenant_currency creates does not block the undo
+select pg_temp.act('00000000-0000-0000-0000-0000000000f1');
+select public.admin_create_tenant('Moneda', 'currency-oops', 'Europe/Bucharest', 'RON', 'menu');
+select public.set_tenant_currency(pg_temp.tid('currency-oops'), 'EUR');
+reset role;
+select is((select count(*)::int from private.order_counters where tenant_id = pg_temp.tid('currency-oops')), 1, 'currency change left an unused counter row');
+select pg_temp.act('00000000-0000-0000-0000-0000000000f1');
+select lives_ok(format($$select public.admin_delete_tenant(%L)$$, pg_temp.tid('currency-oops')), 'delete: create, change currency, delete succeeds');
+reset role;
+select is((select count(*)::int from public.tenants where slug = 'currency-oops'), 0, 'delete: and the tenant is gone');
+select is((select count(*)::int from private.order_counters where tenant_id not in (select id from public.tenants)), 0, 'delete: the unused counter row went with it');
+-- a counter that has issued a number, or an order, still blocks
+select pg_temp.act('00000000-0000-0000-0000-0000000000f1');
+select public.admin_create_tenant('Cu Comanda', 'with-order', 'Europe/Bucharest', 'RON', 'full');
+reset role;
+insert into private.order_counters (tenant_id, last_number) values (pg_temp.tid('with-order'), 0) on conflict (tenant_id) do nothing;
+insert into public.areas (id, tenant_id, name) values ('eeeeeeee-0000-0000-0000-0000000000a3', pg_temp.tid('with-order'), 'Hall');
+insert into public.dining_tables (id, tenant_id, area_id, label, seats) values ('eeeeeeee-0000-0000-0000-0000000000d3', pg_temp.tid('with-order'), 'eeeeeeee-0000-0000-0000-0000000000a3', 'T1', 2);
+insert into public.orders (tenant_id, table_id, status, guest_count, opened_by) values (pg_temp.tid('with-order'), 'eeeeeeee-0000-0000-0000-0000000000d3', 'open', 1, '00000000-0000-0000-0000-0000000000a2');
+select pg_temp.act('00000000-0000-0000-0000-0000000000f1');
+select throws_ok(format($$select public.admin_delete_tenant(%L)$$, pg_temp.tid('with-order')), 'AD005', null, 'delete: a restaurant with an order is refused');
+reset role;
+delete from public.orders where tenant_id = pg_temp.tid('with-order');
+delete from public.dining_tables where tenant_id = pg_temp.tid('with-order');
+delete from public.areas where tenant_id = pg_temp.tid('with-order');
+update private.order_counters set last_number = 3 where tenant_id = pg_temp.tid('with-order');
+select pg_temp.act('00000000-0000-0000-0000-0000000000f1');
+select throws_ok(format($$select public.admin_delete_tenant(%L)$$, pg_temp.tid('with-order')), 'AD005', null, 'delete: a counter that issued a number is refused even with no order left');
+reset role;
 
 -- ================================================================== audit
 select pg_temp.act('00000000-0000-0000-0000-0000000000f1');

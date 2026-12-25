@@ -333,7 +333,7 @@ test.describe("turning someone off and on, and removing them", () => {
     const context = await browser.newContext({ baseURL });
     try {
       const page = await context.newPage();
-      await loginRefused(page, t, t.user.host!.email);
+      await loginRefused(page, t, t.user.host!.email, `Your access to ${t.name} is off.`);
       // No session was left behind: the POS sends them to the login form.
       await page.goto(`/r/${t.slug}/pos`);
       await expect(page).toHaveURL(new RegExp(`/r/${t.slug}/login`));

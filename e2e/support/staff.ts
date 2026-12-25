@@ -88,11 +88,14 @@ export async function loginPos(page: Page, t: StaffTenant, key: string): Promise
 }
 
 /** Sign in on the form as someone who is turned off or removed: the login says so and no session is left. */
-export async function loginRefused(page: Page, t: StaffTenant, email: string): Promise<void> {
+export async function loginRefused(
+  page: Page,
+  t: StaffTenant,
+  email: string,
+  message = `This account is not staff at ${t.name}.`,
+): Promise<void> {
   await emailLogin(page, t.slug, email, "path");
-  await expect(
-    page.getByRole("alert").filter({ hasText: `This account is not staff at ${t.name}.` }),
-  ).toBeVisible();
+  await expect(page.getByRole("alert").filter({ hasText: message })).toBeVisible();
   await expect(page).toHaveURL(new RegExp(`/r/${t.slug}/login`));
 }
 

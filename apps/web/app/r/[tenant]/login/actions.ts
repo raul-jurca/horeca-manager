@@ -53,8 +53,11 @@ async function signInAndRedirect(
     return { ok: false, error: "unavailable" };
   }
   if (!membership) {
+    // `getMembership` has no row for a turned-off member too: ask which it is (the call answers only for the
+    // caller's own row), while the session still exists. A failed call is the plain "not staff" (fail closed).
+    const off = await supabase.rpc("my_membership_off", { p_tenant_id: tenant.id });
     await supabase.auth.signOut({ scope: "local" });
-    return { ok: false, error: "not_a_member" };
+    return { ok: false, error: off.data === true ? "access_off" : "not_a_member" };
   }
 
   // A new session starts without a manage token, whatever an earlier one left in this browser.

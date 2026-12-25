@@ -25,6 +25,8 @@ function messageFor(error: SignInError, tenantName: string): string {
       return "Enter a valid email and password.";
     case "invalid_credentials":
       return WRONG_CREDENTIALS_MESSAGE;
+    case "access_off":
+      return `Your access to ${tenantName} is off.`;
     case "not_a_member":
       return `This account is not staff at ${tenantName}.`;
     case "demo_disabled":

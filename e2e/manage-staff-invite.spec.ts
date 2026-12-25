@@ -140,10 +140,8 @@ test.describe("an owner invites a waiter", () => {
       await page.locator("#invite-confirm-password").fill(PASSWORD);
       await page.locator("#invite-display-name").fill("Wanda Waiter");
       await page.getByRole("button", { name: "Accept invitation" }).click();
-      // A waiter lands in the POS, not in Admin. Soft: DEFECT D1 (acceptInviteResultSchema only allows
-      // member_role "owner", so a staff acceptance succeeds in the database but the action answers "unavailable"
-      // and the page stays on the invitation). The rest of the test still checks what the acceptance did.
-      await expect.soft(page).toHaveURL(new RegExp(`/r/${t.slug}/pos`));
+      // A waiter lands in the POS, not in Admin.
+      await expect(page).toHaveURL(new RegExp(`/r/${t.slug}/pos`));
       // The link is used up.
       await page.goto(`/invite/${inviteId}`);
       await expect(page.getByRole("heading", { level: 1 })).toHaveText(REFUSED);

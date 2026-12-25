@@ -5,6 +5,7 @@ const m = vi.hoisted(() => ({
   getMembership: vi.fn(),
   signInWithPassword: vi.fn(),
   signOut: vi.fn(),
+  rpc: vi.fn(),
   tenantHref: vi.fn(),
   clearReauthToken: vi.fn(),
   redirect: vi.fn((url: string) => {
@@ -21,6 +22,7 @@ vi.mock("@/lib/routing/tenant-path.server", () => ({ tenantHref: m.tenantHref })
 vi.mock("@/lib/supabase/server", () => ({
   createClient: async () => ({
     auth: { signInWithPassword: m.signInWithPassword, signOut: m.signOut },
+    rpc: m.rpc,
   }),
 }));
 
@@ -46,6 +48,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   m.getTenantBySlug.mockResolvedValue(tenant);
   m.signInWithPassword.mockResolvedValue({ data: {}, error: null });
+  m.rpc.mockResolvedValue({ data: false, error: null });
   m.getMembership.mockResolvedValue({ user, role: "waiter", displayName: "Andrei Popa" });
   m.tenantHref.mockImplementation(async (slug: string, path: string) => `/r/${slug}${path}`);
 });
@@ -85,6 +88,20 @@ describe("signIn", () => {
     m.getMembership.mockResolvedValue(null);
     await expect(signIn(null, form(creds))).resolves.toEqual({ ok: false, error: "not_a_member" });
     expect(m.signOut).toHaveBeenCalledWith({ scope: "local" });
+  });
+
+  it("tells a turned-off member their access is off (my_membership_off), and signs out", async () => {
+    m.getMembership.mockResolvedValue(null);
+    m.rpc.mockResolvedValue({ data: true, error: null });
+    await expect(signIn(null, form(creds))).resolves.toEqual({ ok: false, error: "access_off" });
+    expect(m.rpc).toHaveBeenCalledWith("my_membership_off", { p_tenant_id: tenant.id });
+    expect(m.signOut).toHaveBeenCalledWith({ scope: "local" });
+  });
+
+  it("keeps not_a_member when the off check fails", async () => {
+    m.getMembership.mockResolvedValue(null);
+    m.rpc.mockResolvedValue({ data: null, error: { message: "down" } });
+    await expect(signIn(null, form(creds))).resolves.toEqual({ ok: false, error: "not_a_member" });
   });
 
   it("signs out and returns unavailable when getMembership throws", async () => {

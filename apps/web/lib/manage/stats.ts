@@ -135,7 +135,11 @@ type Opts = { next?: string; now?: Date };
 async function today(tenantId: string, timezone: string, now: Date): Promise<string | null> {
   try {
     return serviceDayOf(await getOpeningHours(tenantId), now, timezone);
-  } catch {
+  } catch (cause) {
+    console.error(
+      "stats: could not read the opening hours",
+      cause instanceof Error ? cause.message : typeof cause,
+    );
     return null;
   }
 }
@@ -144,7 +148,8 @@ const emptyToUndefined = (v: string | null | undefined) => (v ? v : undefined);
 
 /**
  * Today's (or `day`'s) numbers. `day` is the raw `?day=` value: empty or missing means today.
- * Page guard `requireManagePage(slug)` and feature `stats_basic` (Service and Full).
+ * The page guard gets the base feature (`menu_admin`) so a plan without `stats_basic` answers `not_in_plan` instead of a 403;
+ * the feature itself is `stats_basic` (Service and Full).
  */
 export async function loadStatsDay(
   slug: string,

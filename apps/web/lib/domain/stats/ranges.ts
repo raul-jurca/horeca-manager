@@ -46,7 +46,7 @@ export const EMPTY_FIGURES: DayFigures = {
 /**
  * Every day of `[from, to]`, ascending, with the figures the database returned for it or zeros. The database only
  * lists days with a closed bill. `days` of ONE currency: blocks are filled one by one and never added together.
- * A day outside the range is dropped.
+ * A day outside the range is dropped. An inverted or over-long range answers `[]` (the loaders validate first).
  */
 export function fillDays<T extends DayFigures & { day: string }>(
   from: string,
@@ -72,22 +72,27 @@ export type HourBucket = {
   inProgress: boolean;
 };
 
+/** Hours before this belong to the end of the service day (after midnight), so they sort after 23. */
+const SERVICE_DAY_STARTS_AT = 6;
+const serviceOrder = (hour: number) => (hour < SERVICE_DAY_STARTS_AT ? hour + 24 : hour);
+
 /**
- * The hour chart of a day: every hour from the first to the last hour that has a bill (or is in progress), empty hours
- * as zeros, so the bars have no gaps. No data and no current hour: empty. `nowHour` is null unless the day is today.
+ * The hour chart of a day, in service order (06..23, then 00..05 after midnight): every hour from the first to the
+ * last hour that has a bill (or is in progress), empty hours as zeros, so the bars have no gaps. No data and no
+ * current hour: empty. `nowHour` is null unless the day is today. `hour` stays the wall-clock hour (0..23).
  */
 export function hourBuckets(
   hours: readonly { hour: number; revenue_minor: number; tips_minor: number; bills: number }[],
   nowHour: number | null,
 ): HourBucket[] {
-  const marks = hours.map((h) => h.hour);
-  if (nowHour !== null) marks.push(nowHour);
+  const marks = hours.map((h) => serviceOrder(h.hour));
+  if (nowHour !== null) marks.push(serviceOrder(nowHour));
   if (marks.length === 0) return [];
   const first = Math.min(...marks);
   const last = Math.max(...marks);
   const byHour = new Map(hours.map((h) => [h.hour, h]));
   return Array.from({ length: last - first + 1 }, (_, i) => {
-    const hour = first + i;
+    const hour = (first + i) % 24;
     const h = byHour.get(hour);
     return {
       hour,

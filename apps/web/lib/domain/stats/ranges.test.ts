@@ -84,7 +84,12 @@ describe("hourBuckets", () => {
       { hour: 9, revenue_minor: 0, tips_minor: 0, bills: 0, inProgress: true },
     ]);
   });
-  it("keeps hours after midnight (0..) ahead of the evening: hours are wall-clock, not service order", () => {
-    expect(hourBuckets([h(0), h(23)], null)).toHaveLength(24);
+  it("orders a service day that crosses midnight: evening first, then the small hours", () => {
+    const out = hourBuckets([h(22), h(0)], 1);
+    expect(out.map((b) => b.hour)).toEqual([22, 23, 0, 1]);
+    expect(out.map((b) => b.inProgress)).toEqual([false, false, false, true]);
+  });
+  it("a morning-only day stays in order", () => {
+    expect(hourBuckets([h(0), h(23)], null)).toHaveLength(2);
   });
 });

@@ -81,6 +81,9 @@ are described in the README as the production architecture only.
   check membership on the server.
 - The Supabase **service role key** is used only in files that import
   `server-only`, and only for jobs that truly need it (seed, nightly reset).
+  One more use is allowed: platform admin writes and invite emails, only behind
+  `requireAdminResult()` / `requireAdmin()` through `adminRpc`, with the admin id taken
+  from `auth.getUser()` (ADR 0011).
 - Every new table ships with a pgTAP test proving tenant A cannot read or write
   tenant B's rows.
 

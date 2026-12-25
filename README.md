@@ -99,7 +99,8 @@ Later phases (see [docs/ROADMAP.md](docs/ROADMAP.md)):
 
 - Phase 5 (done): platform admin: create, edit and delete restaurants, owner invites, plans,
   currency and an audit log. See [Platform admin](#platform-admin)
-- Phase 6: accounts: profile, password change and invites
+- Phase 6 (done): accounts: profile, password change, forgot password and owner invites. See
+  [Accounts](#accounts-phase-6) and [Invites](#invites)
 - Phase 7: online reservations with time slots, table assignment and no-shows
 - Phase 8: queue with live position and ETA, public queue screen, Web Push
 - Phase 9: `/manage` with password re-login, menu, tables editor, staff admin and stats
@@ -145,8 +146,8 @@ Phase 5 is done (spec 009, amendments 1 and 2). The admin:
 - deletes a restaurant, but only while it is empty: no staff, no accepted invite and no data
   such as areas, tables, hours or orders. Otherwise the app refuses the delete;
 - invites an owner by email. The invite is stored and listed as open, expired, accepted or
-  revoked. It is not sent yet: sending and accepting come with accounts (phase 6). A restaurant
-  may have more than one owner. The admin can revoke an open invite or re-issue it;
+  revoked, and the admin sends it by email (see [Invites](#invites)). A restaurant may have
+  more than one owner. The admin can revoke an open invite or re-issue it;
 - assigns a plan. The form lists every limit the new plan would exceed. A downgrade keeps the
   existing staff and areas, and only new ones are refused. Open POS and manage screens refresh
   at once;
@@ -191,9 +192,9 @@ admins.
 > `supabase db push --include-seed`. The fixture adds `admin@platform.test` with a known
 > password.
 
-## Accounts (phase 6, in progress)
+## Accounts (phase 6)
 
-Phase 6 is in progress (spec 010a; the invite half, 010b, comes after it). Every signed-in
+Phase 6 is done (spec 010: 010a accounts, 010b invites). Every signed-in
 staff member, and the platform admin, has a "My account" page. The user chip in the staff
 header links to it.
 
@@ -217,13 +218,46 @@ header links to it.
 ### Mail locally
 
 `supabase start` also starts Mailpit, which catches every email the local Auth sends (reset
-links, later invites). Open `http://127.0.0.1:54324` to read them; nothing leaves your
+links and invites). Open `http://127.0.0.1:54324` to read them; nothing leaves your
 machine. The Playwright tests read the same inbox through its HTTP API
 (`e2e/support/mailpit.ts`). The templates are in `supabase/templates/` and are wired in
 `supabase/config.jsonc`. After you change the config, restart the local stack once so Auth
 picks it up.
 
+## Invites
+
+A platform admin makes a restaurant's first owner by invite. There is no self-serve sign-up
+(Auth sign-up is off), so an email address can only join through an invite.
+
+1. **Store.** On the restaurant's page in `/admin`, the admin types the owner's email. The
+   invite is listed as "Open, not sent yet".
+2. **Send.** The admin presses "Send invite to <email>". The invite then expires after 7 days
+   and the admin can press "Resend" (at most 5 sends per invite an hour). A new email gets
+   Supabase's invite mail ("You've been invited"). An email that already has an account gets
+   a sign-in link ("Your sign-in link"). The server tries the invite first and falls back to
+   the link when Auth says the address is registered.
+3. **Open the link.** It goes to `/auth/confirm`, which shows a Continue button, then to
+   `/invite/<id>`. The link works in any browser, because the server sends it from a client
+   that stores no PKCE cookie.
+4. **Accept.** A new user sets a password (10 characters or more) and types a display name,
+   prefilled with "Owner". An existing user only confirms the name. Accepting makes them the
+   owner and lands them on `/r/<restaurant>/manage`. An existing user who is already signed
+   in can also accept from the "Invitations" list on their account page.
+5. **Refusals.** The page refuses an invite for another email address, and one that was
+   revoked, expired or already accepted. It grants nothing and offers to sign out.
+
+Admin writes and the invite email use the Supabase service role, only behind the admin
+re-auth check. The database functions are not callable with the admin's own session. See
+[ADR 0011](docs/adr/0011-service-role-for-admin-functions.md).
+
+Locally, read the mails in Mailpit (`http://127.0.0.1:54324`). The e2e test
+`e2e/admin.invites.spec.ts` runs both flows (new and existing user) and removes what it
+created through `e2e_drop_tenant`, a function that exists only in `supabase/seed-fixtures.sql`.
+
 ### Hosted Supabase settings needed at launch
+
+The full launch list is issue #117. The settings below are the ones phase 6 needs. Confirm
+email must be on and sign-up off: that is the safeguard behind invite acceptance.
 
 `supabase/config.jsonc` only configures the local stack. In the hosted project's dashboard,
 under Authentication, set the same things by hand before launch:
@@ -565,7 +599,8 @@ All scripts are in the root `package.json`.
   another tenant's rows, and that table shapes and map elements are checked. Needs
   `supabase start` and `pnpm db:reset`.
 - `pnpm test:e2e`: Playwright tests in Chromium, for the desktop and 10-inch tablet
-  viewports. The config starts its own dev server. Needs `supabase start` and
+  viewports. The platform admin and invite tests run in their own `admin` project, desktop
+  only, and need the service role key too (see "Run the POS tests locally"). The config starts its own dev server. Needs `supabase start` and
   `pnpm db:reset`. The first run may need `pnpm exec playwright install chromium`.
   If port 3000 is busy, run `E2E_PORT=3111 pnpm test:e2e`. The POS tests need the service
   role key (see "Run the POS tests locally"). The account tests also read Mailpit

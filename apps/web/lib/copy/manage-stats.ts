@@ -13,7 +13,7 @@ export const STATS_COPY = {
   nextShort: "Next",
   nextDisabled: "You are at the latest period",
   today: (label: string) => `Today, ${label}`,
-  computedAt: (hhmm: string) => `Computed at ${hhmm}`,
+  computedAt: (hhmm: string) => `Up to ${hhmm}`,
   refresh: "Refresh",
   tablesTitle: "Tables occupied now",
   tablesValue: (occupied: number, total: number) => `${occupied} of ${total}`,

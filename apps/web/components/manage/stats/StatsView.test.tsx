@@ -139,7 +139,7 @@ describe("StatsView", () => {
   it("shows the tables occupied of the total and the computed time with a refresh link", () => {
     renderView({ kind: "day", data: dayData() });
     expect(screen.getByText("4 of 20")).toBeTruthy();
-    expect(screen.getByText("Computed at 20:02")).toBeTruthy();
+    expect(screen.getByText("Up to 20:02")).toBeTruthy();
     expect(screen.getByRole("link", { name: "Refresh" })).toBeTruthy();
   });
 

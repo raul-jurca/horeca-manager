@@ -13,8 +13,8 @@ export function TopItems({ items }: { items: readonly { name: string; quantity: 
       <p className="mb-1 text-body-sm text-ink-muted">{STATS_COPY.top.unit}</p>
       {items.length === 0 ? null : (
         <ol className="divide-y divide-line">
-          {items.slice(0, 5).map((item) => (
-            <li key={item.name} className="py-2.5">
+          {items.slice(0, 5).map((item, index) => (
+            <li key={`${index}-${item.name}`} className="py-2.5">
               <div className="flex justify-between gap-3">
                 <span className="min-w-0 break-words text-body text-ink">{item.name}</span>
                 <span className="tn font-mono text-price font-medium text-ink">

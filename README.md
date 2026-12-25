@@ -6,8 +6,8 @@ waiters, a kitchen display, online reservations and a queue that mixes online an
 guests. The plan decides which features a restaurant can use. It is a portfolio project
 and a learning project for Next.js and for agent-driven development. All data is fictional.
 
-Status: phase 4 of 13 (product tenancy and plans, done). Phase 3
-(POS) is done. Phase 5 (platform admin) is in progress. See [docs/ROADMAP.md](docs/ROADMAP.md).
+Status: phase 5 of 13 (platform admin) is done. Phases 1 to 4 are done too. See
+[docs/ROADMAP.md](docs/ROADMAP.md).
 
 ## Live demo
 
@@ -97,7 +97,8 @@ Phase 4 (product tenancy and plans, done; see [Plans](#plans)):
 
 Later phases (see [docs/ROADMAP.md](docs/ROADMAP.md)):
 
-- Phase 5 (in progress): platform admin, tenant list and currency. See [Platform admin](#platform-admin)
+- Phase 5 (done): platform admin: create, edit and delete restaurants, owner invites, plans,
+  currency and an audit log. See [Platform admin](#platform-admin)
 - Phase 6: accounts: profile, password change and invites
 - Phase 7: online reservations with time slots, table assignment and no-shows
 - Phase 8: queue with live position and ETA, public queue screen, Web Push
@@ -131,14 +132,29 @@ The platform admin runs the platform, not a restaurant. An admin is not a member
 restaurant, so the role cannot read a restaurant's orders, payments, reservations or queue
 entries. The design is in [ADR 0010](docs/adr/0010-platform-role-vs-tenant-roles.md).
 
-Phase 5 is in progress (spec 009, amendments 1 and 2). Today the admin:
+Phase 5 is done (spec 009, amendments 1 and 2). The admin:
 
-- sees every restaurant: name, slug, timezone, plan and money format (read-only);
+- sees every restaurant in a list: name, slug, plan, a Demo label, owner state (Has owner,
+  Invite open or No owner) and created date. The list searches by name or slug and shows 50
+  rows a page;
+- creates a restaurant with a name, a slug, a timezone, a currency and a plan (Menu, Service
+  or Full). A reserved or taken slug is refused. A new restaurant has no staff, menu, tables
+  or hours. Its public page says "The menu is coming soon" and stays out of search engines
+  and the sitemap until it has one available dish;
+- edits the name and timezone. The slug cannot change;
+- deletes a restaurant, but only while it is empty: no staff, no accepted invite and no data
+  such as areas, tables, hours or orders. Otherwise the app refuses the delete;
+- invites an owner by email. The invite is stored and listed as open, expired, accepted or
+  revoked. It is not sent yet: sending and accepting come with accounts (phase 6). A restaurant
+  may have more than one owner. The admin can revoke an open invite or re-issue it;
+- assigns a plan. The form lists every limit the new plan would exceed. A downgrade keeps the
+  existing staff and areas, and only new ones are refused. Open POS and manage screens refresh
+  at once;
 - sets a restaurant's currency. The menu is relabelled and no price is converted. The change
   is refused while the restaurant has an open order. The symbol resets to the currency code.
-  The owner or manager then sets the symbol and the separators in `/manage` (phase 9).
-
-Next (spec 009 amendment 2): create restaurants, invite owners, assign plans, and an audit log.
+  The owner or manager then sets the symbol and the separators in `/manage` (phase 9);
+- reads the last 20 audit entries of a restaurant. Every admin write adds one entry. The log
+  holds no passwords or secrets, and it keeps its entries after a restaurant is deleted.
 
 ### Reach it locally
 

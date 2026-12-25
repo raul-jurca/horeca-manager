@@ -51,11 +51,11 @@ export default defineConfig({
     // Resets e2e-format to RON before the `admin` project and again after it (teardown).
     { name: "admin-setup", testMatch: /admin\.setup\.ts$/, teardown: "admin-teardown" },
     { name: "admin-teardown", testMatch: /admin\.teardown\.ts$/ },
-    // Platform admin (spec 009). Not fullyParallel: the tests of the file run in order. No other spec uses
-    // the e2e-format tenant, so the project runs in parallel with the others.
+    // Platform admin (spec 009). Not fullyParallel: the tests of a file run in order, but the files run
+    // concurrently. Only admin.spec.ts changes e2e-format; the others use it read-only. No other project uses it.
     {
       name: "admin",
-      testMatch: /admin\.spec\.ts$/,
+      testMatch: /admin(\.[\w-]+)?\.spec\.ts$/,
       fullyParallel: false,
       dependencies: ["admin-setup"],
       use: { ...devices["Desktop Chrome"] },

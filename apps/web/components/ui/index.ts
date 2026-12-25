@@ -1,8 +1,17 @@
 export * from "./Badge";
 export * from "./Button";
 export * from "./Card";
+export * from "./Checkbox";
+export * from "./DataTable";
+export * from "./DescriptionList";
+export * from "./EmptyState";
 export * from "./Input";
 export * from "./Modal";
+export * from "./Notice";
+export * from "./Select";
+export * from "./Switch";
+export * from "./Tabs";
+export * from "./Textarea";
 export * from "./TopBar";
 export * from "./icons";
 export { cn } from "./cn";

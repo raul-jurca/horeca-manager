@@ -167,3 +167,11 @@ export const TableIcon = (p: IconProps) => (
     <path d="M9 4.500h6M9 19.500h6" />
   </Icon>
 );
+
+/** A circled "i": the info Notice. */
+export const InfoIcon = (p: IconProps) => (
+  <Icon {...p}>
+    <circle cx="12" cy="12" r="9" />
+    <path d="M12 11v5.500M12 7.800v.1" />
+  </Icon>
+);

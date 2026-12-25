@@ -159,3 +159,34 @@ Not wired into `globals.css` yet: the `table-*` states and the `space-*` scale. 
 them to `globals.css` with the first screen that needs them. Until then, Tailwind's default 4px spacing (`p-4` = `space-4`) matches
 the scale. `globals.css` also has radii the table above doesn't list
 (`field`, `ticket`, `card`, `dock`) and a `shadow-selected`.
+
+## Components
+
+Screens are built from `apps/web/components/ui` (import from `@/components/ui`). Do not
+restyle a table, select, notice, tab bar or empty state by hand in a feature component.
+
+Layers, top to bottom: pages and loaders (fetch data, call Server Actions) → feature
+components (render props) → `ui` primitives → `lib/domain` for the rules. Components under
+`apps/web/components/**` may not import `@/lib/supabase/*`, `server-only`, or values from
+`@/lib/manage/*` (types are fine with `import type`); ESLint enforces this. Test files are exempt.
+
+| Component | Use it when |
+| --- | --- |
+| `Button`, `buttonClasses()` | Any action. One `primary` per view. `buttonClasses()` styles a link as a button. |
+| `Card` | A surface that groups content (`panel`, `ticket`, `inset`). |
+| `Badge`, `StatusPill` | A short label; `StatusPill` for table and order status (icon plus text). |
+| `Input`, `Label`, `FieldError` | A one-line text field with label, hint and error. |
+| `Textarea` | A multi-line field; `counter` shows "used / max" with `maxLength`. |
+| `Select` | A native choice list with label, hint and error; controlled or uncontrolled. |
+| `Checkbox` | One yes/no choice that is submitted with a form. |
+| `CheckboxGroup` | Several related checkboxes under one legend, hint and error. |
+| `Switch` | A setting that is on or off and applies as a state (shows On/Off words). |
+| `Notice` | A message in the page: `info`, `success`, `warning`, `danger`; icon plus word, never colour alone. |
+| `EmptyState` | A list or view with no data yet: icon, title, text, optional action. |
+| `DataTable` | Records in rows and columns (real `<table>`). Scrolls sideways on phones with a sticky first column; `hideBelow` drops minor columns. |
+| `DescriptionList` | Label and value pairs (a bill summary, a record's details). |
+| `LinkTabs` | Tabs whose state lives in the URL (`?tab=`); `aria-current="page"`. |
+| `Tabs` | Tabs that switch content in place; arrow keys, `aria-selected`, optional panels. |
+| `Modal` | A blocking dialog with focus trap and Escape. |
+| `TopBar`, `StaffNav` | The page header and the staff navigation. |
+| `icons` | Decorative 24px stroke icons; pass `aria-label` to make one meaningful. |

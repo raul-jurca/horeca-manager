@@ -62,7 +62,12 @@ vi.mock("@/lib/plans/require-feature", async (orig) => ({
 }));
 vi.mock("@/lib/routing/tenant-path.server", () => ({ tenantHref: m.tenantHref }));
 
-import { checkManageAccess, requireManage, requireManagePage } from "./require-manage";
+import {
+  checkManageAccess,
+  describeError,
+  requireManage,
+  requireManagePage,
+} from "./require-manage";
 
 const ctx = (over: Record<string, unknown> = {}) => ({
   data: {
@@ -266,5 +271,32 @@ describe("requireManagePage", () => {
   it("an unusable secret is an error, never open", async () => {
     m.hasToken.mockRejectedValue(new Error("secret"));
     await expect(requireManagePage("bistro")).rejects.toThrow("Could not verify");
+  });
+
+  it("logs the cause (stage, name, message, code, status) and keeps it as the error's cause, never the objects it held", async () => {
+    const spy = vi.spyOn(console, "error").mockImplementation(() => {});
+    const cause = Object.assign(new TypeError("fetch failed"), {
+      code: "ECONNRESET",
+      status: 503,
+      cookie: "hm_manage=SECRET",
+    });
+    m.hasToken.mockRejectedValue(cause);
+    const err = await requireManagePage("bistro").catch((e: unknown) => e);
+    expect((err as Error).cause).toBe(cause);
+    expect(spy).toHaveBeenCalledTimes(1);
+    expect(spy.mock.calls[0]![1]).toEqual({
+      stage: "token",
+      name: "TypeError",
+      message: "fetch failed",
+      code: "ECONNRESET",
+      status: 503,
+    });
+    expect(JSON.stringify(spy.mock.calls)).not.toContain("SECRET");
+    spy.mockRestore();
+  });
+
+  it("describeError of a non-object says only its type", () => {
+    expect(describeError("boom")).toEqual({ value: "string" });
+    expect(describeError(null)).toEqual({ value: "object" });
   });
 });

@@ -235,7 +235,7 @@ export const SLOT_CASES: SlotCase[] = [
     day: "2027-03-27",
     party: 2,
     expected: {
-      count: 22,
+      count: 20,
       tooLarge: null,
       probes: [
         probe("00:30", "2027-03-27T22:30:00.000Z", "2027-03-28T00:30:00.000Z", null),

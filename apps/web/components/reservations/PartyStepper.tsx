@@ -36,7 +36,6 @@ export function PartyStepper({
         </button>
         <output
           aria-live="polite"
-          aria-label={copy.partyValue(value)}
           className="min-w-8 text-center font-medium text-ink tabular-nums"
           data-testid="party-value"
         >

@@ -123,10 +123,6 @@ export const FIELD_ORDER: readonly FieldName[] = ["time", "name", "phone", "emai
 
 const FIELD_MESSAGES: Record<FieldName, string> = reservationsCopy.book.fieldErrors;
 
-export function fieldMessage(field: FieldName): string {
-  return FIELD_MESSAGES[field];
-}
-
 /** Check the form like the server will, so the guest sees the problem next to the field. */
 export function validateBooking(
   values: BookingValues,
@@ -212,9 +208,10 @@ export function demoPrefill(country: string, random: () => number = Math.random)
   const digits = (n: number) =>
     Array.from({ length: n }, () => String(Math.floor(random() * 10))).join("");
   const name = DEMO_NAMES[Math.floor(random() * DEMO_NAMES.length)] ?? "Ana Demo";
-  const rule = (PHONE_COUNTRIES as Record<string, (typeof PHONE_COUNTRIES)[PhoneCountry]>)[country];
-  const rule_ = rule ?? PHONE_COUNTRIES.RO;
+  const rule = PHONE_COUNTRIES[country as PhoneCountry] ?? PHONE_COUNTRIES.RO;
   const lead = country === "RO" || country === "MD" ? "7" : "5";
-  const national = lead + digits(rule_.length[0] - 1);
-  return { name, phone: `+${rule_.code} ${national}`, email: `guest-${digits(10)}@example.com` };
+  // E.164 needs at least 8 digits in all, which a short national rule (AT) does not reach alone
+  const length = Math.min(rule.length[1], Math.max(rule.length[0], 8 - rule.code.length));
+  const national = lead + digits(length - 1);
+  return { name, phone: `+${rule.code} ${national}`, email: `guest-${digits(10)}@example.com` };
 }

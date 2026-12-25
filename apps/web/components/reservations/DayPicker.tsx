@@ -1,6 +1,6 @@
 import type { DayChip } from "@/lib/domain/reservations/booking-ui";
 import { reservationsCopy } from "@/lib/copy/reservations";
-import { cn } from "@/components/ui";
+import { CheckIcon, cn } from "@/components/ui";
 
 /** Day chips across the booking window. A row that scrolls sideways on a phone; each chip is 44 px or more. */
 export function DayPicker({
@@ -34,6 +34,7 @@ export function DayPicker({
                 : "border-line-strong bg-surface text-ink hover:bg-surface-sunken",
             )}
           >
+            {selected ? <CheckIcon size={12} /> : null}
             <span className="text-label">
               {d.isToday ? reservationsCopy.book.today : d.weekday}
             </span>

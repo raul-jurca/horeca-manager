@@ -4,12 +4,10 @@ import { useEffect, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui";
 import { cancelGuestBooking } from "@/app/r/[tenant]/book/actions";
+import { BOOKING_TITLE_ID } from "@/lib/reservations/dom-ids";
 import { reservationsCopy } from "@/lib/copy/reservations";
 
 const copy = reservationsCopy.link;
-
-/** Id of the page heading: focus returns to it once the booking is cancelled and the page shows the new state. */
-export const BOOKING_TITLE_ID = "booking-title";
 
 /**
  * Cancel by the private link, with a confirm step. Cancel is idempotent on the server; after the start

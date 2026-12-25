@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { normalizePhone, type AvailabilitySlot } from "@repo/shared";
+import { PHONE_COUNTRIES, normalizePhone, type AvailabilitySlot } from "@repo/shared";
 import {
   bookingDays,
   clampParty,
@@ -149,7 +149,7 @@ describe("describeActionError", () => {
 });
 
 describe("demoPrefill", () => {
-  it.each(["RO", "MD", "DE", "GB", "FR"])("gives a valid phone for %s", (country) => {
+  it.each(Object.keys(PHONE_COUNTRIES))("gives a valid phone for %s", (country) => {
     const p = demoPrefill(country, Math.random);
     expect(normalizePhone(p.phone, country).ok).toBe(true);
     expect(p.name).toMatch(/Demo$/);

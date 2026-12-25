@@ -3,7 +3,7 @@ import type { ReservationLookup } from "@repo/shared";
 import { AlertIcon, CheckIcon, ClockIcon, CloseIcon, buttonClasses, cn } from "@/components/ui";
 import { reservationsCopy } from "@/lib/copy/reservations";
 import { formatWhen, type LinkVariant, type LinkView } from "@/lib/domain/reservations/link-view";
-import { BOOKING_TITLE_ID } from "./CancelBooking";
+import { BOOKING_TITLE_ID } from "@/lib/reservations/dom-ids";
 
 const copy = reservationsCopy.link;
 

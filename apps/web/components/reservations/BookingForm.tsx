@@ -177,7 +177,12 @@ export function BookingForm({ slug, config, days, phone, demo }: BookingFormProp
   }
 
   return (
-    <form onSubmit={onSubmit} noValidate className="space-y-5" aria-busy={busy || undefined}>
+    <form
+      onSubmit={onSubmit}
+      noValidate
+      className="relative space-y-5"
+      aria-busy={busy || undefined}
+    >
       {demo ? (
         <p
           role="note"
@@ -224,6 +229,7 @@ export function BookingForm({ slug, config, days, phone, demo }: BookingFormProp
             <h2
               id={FIELD_IDS.time}
               tabIndex={-1}
+              aria-describedby={errors.time ? "book-time-error" : undefined}
               className="focus-ring text-body-sm font-medium text-ink outline-none"
             >
               {copy.timeLabel}
@@ -334,7 +340,7 @@ export function BookingForm({ slug, config, days, phone, demo }: BookingFormProp
               <FieldError id="book-note-error">{errors.note}</FieldError>
             </div>
             {/* Honeypot: out of sight, out of the tab order and the accessibility tree; a bot fills it. */}
-            <div aria-hidden="true" className="absolute -left-[9999px] size-px overflow-hidden">
+            <div inert className="absolute -left-[9999px] size-px overflow-hidden">
               <label>
                 Leave this field empty
                 <input

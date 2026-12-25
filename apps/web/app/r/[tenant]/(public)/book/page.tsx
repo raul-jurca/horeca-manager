@@ -44,9 +44,11 @@ export async function generateMetadata({
 
 export default async function BookPage({ params }: PageProps<"/r/[tenant]/book">) {
   const { tenant: slug } = await params;
-  const profile = await getTenantProfile({ slug });
-  const tenant = await getTenantBySlug(slug);
-  const config = await getPublicConfig(slug);
+  const [profile, tenant, config] = await Promise.all([
+    getTenantProfile({ slug }),
+    getTenantBySlug(slug),
+    getPublicConfig(slug),
+  ]);
   if (!config.ok) {
     // not in the plan (the proxy answers first) or unknown: nothing to book here
     if (config.error.code === "feature_not_in_plan" || config.error.code === "not_found") {

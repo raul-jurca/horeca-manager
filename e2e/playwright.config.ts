@@ -55,7 +55,7 @@ export default defineConfig({
     // the e2e-format tenant, so the project runs in parallel with the others.
     {
       name: "admin",
-      testMatch: /admin\.spec\.ts$/,
+      testMatch: /admin(\.[\w-]+)?\.spec\.ts$/,
       fullyParallel: false,
       dependencies: ["admin-setup"],
       use: { ...devices["Desktop Chrome"] },

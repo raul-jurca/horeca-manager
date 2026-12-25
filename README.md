@@ -6,7 +6,7 @@ waiters, a kitchen display, online reservations and a queue that mixes online an
 guests. The plan decides which features a restaurant can use. It is a portfolio project
 and a learning project for Next.js and for agent-driven development. All data is fictional.
 
-Status: phase 4 of 13 (product tenancy and plans, in progress, 013b P6 open). Phase 3
+Status: phase 4 of 13 (product tenancy and plans, done). Phase 3
 (POS) is done. See [docs/ROADMAP.md](docs/ROADMAP.md).
 
 ## Live demo
@@ -87,7 +87,7 @@ Phase 3 (POS, done; see the POS section):
 - Order numbers per restaurant, and staff display names
 - Live updates through Realtime
 
-Phase 4 (product tenancy and plans, in progress; see [Plans](#plans)):
+Phase 4 (product tenancy and plans, done; see [Plans](#plans)):
 
 - Plans Menu, Service and Full, with features and limits stored as data
 - Feature guards in the database, on the server and in the proxy, with a "Not in your plan"

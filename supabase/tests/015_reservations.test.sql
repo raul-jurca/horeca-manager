@@ -27,7 +27,8 @@ insert into public.tenants (id, slug, name, plan_code, phone, is_demo) values
   ('c2000000-0000-0000-0015-000000000006', 'res-c2', 'Res C2', 'full', null, false),
   ('d1000000-0000-0000-0015-000000000008', 'res-p', 'Res P', 'full', null, false),
   ('d2000000-0000-0000-0015-000000000009', 'res-p2', 'Res P2', 'full', null, false),
-  ('dddddddd-0000-0000-0015-00000000000a', 'res-d', 'Res D', 'full', null, true);
+  ('dddddddd-0000-0000-0015-00000000000a', 'res-d', 'Res D', 'full', null, true),
+  ('f0000000-0000-0000-0015-00000000000b', 'res-r', 'Res R', 'full', null, false);
 insert into public.tenant_members (tenant_id, user_id, role) values
   ('a0000000-0000-0000-0015-000000000001', '00000000-0000-0000-0015-0000000000a1', 'owner'),
   ('a0000000-0000-0000-0015-000000000001', '00000000-0000-0000-0015-0000000000a2', 'manager'),
@@ -40,7 +41,8 @@ insert into public.areas (id, tenant_id, name) values
   ('a0000000-0000-0000-0015-0000000000a1', 'a0000000-0000-0000-0015-000000000001', 'Hall A'), ('b0000000-0000-0000-0015-0000000000a1', 'b0000000-0000-0000-0015-000000000002', 'Hall B'),
   ('1a000000-0000-0000-0015-0000000000a1', '1a000000-0000-0000-0015-000000000004', 'Hall L'), ('c0000000-0000-0000-0015-0000000000a1', 'c0000000-0000-0000-0015-000000000005', 'Hall'),
   ('c2000000-0000-0000-0015-0000000000a1', 'c2000000-0000-0000-0015-000000000006', 'Hall'), ('d1000000-0000-0000-0015-0000000000a1', 'd1000000-0000-0000-0015-000000000008', 'Hall'),
-  ('d2000000-0000-0000-0015-0000000000a1', 'd2000000-0000-0000-0015-000000000009', 'Hall');
+  ('d2000000-0000-0000-0015-0000000000a1', 'd2000000-0000-0000-0015-000000000009', 'Hall'),
+  ('f0000000-0000-0000-0015-0000000000a1', 'f0000000-0000-0000-0015-00000000000b', 'Hall');
 insert into public.dining_tables (id, tenant_id, area_id, label, seats) values
   ('a0000000-0000-0000-0015-0000000000d1', 'a0000000-0000-0000-0015-000000000001', 'a0000000-0000-0000-0015-0000000000a1', 'A1', 2),
   ('a0000000-0000-0000-0015-0000000000d2', 'a0000000-0000-0000-0015-000000000001', 'a0000000-0000-0000-0015-0000000000a1', 'A2', 4),
@@ -57,10 +59,11 @@ insert into public.dining_tables (id, tenant_id, area_id, label, seats) values
   ('d1000000-0000-0000-0015-0000000000d3', 'd1000000-0000-0000-0015-000000000008', 'd1000000-0000-0000-0015-0000000000a1', 'c', 4),
   ('d2000000-0000-0000-0015-0000000000d9', 'd2000000-0000-0000-0015-000000000009', 'd2000000-0000-0000-0015-0000000000a1', 't9', 4),
   ('d2000000-0000-0000-0015-0000000000d2', 'd2000000-0000-0000-0015-000000000009', 'd2000000-0000-0000-0015-0000000000a1', 't10', 4),
+  ('f0000000-0000-0000-0015-0000000000d1', 'f0000000-0000-0000-0015-00000000000b', 'f0000000-0000-0000-0015-0000000000a1', 'R1', 8),
   ('d2000000-0000-0000-0015-0000000000d5', 'd2000000-0000-0000-0015-000000000009', 'd2000000-0000-0000-0015-0000000000a1', 't2', 4);
 -- every weekday 10:00-23:00 for A, B, M, L (Monday = 0)
 insert into public.opening_hours (tenant_id, weekday, opens_at, closes_at)
-select t.id, w, '10:00', '23:00' from (values ('a0000000-0000-0000-0015-000000000001'::uuid), ('b0000000-0000-0000-0015-000000000002'), ('e0000000-0000-0000-0015-000000000003'), ('1a000000-0000-0000-0015-000000000004')) t(id), generate_series(0, 6) w;
+select t.id, w, '10:00', '23:00' from (values ('a0000000-0000-0000-0015-000000000001'::uuid), ('b0000000-0000-0000-0015-000000000002'), ('e0000000-0000-0000-0015-000000000003'), ('1a000000-0000-0000-0015-000000000004'), ('f0000000-0000-0000-0015-00000000000b')) t(id), generate_series(0, 6) w;
 
 -- helpers --------------------------------------------------------------------------------------------
 -- personas: act_auth (RLS applies), act_anon, act_service, act_pg (back to the superuser)
@@ -148,6 +151,11 @@ select is(has_table_privilege('service_role', 'public.notifications', 'select'),
 select is(has_table_privilege('service_role', 'public.notifications', 'insert') or has_table_privilege('service_role', 'public.notifications', 'delete'), false, 'service_role cannot insert or delete notifications');
 select is((select count(*)::int from unnest(array['status', 'attempts', 'last_error', 'sent_at']) c where has_column_privilege('service_role', 'public.notifications', c, 'update')), 4, 'service_role updates status, attempts, last_error and sent_at');
 select is((select count(*)::int from unnest(array['tenant_id', 'reservation_id', 'channel', 'recipient', 'template', 'params', 'created_at']) c where has_column_privilege('service_role', 'public.notifications', c, 'update')), 0, 'and no other column');
+select is((select count(*)::int from unnest(array['public.reservations', 'public.reservation_events', 'public.reservation_settings']) t
+           where has_table_privilege('service_role', t, 'insert') or has_table_privilege('service_role', t, 'update')
+              or has_table_privilege('service_role', t, 'delete') or has_table_privilege('service_role', t, 'truncate')), 0, 'service_role cannot write the other three tables either');
+select is(has_column_privilege('service_role', 'public.reservations', 'manage_token_hash', 'select'), false, 'service_role cannot read the token hash');
+select is(has_column_privilege('service_role', 'public.reservations', 'name', 'select'), true, 'but reads the rest of the reservation, to render a message');
 -- function grants
 select is((select count(*)::int from pg_proc p where p.pronamespace = 'public'::regnamespace and p.proname like 'reservation\_%' and has_function_privilege('anon', p.oid, 'execute')), 5, 'anon executes exactly the five public functions');
 select is((select count(*)::int from pg_proc p where p.pronamespace = 'public'::regnamespace and p.proname like 'reservation\_%' and has_function_privilege('authenticated', p.oid, 'execute')), 17, 'authenticated executes the five public and twelve staff functions');
@@ -427,6 +435,30 @@ select is(pg_temp.err($$select * from public.reservation_create_guest('res-l', p
 select is(pg_temp.err($$select * from public.reservation_create_guest('res-l', pg_temp.at(3, '21:00'), 3, 'Big', '0722 600 004', 'f4@example.com', 'email', null)$$), 'RS003|slot_unavailable|full', 'last table: a party above the biggest table is full');
 select pg_temp.act_pg();
 select is((select count(*)::int from public.reservations where tenant_id = '1a000000-0000-0000-0015-000000000004' and status = 'booked'), 1, 'last table: exactly one booking exists');
+
+-- control characters in the name and note are refused
+select pg_temp.act_anon();
+select is(pg_temp.err($$select * from public.reservation_create_guest('res-a', pg_temp.at(5, '12:00'), 2, E'Evil\nName', '0722 000 000', 'x@example.com', 'email', null)$$), '22023|invalid_input|name', 'create: a line break in the name is refused');
+select is(pg_temp.err($$select * from public.reservation_create_guest('res-a', pg_temp.at(5, '12:00'), 2, 'Bell', '0722 000 000', 'x@example.com', 'email', E'ring\x07')$$), '22023|invalid_input|note', 'create: a control character in the note is refused');
+select is(split_part(pg_temp.err($$select * from public.reservation_create_guest('res-r', pg_temp.at(5, '12:00'), 2, 'Line Breaks', '0722 610 000', 'lb@example.com', 'email', E'line one\nline two\ttabbed')$$), '|', 1), 'ok', 'create: a note may have line breaks and tabs');
+select pg_temp.act_pg();
+select is(split_part(pg_temp.err($$insert into public.reservations (tenant_id, starts_at, ends_at, party, name, phone, notify_channel, status, source, manage_token_hash) values ('a0000000-0000-0000-0015-000000000001', now() + interval '30 days', now() + interval '30 days 2 hours', 2, E'Bad\nName', '+40722000009', 'phone', 'requested', 'staff', extensions.digest('y', 'sha256'))$$), '|', 1), '23514', 'a line break in the name is refused by the constraint too');
+
+-- tenant-wide caps on the public create (R: one 8-seat table)
+select pg_temp.act_pg();
+insert into public.reservations (tenant_id, starts_at, ends_at, party, name, phone, email, notify_channel, status, table_id, source, manage_token_hash)
+select 'f0000000-0000-0000-0015-00000000000b', pg_temp.at(20 + (g % 5), '12:00') + make_interval(mins => g), pg_temp.at(20 + (g % 5), '12:00') + make_interval(mins => g + 120), 8,
+  'Flood ' || g, '+4072200' || lpad(g::text, 4, '0'), 'flood' || g || '@example.com', 'email', 'requested', null, 'online', extensions.digest('flood' || g, 'sha256')
+from generate_series(1, 20) g;
+select pg_temp.act_anon();
+select is(pg_temp.err($$select * from public.reservation_create_guest('res-r', pg_temp.at(3, '19:00'), 8, 'One More', '0722 620 001', 'more@example.com', 'email', null)$$), 'RS008|limit_reached|requests', 'cap: 20 open online requests is the limit for requests');
+select is(split_part(pg_temp.err($$select * from public.reservation_create_guest('res-r', pg_temp.at(3, '19:00'), 2, 'Booked Fine', '0722 620 002', 'fine@example.com', 'email', null)$$), '|', 1), 'ok', 'cap: a small party is still booked');
+select pg_temp.act_pg();
+insert into public.reservations (tenant_id, starts_at, ends_at, party, name, phone, email, notify_channel, status, table_id, source, manage_token_hash)
+select 'f0000000-0000-0000-0015-00000000000b', pg_temp.at(40, '12:00'), pg_temp.at(40, '12:00') + interval '2 hours', 2, 'Cancelled ' || g, '+4072300' || lpad(g::text, 4, '0'), 'c' || g || '@example.com', 'email', 'cancelled', null, 'online', extensions.digest('c' || g, 'sha256')
+from generate_series(1, 40) g;
+select pg_temp.act_anon();
+select is(pg_temp.err($$select * from public.reservation_create_guest('res-r', pg_temp.at(3, '21:00'), 2, 'Too Many', '0722 620 003', 'many@example.com', 'email', null)$$), 'RS008|limit_reached|rate', 'cap: 60 online creates in an hour is the limit, cancelled ones included');
 
 -- ================================================================== guest: lookup and cancel by link
 select pg_temp.act_anon();

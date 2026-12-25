@@ -367,6 +367,9 @@ export const RESERVATION_SETTINGS_DEFAULTS = {
 export const NO_SHOW_GRACE_MINUTES = 15;
 /** A guest gets at most this many future active bookings per phone and per email at one restaurant. */
 export const MAX_ACTIVE_BOOKINGS_PER_CONTACT = 2;
+/** Tenant-wide caps inside `reservation_create_guest` (detail `rate` and `requests` of `limit_reached`). */
+export const MAX_ONLINE_BOOKINGS_PER_HOUR = 60;
+export const MAX_OPEN_ONLINE_REQUESTS = 20;
 /** The private manage token: 128 random bits as 32 lower-case hex characters. */
 export const MANAGE_TOKEN_PATTERN = /^[0-9a-f]{32}$/;
 

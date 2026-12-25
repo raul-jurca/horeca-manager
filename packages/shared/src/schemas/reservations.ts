@@ -18,10 +18,10 @@ import {
   RESERVATION_SOURCES,
   RESERVATION_STATUSES,
   SLOT_REASONS,
-  TENANT_COUNTRIES,
 } from "../constants";
 import type { Database } from "../db.types";
 import { idSchema, timestampSchema } from "./common";
+import { tenantCountrySchema } from "./tenant";
 
 type Tables = Database["public"]["Tables"];
 type Functions = Database["public"]["Functions"];
@@ -35,14 +35,22 @@ export const notificationStatusSchema = z.enum(NOTIFICATION_STATUSES);
 export const notificationTemplateSchema = z.enum(NOTIFICATION_TEMPLATES);
 export const reservationEventActionSchema = z.enum(RESERVATION_EVENT_ACTIONS);
 export const slotReasonSchema = z.enum(SLOT_REASONS);
-export const tenantCountrySchema = z.enum(TENANT_COUNTRIES);
 
 /** `check (party between 1 and 99)`. The guest form limits it further to the tenant's `max_party`. */
 export const partySchema = z.number().int().min(1).max(RESERVATION_PARTY_MAX);
 /** The guest's name, trimmed by the function: 1 to 60 characters. */
-export const guestNameSchema = z.string().trim().min(1).max(RESERVATION_NAME_MAX);
+export const guestNameSchema = z
+  .string()
+  .trim()
+  .min(1)
+  .max(RESERVATION_NAME_MAX)
+  .refine((v) => !/\p{Cc}/u.test(v), "No control characters");
 /** An optional note, at most 300 characters; blank becomes null. */
-export const guestNoteSchema = z.string().trim().max(RESERVATION_NOTE_MAX);
+export const guestNoteSchema = z
+  .string()
+  .trim()
+  .max(RESERVATION_NOTE_MAX)
+  .refine((v) => !/[^\P{Cc}\n\r\t]/u.test(v), "No control characters");
 /** A decline or cancel reason: 1 to 200 characters, trimmed. */
 export const reservationReasonSchema = z.string().trim().min(1).max(RESERVATION_REASON_MAX);
 /** A phone as the guest types it: digits, spaces and a leading `+` (normalised to E.164 by the function). */

@@ -10,12 +10,12 @@ import type { Database } from "../db.types";
 import { idSchema, timestampSchema } from "./common";
 import {
   currencyCodeSchema,
+  tenantCountrySchema,
   tenantMoneyFormatSchema,
   tenantSlugSchema,
   timezoneSchema,
 } from "./tenant";
 import { planCodeSchema } from "../plans";
-import { tenantCountrySchema } from "./reservations";
 
 type Functions = Database["public"]["Functions"];
 /**

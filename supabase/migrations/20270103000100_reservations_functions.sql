@@ -12,6 +12,7 @@
 --                                                         the private token, once; status; notification ids
 --   reservation_lookup(slug, token)                       allowed fields only
 --   reservation_cancel_guest(slug, token)                 idempotent; refused after the start
+--   A day without an opening-hours row has no availability rows (the page shows it as closed).
 --   The first three and create need the plan feature `reservations`. Lookup and guest cancel do not: the link
 --   keeps working after a downgrade or a demo plan switch (spec AC 7).
 -- STAFF functions (authenticated; roles owner, manager, host, waiter, plus the feature; settings: owner, manager):
@@ -37,7 +38,9 @@
 --   table_unavailable   RS005     detail: unknown | capacity | taken (staff picked a table that cannot take it)
 --   table_occupied      RS006     arrived: the table has an open order (detail: the table label)
 --   invalid_transition  RS007     the status does not allow it (detail: the current status)
---   limit_reached       RS008     2 future active bookings already hold this phone or email (detail: phone | email)
+--   limit_reached       RS008     detail phone | email: 2 future active bookings already hold this phone or email;
+--                                 detail rate | requests: the tenant-wide abuse caps (60 online creates in the
+--                                 last hour; 20 future online requests). Safety nets until the IP limit of #89
 --   too_early           RS009     no_show before the start time plus 15 minutes
 --   already_started     RS010     guest cancel after the start time
 
@@ -100,7 +103,7 @@ revoke all on function private.res_lock(uuid) from public, anon, authenticated;
 -- A local wall-clock time as an instant. Null when the time does not exist (the spring change). When it happens
 -- twice (the autumn change) the first occurrence is returned (spec AC 2). Only changes of one hour are handled.
 create function private.res_local_to_utc(p_local timestamp, p_tz text) returns timestamptz
-language plpgsql immutable set search_path = '' as $$
+language plpgsql stable set search_path = '' as $$
 declare v_u timestamptz := p_local at time zone p_tz;
 begin
   if (v_u at time zone p_tz) <> p_local then return null; end if;
@@ -340,8 +343,10 @@ declare
   v_actor text;
 begin
   if p_starts_at is null then perform private.res_raise('invalid_input', 'starts_at'); end if;
-  if length(v_name) not between 1 and 60 then perform private.res_raise('invalid_input', 'name'); end if;
-  if v_note is not null and length(v_note) > 300 then perform private.res_raise('invalid_input', 'note'); end if;
+  if length(v_name) not between 1 and 60 or v_name ~ '[[:cntrl:]]' then perform private.res_raise('invalid_input', 'name'); end if;
+  if v_note is not null and (length(v_note) > 300 or translate(v_note, E'\n\r\t', '') ~ '[[:cntrl:]]') then
+    perform private.res_raise('invalid_input', 'note');
+  end if;
   if p_channel is null or p_channel not in ('email', 'phone') then perform private.res_raise('invalid_input', 'channel'); end if;
   if v_email is not null and (length(v_email) > 254 or v_email !~ '^[^[:space:]@]+@[^[:space:]@]+\.[^[:space:]@]+$') then
     perform private.res_raise('invalid_input', 'email');
@@ -368,6 +373,19 @@ begin
         where r.tenant_id = p_tenant_id and r.email = v_email and r.status in ('requested', 'booked')
           and r.starts_at > now()) >= 2 then
       perform private.res_raise('limit_reached', 'email');
+    end if;
+  end if;
+
+  if p_guest then
+    -- tenant-wide safety nets for the public function (anyone with the anon key can call it directly)
+    if (select count(*) from public.reservations r
+        where r.tenant_id = p_tenant_id and r.source = 'online' and r.created_at > now() - interval '1 hour') >= 60 then
+      perform private.res_raise('limit_reached', 'rate');
+    end if;
+    if p_party > v_set.auto_confirm_max and (select count(*) from public.reservations r
+        where r.tenant_id = p_tenant_id and r.source = 'online' and r.status = 'requested'
+          and r.starts_at > now()) >= 20 then
+      perform private.res_raise('limit_reached', 'requests');
     end if;
   end if;
 

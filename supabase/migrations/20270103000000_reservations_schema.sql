@@ -124,13 +124,14 @@ create table public.reservations (
   starts_at timestamptz not null,
   ends_at timestamptz not null,
   party int not null check (party between 1 and 99),
-  name text not null check (name = btrim(name) and length(name) between 1 and 60),
+  name text not null check (name = btrim(name) and length(name) between 1 and 60 and name !~ '[[:cntrl:]]'),
   -- E.164, normalised by private.normalize_phone
   phone text not null check (phone ~ '^\+[1-9][0-9]{7,14}$'),
   email text check (email = lower(btrim(email)) and length(email) <= 254
                     and email ~ '^[^[:space:]@]+@[^[:space:]@]+\.[^[:space:]@]+$'),
   notify_channel text not null default 'email' check (notify_channel in ('email', 'phone')),
-  note text check (length(note) between 1 and 300),
+  -- a note may have line breaks and tabs, no other control characters
+  note text check (length(note) between 1 and 300 and translate(note, E'\n\r\t', '') !~ '[[:cntrl:]]'),
   status text not null check (status in ('requested', 'booked', 'seated', 'cancelled', 'declined', 'no_show')),
   table_id uuid,
   source text not null check (source in ('online', 'staff')),
@@ -156,6 +157,8 @@ create table public.reservations (
     tenant_id with =, table_id with =, tstzrange(starts_at, ends_at) with &&
   ) where (status in ('booked', 'seated'))
 );
+-- the abuse caps of private.res_create count recent online creates per tenant
+create index reservations_tenant_online_created_idx on public.reservations (tenant_id, created_at) where source = 'online';
 create index reservations_tenant_starts_idx on public.reservations (tenant_id, starts_at);
 create index reservations_tenant_table_idx on public.reservations (tenant_id, table_id) where table_id is not null;
 -- the abuse limit counts active bookings per phone and per email
@@ -239,11 +242,16 @@ grant select (id, tenant_id, starts_at, ends_at, party, name, phone, email, noti
               table_id, source, created_by, created_at, updated_at)
   on public.reservations to authenticated;
 
--- service_role (the `deliver` job): read, and update the four delivery columns of notifications, nothing else.
-revoke all on public.notifications from service_role;
+-- service_role (the `deliver` job): read the outbox and the reservation (never the token hash), update the four
+-- delivery columns of notifications, nothing else. Supabase's default privileges give service_role everything on
+-- a new table, so each table is revoked first.
+revoke all on public.notifications, public.reservations, public.reservation_events, public.reservation_settings
+  from service_role;
 grant select on public.notifications to service_role;
 grant update (status, attempts, last_error, sent_at) on public.notifications to service_role;
-grant select on public.reservations, public.reservation_settings to service_role;
+grant select (id, tenant_id, starts_at, ends_at, party, name, phone, email, notify_channel, note, status,
+              table_id, source, created_by, created_at, updated_at)
+  on public.reservations to service_role;
 
 alter table public.reservation_settings enable row level security;
 alter table public.reservations enable row level security;

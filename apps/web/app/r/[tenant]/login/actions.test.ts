@@ -6,6 +6,7 @@ const m = vi.hoisted(() => ({
   signInWithPassword: vi.fn(),
   signOut: vi.fn(),
   tenantHref: vi.fn(),
+  clearReauthToken: vi.fn(),
   redirect: vi.fn((url: string) => {
     throw new Error(`REDIRECT:${url}`);
   }),
@@ -15,6 +16,7 @@ vi.mock("server-only", () => ({}));
 vi.mock("next/navigation", () => ({ redirect: m.redirect }));
 vi.mock("@/lib/tenant/get-tenant", () => ({ getTenantBySlug: m.getTenantBySlug }));
 vi.mock("@/lib/tenant/get-membership", () => ({ getMembership: m.getMembership }));
+vi.mock("@/lib/auth/reauth-token", () => ({ clearReauthToken: m.clearReauthToken }));
 vi.mock("@/lib/routing/tenant-path.server", () => ({ tenantHref: m.tenantHref }));
 vi.mock("@/lib/supabase/server", () => ({
   createClient: async () => ({
@@ -103,11 +105,26 @@ describe("signIn", () => {
     await expect(signIn(null, form(creds))).rejects.toThrow("REDIRECT:/r/bistro/pos");
   });
 
-  it("sends a manager and an owner to /manage", async () => {
+  it("a manage target goes straight to the unlock form with next, and a new session drops any old token", async () => {
     m.getMembership.mockResolvedValue({ user, role: "manager", displayName: "Andrei Popa" });
-    await expect(signIn(null, form(creds))).rejects.toThrow("REDIRECT:/r/bistro/manage");
+    await expect(signIn(null, form({ ...creds, next: "/manage/qr" }))).rejects.toThrow(
+      `REDIRECT:/r/bistro/manage/unlock?next=${encodeURIComponent("/manage/qr")}`,
+    );
+    expect(m.clearReauthToken).toHaveBeenCalledWith("manage");
+  });
+
+  it("a non-manage target is left alone", async () => {
+    m.getMembership.mockResolvedValue({ user, role: "manager", displayName: "Andrei Popa" });
+    await expect(signIn(null, form({ ...creds, next: "/pos" }))).rejects.toThrow(
+      "REDIRECT:/r/bistro/pos",
+    );
+  });
+
+  it("sends a manager and an owner to /manage (the unlock form)", async () => {
+    m.getMembership.mockResolvedValue({ user, role: "manager", displayName: "Andrei Popa" });
+    await expect(signIn(null, form(creds))).rejects.toThrow("REDIRECT:/r/bistro/manage/unlock");
     m.getMembership.mockResolvedValue({ user, role: "owner", displayName: "Andrei Popa" });
-    await expect(signIn(null, form(creds))).rejects.toThrow("REDIRECT:/r/bistro/manage");
+    await expect(signIn(null, form(creds))).rejects.toThrow("REDIRECT:/r/bistro/manage/unlock");
   });
 
   it("honours a safe next", async () => {
@@ -173,7 +190,7 @@ describe("demoSignIn", () => {
   it("sends the demo manager to /manage and works with useActionState args", async () => {
     m.getMembership.mockResolvedValue({ user, role: "manager", displayName: "Andrei Popa" });
     await expect(demoSignIn(null, form({ tenant: "bistro", role: "manager" }))).rejects.toThrow(
-      "REDIRECT:/r/bistro/manage",
+      "REDIRECT:/r/bistro/manage/unlock",
     );
   });
 
@@ -199,6 +216,7 @@ describe("signOut", () => {
   it("signs out and redirects to the tenant's public page", async () => {
     await expect(signOut(form({ tenant: "bistro" }))).rejects.toThrow("REDIRECT:/r/bistro/");
     expect(m.signOut).toHaveBeenCalledWith({ scope: "local" });
+    expect(m.clearReauthToken).toHaveBeenCalledWith("manage"); // spec 006 AC 3
   });
 
   it("404s on a missing or invalid tenant without signing out", async () => {

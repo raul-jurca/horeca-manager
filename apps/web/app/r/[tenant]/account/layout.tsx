@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { connection } from "next/server";
 import { Suspense } from "react";
 import { ThemeSetting } from "@/components/account/ThemeSetting";
+import { touchMemberSeen } from "@/lib/manage/touch-seen";
 import { StaffHeader } from "@/components/staff/StaffHeader";
 import { requireMember } from "@/lib/auth/require-member";
 
@@ -21,6 +22,7 @@ export default async function AccountLayout({
   const { tenant, displayName, role, features } = await requireMember(slug, undefined, {
     next: "/account",
   });
+  await touchMemberSeen(tenant.id); // after the response: "Last active" on /manage/staff
   return (
     <>
       <Suspense fallback={null}>

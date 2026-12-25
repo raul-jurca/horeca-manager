@@ -6,6 +6,7 @@ const USER = "55555555-5555-4555-8555-555555555555";
 const m = vi.hoisted(() => ({
   rpc: vi.fn(),
   signOut: vi.fn(),
+  clear: vi.fn(),
   invitee: vi.fn(),
   setPassword: vi.fn(),
   redirect: vi.fn((url: string) => {
@@ -18,6 +19,7 @@ vi.mock("next/navigation", () => ({ redirect: m.redirect }));
 vi.mock("@/lib/supabase/server", () => ({
   createClient: async () => ({ rpc: m.rpc, auth: { signOut: m.signOut } }),
 }));
+vi.mock("@/lib/auth/reauth-token", () => ({ clearReauthToken: m.clear }));
 vi.mock("@/lib/invite/load", () => ({ currentInvitee: m.invitee }));
 vi.mock("@/lib/account/core", () => ({ setNewPassword: m.setPassword }));
 vi.mock("@/lib/routing/tenant-path.server", () => ({
@@ -161,6 +163,7 @@ describe("signOutOfInvite", () => {
       `REDIRECT:/invite/${ID}`,
     );
     expect(m.signOut).toHaveBeenCalledWith({ scope: "local" });
+    expect(m.clear).toHaveBeenCalledWith("manage");
   });
   it("goes to / for a bad id, never to a path from the form", async () => {
     await expect(signOutOfInvite(form({ invite_id: "//evil.test" }))).rejects.toThrow("REDIRECT:/");

@@ -1,7 +1,10 @@
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
 import { idSchema, memberContextSchema } from "@repo/shared";
+import { REAUTH_COOKIES, verifyReauthToken } from "@/lib/auth/reauth-token-core";
+import { currentSessionId } from "@/lib/auth/session-id";
 import { safeNext } from "@/lib/auth/safe-next";
+import { MANAGE_UNLOCK_PATH, managePageOf, safeManageNext } from "@/lib/domain/manage-area";
 import {
   featuresForPath,
   loginNextFor,
@@ -14,11 +17,20 @@ import type { SessionRefresh } from "@/lib/supabase/proxy";
 import { menuItemExists } from "@/lib/tenant/proxy-menu-item";
 import { missingTenantFeature } from "@/lib/tenant/proxy-plan";
 import { lookupTenantId } from "@/lib/tenant/proxy-tenant";
+import {
+  isUserNavigation,
+  revokeManageCookie,
+  slideManageCookie,
+  type ResponseEffects,
+} from "./manage-token";
+import { isTopLevelNavigation } from "./real-navigation";
 import { rootDomain } from "./route-request";
 import { buildTenantHref } from "./tenant-path";
 
 /** Tenant-relative route handler that answers 403 with the access-denied document. */
 export const ACCESS_DENIED_SEGMENT = "access-denied";
+/** Tenant-relative route handler that answers 403 with "Your access to <restaurant> is off" (spec 006 AC 26). */
+export const ACCESS_OFF_SEGMENT = "access-off";
 /**
  * Tenant-relative route handler that answers 403 with the "Not in your plan" document. The feature
  * key is a PATH segment (`/not-in-plan/<key>`), not a query: a route handler reached through a
@@ -42,8 +54,14 @@ export const NOT_IN_PLAN_SEGMENT = "not-in-plan";
  * - staff area, signed out    -> 307 to the tenant login, `?next=<path>`
  * - staff area, wrong role or
  *   not a member              -> 403 (rewrite to the access-denied route handler)
+ * - staff area, member turned off -> 403 (rewrite to the access-off route handler, "Your access to <restaurant> is off")
  * - staff route whose plan
  *   feature is locked         -> 403 (rewrite to the not-in-plan route handler)
+ * - /manage page (not /manage/unlock), no valid manage token -> 307 to /manage/unlock?next=... (a Server
+ *   Action POST is answered by the action, `requireManage`: `reauth_required`). The token must be bound to
+ *   THIS route's tenant id and user. A valid one is slid forward through `effects` (real navigations only,
+ *   never a prefetch or an action POST: actions slide it themselves). The role check above runs first, so a demoted member
+ *   gets the 403 and the token is revoked.
  *
  * Role and plan come from ONE `member_context` RPC per request, never cached:
  * not the 30 s tenant-id cache above (spec 013 AC 11).
@@ -58,6 +76,7 @@ export const NOT_IN_PLAN_SEGMENT = "not-in-plan";
 export async function gateTenantRequest(
   request: NextRequest,
   session: Pick<SessionRefresh, "supabase" | "requestHeaders">,
+  effects: ResponseEffects = { cookies: [] },
 ): Promise<NextResponse | null> {
   const { pathname } = request.nextUrl;
   if (pathname === "/api" || pathname.startsWith("/api/")) return null;
@@ -93,12 +112,15 @@ export async function gateTenantRequest(
 
   const supabase = session.supabase;
   let userId: string | null = null;
+  let sessionId: string | null = null;
   if (supabase) {
     // getUser() validates the token with Supabase Auth (getClaims() alone would
     // accept a revoked session until expiry).
     const { data, error } = await supabase.auth.getUser();
-    if (data.user) userId = data.user.id;
-    else if (error && (!error.status || error.status >= 500)) return unavailable();
+    if (data.user) {
+      userId = data.user.id;
+      sessionId = area === "manage" ? await currentSessionId(supabase) : null;
+    } else if (error && (!error.status || error.status >= 500)) return unavailable();
   }
 
   if (!userId || !supabase) {
@@ -115,10 +137,21 @@ export async function gateTenantRequest(
     .rpc("member_context", { p_tenant_id: tenantId })
     .maybeSingle();
   if (error) return unavailable();
-  if (data == null) return rewriteTo(request, init, `/r/${slug}/${ACCESS_DENIED_SEGMENT}`);
+  if (data == null) {
+    // Not a member (or turned off, or removed): a manage token for this browser must not outlive that.
+    if (area === "manage") effects.cookies.push(revokeManageCookie());
+    // `member_context` has no row for a turned-off member either; only they get the "access is off" page.
+    // The call reveals nothing about anyone else (it answers for the caller's own row). A failed call is the
+    // plain 403 (fail closed).
+    const off = await supabase.rpc("my_membership_off", { p_tenant_id: tenantId });
+    const target = off.data === true ? ACCESS_OFF_SEGMENT : ACCESS_DENIED_SEGMENT;
+    return rewriteTo(request, init, `/r/${slug}/${target}`);
+  }
   const ctx = memberContextSchema.safeParse(data);
   if (!ctx.success) return unavailable(); // unknown role/plan/feature: do not guess
   if (!roleMayOpen(area, ctx.data.role)) {
+    // Demoted or never allowed: whatever manage token the browser holds goes too.
+    if (area === "manage") effects.cookies.push(revokeManageCookie());
     return rewriteTo(request, init, `/r/${slug}/${ACCESS_DENIED_SEGMENT}`);
   }
   const locked = featuresForPath(relPath).find((f) => !ctx.data.features.includes(f));
@@ -131,6 +164,32 @@ export async function gateTenantRequest(
     // the server guards stay the source of truth (ADR 0009). GET/HEAD and header-less POSTs stay gated.
     if (isServerActionRequest(request)) return null;
     return rewriteTo(request, init, `/r/${slug}/${NOT_IN_PLAN_SEGMENT}/${locked}`);
+  }
+  if (managePageOf(relPath) === "area") {
+    let verified: ReturnType<typeof verifyReauthToken>;
+    try {
+      verified = verifyReauthToken(request.cookies.get(REAUTH_COOKIES.manage.name)?.value, {
+        sub: userId,
+        scope: "manage",
+        tid: tenantId, // from the route, never from the cookie
+        sid: sessionId ?? "", // empty never matches: no session id, no token
+      });
+    } catch {
+      return unavailable(); // secret missing or too short in production: never open, never guess
+    }
+    if (!verified) {
+      // The action answers for itself (`reauth_required`); a 307 would make its response unparseable.
+      if (isServerActionRequest(request)) return null;
+      const here = loginNextFor(relPath, request.nextUrl.search);
+      return redirectToUnlock({ request, slug, host, root, next: safeManageNext(here) });
+    }
+    // Only a top-level page load slides here. Production strips Next's prefetch headers, so an RSC fetch of
+    // /manage cannot be told from a prefetch (a /manage link prefetched from /pos would otherwise bring a
+    // revoked token back): `ManageExit` slides the token on every client-side move inside /manage instead,
+    // and a Server Action slides it itself (`requireManage`), so its own cookie writes (Close now) are not raced.
+    if (isUserNavigation(request) && isTopLevelNavigation(request)) {
+      effects.cookies.push(slideManageCookie(verified.refreshed));
+    }
   }
   return null;
 }
@@ -241,6 +300,27 @@ export function redirectToLogin(opts: {
   });
   const url = new URL(path, requestOrigin(opts.request));
   // URLSearchParams encodes exactly once: "/manage" -> "next=%2Fmanage".
+  if (opts.next) url.searchParams.set("next", opts.next);
+  const response = NextResponse.redirect(url, 307);
+  response.headers.set("cache-control", "no-store");
+  return response;
+}
+
+/** 307 to the manage re-auth form (`/manage/unlock`), same host form as the visitor used. */
+export function redirectToUnlock(opts: {
+  request: NextRequest;
+  slug: string;
+  host: string | null;
+  root: string;
+  next: string | null;
+}): NextResponse {
+  const path = buildTenantHref({
+    slug: opts.slug,
+    path: MANAGE_UNLOCK_PATH,
+    host: opts.host,
+    rootDomain: opts.root,
+  });
+  const url = new URL(path, requestOrigin(opts.request));
   if (opts.next) url.searchParams.set("next", opts.next);
   const response = NextResponse.redirect(url, 307);
   response.headers.set("cache-control", "no-store");

@@ -10,4 +10,5 @@ export * from "./admin";
 export * from "./account";
 export * from "./reservations";
 export * from "./queue";
+export * from "./manage";
 export * from "./manage-staff";

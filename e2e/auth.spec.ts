@@ -1,5 +1,13 @@
 import { expect, test } from "@playwright/test";
-import { demoLogin, emailLogin, expectStatus, root, subdomain } from "./helpers";
+import {
+  demoLogin,
+  emailLogin,
+  expectStatus,
+  root,
+  subdomain,
+  unlockManage,
+  MANAGE_LANDING,
+} from "./helpers";
 
 // Every test logs in on its own: Playwright gives each test a fresh browser
 // context, so no cookie or state is shared between tests.
@@ -53,7 +61,8 @@ test.describe("demo login", () => {
     page,
   }) => {
     await demoLogin(page, "bistro", "manager");
-    await expect(page).toHaveURL(/\/r\/bistro\/manage$/);
+    // The password gate first (spec 006 AC 2), then the area.
+    await unlockManage(page, /\/r\/bistro\/manage$/);
     await expect(page.getByText("manager", { exact: true })).toBeVisible();
     await expect(page.getByText("Andrei Popa")).toBeVisible();
 
@@ -73,7 +82,7 @@ test.describe("demo login", () => {
 
   test("manager login on the subdomain lands on the subdomain /manage", async ({ page }) => {
     await demoLogin(page, "bistro", "manager", "subdomain");
-    await expect(page).toHaveURL(`${subdomain("bistro")}/manage`);
+    await unlockManage(page, `${subdomain("bistro")}/manage`);
     await expect(page.getByText("Andrei Popa")).toBeVisible();
   });
 
@@ -93,7 +102,7 @@ test.describe("demo login", () => {
     await page.getByLabel("Email").fill("manager@bistro.demo");
     await page.getByLabel("Password").fill("Password@123!");
     await page.getByRole("button", { name: "Sign in", exact: true }).click();
-    await expect(page).toHaveURL(/\/r\/bistro\/manage$/);
+    await unlockManage(page, /\/r\/bistro\/manage$/);
   });
 
   test("email login after the signed-out /manage redirect lands on /manage", async ({ page }) => {
@@ -102,7 +111,7 @@ test.describe("demo login", () => {
     await page.getByLabel("Email").fill("manager@bistro.demo");
     await page.getByLabel("Password").fill("Password@123!");
     await page.getByRole("button", { name: "Sign in", exact: true }).click();
-    await expect(page).toHaveURL(/\/r\/bistro\/manage$/);
+    await unlockManage(page, /\/r\/bistro\/manage$/);
   });
 });
 
@@ -121,8 +130,8 @@ test.describe("cross-tenant access", () => {
   test("barul-vechi manager with a session at barul-vechi gets 403 on bistro /manage (path)", async ({
     page,
   }) => {
-    await emailLogin(page, "barul-vechi", "manager@barul-vechi.demo", "path", /\/manage$/);
-    await expect(page).toHaveURL(/\/r\/barul-vechi\/manage$/);
+    await emailLogin(page, "barul-vechi", "manager@barul-vechi.demo", "path", MANAGE_LANDING);
+    await unlockManage(page, /\/r\/barul-vechi\/manage$/);
     // Same host, so the session cookie is sent: signed in but not a member here.
     await expectStatus(page, "/r/bistro/manage", 403);
     await expect(
@@ -135,8 +144,8 @@ test.describe("cross-tenant access", () => {
   test("a barul-vechi session on its subdomain is not sent to the bistro subdomain", async ({
     page,
   }) => {
-    await emailLogin(page, "barul-vechi", "manager@barul-vechi.demo", "subdomain", /\/manage$/);
-    await expect(page).toHaveURL(`${subdomain("barul-vechi")}/manage`);
+    await emailLogin(page, "barul-vechi", "manager@barul-vechi.demo", "subdomain", MANAGE_LANDING);
+    await unlockManage(page, `${subdomain("barul-vechi")}/manage`);
     // Host-only cookies: bistro.localhost sees a signed-out visitor -> login, never data.
     await page.goto(`${subdomain("bistro")}/manage`);
     await expect(page).toHaveURL(`${subdomain("bistro")}/login?next=%2Fmanage`);
@@ -151,7 +160,7 @@ test.describe("cross-tenant access", () => {
 
   test("path-form bistro manager gets 403 on barul-vechi /manage", async ({ page }) => {
     await demoLogin(page, "bistro", "manager");
-    await expect(page).toHaveURL(/\/r\/bistro\/manage$/);
+    await unlockManage(page, /\/r\/bistro\/manage$/);
     await expectStatus(page, "/r/barul-vechi/manage", 403);
   });
 });
@@ -182,7 +191,7 @@ test.describe("host-only session cookies", () => {
     context,
   }) => {
     await demoLogin(page, "bistro", "manager", "subdomain");
-    await expect(page).toHaveURL(`${subdomain("bistro")}/manage`);
+    await unlockManage(page, `${subdomain("bistro")}/manage`);
 
     const onSub = await context.cookies(subdomain("bistro"));
     expect(onSub.some((c) => c.name.startsWith("sb-"))).toBe(true);
@@ -198,7 +207,7 @@ test.describe("host-only session cookies", () => {
 
   test("a session set on localhost is not sent to bistro.localhost", async ({ page, context }) => {
     await demoLogin(page, "bistro", "manager");
-    await expect(page).toHaveURL(/\/r\/bistro\/manage$/);
+    await expect(page).toHaveURL(/\/r\/bistro\/manage\/unlock$/);
     expect(
       (await context.cookies(subdomain("bistro"))).filter((c) => c.name.startsWith("sb-")),
     ).toEqual([]);

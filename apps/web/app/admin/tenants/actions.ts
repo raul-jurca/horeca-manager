@@ -19,11 +19,9 @@ import { adminRpc } from "@/lib/admin/admin-rpc";
 import { mapAdminRpcError } from "@/lib/admin/errors";
 import { getTenantSlug } from "@/lib/admin/tenant-slug";
 import type { AdminActionResult } from "@/lib/auth/admin-types";
+import { sendInviteEmail } from "@/lib/auth/invite-email";
 import { requireAdminResult } from "@/lib/auth/require-admin";
 import { tenantCacheTags } from "@/lib/cache/tenant-tags";
-import { siteUrl } from "@/lib/site-url";
-import { createMailerClient } from "@/lib/supabase/mailer";
-import { createServiceClient } from "@/lib/supabase/service";
 
 /**
  * The restaurant onboarding actions of the platform admin (spec 009 amendment 2, AC 13 to 17). Each one
@@ -155,36 +153,6 @@ export async function reissueInvite(input: unknown): Promise<AdminActionResult<T
   return inviteAction("admin_reissue_invite", input);
 }
 
-/** Auth error codes (auth-js `ErrorCode`) that mean "this email already has an account". */
-const ALREADY_REGISTERED = new Set(["email_exists", "user_already_exists"]);
-
-/**
- * Sends the invite email (spec 010 AC 9). A new person gets Auth's invite email (`inviteUserByEmail`, service
- * client: it creates the unconfirmed account). When the address is already registered Auth says so with
- * `email_exists`; then a sign-in link goes out instead, from the cookie-less mailer client, with
- * `shouldCreateUser: false`. There is no lookup of the user first. Both links end on `redirectTo`
- * (`/invite/<id>`) through `/auth/confirm`. Never logs the address.
- */
-async function deliverInviteEmail(email: string, redirectTo: string): Promise<boolean> {
-  try {
-    const invited = await createServiceClient().auth.admin.inviteUserByEmail(email, { redirectTo });
-    if (!invited.error) return true;
-    if (!ALREADY_REGISTERED.has(invited.error.code ?? "")) {
-      console.error("inviteUserByEmail failed", invited.error.status, invited.error.code);
-      return false;
-    }
-    const link = await createMailerClient().auth.signInWithOtp({
-      email,
-      options: { shouldCreateUser: false, emailRedirectTo: redirectTo },
-    });
-    if (link.error) console.error("signInWithOtp failed", link.error.status, link.error.code);
-    return !link.error;
-  } catch (e) {
-    console.error("invite email threw", e instanceof Error ? e.name : "unknown");
-    return false;
-  }
-}
-
 /**
  * Send or resend an invite (AC 9). `admin_send_invite` first: it sets `sent_at` and `expires_at` (7 days),
  * allows 5 sends per invite per hour (`invite_rate_limited`), refuses demo accounts and writes the audit row.
@@ -207,13 +175,7 @@ export async function sendInvite(
   const row = adminSendInviteResultSchema.safeParse(data?.[0]);
   if (!row.success) return { ok: false, error: "unavailable" };
 
-  let redirectTo: string;
-  try {
-    redirectTo = `${siteUrl()}/invite/${row.data.id}`;
-  } catch {
-    return { ok: false, error: "email_failed" };
-  }
-  if (!(await deliverInviteEmail(row.data.email, redirectTo))) {
+  if (!(await sendInviteEmail(row.data.email, row.data.id))) {
     return { ok: false, error: "email_failed" };
   }
   return { ok: true, data: { email: row.data.email, expires_at: row.data.expires_at } };

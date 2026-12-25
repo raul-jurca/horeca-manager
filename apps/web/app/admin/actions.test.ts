@@ -193,6 +193,7 @@ describe("adminSignOut", () => {
   it("clears the token, signs out and goes to the login", async () => {
     await expect(adminSignOut()).rejects.toThrow("REDIRECT:/admin/login");
     expect(m.clear).toHaveBeenCalledWith("admin");
+    expect(m.clear).toHaveBeenCalledWith("manage"); // the manage token is bound to the session being ended
     expect(m.signOut).toHaveBeenCalledWith({ scope: "local" });
   });
 });

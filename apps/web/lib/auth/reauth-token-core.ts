@@ -5,16 +5,43 @@ import { createHmac, timingSafeEqual } from "node:crypto";
  * handling lives in `reauth-token.ts`.
  *
  * Format: `base64url(JSON payload) "." base64url(HMAC-SHA256(secret, first part))`.
- * Payload: `{ sub, scope, iat, last }` (user id, area, issued-at and last-use, ms since epoch).
- * Valid while the signature matches, `scope` and `sub` are the expected ones, the last use is at most
- * `IDLE_TIMEOUT_MS` ago and the token is at most `MAX_AGE_MS` old. Using it slides `last` forward.
- * Reusable for /manage later: pass another `scope`.
+ * Payload: `{ sub, scope, iat, last }` (user id, area, issued-at and last-use, ms since epoch), plus
+ * `tid` (the tenant id) and `sid` (the Supabase session id, `session_id` claim) for the `manage` scope. Valid while the signature matches, `scope`, `sub` (and for
+ * `manage` `tid`) are the expected ones, the last use is at most the idle timeout ago and the token is at
+ * most `MAX_AGE_MS` old. Using it slides `last` forward.
+ *
+ * The expected `tid` is always the tenant the ROUTE resolved to (spec 006 AC 2), never one read from the
+ * cookie: the token's own `tid` is only compared against it. A `manage` token without a `tid`, or checked
+ * without an expected one, never verifies.
  */
 
 export type ReauthScope = "admin" | "manage";
-export type ReauthPayload = { sub: string; scope: ReauthScope; iat: number; last: number };
+export type ReauthPayload = {
+  sub: string;
+  scope: ReauthScope;
+  iat: number;
+  last: number;
+  tid?: string;
+  sid?: string;
+};
+/** Who a token is for: `manage` tokens are also bound to one tenant and to one Supabase session. */
+export type ReauthSubject =
+  { sub: string; scope: "admin" } | { sub: string; scope: "manage"; tid: string; sid: string };
 
 export const IDLE_TIMEOUT_MS = 10 * 60 * 1000;
+/**
+ * The idle window for a scope. Tests (and CI's e2e) may shorten the manage one with
+ * `MANAGE_IDLE_MS_FOR_TESTS` (it can only shorten, never lengthen); it is ignored unless `CI` or `NODE_ENV=test` is set, and never on Vercel
+ * production, so a stray variable cannot weaken a deployment.
+ */
+export function idleTimeoutMs(scope: ReauthScope): number {
+  const override = Number(process.env.MANAGE_IDLE_MS_FOR_TESTS);
+  const allowed =
+    (process.env.CI || process.env.NODE_ENV === "test") && process.env.VERCEL_ENV !== "production";
+  if (scope === "manage" && allowed && Number.isFinite(override) && override > 0)
+    return Math.min(override, IDLE_TIMEOUT_MS);
+  return IDLE_TIMEOUT_MS;
+}
 /** A token that is used without a break still ends after this long. */
 export const MAX_AGE_MS = 8 * 60 * 60 * 1000;
 export const MIN_SECRET_BYTES = 32;
@@ -45,7 +72,7 @@ function mac(secret: string, body: string): Buffer {
 
 /** Sign a payload. `now` is injectable for tests. */
 export function signReauthToken(
-  input: { sub: string; scope: ReauthScope; iat?: number; last?: number },
+  input: ReauthSubject & { iat?: number; last?: number },
   opts: { now?: number; secret?: string } = {},
 ): string {
   const now = opts.now ?? Date.now();
@@ -54,6 +81,7 @@ export function signReauthToken(
     scope: input.scope,
     iat: input.iat ?? now,
     last: input.last ?? now,
+    ...(input.scope === "manage" ? { tid: input.tid, sid: input.sid } : {}),
   };
   const body = b64(JSON.stringify(payload));
   return `${body}.${b64(mac(opts.secret ?? reauthSecret(), body))}`;
@@ -67,7 +95,7 @@ export type VerifiedToken = { payload: ReauthPayload; refreshed: string };
  */
 export function verifyReauthToken(
   token: string | undefined | null,
-  expected: { sub: string; scope: ReauthScope },
+  expected: ReauthSubject,
   opts: { now?: number; secret?: string } = {},
 ): VerifiedToken | null {
   if (!token || token.length > 1024) return null;
@@ -94,18 +122,34 @@ export function verifyReauthToken(
     ) {
       return null;
     }
-    payload = { sub: p.sub, scope: p.scope, iat: p.iat as number, last: p.last as number };
+    payload = {
+      sub: p.sub,
+      scope: p.scope,
+      iat: p.iat as number,
+      last: p.last as number,
+      ...(typeof p.tid === "string" ? { tid: p.tid } : {}),
+      ...(typeof p.sid === "string" ? { sid: p.sid } : {}),
+    };
   } catch {
     return null;
   }
 
   if (payload.scope !== expected.scope || payload.sub !== expected.sub) return null;
+  if (expected.scope === "manage") {
+    // Fail closed: an empty expected tenant (a caller bug) or a token without one never matches.
+    if (!expected.tid || payload.tid !== expected.tid) return null;
+    // Bound to the Supabase session it was issued in: any sign-out or sign-in invalidates it.
+    if (!expected.sid || payload.sid !== expected.sid) return null;
+  }
   const now = opts.now ?? Date.now();
   if (payload.last > now || payload.iat > now) return null;
-  if (now - payload.last > IDLE_TIMEOUT_MS) return null;
+  if (now - payload.last > idleTimeoutMs(payload.scope)) return null;
   if (now - payload.iat > MAX_AGE_MS) return null;
 
-  return { payload, refreshed: signReauthToken({ ...payload, last: now }, { now, secret }) };
+  return {
+    payload,
+    refreshed: signReauthToken({ ...expected, iat: payload.iat, last: now }, { now, secret }),
+  };
 }
 
 /** Cookie name and path per scope. The path limits where the browser sends the token. */
@@ -114,13 +158,116 @@ export const REAUTH_COOKIES = {
   manage: { name: "hm_manage", path: "/" },
 } as const satisfies Record<ReauthScope, { name: string; path: string }>;
 
-/** Cookie attributes: httpOnly, `secure` in production, lax, host-only, idle-length lifetime (slides on use). */
+/**
+ * Cookie attributes: httpOnly, `secure` in production, host-only (`manage`: SameSite=Strict, `admin`: lax), idle-length lifetime (slides on use). */
 export function reauthCookieOptions(scope: ReauthScope) {
   return {
     httpOnly: true,
     secure: process.env.NODE_ENV === "production",
-    sameSite: "lax" as const,
+    sameSite: scope === "manage" ? ("strict" as const) : ("lax" as const),
     path: REAUTH_COOKIES[scope].path,
-    maxAge: IDLE_TIMEOUT_MS / 1000,
+    maxAge: idleTimeoutMs(scope) / 1000,
   };
+}
+
+type ManageClaims = { sub: string; tid: string; sid: string; iat: number; last: number };
+
+/**
+ * A still-valid `manage` token's claims, checked without an expected user or tenant: signature, scope, a `tid`,
+ * and the idle and age limits. Only for the two helpers below, which can only weaken a token or slide one that
+ * is valid anyway; every use of the token still checks the user and the route's tenant.
+ */
+function validManageClaims(
+  token: string | undefined | null,
+  now: number,
+  secret: string,
+): ManageClaims | null {
+  if (!token || token.length > 1024) return null;
+  const parts = token.split(".");
+  if (parts.length !== 2) return null;
+  const [body, signature] = parts as [string, string];
+  const given = Buffer.from(signature, "base64url");
+  const wanted = mac(secret, body);
+  if (given.length !== wanted.length || !timingSafeEqual(given, wanted)) return null;
+  let p: Record<string, unknown>;
+  try {
+    const raw: unknown = JSON.parse(Buffer.from(body, "base64url").toString("utf8"));
+    if (typeof raw !== "object" || raw === null) return null;
+    p = raw as Record<string, unknown>;
+  } catch {
+    return null;
+  }
+  if (
+    p.scope !== "manage" ||
+    typeof p.sub !== "string" ||
+    typeof p.tid !== "string" ||
+    !p.tid ||
+    typeof p.sid !== "string" ||
+    !p.sid ||
+    !Number.isFinite(p.iat) ||
+    !Number.isFinite(p.last)
+  ) {
+    return null;
+  }
+  const iat = p.iat as number;
+  const last = p.last as number;
+  if (last > now || iat > now || now - last > idleTimeoutMs("manage") || now - iat > MAX_AGE_MS) {
+    return null;
+  }
+  return { sub: p.sub, tid: p.tid, sid: p.sid, iat, last };
+}
+
+/** How long a manage token still lives after the page that held it was closed (`shortenManageToken`). */
+export const LEAVE_GRACE_MS = 20_000;
+
+/**
+ * The page that held the manage token is going away (`pagehide`, via the beacon route). Re-sign the token so it
+ * idles out `LEAVE_GRACE_MS` from now (never longer than it already had), instead of clearing it. Why not clear:
+ * `pagehide` also fires on a reload and on a full-page load between `/manage` pages. The new page then calls
+ * `slideManageToken` (the "stay" route) as soon as it runs, which stretches the token back to the full idle
+ * window. A closed tab has no new page: it locks after the grace. Returns null for anything not a valid manage
+ * token.
+ */
+export function shortenManageToken(
+  token: string | undefined | null,
+  opts: { now?: number; secret?: string } = {},
+): string | null {
+  const now = opts.now ?? Date.now();
+  const secret = opts.secret ?? reauthSecret();
+  const c = validManageClaims(token, now, secret);
+  if (!c) return null;
+  const idle = idleTimeoutMs("manage");
+  const grace = Math.min(LEAVE_GRACE_MS, idle / 2);
+  return signReauthToken(
+    {
+      sub: c.sub,
+      scope: "manage",
+      tid: c.tid,
+      sid: c.sid,
+      iat: c.iat,
+      last: Math.min(c.last, now - idle + grace),
+    },
+    { now, secret },
+  );
+}
+
+/**
+ * A page of `/manage` is on screen: slide a still-valid token of this user, session and tenant back to the full idle window (undoes a
+ * `shortenManageToken` that the previous page's `pagehide` sent during a reload). Keeps `iat`, so the 8-hour cap
+ * holds. Null for an invalid or already lapsed token: it cannot revive anything.
+ */
+export function slideManageToken(
+  token: string | undefined | null,
+  who: { sub: string; sid: string; tid: string },
+  opts: { now?: number; secret?: string } = {},
+): string | null {
+  const now = opts.now ?? Date.now();
+  const secret = opts.secret ?? reauthSecret();
+  const c = validManageClaims(token, now, secret);
+  // Only the user, session and tenant the token was issued to can slide it.
+  if (!c || c.sub !== who.sub || c.sid !== who.sid || !who.tid || c.tid !== who.tid) return null;
+  return signReauthToken(
+    { sub: c.sub, scope: "manage", tid: c.tid, sid: c.sid, iat: c.iat, last: now },
+    { now, secret },
+  );
 }

@@ -20,6 +20,15 @@ export function demoCredentials({ tenant, role }: DemoSignInInput): {
   return { email: `${role}@${tenant}.demo`, password: DEMO_PASSWORD };
 }
 
+/**
+ * The demo password for the `/manage` re-auth form (spec 006 Q-T), or null on every other tenant. It is the
+ * password the one-click logins already use, so it is public on the demo restaurant; on any other tenant a
+ * password is never produced, whatever the caller passes. Server-only.
+ */
+export function demoPasswordFor(tenant: { is_demo: boolean }): string | null {
+  return isDemoTenant(tenant) ? DEMO_PASSWORD : null;
+}
+
 /** Thrown by `assertNotDemoAccount`. Actions map it to `{ ok: false, error: "demo_account_locked" }`. */
 export class DemoAccountLockedError extends Error {
   readonly code = "demo_account_locked";

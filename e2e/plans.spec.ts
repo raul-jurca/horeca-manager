@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { emailLogin, expectStatus, subdomain } from "./helpers";
+import { emailLogin, expectStatus, subdomain, unlockManage, MANAGE_LANDING } from "./helpers";
 
 // Plan guards on the fixed-plan test tenants (spec 013 AC 11, 13, 19, 23): e2e-menu is on Menu and
 // e2e-service on Service, so nothing here depends on the demo tenant's plan. Read-only: no test
@@ -46,9 +46,15 @@ test.describe("plan Menu (e2e-menu)", () => {
   test("a manager opens /manage and /manage/qr (menu admin is on every plan); the nav has no POS links", async ({
     page,
   }) => {
-    await emailLogin(page, MENU, `manager@${MENU}.test`, "path", /\/manage$/);
+    await emailLogin(page, MENU, `manager@${MENU}.test`, "path", MANAGE_LANDING);
+    await unlockManage(page, /\/manage$/);
     await expectStatus(page, `/r/${MENU}/manage`, 200);
     expect(await navLinks(page)).toEqual(["Manage", "QR code"]);
+    // The Admin navigation follows the plan too: no reservation or queue settings on the Menu plan.
+    await expect(page.getByRole("navigation", { name: "Admin" }).getByRole("link")).toHaveText([
+      "Dashboard",
+      "QR code",
+    ]);
     await expectStatus(page, `/r/${MENU}/manage/qr`, 200);
     await expect(
       page.getByRole("heading", { level: 1, name: "QR code for the menu" }),
@@ -88,7 +94,7 @@ test.describe("plan Service (e2e-service)", () => {
   });
 
   test("the nav of a manager shows every staff link", async ({ page }) => {
-    await emailLogin(page, SERVICE, `manager@${SERVICE}.test`, "path", /\/manage$/);
+    await emailLogin(page, SERVICE, `manager@${SERVICE}.test`, "path", MANAGE_LANDING);
     expect(await navLinks(page)).toEqual(["POS", "Orders", "Kitchen", "Bar", "Manage", "QR code"]);
   });
 

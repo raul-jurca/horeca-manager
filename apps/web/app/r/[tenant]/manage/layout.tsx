@@ -4,6 +4,7 @@ import { Suspense } from "react";
 import { ThemeSetting } from "@/components/account/ThemeSetting";
 import { DemoPlanSwitch } from "@/components/staff/DemoPlanSwitch";
 import { PlanListener } from "@/components/staff/PlanListener";
+import { touchMemberSeen } from "@/lib/manage/touch-seen";
 import { StaffHeader } from "@/components/staff/StaffHeader";
 import { isDemoTenant } from "@/lib/auth/demo";
 import { areaRoles } from "@/lib/domain/staff-areas";
@@ -30,6 +31,7 @@ export default async function ManageLayout({
       next: "/manage",
     },
   );
+  await touchMemberSeen(tenant.id); // after the response: "Last active" on /manage/staff
   return (
     <>
       <Suspense fallback={null}>
@@ -45,6 +47,7 @@ export default async function ManageLayout({
         displayName={displayName}
         role={role}
         features={features}
+        inManage
       />
       <main className="mx-auto w-full max-w-5xl flex-1 px-5 py-6 sm:px-8">{children}</main>
     </>

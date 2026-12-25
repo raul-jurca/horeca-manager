@@ -69,3 +69,11 @@ describe("the demo roles", () => {
     for (const role of DEMO_ROLES) expect(sql).toContain(`'${role}@bistro.demo'`);
   });
 });
+
+describe("demoPasswordFor (spec 006 Q-T)", () => {
+  it("gives the demo password on the demo tenant and nothing anywhere else", async () => {
+    const { demoPasswordFor } = await import("./demo");
+    expect(demoPasswordFor({ is_demo: true })).toBe("Password@123!");
+    expect(demoPasswordFor({ is_demo: false })).toBeNull();
+  });
+});

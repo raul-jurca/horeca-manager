@@ -31,6 +31,12 @@ export async function loadMyTenants(
 /**
  * Mirrors `private.is_demo_only_account`: at least one membership and every membership is in a demo
  * restaurant. Such accounts are shared by every visitor, so their password and profile are locked.
+ *
+ * Known gap: the SQL function counts EVERY `tenant_members` row, but `loadMyTenants` reads through RLS, and
+ * since spec 006 a turned-off membership is invisible there (`private.is_member` is false for it). An account
+ * that is active only in the demo restaurant and turned off in a real one therefore looks demo-only here and
+ * not in SQL. The database function stays the authority (the demo trigger, `accept_invite`, the staff
+ * writers); this helper only decides what the account pages show, and it errs toward locking.
  */
 export function isDemoOnlyAccount(tenants: readonly MyTenant[]): boolean {
   return tenants.length > 0 && tenants.every((t) => t.is_demo);

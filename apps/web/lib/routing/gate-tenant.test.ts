@@ -2,6 +2,7 @@ import { NextRequest } from "next/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { FEATURES, planIncludes, type PlanCode } from "@repo/shared";
 import { NOT_FOUND_PATH } from "@/lib/domain/tenant-host";
+import { REAUTH_COOKIES, signReauthToken } from "@/lib/auth/reauth-token-core";
 
 const m = vi.hoisted(() => ({ lookupTenantId: vi.fn() }));
 vi.mock("@/lib/tenant/proxy-tenant", () => ({ lookupTenantId: m.lookupTenantId }));
@@ -15,10 +16,23 @@ import { gateTenantRequest } from "./gate-tenant";
 
 const TENANT_ID = "11111111-1111-4111-8111-111111111111";
 const PORT = "3119";
+const SESSION_ID = "sess-1";
 
-function req(path: string, host = `localhost:${PORT}`, method = "GET") {
-  return new NextRequest(`http://localhost:${PORT}${path}`, { headers: { host }, method });
+function req(
+  path: string,
+  host = `localhost:${PORT}`,
+  method = "GET",
+  headers: Record<string, string> = {},
+) {
+  return new NextRequest(`http://localhost:${PORT}${path}`, {
+    headers: { host, ...headers },
+    method,
+  });
 }
+
+/** A valid manage token cookie header for `/manage` requests of this suite's tenant. */
+const manageCookie = (sub: string, tid = TENANT_ID) =>
+  `${REAUTH_COOKIES.manage.name}=${signReauthToken({ sub, scope: "manage", tid, sid: SESSION_ID })}`;
 
 type Opts = {
   user?: { id: string } | null;
@@ -55,7 +69,10 @@ function session({
   );
   const rpc = vi.fn(() => ({ maybeSingle }));
   const supabase = {
-    auth: { getUser: vi.fn(async () => ({ data: { user }, error: authError })) },
+    auth: {
+      getUser: vi.fn(async () => ({ data: { user }, error: authError })),
+      getClaims: vi.fn(async () => ({ data: { claims: { session_id: SESSION_ID } }, error: null })),
+    },
     rpc,
   };
   return { supabase: supabase as never, requestHeaders: new Headers(), spies: { supabase, rpc } };
@@ -246,7 +263,10 @@ describe("staff areas, signed in", () => {
       ["/r/bistro/manage/x", "owner"],
     ] as const) {
       const s = session({ user: { id: "u1" }, role });
-      expect(await gateTenantRequest(req(path), s)).toBeNull();
+      const headers: Record<string, string> = path.includes("/manage")
+        ? { cookie: manageCookie("u1") }
+        : {};
+      expect(await gateTenantRequest(req(path, undefined, "GET", headers), s)).toBeNull();
     }
   });
 
@@ -271,7 +291,10 @@ describe("staff routes, locked plan feature -> 403 Not in your plan", () => {
     return `${url.pathname}${url.search}`;
   };
   const gate = (path: string, opts: Opts, host?: string) =>
-    gateTenantRequest(req(path, host), session({ user: { id: "u1" }, ...opts }));
+    gateTenantRequest(
+      req(path, host, "GET", { cookie: manageCookie("u1") }),
+      session({ user: { id: "u1" }, ...opts }),
+    );
 
   it("locks /pos on the Menu plan, naming the feature", async () => {
     expect(rewrite(await gate("/r/bistro/pos", { role: "owner", plan: "menu" }))).toBe(

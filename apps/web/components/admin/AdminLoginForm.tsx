@@ -1,0 +1,47 @@
+"use client";
+
+import { useActionState, useState } from "react";
+import { adminSignIn } from "@/app/admin/actions";
+import type { AdminFormResult } from "@/lib/auth/admin-types";
+import { ADMIN_COPY } from "@/lib/copy/admin";
+import { Button, Input } from "@/components/ui";
+import { AdminError } from "./AdminError";
+
+/** Email and password sign-in for the platform admin. `next` is the raw value; the action sanitises it. */
+export function AdminLoginForm({ next }: { next?: string }) {
+  const [state, formAction, pending] = useActionState<AdminFormResult | null, FormData>(
+    adminSignIn,
+    null,
+  );
+  // Controlled so a failed attempt (React resets the form) keeps the email.
+  const [email, setEmail] = useState("");
+  const copy = ADMIN_COPY.login;
+
+  return (
+    <form action={formAction} className="space-y-4">
+      {state && !pending ? <AdminError error={state.error} next={next} /> : null}
+      {next ? <input type="hidden" name="next" value={next} /> : null}
+      <Input
+        id="email"
+        name="email"
+        type="email"
+        label={copy.emailLabel}
+        autoComplete="username"
+        value={email}
+        onChange={(e) => setEmail(e.target.value)}
+        required
+      />
+      <Input
+        id="password"
+        name="password"
+        type="password"
+        label={copy.passwordLabel}
+        autoComplete="current-password"
+        required
+      />
+      <Button type="submit" size="block" loading={pending}>
+        {pending ? copy.pending : copy.submit}
+      </Button>
+    </form>
+  );
+}

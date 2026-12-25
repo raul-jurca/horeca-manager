@@ -157,7 +157,7 @@ export function DetailPanel({
           {has("arrived") ? (
             <PendingButton
               variant={occupied ? "outline" : "primary"}
-              pending={pendingAction === "arrived"}
+              pending={busy && pendingAction === "arrived"}
               pendingLabel={copy.detail.pending}
               disabled={busy}
               onClick={() => onAction("arrived")}
@@ -182,7 +182,7 @@ export function DetailPanel({
           {has("no_show") ? (
             <PendingButton
               variant="outline"
-              pending={pendingAction === "no_show"}
+              pending={busy && pendingAction === "no_show"}
               pendingLabel={copy.detail.pending}
               disabled={busy}
               aria-describedby={noShowOpen ? undefined : noShowHint}

@@ -291,7 +291,8 @@ export function QueueScreen({
         </div>
       </div>
 
-      <div className="empty:hidden">
+      {/* a live region that stays mounted, so a notice added to it is announced */}
+      <div role="status" className="empty:hidden">
         {notice ? (
           <Notice
             tone="success"

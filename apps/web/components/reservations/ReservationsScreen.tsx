@@ -25,7 +25,7 @@ import {
   CalendarIcon,
   CheckIcon,
   CloseIcon,
-  Notice as NoticeBox,
+  Notice,
   cn,
 } from "@/components/ui";
 import { reservationsCopy } from "@/lib/copy/reservations";
@@ -61,7 +61,7 @@ type Dialog =
   | { kind: "settings" }
   | { kind: "confirm" | "assign" | "decline" | "cancel" | "change"; id: string };
 
-type Notice = { text: string; phone?: string };
+type StaffNotice = { text: string; phone?: string };
 
 const MANAGE_ROLES: readonly TenantRole[] = ["owner", "manager"];
 
@@ -90,7 +90,7 @@ export function ReservationsScreen({
   /** The write started from the detail panel itself (the others open a dialog), for its pending label. */
   const [panelAction, setPanelAction] = useState<"arrived" | "no_show" | null>(null);
   const busyRef = useRef(false);
-  const [notice, setNotice] = useState<Notice | null>(null);
+  const [notice, setNotice] = useState<StaffNotice | null>(null);
   const [panelError, setPanelError] = useState<PanelError | null>(null);
   const dayRef = useRef(initial.day);
   const requestId = useRef(0);
@@ -203,7 +203,7 @@ export function ReservationsScreen({
         if (!noShowAllowed(row.starts_at, nowMs)) {
           return setPanelError({ code: "too_early", message: reservationsCopy.errors.too_early });
         }
-        setPanelAction("no_show");
+        if (!busyRef.current) setPanelAction("no_show");
         try {
           await direct(() => markNoShow(slug, { id: row.id }));
         } finally {
@@ -212,7 +212,7 @@ export function ReservationsScreen({
         return;
       }
       case "arrived": {
-        setPanelAction("arrived");
+        if (!busyRef.current) setPanelAction("arrived");
         let res: Awaited<ReturnType<typeof direct>>;
         try {
           res = await direct(() => markArrived(slug, { id: row.id }));
@@ -299,9 +299,10 @@ export function ReservationsScreen({
         </div>
       </div>
 
-      <div className="empty:hidden">
+      {/* a live region that stays mounted, so a notice added to it is announced */}
+      <div role="status" className="empty:hidden">
         {notice ? (
-          <NoticeBox
+          <Notice
             data-testid="notice"
             tone={notice.phone ? "warning" : "success"}
             action={
@@ -327,11 +328,11 @@ export function ReservationsScreen({
                 </a>
               </>
             ) : null}
-          </NoticeBox>
+          </Notice>
         ) : null}
       </div>
       {loadFailed ? (
-        <NoticeBox
+        <Notice
           tone="danger"
           action={
             <Button size="sm" variant="outline" onClick={() => void reload()}>
@@ -340,7 +341,7 @@ export function ReservationsScreen({
           }
         >
           {copy.loadError}
-        </NoticeBox>
+        </Notice>
       ) : null}
 
       <div className="grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-[minmax(0,1fr)_22rem]">

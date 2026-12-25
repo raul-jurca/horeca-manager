@@ -92,6 +92,8 @@ begin
     v.max_party := 8;
     v.avg_turn_minutes := 60;
     v.call_timeout_minutes := 10;
+    v.created_at := now();
+    v.updated_at := now();
   end if;
   return v;
 end $$;
@@ -277,16 +279,19 @@ revoke all on function private.qu_table_occupied(uuid, uuid) from public, anon, 
 -- The SQL twin of packages/shared/src/push.ts (PUSH_ALLOWED_HOSTS, isAllowedPushEndpoint). Same rules: https only,
 -- no userinfo, no port other than 443, the raw authority is the host (no %, backslash or whitespace tricks), no
 -- trailing dot; the host is one of the exact hosts or any subdomain of the two wildcard suffixes. The scheme must
--- be lower case here (the browser always sends it so); TypeScript also accepts HTTPS. A parity test runs both.
+-- be lower case here (the browser always sends it so); TypeScript also accepts HTTPS. The pgTAP test and
+-- packages/shared push tests use the same example endpoints.
 create function private.qu_push_endpoint_ok(p_endpoint text) returns boolean
 language plpgsql immutable set search_path = '' as $$
 declare
   v_auth text;
   v_host text;
 begin
-  if p_endpoint is null or length(p_endpoint) > 2048 or p_endpoint ~ '[[:space:][:cntrl:]\\%]' then return false; end if;
+  -- whitespace and control characters are refused anywhere; % and backslash only in the authority (a push service
+  -- puts a %-encoded token in the query, for example Windows' `?token=...%2b...`)
+  if p_endpoint is null or length(p_endpoint) > 2048 or p_endpoint ~ '[[:space:][:cntrl:]]' then return false; end if;
   v_auth := substring(p_endpoint from '^https://([^/?#]*)');
-  if v_auth is null or v_auth = '' then return false; end if;
+  if v_auth is null or v_auth = '' or v_auth ~ '[\\%]' then return false; end if;
   v_host := lower(regexp_replace(v_auth, ':443$', ''));
   if v_host !~ '^[a-z0-9-]+(\.[a-z0-9-]+)*$' then return false; end if;
   return v_host in ('fcm.googleapis.com', 'updates.push.services.mozilla.com')
@@ -320,6 +325,13 @@ language sql immutable set search_path = '' as $$
   select private.qu_b64url_bytes(p_value, 22, 16) is not null;
 $$;
 revoke all on function private.qu_p256dh_ok(text), private.qu_auth_ok(text) from public, anon, authenticated;
+
+-- The first word of a name for the entrance screen: split on any space, including the no-break and Unicode ones.
+create function private.qu_first_word(p_name text) returns text
+language sql immutable set search_path = '' as $$
+  select left(split_part(regexp_replace(btrim(p_name), '[[:space:]' || chr(160) || chr(8192) || '-' || chr(8203) || chr(12288) || ']+', ' ', 'g'), ' ', 1), 12);
+$$;
+revoke all on function private.qu_first_word(text) from public, anon, authenticated;
 
 -- ============================================================ public readers
 create function public.queue_status(p_slug text)
@@ -436,20 +448,23 @@ language plpgsql stable security definer set search_path = '' as $$
 declare v_id uuid := private.qu_public_tenant(p_slug, true);
 begin
   return query
-  (select 'called'::text, left(split_part(q.name, ' ', 1), 12), q.party,
-          (select d.label from public.dining_tables d where d.tenant_id = q.tenant_id and d.id = q.table_id),
-          null::int
-   from public.queue_entries q
-   where q.tenant_id = v_id and q.status = 'called' and q.expires_at > now()
-   order by q.called_at, q.id
-   limit 20)
-  union all
-  (select 'waiting'::text, left(split_part(w.name, ' ', 1), 12), w.party, null::text, w.rk
-   from (select q.name, q.party, (row_number() over (order by q.position, q.id))::int as rk
-         from public.queue_entries q
-         where q.tenant_id = v_id and q.status = 'waiting' and q.expires_at > now()) w
-   where w.rk <= 5
-   order by w.rk);
+  select u.kind, u.first_name, u.party, u.table_label, u.queue_position
+  from (
+    (select 'called'::text as kind, private.qu_first_word(q.name) as first_name, q.party,
+            (select d.label from public.dining_tables d where d.tenant_id = q.tenant_id and d.id = q.table_id) as table_label,
+            null::int as queue_position, q.called_at as sort_at
+     from public.queue_entries q
+     where q.tenant_id = v_id and q.status = 'called' and q.expires_at > now()
+     order by q.called_at, q.id
+     limit 20)
+    union all
+    (select 'waiting'::text, private.qu_first_word(w.name), w.party, null::text, w.rk, null::timestamptz
+     from (select q.name, q.party, (row_number() over (order by q.position, q.id))::int as rk
+           from public.queue_entries q
+           where q.tenant_id = v_id and q.status = 'waiting' and q.expires_at > now()) w
+     where w.rk <= 5)
+  ) u
+  order by (u.kind = 'waiting'), u.sort_at, u.queue_position;
 end $$;
 
 -- ============================================================ public writers
@@ -481,6 +496,11 @@ begin
     perform private.qu_raise('invalid_input', 'area_id');
   end if;
 
+  -- the hourly cap is also read before the lock: once it is hit, a flood of joins no longer takes the lock
+  if p_guest and (select count(*) from public.queue_entries q
+      where q.tenant_id = p_tenant_id and q.source = 'online' and q.joined_at > now() - interval '1 hour') >= 60 then
+    perform private.qu_raise('limit_reached', 'rate');
+  end if;
   perform private.qu_lock(p_tenant_id);
   perform private.qu_expire(p_tenant_id);
   v_set := private.qu_settings(p_tenant_id);
@@ -552,6 +572,11 @@ begin
   select t.id into v_id from public.tenants t where t.slug = p_slug;
   if not found then perform private.qu_raise('not_found'); end if;
 
+  -- an unknown token is answered before the lock is taken, so a flood of guesses cannot queue up behind (or in
+  -- front of) staff writes
+  if not exists (select 1 from public.queue_entry_secrets s where s.tenant_id = v_id and s.access_token_hash = v_hash) then
+    perform private.qu_raise('not_found');
+  end if;
   perform private.qu_lock(v_id);
   perform private.qu_expire(v_id);
   select e.* into v_e from public.queue_entries e
@@ -583,6 +608,9 @@ begin
   select t.id into v_id from public.tenants t where t.slug = p_slug;
   if not found then perform private.qu_raise('not_found'); end if;
 
+  if not exists (select 1 from public.queue_entry_secrets s where s.tenant_id = v_id and s.access_token_hash = v_hash) then
+    perform private.qu_raise('not_found');
+  end if;
   perform private.qu_lock(v_id);
   perform private.qu_expire(v_id);
   select e.* into v_e from public.queue_entries e
@@ -742,6 +770,12 @@ begin
   if p_table_id is null then perform private.qu_raise('invalid_input', 'table_id'); end if;
   perform private.qu_lock(p_tenant_id);          -- 1. queue lock
   perform private.res_lock(p_tenant_id);         -- 2. reservations lock
+  if private.has_role(p_tenant_id, array['owner','manager','waiter']::public.tenant_role[]) then
+    -- 3. the order-counter lock, taken now (as pos_open_order does) and before any row of the tenant is locked by
+    -- the events below, so the order matches admin_set_tenant_currency (counter, then the tenant row)
+    insert into private.order_counters (tenant_id, last_number) values (p_tenant_id, 0)
+    on conflict (tenant_id) do update set last_number = private.order_counters.last_number;
+  end if;
   perform private.qu_expire(p_tenant_id);
   v_e := private.qu_load(p_tenant_id, p_entry_id);
   if v_e.status = 'seated' and v_e.table_id = p_table_id then return private.qu_result(v_e); end if;

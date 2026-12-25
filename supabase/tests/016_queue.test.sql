@@ -160,10 +160,15 @@ select is((select array_agg(p.proname order by p.proname)::text from pg_proc p w
 -- public field sets: no phone, no id, no secret
 select is((select count(*)::int from unnest(array['queue_status(text)', 'queue_areas(text)', 'queue_eta_inputs(text)', 'queue_live(text,text)', 'queue_screen(text)']) f
            where pg_get_function_result(('public.' || f)::regprocedure) ~* '(phone|token|subscription|endpoint|hash|table_id|entry_id)'), 0, 'the public functions return no phone, token hash, subscription or internal id');
+select is((select (g.created_at is not null and g.updated_at is not null) from private.qu_settings('b0000000-0000-0000-0016-000000000002') g), true, 'qu_settings: the default row has its timestamps (the shared schema parses it)');
 select is(pg_get_function_result('public.queue_screen(text)'::regprocedure), 'TABLE(kind text, first_name text, party integer, table_label text, queue_position integer)', 'queue_screen: the field set');
 select is(pg_get_function_result('public.queue_live(text,text)'::regprocedure), 'TABLE(status text, queue_position integer, groups_ahead integer, party integer, name text, joined_at timestamp with time zone, table_label text, restaurant_name text)', 'queue_live: the field set');
 select is(pg_get_function_result('public.queue_status(text)'::regprocedure), 'TABLE(groups integer, accepting boolean, max_party integer, open_now boolean)', 'queue_status: the field set');
 select is(pg_get_function_result('public.queue_join(text,text,integer,text,uuid)'::regprocedure), 'TABLE(token text, status text, joined_at timestamp with time zone)', 'queue_join: the token is returned once, with the status and the time');
+select is(private.qu_push_endpoint_ok('https://wns2-par02p.notify.windows.com/w/?token=BQYAAAB%2bx%2fy%3d'), true, 'push: a %-encoded query token (real Windows endpoints) is accepted');
+select is(private.qu_push_endpoint_ok('https://fcm.googleapis.com%2f@evil.test/x'), false, 'push: % in the authority is refused');
+select is(private.qu_first_word('Ana' || chr(160) || 'Popescu'), 'Ana', 'first word: split on a no-break space too');
+select is(private.qu_first_word('  Maximilianopolous Jr'), 'Maximilianop', 'first word: trimmed and cut to 12 characters');
 -- settings defaults equal the column defaults
 insert into public.queue_settings (tenant_id) values ('b0000000-0000-0000-0016-000000000002');
 select is((select (s.accepting, s.max_waiting, s.max_party, s.avg_turn_minutes, s.call_timeout_minutes)::text from public.queue_settings s where s.tenant_id = 'b0000000-0000-0000-0016-000000000002'),
@@ -616,7 +621,10 @@ select is(split_part(pg_temp.err($$select pg_temp.ins('b0000000-0000-0000-0016-0
 select lives_ok($$select pg_temp.ins('b0000000-0000-0000-0016-000000000002', 'P3', 1, 'left', 3, now(), now() + interval '1 day', 'online', '+40721000777')$$, 'entries: a closed entry does not hold the phone');
 
 -- ================================================================== admin: a tenant with queue rows is not empty
-select is(private.tenant_has_rows('a0000000-0000-0000-0016-000000000001'), true, 'tenant_has_rows: a tenant with queue rows is not empty');
+insert into public.tenants (id, slug, name, plan_code) values ('2e000000-0000-0000-0016-00000000000a', 'q-z', 'Queue Z', 'full');
+select is(private.tenant_has_rows('2e000000-0000-0000-0016-00000000000a'), false, 'tenant_has_rows: a tenant with no rows is empty');
+insert into public.queue_settings (tenant_id) values ('2e000000-0000-0000-0016-00000000000a');
+select is(private.tenant_has_rows('2e000000-0000-0000-0016-00000000000a'), true, 'tenant_has_rows: a tenant whose only row is queue data is not empty');
 
 -- ================================================================== demo: seed and reset
 select pg_temp.act_pg();

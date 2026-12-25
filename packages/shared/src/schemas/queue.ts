@@ -17,6 +17,7 @@ import {
 } from "../constants";
 import type { Database } from "../db.types";
 import { idSchema, timestampSchema } from "./common";
+import { isAllowedPushEndpoint, isValidAuth, isValidP256dh } from "../push";
 import { phoneInputSchema } from "./reservations";
 
 type Tables = Database["public"]["Tables"];
@@ -260,9 +261,13 @@ export const queueTokenInputSchema = z.object({ token: queueTokenSchema });
 /** Web Push subscription as the browser gives it (`PushSubscription.toJSON()` keys); the validators are in push.ts. */
 export const queueSubscribeInputSchema = z.object({
   token: queueTokenSchema,
-  endpoint: z.string().min(1).max(2048),
-  p256dh: z.string().length(87),
-  auth: z.string().length(22),
+  endpoint: z
+    .string()
+    .min(1)
+    .max(2048)
+    .refine(isAllowedPushEndpoint, "Not an allowed push endpoint"),
+  p256dh: z.string().refine(isValidP256dh, "Invalid p256dh"),
+  auth: z.string().refine(isValidAuth, "Invalid auth"),
 });
 
 export const queueEntryIdInputSchema = z.object({ id: idSchema });

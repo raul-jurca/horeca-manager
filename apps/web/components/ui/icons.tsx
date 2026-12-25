@@ -90,6 +90,11 @@ export const QueueIcon = (p: IconProps) => (
     <path d="M3.500 19c.6-3 2.700-4.500 5.500-4.500s4.900 1.500 5.500 4.500M16 6a3 3 0 0 1 0 5.500M17.500 14.800c1.700.6 2.700 2 3 4.200" />
   </Icon>
 );
+export const BellIcon = (p: IconProps) => (
+  <Icon {...p}>
+    <path d="M6 16.500V11a6 6 0 0 1 12 0v5.500l1.500 2h-15zM10 20.500a2 2 0 0 0 4 0" />
+  </Icon>
+);
 export const LockIcon = (p: IconProps) => (
   <Icon {...p}>
     <rect x="5" y="10.500" width="14" height="9.500" rx="2.500" />

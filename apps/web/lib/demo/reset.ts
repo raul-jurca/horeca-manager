@@ -9,8 +9,9 @@ import { createServiceClient } from "@/lib/supabase/service";
  * "Create or reset", idempotent. Through `public.demo_create_or_reset()` (service role only) it:
  *   1. creates the demo restaurant (tenant, staff accounts, rooms, menu) when the database has none, which is
  *      how it reaches a production database, because `db push` runs no seed;
- *   2. resets it with `private.reset_demo_tenant`: orders, payments, plan (Full), order counter, menu
- *      availability, money format, display names and the demo passwords, then the sample floor.
+ *   2. resets it with `private.reset_demo_tenant`: orders, payments, plan (Full), order counter, the whole restaurant (menu,
+ *      tables, rooms, map, hours, profile) as seeded, money format, display names and the demo passwords, then
+ *      the sample floor.
  * The database refuses any tenant that is not a demo tenant.
  *
  * Caches: the landing page ("demo-tenant" tag) and the tenant loader ("tenant:<slug>") cache for a few minutes,

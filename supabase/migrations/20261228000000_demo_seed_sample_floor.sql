@@ -136,7 +136,8 @@ begin
   -- bistro is the demo tenant (is_demo), on the Full plan.
   insert into public.tenants (id, slug, name, timezone, is_demo, plan_code) values
     ('10000000-0000-0000-0000-000000000001', 'bistro', 'Bistro Central', 'Europe/Bucharest', true, 'full')
-  on conflict do nothing;
+  on conflict (id) do update set name = excluded.name, timezone = excluded.timezone, og_image_url = null
+  where public.tenants.slug = 'bistro' and public.tenants.is_demo;  -- the reset restores the profile
   if not exists (select 1 from public.tenants where id = '10000000-0000-0000-0000-000000000001' and slug = 'bistro' and is_demo) then
     perform private.plan_raise('not_demo_tenant');  -- the id is taken by another tenant
   end if;
@@ -389,7 +390,12 @@ revoke all on function public.demo_create_or_reset() from public, anon, authenti
 grant execute on function public.demo_create_or_reset() to service_role;
 
 -- ============================================================ reset_demo_tenant
--- Same function as in 20261227000000, plus the sample floor at the end.
+-- Same function as in 20261227000000, plus the full restore (spec 013 AC 6, "Full restore") and the sample floor.
+-- The demo restaurant (private.seed_demo_tenant, id ...0001) is deleted and re-inserted with its seeded ids:
+-- menu, tables, areas, map elements, hours and profile. Orders go first (order_lines.menu_item_id is set null
+-- and orders.table_id is restrict). Nothing else references these tables: there is no menu QR table (the QR
+-- encodes the public URL) and Realtime only broadcasts the delete and insert events. Other is_demo tenants
+-- (pgTAP fixtures) keep the lighter reset: they have no seeded data set to restore.
 create or replace function private.reset_demo_tenant(p_tenant_id uuid) returns void
 language plpgsql security definer set search_path = '' as $$
 begin
@@ -405,12 +411,28 @@ begin
   update private.order_counters set last_number = 0 where tenant_id = p_tenant_id;
   delete from private.demo_plan_changes where tenant_id = p_tenant_id;
 
+  if p_tenant_id = '10000000-0000-0000-0000-000000000001' then
+    -- children before parents; areas last (dining_tables and map_elements cascade from it, but be explicit)
+    delete from public.map_elements where tenant_id = p_tenant_id;
+    delete from public.dining_tables where tenant_id = p_tenant_id;
+    delete from public.areas where tenant_id = p_tenant_id;
+    delete from public.menu_items where tenant_id = p_tenant_id;
+    delete from public.menu_categories where tenant_id = p_tenant_id;
+    delete from public.opening_hours where tenant_id = p_tenant_id;
+  end if;
+
   update public.tenants
   set plan_code = 'full', currency = 'RON', currency_symbol = 'lei', symbol_position = 'suffix',
       symbol_space = true, decimal_separator = ',', thousands_separator = '.'
   where id = p_tenant_id;
+  if p_tenant_id = '10000000-0000-0000-0000-000000000001' then
+    perform private.seed_demo_tenant();  -- re-inserts the rows deleted above and the profile (name, public fields)
+  end if;
   update public.menu_items set currency = 'RON' where tenant_id = p_tenant_id and currency <> 'RON';
-  update public.menu_items set available = true where tenant_id = p_tenant_id and not available;
+  if p_tenant_id <> '10000000-0000-0000-0000-000000000001' then
+    -- the demo restaurant keeps its seeded availability (two items are unavailable on purpose)
+    update public.menu_items set available = true where tenant_id = p_tenant_id and not available;
+  end if;
 
   -- Members' display names: back to the names in supabase/seed.sql (keyed by the fixed demo user ids).
   -- Same guard as the passwords: a user who also belongs to a real tenant is left alone.

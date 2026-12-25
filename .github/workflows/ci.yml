@@ -1,13 +1,14 @@
 name: CI
 
 on:
-  pull_request:
-  push:
-    branches: [main]
+  # owner 2026-12-25: CI no longer runs on pull requests or on merges to main, to save time.
+  # Run the full suite by hand (Actions > CI > Run workflow) when needed; the merge rule is in
+  # CONTRIBUTING.md.
+  workflow_dispatch:
 
 concurrency:
   group: ci-${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 permissions:
   contents: read

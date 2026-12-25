@@ -57,6 +57,17 @@ export const adminTenantRowSchema = z.object({
 }) satisfies z.ZodType<Functions["admin_list_tenants"]["Returns"][number]>;
 export type AdminTenantRow = z.infer<typeof adminTenantRowSchema>;
 
+/**
+ * One restaurant on its details page, read by id from `tenants` (the columns every signed-in user may read;
+ * `created_at` is not one of them). The list row without the list-only columns.
+ */
+export const adminTenantDetailSchema = adminTenantRowSchema.omit({
+  created_at: true,
+  owner_state: true,
+  total_count: true,
+});
+export type AdminTenantDetail = z.infer<typeof adminTenantDetailSchema>;
+
 /** What `set_tenant_currency` returns: the tenant's money format after the change. */
 export const setTenantCurrencyResultSchema = tenantMoneyFormatSchema;
 export type SetTenantCurrencyResult = z.infer<typeof setTenantCurrencyResultSchema>;

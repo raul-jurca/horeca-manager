@@ -1,6 +1,7 @@
 import "server-only";
 import { updateTag, revalidateTag } from "next/cache";
 import type { PlanCode } from "@repo/shared";
+import { tenantCacheTags } from "@/lib/cache/tenant-tags";
 import { mapPosError } from "@/lib/pos/errors";
 import type { PosActionResult } from "@/lib/pos/types";
 import { createClient } from "@/lib/supabase/server";
@@ -32,14 +33,7 @@ export async function applyDemoPlan(opts: {
   });
   if (changed.error) return { ok: false, error: mapPosError(changed.error) };
 
-  // The tags of every cached public read of this tenant (get-tenant, get-tenant-profile,
-  // get-menu, get-opening-hours, list-tenants).
-  for (const tag of [
-    `tenant:${tenant.slug}`,
-    `tenant:${tenant.id}:menu`,
-    `tenant:${tenant.id}:hours`,
-    "tenants",
-  ]) {
+  for (const tag of tenantCacheTags(tenant)) {
     if (invalidation === "server-action") updateTag(tag);
     else revalidateTag(tag, { expire: 0 });
   }

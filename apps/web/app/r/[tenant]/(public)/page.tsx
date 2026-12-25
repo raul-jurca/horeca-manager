@@ -1,10 +1,12 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
+import { getTenantBySlug } from "@/lib/tenant/get-tenant";
 import { getTenantProfile } from "@/lib/tenant/get-tenant-profile";
 import { getOpeningHours } from "@/lib/tenant/get-opening-hours";
 import { groupHoursByWeekday } from "@/lib/domain/opening-status";
 import { canonicalUrl } from "@/lib/seo/canonical";
 import { restaurantJsonLd } from "@/lib/seo/json-ld";
+import { MENU_COMING_SOON, robotsFor } from "@/lib/seo/robots";
 import { Card } from "@/components/ui";
 import { JsonLd } from "@/components/public/JsonLd";
 import { HoursTable } from "@/components/public/HoursTable";
@@ -25,12 +27,14 @@ export function generateStaticParams() {
 export async function generateMetadata({ params }: PageProps<"/r/[tenant]">): Promise<Metadata> {
   const { tenant: slug } = await params;
   const profile = await getTenantProfile({ slug });
+  const { has_menu } = await getTenantBySlug(slug);
   const description = profile.description ?? `Menu, opening hours and address of ${profile.name}.`;
   const url = canonicalUrl(slug);
   return {
     title: profile.name,
     description,
     alternates: { canonical: url },
+    ...robotsFor({ has_menu }),
     openGraph: {
       title: profile.name,
       description,
@@ -44,6 +48,7 @@ export async function generateMetadata({ params }: PageProps<"/r/[tenant]">): Pr
 export default async function TenantPage({ params }: PageProps<"/r/[tenant]">) {
   const { tenant: slug } = await params;
   const profile = await getTenantProfile({ slug });
+  const { has_menu } = await getTenantBySlug(slug);
   const hours = await getOpeningHours(profile.id);
   const days = groupHoursByWeekday(hours);
 
@@ -74,9 +79,13 @@ export default async function TenantPage({ params }: PageProps<"/r/[tenant]">) {
           </div>
         ) : null}
         <div className="pt-2">
-          <Suspense fallback={<MenuLinkFallback slug={slug} />}>
-            <MenuLink slug={slug} />
-          </Suspense>
+          {has_menu ? (
+            <Suspense fallback={<MenuLinkFallback slug={slug} />}>
+              <MenuLink slug={slug} />
+            </Suspense>
+          ) : (
+            <p className="text-body font-medium text-ink-muted">{MENU_COMING_SOON}</p>
+          )}
         </div>
       </header>
 

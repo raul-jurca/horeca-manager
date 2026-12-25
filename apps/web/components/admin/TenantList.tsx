@@ -1,14 +1,29 @@
 import Link from "next/link";
 import { PLAN_NAMES, type AdminTenantRow } from "@repo/shared";
 import { moneyFormatSummary } from "@/lib/admin/format-summary";
+import { formatAdminDate } from "@/lib/admin/format-date";
 import { ADMIN_COPY } from "@/lib/copy/admin";
-import { Badge, Card } from "@/components/ui";
+import { AlertIcon, Badge, CheckIcon, Card, ClockIcon, type BadgeTone } from "@/components/ui";
+import type { ReactNode } from "react";
+
+/** Owner state as text, an icon and a tone: never colour alone. */
+const OWNER_BADGE: Record<AdminTenantRow["owner_state"], { tone: BadgeTone; icon: ReactNode }> = {
+  has_owner: { tone: "success", icon: <CheckIcon size={14} aria-hidden="true" /> },
+  invite_open: { tone: "info", icon: <ClockIcon size={14} aria-hidden="true" /> },
+  no_owner: { tone: "warning", icon: <AlertIcon size={14} aria-hidden="true" /> },
+};
 
 /** The restaurants as a list of cards: readable on a phone and a tablet, one link per restaurant. */
-export function TenantList({ tenants }: { tenants: AdminTenantRow[] }) {
+export function TenantList({
+  tenants,
+  search = "",
+}: {
+  tenants: AdminTenantRow[];
+  search?: string;
+}) {
   const c = ADMIN_COPY.tenants;
   if (tenants.length === 0) {
-    return <p className="text-body text-ink-muted">{c.empty}</p>;
+    return <p className="text-body text-ink-muted">{search ? c.noResults(search) : c.empty}</p>;
   }
   return (
     <ul className="grid gap-3">
@@ -39,6 +54,23 @@ export function TenantList({ tenants }: { tenants: AdminTenantRow[] }) {
                 <div className="flex gap-1.5">
                   <dt>{c.columns.plan}:</dt>
                   <dd className="text-ink">{PLAN_NAMES[t.plan_code]}</dd>
+                </div>
+                <div className="flex items-center gap-1.5">
+                  <dt>{c.columns2.owner}:</dt>
+                  <dd>
+                    <Badge
+                      tone={OWNER_BADGE[t.owner_state].tone}
+                      icon={OWNER_BADGE[t.owner_state].icon}
+                    >
+                      {c.ownerState[t.owner_state]}
+                    </Badge>
+                  </dd>
+                </div>
+                <div className="flex gap-1.5">
+                  <dt>{c.columns2.created}:</dt>
+                  <dd className="text-ink">
+                    <time dateTime={t.created_at}>{formatAdminDate(t.created_at)}</time>
+                  </dd>
                 </div>
                 <div className="flex gap-1.5">
                   <dt>{c.columns.format}:</dt>

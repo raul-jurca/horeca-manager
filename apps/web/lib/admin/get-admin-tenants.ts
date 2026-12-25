@@ -3,32 +3,105 @@ import { cache } from "react";
 import { forbidden, notFound } from "next/navigation";
 import {
   ADMIN_ERROR_CODES,
+  ADMIN_LIST_PAGE_SIZE,
+  adminAuditRowSchema,
+  adminInviteRowSchema,
+  adminPlanUsageRowSchema,
+  adminTenantDetailSchema,
   adminTenantRowSchema,
   idSchema,
+  type AdminAuditRow,
+  type AdminInviteRow,
+  type AdminPlanUsageRow,
+  type AdminTenantDetail,
   type AdminTenantRow,
 } from "@repo/shared";
 import { createClient } from "@/lib/supabase/server";
+import { pageOffset } from "./list-params";
+
+/** The columns of `tenants` any signed-in user may read (no `created_at`). Never `select *`: it is denied. */
+export const TENANT_DETAIL_COLUMNS =
+  "id,slug,name,timezone,plan_code,is_demo,currency,currency_symbol,symbol_position,symbol_space,decimal_separator,thousands_separator";
+
+/** A database error from an `admin_*` read: 42501 is a 403, anything else is the error boundary's. */
+function fail(what: string, error: { code?: string; message: string }): never {
+  if (error.code === ADMIN_ERROR_CODES.forbidden) forbidden();
+  if (error.code === ADMIN_ERROR_CODES.not_found) notFound();
+  throw new Error(`Failed to load ${what}: ${error.message}`);
+}
+
+export type AdminTenantPage = { rows: AdminTenantRow[]; total: number; page: number };
 
 /**
- * Every restaurant with its plan and money format (`admin_list_tenants()`, platform admin only: the
- * function raises 42501 for anyone else). Never cached across requests: the answer depends on the
- * caller, and the page must show a currency change at once. Deduplicated within one request.
+ * One page of restaurants, oldest first, 50 per page, filtered by a search on name or slug
+ * (`admin_list_tenants(search, limit, offset)`, platform admin only: it raises 42501 for anyone else).
+ * Never cached across requests: the answer depends on the caller and the page must show a change at once.
  * Call `requireAdmin()` first; this is the data read, not the guard.
  */
-export const getAdminTenants = cache(async (): Promise<AdminTenantRow[]> => {
-  const { data, error } = await (await createClient()).rpc("admin_list_tenants");
-  if (error) {
-    if (error.code === ADMIN_ERROR_CODES.forbidden) forbidden();
-    throw new Error(`Failed to load tenants: ${error.message}`);
-  }
-  return adminTenantRowSchema.array().parse(data);
-});
+export const getAdminTenants = cache(
+  async (search: string, page: number): Promise<AdminTenantPage> => {
+    const { data, error } = await (
+      await createClient()
+    ).rpc("admin_list_tenants", {
+      p_search: search || undefined,
+      p_limit: ADMIN_LIST_PAGE_SIZE,
+      p_offset: pageOffset(page),
+    });
+    if (error) fail("tenants", error);
+    const rows = adminTenantRowSchema.array().parse(data);
+    return { rows, total: rows[0]?.total_count ?? 0, page };
+  },
+);
 
-/** One restaurant by id (a malformed or unknown id is a 404). */
-export async function getAdminTenant(id: string): Promise<AdminTenantRow> {
+/**
+ * One restaurant by id, read straight from `tenants` (a platform admin reads every tenant's public
+ * columns, so no function is needed and the 50-row list cap does not matter). A malformed or unknown id is
+ * a 404.
+ */
+export const getAdminTenant = cache(async (id: string): Promise<AdminTenantDetail> => {
   const parsed = idSchema.safeParse(id);
   if (!parsed.success) notFound();
-  const row = (await getAdminTenants()).find((t) => t.id === parsed.data);
-  if (!row) notFound();
-  return row;
-}
+  const { data, error } = await (
+    await createClient()
+  )
+    .from("tenants")
+    .select(TENANT_DETAIL_COLUMNS)
+    .eq("id", parsed.data)
+    .maybeSingle();
+  if (error) fail("tenant", error);
+  if (!data) notFound();
+  return adminTenantDetailSchema.parse(data);
+});
+
+/** The restaurant's owner invites with their computed state, newest first. */
+export const getAdminInvites = cache(async (tenantId: string): Promise<AdminInviteRow[]> => {
+  const { data, error } = await (
+    await createClient()
+  ).rpc("admin_list_invites", {
+    p_tenant_id: idSchema.parse(tenantId),
+  });
+  if (error) fail("invites", error);
+  return adminInviteRowSchema.array().parse(data);
+});
+
+/** The last 20 admin actions on the restaurant, newest first. */
+export const getAdminAudit = cache(async (tenantId: string): Promise<AdminAuditRow[]> => {
+  const { data, error } = await (
+    await createClient()
+  ).rpc("admin_tenant_audit", {
+    p_tenant_id: idSchema.parse(tenantId),
+  });
+  if (error) fail("audit log", error);
+  return adminAuditRowSchema.array().parse(data);
+});
+
+/** Every plan with its limits next to the restaurant's current staff and area counts. */
+export const getAdminPlanUsage = cache(async (tenantId: string): Promise<AdminPlanUsageRow[]> => {
+  const { data, error } = await (
+    await createClient()
+  ).rpc("admin_plan_usage", {
+    p_tenant_id: idSchema.parse(tenantId),
+  });
+  if (error) fail("plan usage", error);
+  return adminPlanUsageRowSchema.array().parse(data);
+});

@@ -1,19 +1,22 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const { maybeSingle, from, notFound } = vi.hoisted(() => {
+const { maybeSingle, limit, from, notFound, cacheTag } = vi.hoisted(() => {
   const maybeSingle = vi.fn();
-  const eq = vi.fn(() => ({ maybeSingle }));
-  const select = vi.fn(() => ({ eq }));
-  const from = vi.fn(() => ({ select }));
+  const limit = vi.fn();
+  const from = vi.fn((table: string) =>
+    table === "tenants"
+      ? { select: () => ({ eq: () => ({ maybeSingle }) }) }
+      : { select: () => ({ eq: () => ({ eq: () => ({ limit }) }) }) },
+  );
   const notFound = vi.fn(() => {
     throw new Error("NEXT_NOT_FOUND");
   });
-  return { maybeSingle, from, notFound };
+  return { maybeSingle, limit, from, notFound, cacheTag: vi.fn() };
 });
 
 vi.mock("server-only", () => ({}));
 vi.mock("next/navigation", () => ({ notFound }));
-vi.mock("next/cache", () => ({ cacheTag: vi.fn(), cacheLife: vi.fn() }));
+vi.mock("next/cache", () => ({ cacheTag, cacheLife: vi.fn() }));
 vi.mock("@/lib/supabase/public", () => ({ createPublicClient: () => ({ from }) }));
 
 import { getTenantBySlug } from "./get-tenant";
@@ -34,12 +37,19 @@ const formatCols = {
   thousands_separator: ".",
 };
 
-beforeEach(() => vi.clearAllMocks());
+beforeEach(() => {
+  vi.clearAllMocks();
+  limit.mockResolvedValue({ data: [{ id: "item" }], error: null });
+});
 
 describe("getTenantBySlug", () => {
   it("returns the parsed tenant and selects explicit columns", async () => {
     maybeSingle.mockResolvedValue({ data: { ...row, ...formatCols }, error: null });
-    await expect(getTenantBySlug("bistro")).resolves.toEqual({ ...row, format: formatCols });
+    await expect(getTenantBySlug("bistro")).resolves.toEqual({
+      ...row,
+      format: formatCols,
+      has_menu: true,
+    });
     expect(from).toHaveBeenCalledWith("tenants");
   });
 
@@ -78,5 +88,25 @@ describe("getTenantBySlug", () => {
     maybeSingle.mockResolvedValue({ data: null, error: { message: "boom" } });
     await expect(getTenantBySlug("bistro")).rejects.toThrow("boom");
     expect(notFound).not.toHaveBeenCalled();
+  });
+
+  it("has_menu is false without an available item, true with one", async () => {
+    maybeSingle.mockResolvedValue({ data: { ...row, ...formatCols }, error: null });
+    limit.mockResolvedValue({ data: [], error: null });
+    await expect(getTenantBySlug("bistro")).resolves.toMatchObject({ has_menu: false });
+    expect(from).toHaveBeenCalledWith("menu_items");
+  });
+
+  it("tags the entry with the tenant's menu tag, so a menu edit refreshes has_menu", async () => {
+    maybeSingle.mockResolvedValue({ data: { ...row, ...formatCols }, error: null });
+    await getTenantBySlug("bistro");
+    expect(cacheTag).toHaveBeenCalledWith("tenant:bistro");
+    expect(cacheTag).toHaveBeenCalledWith(`tenant:${row.id}:menu`);
+  });
+
+  it("surfaces a menu query error instead of guessing has_menu", async () => {
+    maybeSingle.mockResolvedValue({ data: { ...row, ...formatCols }, error: null });
+    limit.mockResolvedValue({ data: null, error: { message: "menu down" } });
+    await expect(getTenantBySlug("bistro")).rejects.toThrow("menu down");
   });
 });

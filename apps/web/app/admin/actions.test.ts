@@ -10,6 +10,7 @@ const m = vi.hoisted(() => ({
   signOut: vi.fn(),
   getUser: vi.fn(),
   rpc: vi.fn(),
+  slugRead: vi.fn(),
   issue: vi.fn(),
   clear: vi.fn(),
   guard: vi.fn(),
@@ -36,6 +37,11 @@ vi.mock("@/lib/supabase/server", () => ({
       m.calls.push(`rpc:${name}`);
       return m.rpc(name, args);
     },
+    from: (table: string) => ({
+      select: () => ({
+        eq: (_col: string, id: string) => ({ maybeSingle: () => m.slugRead(table, id) }),
+      }),
+    }),
   }),
 }));
 vi.mock("@/lib/auth/reauth-token", () => ({
@@ -52,24 +58,6 @@ const form = (fields: Record<string, string>) => {
   return f;
 };
 
-const row = (over: object = {}) => ({
-  id: TENANT,
-  name: "E2E Format",
-  slug: "e2e-format",
-  timezone: "Europe/Bucharest",
-  plan_code: "full",
-  is_demo: false,
-  created_at: "2026-12-01T00:00:00Z",
-  owner_state: "has_owner",
-  total_count: 1,
-  currency: "RON",
-  currency_symbol: "RON",
-  symbol_position: "suffix",
-  symbol_space: true,
-  decimal_separator: ",",
-  thousands_separator: ".",
-  ...over,
-});
 const eurFormat = {
   currency: "EUR",
   currency_symbol: "EUR",
@@ -89,6 +77,7 @@ beforeEach(() => {
     error: null,
   });
   m.rpc.mockResolvedValue({ data: true, error: null });
+  m.slugRead.mockResolvedValue({ data: { slug: "e2e-format" }, error: null });
   m.guard.mockResolvedValue({ ok: true, data: { userId: USER, email: "admin@platform.test" } });
 });
 
@@ -201,8 +190,8 @@ describe("adminSignOut", () => {
 
 describe("setTenantCurrency", () => {
   function rpcs(over: { list?: unknown; set?: unknown } = {}) {
+    if (over.list) m.slugRead.mockResolvedValue(over.list);
     m.rpc.mockImplementation(async (name: string) => {
-      if (name === "admin_list_tenants") return over.list ?? { data: [row()], error: null };
       if (name === "set_tenant_currency") return over.set ?? { data: [eurFormat], error: null };
       return { data: true, error: null };
     });
@@ -262,11 +251,12 @@ describe("setTenantCurrency", () => {
   });
 
   it("an unknown tenant is not_found (from the list, or from the function)", async () => {
-    rpcs({ list: { data: [], error: null } });
+    rpcs({ list: { data: null, error: null } });
     expect(await setTenantCurrency({ tenant_id: TENANT, currency: "EUR" })).toEqual({
       ok: false,
       error: "not_found",
     });
+    expect(m.rpc).not.toHaveBeenCalledWith("set_tenant_currency", expect.anything());
     rpcs({ set: { data: null, error: { code: "AD001", message: "not_found" } } });
     expect(await setTenantCurrency({ tenant_id: TENANT, currency: "EUR" })).toEqual({
       ok: false,
@@ -288,7 +278,14 @@ describe("setTenantCurrency", () => {
     expect(m.updateTag).not.toHaveBeenCalled();
   });
 
-  it("a failed list is not a success and invalidates nothing", async () => {
+  it("reads the slug of the tenant by id, so the 50-row list cap never matters", async () => {
+    rpcs();
+    await setTenantCurrency({ tenant_id: TENANT, currency: "EUR" });
+    expect(m.slugRead).toHaveBeenCalledWith("tenants", TENANT);
+    expect(m.rpc).not.toHaveBeenCalledWith("admin_list_tenants", expect.anything());
+  });
+
+  it("a failed slug read is not a success and invalidates nothing", async () => {
     rpcs({ list: { data: null, error: { code: "42501", message: "x" } } });
     expect(await setTenantCurrency({ tenant_id: TENANT, currency: "EUR" })).toEqual({
       ok: false,

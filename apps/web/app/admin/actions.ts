@@ -3,14 +3,14 @@
 import { updateTag } from "next/cache";
 import { redirect } from "next/navigation";
 import {
-  ADMIN_ERROR_CODES,
-  adminTenantRowSchema,
   setTenantCurrencyInputSchema,
   setTenantCurrencyResultSchema,
   adminReauthSchema,
   adminSignInSchema,
   type SetTenantCurrencyResult,
 } from "@repo/shared";
+import { mapAdminRpcError } from "@/lib/admin/errors";
+import { getTenantSlug } from "@/lib/admin/tenant-slug";
 import { ADMIN_HOME, safeAdminNext } from "@/lib/auth/admin-next";
 import type { AdminActionError, AdminActionResult, AdminFormResult } from "@/lib/auth/admin-types";
 import { clearReauthToken, issueReauthToken } from "@/lib/auth/reauth-token";
@@ -111,7 +111,7 @@ export async function adminSignOut(): Promise<void> {
 /**
  * Change a restaurant's currency (spec 009 AC 10, plan L6). Platform admin with a valid token only
  * (`requireAdminResult`); the database re-checks the role and refuses while an order is open
- * (`open_orders`). The slug for the cache tags is read from the tenant list, never from the client; then
+ * (`open_orders`). The slug for the cache tags is read from the database by id, never from the client; then
  * `updateTag` drops the public page, the menu and the tenant list, so the public page and the POS
  * show the new format at once.
  */
@@ -125,39 +125,20 @@ export async function setTenantCurrency(
   if (!parsed.success) return { ok: false, error: "invalid_input" };
   const { tenant_id, currency } = parsed.data;
 
-  const supabase = await createClient();
-  const listed = await supabase.rpc("admin_list_tenants");
-  if (listed.error) return { ok: false, error: mapRpcError(listed.error.code) };
-  const rows = adminTenantRowSchema.array().safeParse(listed.data);
-  if (!rows.success) return { ok: false, error: "unavailable" };
-  const tenant = rows.data.find((t) => t.id === tenant_id);
-  if (!tenant) return { ok: false, error: "not_found" };
+  const tenant = await getTenantSlug(tenant_id);
+  if (!tenant.ok) return tenant;
 
+  const supabase = await createClient();
   const changed = await supabase.rpc("set_tenant_currency", {
     p_tenant_id: tenant_id,
     p_currency: currency,
   });
-  if (changed.error) return { ok: false, error: mapRpcError(changed.error.code) };
+  if (changed.error) return { ok: false, error: mapAdminRpcError(changed.error.code) };
   const format = setTenantCurrencyResultSchema.safeParse(changed.data?.[0]);
   if (!format.success) return { ok: false, error: "unavailable" };
 
-  for (const tag of [`tenant:${tenant.slug}`, `tenant:${tenant.id}:menu`, "tenants"]) {
+  for (const tag of [`tenant:${tenant.slug}`, `tenant:${tenant_id}:menu`, "tenants"]) {
     updateTag(tag);
   }
   return { ok: true, data: format.data };
-}
-
-function mapRpcError(code: string | undefined): AdminActionError {
-  switch (code) {
-    case ADMIN_ERROR_CODES.forbidden:
-      return "forbidden";
-    case ADMIN_ERROR_CODES.invalid_input:
-      return "invalid_input";
-    case ADMIN_ERROR_CODES.not_found:
-      return "not_found";
-    case ADMIN_ERROR_CODES.open_orders:
-      return "open_orders";
-    default:
-      return "unavailable";
-  }
 }

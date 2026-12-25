@@ -84,10 +84,14 @@ begin
      or not exists (select 1 from public.tenant_members m where m.tenant_id = p_tenant_id and m.user_id = v_uid) then
     perform private.account_raise('forbidden');
   end if;
-  if private.is_demo_only_account(v_uid) then
+  -- a demo-only account, or the demo tenant's row of any account: demo profiles are shared (spec 013 AC 5)
+  if private.is_demo_only_account(v_uid)
+     or exists (select 1 from public.tenants t where t.id = p_tenant_id and t.is_demo) then
     perform private.account_raise('demo_account_locked');
   end if;
-  if v_name is null or length(v_name) not between 1 and 40 then
+  -- no control or bidirectional-override characters: the name is shown to colleagues on tickets and bills
+  if v_name is null or length(v_name) not between 1 and 40
+     or v_name ~ '[[:cntrl:]\u200e\u200f\u202a-\u202e\u2066-\u2069]' then
     perform private.account_raise('invalid_input', 'name');
   end if;
   update public.tenant_members set display_name = v_name
@@ -160,9 +164,10 @@ alter table private.demo_password_hashes enable row level security;  -- no polic
 -- `update auth.users set encrypted_password`, which the trigger below would refuse for a demo account.
 -- (Checked on the local stack in December 2026: it does not, but a version that does would break demo logins.)
 -- Backfill for a database that already holds the demo users (seed_demo_tenant does the same for a new one).
+with h as (select extensions.crypt('Password@123!', extensions.gen_salt('bf', 10)) as hash)
 insert into private.demo_password_hashes (user_id, hash)
-select u.id, extensions.crypt('Password@123!', extensions.gen_salt('bf', 10))
-from auth.users u
+select u.id, h.hash
+from auth.users u, h
 where u.id in ('11111111-0000-0000-0000-000000000001', '11111111-0000-0000-0000-000000000002',
                '11111111-0000-0000-0000-000000000006', '11111111-0000-0000-0000-000000000008')
   and exists (select 1 from public.tenant_members m where m.user_id = u.id)
@@ -425,7 +430,7 @@ begin
     ('e0000000-0000-0000-0001-000000000010', '10000000-0000-0000-0000-000000000001', 'a0000000-0000-0000-0001-000000000002', 'entrance', 11, 3, 1, 2, 'Entrance')
   on conflict do nothing;
 
-  -- The hash the reset restores (the first hash stays: it is what the users already hold).
+  -- The hash the reset restores. A stored hash is kept (on conflict do nothing); the reset converges every user to it.
   insert into private.demo_password_hashes (user_id, hash)
   select u.id, v_hash from auth.users u
   where u.id in ('11111111-0000-0000-0000-000000000001', '11111111-0000-0000-0000-000000000002',

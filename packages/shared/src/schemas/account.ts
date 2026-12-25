@@ -13,7 +13,11 @@ export const accountDisplayNameSchema = z
   .string()
   .trim()
   .min(1, "Name is required")
-  .max(DISPLAY_NAME_MAX, `Name must be at most ${DISPLAY_NAME_MAX} characters`);
+  .max(DISPLAY_NAME_MAX, `Name must be at most ${DISPLAY_NAME_MAX} characters`)
+  .refine(
+    (v) => !/[\p{Cc}\u200e\u200f\u202a-\u202e\u2066-\u2069]/u.test(v),
+    "Name contains characters that are not allowed",
+  );
 
 /**
  * Input of the display name action. `tenant` is the slug of the page (the server resolves it and the

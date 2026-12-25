@@ -1,7 +1,7 @@
 -- Spec 010 AC 2, 3, 4, 7, 8, 12 (010a parts): user_settings isolation, update_my_display_name, verify_my_password
 -- and its attempt limit, the demo-password trigger on auth.users and both reset paths.
 begin;
-select plan(104);
+select plan(108);
 
 -- ================================================================== fixtures (as postgres)
 -- Every password is 'Right-pass-1', hashed like Supabase Auth does (bcrypt).
@@ -87,6 +87,10 @@ select is(public.update_my_display_name('aaaaaaaa-0000-0000-0000-000000000011', 
 select is(pg_temp.name_of('aaaaaaaa-0000-0000-0000-000000000011', '00000000-0000-0000-0000-0000000001e1'), 'Mixed New', 'the named tenant''s row changed');
 select is(pg_temp.name_of('dddddddd-0000-0000-0000-000000000011', '00000000-0000-0000-0000-0000000001e1'), 'Mixed D', 'their other tenant''s row did not');
 -- demo-only accounts
+select throws_ok($$select public.update_my_display_name('aaaaaaaa-0000-0000-0000-000000000011', E'Bad\u202ename')$$, '22023', 'invalid_input', 'a bidi override character is refused');
+select throws_ok($$select public.update_my_display_name('aaaaaaaa-0000-0000-0000-000000000011', E'Bad\nname')$$, '22023', 'invalid_input', 'a control character is refused');
+select throws_ok($$select public.update_my_display_name('dddddddd-0000-0000-0000-000000000011', 'Mixed Hack')$$, 'AC001', 'demo_account_locked', 'a mixed account cannot rename its demo tenant row either');
+select is(pg_temp.name_of('dddddddd-0000-0000-0000-000000000011', '00000000-0000-0000-0000-0000000001e1'), 'Mixed D', 'and that row is unchanged');
 select pg_temp.act('00000000-0000-0000-0000-0000000001d1');
 select throws_ok($$select public.update_my_display_name('dddddddd-0000-0000-0000-000000000011', 'Renamed')$$, 'AC001', 'demo_account_locked', 'a demo-only account is refused');
 select is(pg_temp.name_of('dddddddd-0000-0000-0000-000000000011', '00000000-0000-0000-0000-0000000001d1'), 'Demo D', 'and its name is unchanged');

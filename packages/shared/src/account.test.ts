@@ -44,6 +44,8 @@ describe("display name", () => {
     expect(accountDisplayNameSchema.safeParse("").success).toBe(false);
     expect(accountDisplayNameSchema.safeParse("x".repeat(40)).success).toBe(true);
     expect(accountDisplayNameSchema.safeParse("x".repeat(41)).success).toBe(false);
+    expect(accountDisplayNameSchema.safeParse("Ann\u202ea").success).toBe(false);
+    expect(accountDisplayNameSchema.safeParse("Ann\na").success).toBe(false);
   });
   it("the action input takes a tenant slug", () => {
     expect(updateDisplayNameInputSchema.safeParse({ tenant: "bistro", name: "Anna" }).success).toBe(

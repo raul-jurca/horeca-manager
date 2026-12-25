@@ -209,8 +209,9 @@
     "enable_anonymous_sign_ins": false,
     // Allow/disallow testing manual linking of accounts
     "enable_manual_linking": false,
-    // Passwords shorter than this value will be rejected as weak. Minimum 6, recommended 8 or more.
-    "minimum_password_length": 6,
+    // Passwords shorter than this value will be rejected as weak. 10 matches spec 010 AC 3: Auth enforces it
+    // even when a browser calls updateUser directly. Set the same value in the hosted settings.
+    "minimum_password_length": 10,
     // Passwords that do not meet the following requirements will be rejected as weak. Supported values
     // are: `letters_digits`, `lower_upper_letters_digits`, `lower_upper_letters_digits_symbols`
     "password_requirements": "",
@@ -266,7 +267,9 @@
       "secure_password_change": false,
       // If enabled, users will need to provide their current password to change their password, unless
       // they signed in with a one-time password, magic link, or recovery link.
-      // "require_current_password": true,
+      // Spec 010 AC 3: without this a browser could call updateUser({ password }) and skip the current
+      // password check. Recovery and sign-in-link sessions are exempt. The server passes current_password.
+      "require_current_password": true,
       // Controls the minimum amount of time that must pass before sending another signup confirmation or password reset email.
       "max_frequency": "1s",
       // Number of characters used in the email OTP.
@@ -288,7 +291,8 @@
       // Auth emails (spec 010 AC 9a, plan N3). Each links to {{ .SiteURL }}/auth/confirm with the token hash, so
       // the link works in any browser (no PKCE verifier cookie). `next` is /auth/reset for a recovery; for an
       // invite and a sign-in link it is {{ .RedirectTo }}, the redirect_to the server passes when it sends the
-      // email (it must match additional_redirect_urls). Hosted projects set the same templates in the dashboard.
+      // email (it must match additional_redirect_urls; it is an absolute URL, so /auth/confirm reduces a same-origin
+      // value to its path before applying the `next` allowlist). Hosted projects set the same templates in the dashboard.
       "template": {
         "recovery": {
           "subject": "Reset your password",

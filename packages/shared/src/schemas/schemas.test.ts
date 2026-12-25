@@ -274,6 +274,8 @@ describe("menu schemas", () => {
     price_minor: 2800,
     currency: "RON",
     available: true,
+    featured: false,
+    archived_at: null,
     sort_order: 1,
     allergens: [],
     dietary: [],

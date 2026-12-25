@@ -68,7 +68,7 @@ select is((select count(*)::int from information_schema.column_privileges where 
 select is((select count(*)::int from information_schema.column_privileges where grantee = 'authenticated' and table_name = 'tenants' and privilege_type = 'SELECT' and column_name in ('currency', 'currency_symbol', 'symbol_position', 'symbol_space', 'decimal_separator', 'thousands_separator')), 6, 'authenticated can select the six format columns');
 select is((select count(*)::int from information_schema.column_privileges where grantee in ('anon', 'authenticated') and table_name = 'tenants' and privilege_type in ('UPDATE', 'INSERT') and column_name in ('currency', 'currency_symbol', 'symbol_position', 'symbol_space', 'decimal_separator', 'thousands_separator')), 0, 'no client has an update or insert grant on the format columns');
 select is(has_column_privilege('authenticated', 'public.menu_items', 'currency', 'update'), false, 'managers no longer have update (currency) on menu_items');
-select is(has_column_privilege('authenticated', 'public.menu_items', 'price_minor', 'update'), true, 'but still update (price_minor)');
+select is(has_column_privilege('authenticated', 'public.menu_items', 'price_minor', 'update'), false, 'nor price_minor: spec 006 Q-X moved every menu write to manage_upsert_item');
 select is(has_table_privilege('authenticated', 'public.menu_items', 'update'), false, 'and there is no table-level update either');
 
 -- ============================================================ anon: reads, never writes
@@ -92,7 +92,7 @@ select throws_ok($$update public.tenants set symbol_position = 'prefix' where sl
 select throws_ok($$update public.tenants set symbol_space = false where slug = 'tenant-a'$$, '42501', null, 'owner: update symbol_space');
 select throws_ok($$update public.tenants set decimal_separator = '.' where slug = 'tenant-a'$$, '42501', null, 'owner: update decimal_separator');
 select throws_ok($$update public.tenants set thousands_separator = ',' where slug = 'tenant-a'$$, '42501', null, 'owner: update thousands_separator');
-select lives_ok($$update public.tenants set name = 'Tenant A renamed' where slug = 'tenant-a'$$, 'the owner can still rename the tenant');
+select throws_ok($$update public.tenants set name = 'Tenant A renamed' where slug = 'tenant-a'$$, '42501', null, 'the owner can no longer rename the tenant directly (manage_update_profile does it, spec 006)');
 select throws_ok($$insert into public.tenants (slug, name, currency) values ('new-t', 'New', 'EUR')$$, '42501', null, 'owner: insert a tenant');
 reset role; select pg_temp.act('00000000-0000-0000-0000-0000000000a1');
 select throws_ok($$update public.tenants set currency = 'EUR' where slug = 'tenant-a'$$, '42501', null, 'manager: update currency');
@@ -123,12 +123,12 @@ select is((select currency from public.tenants where slug = 'tenant-a'), 'RON', 
 
 -- ============================================================ the currency trigger: menu items
 reset role; select pg_temp.act('00000000-0000-0000-0000-0000000000a1');
-select throws_ok($$insert into public.menu_items (tenant_id, category_id, name, price_minor, currency) values ('aaaaaaaa-0000-0000-0000-000000000001', 'aaaaaaaa-0000-0000-0000-0000000000c1', 'Euro item', 100, 'EUR')$$, '23514', null, 'a manager cannot insert an item in another currency');
-select lives_ok($$insert into public.menu_items (tenant_id, category_id, name, price_minor) values ('aaaaaaaa-0000-0000-0000-000000000001', 'aaaaaaaa-0000-0000-0000-0000000000c1', 'Default item', 100)$$, 'an item without a currency gets the default (RON = the tenant''s)');
-select lives_ok($$insert into public.menu_items (tenant_id, category_id, name, price_minor, currency) values ('aaaaaaaa-0000-0000-0000-000000000001', 'aaaaaaaa-0000-0000-0000-0000000000c1', 'Ron item', 100, 'RON')$$, 'an item in the tenant''s currency is accepted');
+select throws_ok($$insert into public.menu_items (tenant_id, category_id, name, price_minor, currency) values ('aaaaaaaa-0000-0000-0000-000000000001', 'aaaaaaaa-0000-0000-0000-0000000000c1', 'Euro item', 100, 'EUR')$$, '42501', null, 'a manager cannot insert an item directly, in any currency (spec 006 Q-X)');
+select lives_ok($$select public.manage_upsert_item('aaaaaaaa-0000-0000-0000-000000000001', null, 'aaaaaaaa-0000-0000-0000-0000000000c1', 'Default item', null, 100, null, null, null, null)$$, 'manage_upsert_item takes no currency: the item gets the tenant''s');
+select is((select currency from public.menu_items where tenant_id = 'aaaaaaaa-0000-0000-0000-000000000001' and name = 'Default item'), 'RON', 'which is RON (the tenant''s currency)');
 select throws_ok($$update public.menu_items set currency = 'RON' where id = 'aaaaaaaa-0000-0000-0000-0000000000e1'$$, '42501', null, 'a manager cannot update currency, even to the same value (revoked grant)');
 select throws_ok($$update public.menu_items set currency = 'EUR' where id = 'aaaaaaaa-0000-0000-0000-0000000000e1'$$, '42501', null, 'nor to another currency');
-select lives_ok($$update public.menu_items set price_minor = 4600 where id = 'aaaaaaaa-0000-0000-0000-0000000000e1'$$, 'a manager still updates the price');
+select lives_ok($$select public.manage_upsert_item('aaaaaaaa-0000-0000-0000-000000000001', 'aaaaaaaa-0000-0000-0000-0000000000e1', 'aaaaaaaa-0000-0000-0000-0000000000c1', 'Schnitzel', null, 4600, null, null, null, null)$$, 'a manager still changes the price, through manage_upsert_item');
 reset role;
 select throws_ok($$update public.menu_items set currency = 'EUR' where id = 'aaaaaaaa-0000-0000-0000-0000000000e1'$$, '23514', 'currency_mismatch', 'even the table owner cannot put an item in another currency than the tenant''s');
 select lives_ok($$insert into public.menu_items (tenant_id, category_id, name, price_minor, currency) values ('bbbbbbbb-0000-0000-0000-000000000001', 'bbbbbbbb-0000-0000-0000-0000000000c1', 'Ron item in B', 100, 'RON')$$, 'the trigger reads the row''s own tenant: a RON item in B is fine while B uses RON');

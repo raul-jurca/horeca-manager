@@ -207,7 +207,7 @@ test.describe("host-only session cookies", () => {
 
   test("a session set on localhost is not sent to bistro.localhost", async ({ page, context }) => {
     await demoLogin(page, "bistro", "manager");
-    await expect(page).toHaveURL(/\/r\/bistro\/manage$/);
+    await expect(page).toHaveURL(/\/r\/bistro\/manage\/unlock$/);
     expect(
       (await context.cookies(subdomain("bistro"))).filter((c) => c.name.startsWith("sb-")),
     ).toEqual([]);

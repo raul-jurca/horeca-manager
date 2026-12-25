@@ -1,6 +1,6 @@
 import { readFile } from "node:fs/promises";
 import { expect, test } from "@playwright/test";
-import { demoLogin, subdomain } from "./helpers";
+import { demoLogin, emailLogin, subdomain } from "./helpers";
 
 const SITE = process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000";
 
@@ -102,7 +102,7 @@ test.describe("QR code is forbidden to others", () => {
   });
 
   test("a manager of another tenant cannot use bistro's QR routes", async ({ page }) => {
-    await demoLogin(page, "barul-vechi", "manager");
+    await emailLogin(page, "barul-vechi", "manager@barul-vechi.demo", "path", /\/manage$/);
     for (const path of ["", "/svg", "/png"]) {
       const res = await page.request.get(`/r/bistro/manage/qr${path}`, { maxRedirects: 0 });
       expect(res.status(), `qr${path}`).toBe(403);

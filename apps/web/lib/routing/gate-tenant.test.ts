@@ -350,3 +350,42 @@ describe("staff routes, locked plan feature -> 403 Not in your plan", () => {
     expect((await gateTenantRequest(req("/r/bistro/pos"), s))!.status).toBe(503);
   });
 });
+
+describe("Server Action requests on a feature-locked path", () => {
+  const post = (path: string, headers: Record<string, string> = {}) =>
+    new NextRequest(`http://localhost:${PORT}${path}`, {
+      method: "POST",
+      headers: { host: `localhost:${PORT}`, ...headers },
+    });
+  const menuWaiter = () => session({ user: { id: "u1" }, role: "waiter", plan: "menu" });
+
+  it("GET on a locked path is still the 403 rewrite", async () => {
+    const res = await gateTenantRequest(req("/r/bistro/pos"), menuWaiter());
+    expect(res?.headers.get("x-middleware-rewrite")).toContain("/r/bistro/not-in-plan/pos");
+  });
+
+  it("POST with Next-Action passes the feature gate, so the action answers PL001", async () => {
+    expect(
+      await gateTenantRequest(post("/r/bistro/pos", { "next-action": "abc" }), menuWaiter()),
+    ).toBeNull();
+  });
+
+  it("POST without Next-Action is gated as before", async () => {
+    const res = await gateTenantRequest(post("/r/bistro/pos"), menuWaiter());
+    expect(res?.headers.get("x-middleware-rewrite")).toContain("/r/bistro/not-in-plan/pos");
+  });
+
+  it("the header grants nothing else: a wrong role is still 403, a signed-out POST still redirects", async () => {
+    const host = session({ user: { id: "u1" }, role: "host", plan: "menu" });
+    const denied = await gateTenantRequest(
+      post("/r/bistro/manage", { "next-action": "abc" }),
+      host,
+    );
+    expect(denied?.headers.get("x-middleware-rewrite")).toContain("/r/bistro/access-denied");
+    const out = await gateTenantRequest(
+      post("/r/bistro/pos", { "next-action": "abc" }),
+      noCookie(),
+    );
+    expect(out?.status).toBe(307);
+  });
+});

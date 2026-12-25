@@ -1,5 +1,5 @@
 import { expect, test, type Browser, type Page } from "@playwright/test";
-import { demoLogin } from "./helpers";
+import { emailLogin } from "./helpers";
 import {
   BAR_ITEMS,
   ITEMS,
@@ -67,7 +67,7 @@ test.describe("station display", () => {
     await expect(ticketOf(kitchen, table.label)).toHaveCount(0);
 
     // The waiter orders one dish and one drink on the order screen and sends.
-    await demoLogin(page, SLUG, "waiter");
+    await emailLogin(page, SLUG, "waiter@barul-vechi.demo", "path", /\/pos$/);
     await page.goto(orderUrl(SLUG, table.id));
     await page.getByRole("button", { name: "Open order" }).click();
     await menuTile(page, food.a.name).click();
@@ -109,7 +109,7 @@ test.describe("station display", () => {
 
     // A second context (a waiter on the map) sees the table change without a reload.
     const waiter = await newPage(browser, baseURL);
-    await demoLogin(waiter, SLUG, "waiter");
+    await emailLogin(waiter, SLUG, "waiter@barul-vechi.demo", "path", /\/pos$/);
     await openE2eMap(waiter, SLUG);
     await expect(tile(waiter, table.label)).toHaveAttribute("data-state", "seated");
 
@@ -193,7 +193,7 @@ test.describe("station display", () => {
     const ticket = ticketOf(kitchen, table.label);
     await expect(ticket).toBeVisible();
 
-    await demoLogin(page, SLUG, "manager");
+    await emailLogin(page, SLUG, "manager@barul-vechi.demo", "path", /\/manage$/);
     await page.goto(orderUrl(SLUG, table.id));
     const row = page
       .getByRole("list", { name: "Order lines" })
@@ -305,7 +305,7 @@ test.describe("station display: host and order numbers", () => {
       expect(numbers[1] - numbers[0]).toBe(1);
     }).toPass();
 
-    await demoLogin(page, SLUG, "manager");
+    await emailLogin(page, SLUG, "manager@barul-vechi.demo", "path", /\/manage$/);
     for (const [i, table] of [first, second].entries()) {
       await page.goto(orderUrl(SLUG, table.id));
       await expect(page.getByTestId("order-byline")).toHaveText(
@@ -316,7 +316,7 @@ test.describe("station display: host and order numbers", () => {
   });
 
   test("the header shows the display name of the signed-in user", async ({ page }) => {
-    await demoLogin(page, SLUG, "waiter");
+    await emailLogin(page, SLUG, "waiter@barul-vechi.demo", "path", /\/pos$/);
     await page.goto(`/r/${SLUG}/pos/kitchen`);
     await expect(page.getByRole("banner").getByText("Mihai Stan")).toBeVisible();
   });

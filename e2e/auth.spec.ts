@@ -121,7 +121,7 @@ test.describe("cross-tenant access", () => {
   test("barul-vechi manager with a session at barul-vechi gets 403 on bistro /manage (path)", async ({
     page,
   }) => {
-    await demoLogin(page, "barul-vechi", "manager");
+    await emailLogin(page, "barul-vechi", "manager@barul-vechi.demo", "path", /\/manage$/);
     await expect(page).toHaveURL(/\/r\/barul-vechi\/manage$/);
     // Same host, so the session cookie is sent: signed in but not a member here.
     await expectStatus(page, "/r/bistro/manage", 403);
@@ -135,7 +135,7 @@ test.describe("cross-tenant access", () => {
   test("a barul-vechi session on its subdomain is not sent to the bistro subdomain", async ({
     page,
   }) => {
-    await demoLogin(page, "barul-vechi", "manager", "subdomain");
+    await emailLogin(page, "barul-vechi", "manager@barul-vechi.demo", "subdomain", /\/manage$/);
     await expect(page).toHaveURL(`${subdomain("barul-vechi")}/manage`);
     // Host-only cookies: bistro.localhost sees a signed-out visitor -> login, never data.
     await page.goto(`${subdomain("bistro")}/manage`);

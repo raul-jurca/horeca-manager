@@ -113,9 +113,20 @@ export async function gateTenantRequest(
   }
   const locked = featuresForPath(relPath).find((f) => !ctx.data.features.includes(f));
   if (locked) {
+    // A Server Action POST (`Next-Action` header) is answered by the action itself: it re-checks
+    // session, role and feature (`runPosAction` / `requireFeatureResult`) and returns the PL001
+    // result, which the client shows as "Not in your plan". The proxy's 403 HTML rewrite would make
+    // that response unparseable ("Something went wrong"). The header is client-controlled, so it
+    // grants nothing: only this FEATURE gate is skipped, after the auth and role gates above, and
+    // the server guards stay the source of truth (ADR 0009). GET/HEAD and header-less POSTs stay gated.
+    if (isServerActionRequest(request)) return null;
     return rewriteTo(request, init, `/r/${slug}/${NOT_IN_PLAN_SEGMENT}/${locked}`);
   }
   return null;
+}
+
+function isServerActionRequest(request: NextRequest): boolean {
+  return request.method === "POST" && request.headers.has("next-action");
 }
 
 function rewriteTo(

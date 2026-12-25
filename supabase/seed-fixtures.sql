@@ -292,8 +292,8 @@ where id = 'b0000000-0000-0000-0002-000000000003' and split_parts is null;
 
 -- ------------------------------------------------- plan test tenants (spec 013)
 -- e2e-menu (plan Menu) and e2e-service (plan Service) have fixed plans, so e2e tests of plan guards
--- never depend on the demo tenant's plan. Each has one waiter (Password@123!), one area, two tables,
--- one category and one item, so /pos can be requested. N = 91 (e2e-menu), 92 (e2e-service).
+-- never depend on the demo tenant's plan. Each has one waiter and one manager (Password@123!), one area, two tables,
+-- one category and one item, so /pos can be requested. N = 91 (e2e-menu), 92 (e2e-service); the managers are users 93 (e2e-menu) and 94 (e2e-service).
 insert into public.tenants (id, slug, name, timezone, is_demo, plan_code) values
   ('10000000-0000-0000-0000-000000000091', 'e2e-menu', 'E2E Menu Plan', 'Europe/Bucharest', false, 'menu'),
   ('10000000-0000-0000-0000-000000000092', 'e2e-service', 'E2E Service Plan', 'Europe/Bucharest', false, 'service')
@@ -306,19 +306,27 @@ insert into auth.users (instance_id, id, aud, role, email, encrypted_password, e
   ('00000000-0000-0000-0000-000000000000', '11111111-0000-0000-0000-000000000091', 'authenticated', 'authenticated', 'waiter@e2e-menu.test', crypt('Password@123!', gen_salt('bf')), now(),
    '{"provider":"email","providers":["email"]}', '{}', now(), now(), '', '', '', '', '', '', '', ''),
   ('00000000-0000-0000-0000-000000000000', '11111111-0000-0000-0000-000000000092', 'authenticated', 'authenticated', 'waiter@e2e-service.test', crypt('Password@123!', gen_salt('bf')), now(),
+   '{"provider":"email","providers":["email"]}', '{}', now(), now(), '', '', '', '', '', '', '', ''),
+  ('00000000-0000-0000-0000-000000000000', '11111111-0000-0000-0000-000000000093', 'authenticated', 'authenticated', 'manager@e2e-menu.test', crypt('Password@123!', gen_salt('bf')), now(),
+   '{"provider":"email","providers":["email"]}', '{}', now(), now(), '', '', '', '', '', '', '', ''),
+  ('00000000-0000-0000-0000-000000000000', '11111111-0000-0000-0000-000000000094', 'authenticated', 'authenticated', 'manager@e2e-service.test', crypt('Password@123!', gen_salt('bf')), now(),
    '{"provider":"email","providers":["email"]}', '{}', now(), now(), '', '', '', '', '', '', '', '')
 on conflict do nothing;
 
 
 insert into auth.identities (id, user_id, provider, provider_id, identity_data, last_sign_in_at, created_at, updated_at) values
   ('11111111-0000-0000-0000-000000000091', '11111111-0000-0000-0000-000000000091', 'email', '11111111-0000-0000-0000-000000000091', jsonb_build_object('sub', '11111111-0000-0000-0000-000000000091', 'email', 'waiter@e2e-menu.test', 'email_verified', true, 'phone_verified', false), now(), now(), now()),
-  ('11111111-0000-0000-0000-000000000092', '11111111-0000-0000-0000-000000000092', 'email', '11111111-0000-0000-0000-000000000092', jsonb_build_object('sub', '11111111-0000-0000-0000-000000000092', 'email', 'waiter@e2e-service.test', 'email_verified', true, 'phone_verified', false), now(), now(), now())
+  ('11111111-0000-0000-0000-000000000092', '11111111-0000-0000-0000-000000000092', 'email', '11111111-0000-0000-0000-000000000092', jsonb_build_object('sub', '11111111-0000-0000-0000-000000000092', 'email', 'waiter@e2e-service.test', 'email_verified', true, 'phone_verified', false), now(), now(), now()),
+  ('11111111-0000-0000-0000-000000000093', '11111111-0000-0000-0000-000000000093', 'email', '11111111-0000-0000-0000-000000000093', jsonb_build_object('sub', '11111111-0000-0000-0000-000000000093', 'email', 'manager@e2e-menu.test', 'email_verified', true, 'phone_verified', false), now(), now(), now()),
+  ('11111111-0000-0000-0000-000000000094', '11111111-0000-0000-0000-000000000094', 'email', '11111111-0000-0000-0000-000000000094', jsonb_build_object('sub', '11111111-0000-0000-0000-000000000094', 'email', 'manager@e2e-service.test', 'email_verified', true, 'phone_verified', false), now(), now(), now())
 on conflict do nothing;
 
 
 insert into public.tenant_members (tenant_id, user_id, role) values
   ('10000000-0000-0000-0000-000000000091', '11111111-0000-0000-0000-000000000091', 'waiter'),
-  ('10000000-0000-0000-0000-000000000092', '11111111-0000-0000-0000-000000000092', 'waiter')
+  ('10000000-0000-0000-0000-000000000092', '11111111-0000-0000-0000-000000000092', 'waiter'),
+  ('10000000-0000-0000-0000-000000000091', '11111111-0000-0000-0000-000000000093', 'manager'),
+  ('10000000-0000-0000-0000-000000000092', '11111111-0000-0000-0000-000000000094', 'manager')
 on conflict do nothing;
 
 

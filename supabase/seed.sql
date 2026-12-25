@@ -9,3 +9,4 @@
 
 select private.seed_demo_tenant();
 select private.seed_demo_orders(id) from public.tenants where slug = 'bistro' and is_demo;
+select private.seed_demo_reservations(id) from public.tenants where slug = 'bistro' and is_demo;

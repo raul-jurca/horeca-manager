@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
+import { connection } from "next/server";
 import { ScreenBoard } from "@/components/queue/ScreenBoard";
 import { getQueueScreen } from "@/lib/queue/public-loaders";
 import { menuQrSvg } from "@/lib/qr/menu-qr";
@@ -22,6 +23,7 @@ export const metadata: Metadata = {
 
 /** The entrance screen (spec 005 AC 8, design screen 24). Needs the `queue` feature (the proxy answers first). */
 export default async function QueueScreenPage({ params }: PageProps<"/r/[tenant]/queue/screen">) {
+  await connection(); // request-time, see the join page
   const { tenant: slug } = await params;
   const [profile, screen, qr] = await Promise.all([
     getTenantProfile({ slug }),

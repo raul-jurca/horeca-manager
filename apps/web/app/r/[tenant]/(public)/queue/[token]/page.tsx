@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
+import { connection } from "next/server";
 import { LiveEntry } from "@/components/queue/LiveEntry";
 import { getQueueLive } from "@/lib/queue/public-loaders";
 import { getPushConfig } from "@/lib/queue/push-config";
@@ -27,6 +28,7 @@ export const metadata: Metadata = {
  * plan check, so it outlives a downgrade. An unknown or another tenant's token is a 404.
  */
 export default async function QueueLivePage({ params }: PageProps<"/r/[tenant]/queue/[token]">) {
+  await connection(); // request-time, see the join page
   const { tenant: slug, token } = await params;
   const found = await getQueueLive(slug, token);
   if (!found) notFound();

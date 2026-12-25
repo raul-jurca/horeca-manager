@@ -79,3 +79,14 @@ describe("reservations topic (spec 004)", () => {
     );
   });
 });
+
+describe("queue topic (spec 005)", () => {
+  it("names the channel tenant:<id>:queue", () => {
+    expect(tenantChannelName("11111111-1111-4111-8111-111111111111", "queue")).toBe(
+      "tenant:11111111-1111-4111-8111-111111111111:queue",
+    );
+  });
+  it("rejects a non-uuid tenant id", () => {
+    expect(() => tenantChannelName("bistro", "queue")).toThrow();
+  });
+});

@@ -459,3 +459,53 @@ describe("public /book needs the reservations feature (spec 004 AC 4)", () => {
     expect(await gateTenantRequest(req("/r/bistro/pos/reservations"), full)).toBeNull();
   });
 });
+
+describe("the queue's public pages (spec 005 AC 3, 4, 8)", () => {
+  const rewritten = (res: Response | null) =>
+    res?.headers.get("x-middleware-rewrite")
+      ? new URL(res.headers.get("x-middleware-rewrite")!).pathname.replace(/\/$/, "")
+      : null;
+  const token = "0123456789abcdef0123456789abcdef";
+
+  it("the join page and the entrance screen need the queue feature, for a signed-out guest", async () => {
+    plan.missingTenantFeature.mockResolvedValue("queue");
+    for (const path of ["/r/bistro/queue", "/r/bistro/queue/screen", "/r/bistro/queue/"]) {
+      expect(rewritten(await gateTenantRequest(req(path), noCookie()))).toBe(
+        "/r/bistro/not-in-plan/queue",
+      );
+    }
+    expect(
+      rewritten(
+        await gateTenantRequest(req("/queue/screen", `bistro.localhost:${PORT}`), noCookie()),
+      ),
+    ).toBe("/r/bistro/not-in-plan/queue");
+    expect(plan.missingTenantFeature).toHaveBeenCalledWith(TENANT_ID, ["queue"]);
+  });
+
+  it("passes when the plan has the feature", async () => {
+    expect(await gateTenantRequest(req("/r/bistro/queue"), noCookie())).toBeNull();
+    expect(await gateTenantRequest(req("/r/bistro/queue/screen"), noCookie())).toBeNull();
+  });
+
+  it("never gates the live link /queue/<token>, so it works after a downgrade", async () => {
+    plan.missingTenantFeature.mockResolvedValue("queue");
+    for (const path of [`/r/bistro/queue/${token}`, `/r/bistro/%71ueue/${token}`]) {
+      expect(await gateTenantRequest(req(path), noCookie())).toBeNull();
+    }
+    expect(plan.missingTenantFeature).not.toHaveBeenCalled();
+  });
+
+  it("answers 503 when the plan lookup fails", async () => {
+    plan.missingTenantFeature.mockRejectedValue(new Error("down"));
+    expect((await gateTenantRequest(req("/r/bistro/queue"), noCookie()))?.status).toBe(503);
+  });
+
+  it("gates /pos/queue as a staff route on the queue feature", async () => {
+    const svc = session({ user: { id: "u" }, role: "waiter", plan: "service" });
+    expect(rewritten(await gateTenantRequest(req("/r/bistro/pos/queue"), svc))).toBe(
+      "/r/bistro/not-in-plan/queue",
+    );
+    const full = session({ user: { id: "u" }, role: "host", plan: "full" });
+    expect(await gateTenantRequest(req("/r/bistro/pos/queue"), full)).toBeNull();
+  });
+});

@@ -84,3 +84,40 @@ user-triggered service-role use.
   input is only ids from a database function's result.
 - A row left in `sending` by a crash is never retried automatically: the status trigger does not allow `sending` to `queued`, which is what keeps "never send twice". It shows as failed after 5 minutes and staff call the guest.
 - Spec 005 reuses the outbox: add templates and a link policy; the claim and adapters stay.
+
+## Queue push (spec 005, added 2026-12-25)
+
+The queue adds one channel, `push` (Web Push), to the same outbox and the same `deliver`. The claim, the
+four-column write grant and "never throws" are unchanged.
+
+- **The row.** A queue call inserts a `notifications` row with `channel = 'push'`, `template = 'queue_called'`,
+  `queue_entry_id` set (and `reservation_id` null) and `params {table_label}`. It stores no endpoint. The call only
+  queues it when the guest has a subscription.
+- **The subscription stays in `queue_entry_secrets`.** `deliver` reads `entry_id, tenant_id, push_subscription`
+  with the service role (the only select grant on that table; the token hash is not granted) and checks that the
+  secret's tenant is the row's tenant. A missing subscription, or missing VAPID keys, makes the row `held`
+  (logged without the endpoint or the keys), never an error.
+- **SSRF.** Before sending, `deliver` checks the endpoint again with `isAllowedPushEndpoint` and the key shapes
+  (`isValidP256dh`, `isValidAuth`) from `packages/shared`, not trusting the subscribe function. A failure is
+  `failed` ("subscription not allowed") and nothing is sent. `web-push` uses `https.request`, which follows no
+  redirects, with a 5 s timeout, so a 3xx or a slow host is a failure.
+- **Gone.** A 404 or 410 calls the definer function `queue_clear_push_subscription(entry_id)` (the service role
+  may execute only that, and select the subscription) and fails the row. Other failures keep the subscription.
+- **Payload.** `{ title, body, url }`, rendered at send time by `lib/notifications/push-payload.ts` from the
+  template, the params and the restaurant's name ("Your table at <restaurant> is ready", the table label when the
+  call named one). The raw token is not stored, so the notification cannot carry the live link: `url` is the
+  restaurant's queue page, and the service worker focuses an open queue page first. The text is stripped of control
+  characters and truncated.
+- **VAPID.** `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` and `VAPID_SUBJECT` are optional server vars, read in one
+  place (`lib/notifications/vapid.ts`). `getPushConfig()` returns `{ enabled, publicKey }` for a Server Component
+  to pass down as a prop; it is `enabled: false` unless all three are set, and the private key never leaves the
+  adapter.
+- **The demo.** The rule "a demo tenant's rows are `held` before any adapter" now has one exception, channel
+  `push`: it reaches only the visitor's own browser (they subscribed on their own device). Email and phone rows of
+  the demo stay `held`, and a demo push row without VAPID keys is `held` too.
+- **Service role.** This is the same use as above (delivering the rows an action just committed, from ids a
+  database function returned), in the same `server-only` file. The new reads are one column set of
+  `queue_entry_secrets` and one `execute`; nothing else widens. CLAUDE.md's service-role line names the seed and
+  the nightly reset; ADR 0011 and this ADR are the two user-triggered additions to that list.
+- **Dependency.** `web-push` (VAPID signing and payload encryption), listed in `serverExternalPackages` because it
+  is a Node-only package.

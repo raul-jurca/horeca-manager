@@ -44,6 +44,7 @@ vi.mock("@/lib/supabase/client", () => ({
   }),
 }));
 
+import { useQueueChannel } from "./use-queue-channel";
 import { useReservationsChannel } from "./use-reservations-channel";
 import { useTenantChannel } from "./use-tenant-channel";
 
@@ -192,5 +193,30 @@ describe("useReservationsChannel", () => {
       vi.advanceTimersByTime(20);
     });
     expect(onChange).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("useQueueChannel", () => {
+  it("joins the private channel tenant:<id>:queue and refetches on a broadcast", async () => {
+    const onChange = vi.fn();
+    const onSubscribed = vi.fn();
+    const { result } = renderHook(
+      () => useQueueChannel({ tenantId: TENANT, onChange, onSubscribed, debounceMs: 10 }),
+      { wrapper },
+    );
+    await flush();
+    await flush();
+    expect(h.channelFn).toHaveBeenLastCalledWith(`tenant:${TENANT}:queue`, {
+      config: { private: true },
+    });
+    act(() => h.onStatus!("SUBSCRIBED"));
+    expect(result.current).toBe("live");
+    expect(onSubscribed).toHaveBeenCalled();
+    act(() => {
+      h.onBroadcast!();
+      h.onBroadcast!();
+      vi.advanceTimersByTime(20);
+    });
+    expect(onChange).toHaveBeenCalledTimes(1); // a burst is one reload
   });
 });

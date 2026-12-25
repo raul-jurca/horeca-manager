@@ -1,7 +1,12 @@
 import type { NextRequest } from "next/server";
 import { gateAdminRequest } from "@/lib/routing/gate-admin";
 import { isPlatformPath } from "@/lib/routing/auth-path";
-import { applyPrivateLinkHeaders, isPrivateLinkRequest } from "@/lib/routing/private-link";
+import {
+  applyNoindexHeaders,
+  applyPrivateLinkHeaders,
+  isPrivateLinkRequest,
+  isQueueScreenRequest,
+} from "@/lib/routing/private-link";
 import { gateTenantRequest } from "@/lib/routing/gate-tenant";
 import { rootDomain, routeRequest } from "@/lib/routing/route-request";
 import { refreshSession } from "@/lib/supabase/proxy";
@@ -24,21 +29,22 @@ export async function proxy(request: NextRequest) {
   const gated =
     (await gateAdminRequest(request, session)) ?? (await gateTenantRequest(request, session));
   const response = session.apply(gated ?? routed);
-  // The private booking link (`/book/<token>`): no Referer, no indexing, no caching (spec 004 AC 7).
-  if (
-    isPrivateLinkRequest({
-      host: request.headers.get("host"),
-      pathname: request.nextUrl.pathname,
-      rootDomain: rootDomain(),
-    })
-  ) {
-    applyPrivateLinkHeaders(response);
-  }
+  // The private links (`/book/<token>`, `/queue/<token>`): no Referer, no indexing, no caching (specs 004 AC 7,
+  // 005 AC 4). The queue's entrance screen is public but not indexed.
+  const where = {
+    host: request.headers.get("host"),
+    pathname: request.nextUrl.pathname,
+    rootDomain: rootDomain(),
+  };
+  if (isPrivateLinkRequest(where)) applyPrivateLinkHeaders(response);
+  else if (isQueueScreenRequest(where)) applyNoindexHeaders(response);
   return response;
 }
 
 export const config = {
-  // Skip only Next internals and the favicon. Static-looking paths still go
-  // through routeRequest so `/r/<other>/x.png` cannot bypass the /r guard.
-  matcher: ["/((?!_next/|favicon\.ico$).*)"],
+  // Skip only Next internals, the favicon and the service worker script. Static-looking paths still go
+  // through routeRequest so `/r/<other>/x.png` cannot bypass the /r guard. `/sw.js` is the one file that must
+  // answer on every host (a tenant subdomain would rewrite it to `/r/<slug>/sw.js`, a 404): it is a public
+  // static file with no tenant data.
+  matcher: ["/((?!_next/|favicon\\.ico$|sw\\.js$).*)"],
 };

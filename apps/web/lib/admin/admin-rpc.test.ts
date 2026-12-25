@@ -10,7 +10,11 @@ const m = vi.hoisted(() => ({ rpc: vi.fn() }));
 vi.mock("server-only", () => ({}));
 vi.mock("@/lib/supabase/service", () => ({ createServiceClient: () => ({ rpc: m.rpc }) }));
 
+import type { AdminContext } from "@/lib/auth/admin-types";
 import { adminRpc } from "./admin-rpc";
+
+// Tests may build the brand by hand; production code cannot.
+const ctxOf = (userId: string) => ({ userId, email: "admin@platform.test" }) as AdminContext;
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -19,7 +23,7 @@ beforeEach(() => {
 
 describe("adminRpc", () => {
   it("adds the admin's id from the context and calls the service client", async () => {
-    const ctx = { userId: USER, email: "admin@platform.test" };
+    const ctx = ctxOf(USER);
     await adminRpc(ctx, "admin_list_invites", { p_tenant_id: "t" });
     expect(m.rpc).toHaveBeenCalledWith("admin_list_invites", {
       p_tenant_id: "t",
@@ -29,7 +33,7 @@ describe("adminRpc", () => {
 
   it("overrides an admin id smuggled into the arguments", async () => {
     const smuggled = { p_tenant_id: "t", p_admin_user_id: OTHER } as never;
-    await adminRpc({ userId: USER, email: "" }, "admin_list_invites", smuggled);
+    await adminRpc(ctxOf(USER), "admin_list_invites", smuggled);
     expect(m.rpc).toHaveBeenCalledWith("admin_list_invites", {
       p_tenant_id: "t",
       p_admin_user_id: USER,
@@ -38,7 +42,7 @@ describe("adminRpc", () => {
 
   it("returns the database result untouched", async () => {
     m.rpc.mockResolvedValue({ data: null, error: { code: "42501", message: "x" } });
-    const res = await adminRpc({ userId: USER, email: "" }, "admin_plan_usage", {
+    const res = await adminRpc(ctxOf(USER), "admin_plan_usage", {
       p_tenant_id: "t",
     });
     expect(res.error?.code).toBe("42501");

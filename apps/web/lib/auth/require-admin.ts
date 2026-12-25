@@ -28,7 +28,9 @@ async function check(): Promise<Gate> {
   if (!(await hasValidReauthToken("admin", data.user.id))) {
     return { ok: false, error: "reauth_required" };
   }
-  return { ok: true, ctx: { userId: data.user.id, email: data.user.email ?? "" } };
+  // The one place an AdminContext is made (see its brand).
+  const ctx = { userId: data.user.id, email: data.user.email ?? "" } as AdminContext;
+  return { ok: true, ctx };
 }
 
 /**

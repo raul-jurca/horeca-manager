@@ -24,7 +24,7 @@ export const INVITE_COPY = {
   },
   signedOut: {
     title: "Sign in to accept this invitation",
-    body: "Open the link in your invitation email again: it signs you in. If you already have a password, sign in at your restaurant's login page and then come back to this address.",
+    body: "Open the link in your invitation email again: it signs you in. If you already have a password, sign in at your restaurant's login page: your invitations are listed under My account.",
     action: "Go to the start page",
   },
   refused: {

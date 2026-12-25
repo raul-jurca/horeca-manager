@@ -22,6 +22,9 @@ export async function loadMyOpenInvites(
  * not chosen a password yet. Auth has no "has a password" flag, so it is `invited_at` (set by
  * `inviteUserByEmail`) together with a fresh one-time-link session (`amr` otp, under an hour); a password
  * sign-in or an older session never qualifies. The server decides this, never the browser.
+ *
+ * Known limit: `invited_at` is never cleared, so an invited user who signs in again by a one-time link within
+ * the hour is asked for a password once more. That is the same power a recovery link already gives.
  */
 export async function currentInvitee(
   supabase: SupabaseClient<Database>,

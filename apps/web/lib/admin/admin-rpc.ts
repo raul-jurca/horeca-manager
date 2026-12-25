@@ -20,7 +20,8 @@ export type AdminRpcArgs<N extends AdminRpcName> = Omit<Functions[N]["Args"], "p
  *
  * `ctx` must be the context that `requireAdmin()` or `requireAdminResult()` returned: they checked the
  * session, the admin role and the re-auth token, and took `userId` from `auth.getUser()`. This function adds
- * that id as `p_admin_user_id`; callers cannot pass one (the type forbids it, and the id is set after the spread). Never call it with data that is not validated, and never with a `ctx` built by hand.
+ * that id as `p_admin_user_id`; callers cannot pass one (the type forbids it, and the id is set after the
+ * spread). Never call it with unvalidated data, or with a `ctx` built by hand.
  */
 export function adminRpc<N extends AdminRpcName>(
   ctx: AdminContext,

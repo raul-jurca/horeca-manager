@@ -34,5 +34,11 @@ export type AdminActionResult<T = undefined> =
 /** Result of the form actions that redirect on success. */
 export type AdminFormResult = { ok: false; error: AdminActionError };
 
-/** Who is signed in as a platform admin with a valid token. */
-export type AdminContext = { userId: string; email: string };
+declare const verifiedAdmin: unique symbol;
+
+/**
+ * Who is signed in as a platform admin with a valid token. Branded: only `requireAdmin` and
+ * `requireAdminResult` (lib/auth/require-admin.ts) produce one, so `adminRpc` cannot be handed an id that did
+ * not come from the checked session.
+ */
+export type AdminContext = { userId: string; email: string; readonly [verifiedAdmin]: true };

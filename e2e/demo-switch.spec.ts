@@ -69,7 +69,7 @@ test("the dropdown locks the POS on a second page within seconds and the nav dro
     timeout: 10_000,
   });
   // The manager's own page lost the POS links.
-  await expect.poll(() => navLinks(manager), { timeout: 10_000 }).toEqual(["Manage", "QR code"]);
+  await expect.poll(() => navLinks(manager), { timeout: 10_000 }).toEqual(["Manage"]);
   // The manager's page followed by router.refresh, not a reload: the marker set before the switch is still there.
   // (The waiter's /pos is answered by the proxy's 403 document, which the client loads as a full page, so no
   // marker check there.)

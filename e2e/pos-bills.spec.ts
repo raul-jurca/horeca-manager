@@ -19,7 +19,7 @@ import {
 } from "./pos-support";
 
 // Spec 003 AC 21-27, amendment 2 (orders list, variant C), amendment 4 (split, paid items, voids) and
-// amendment 5 (tips). Runs in the serial `pos` project. The tests own the tables E2E-BL1..BL6 of the
+// amendment 5 (tips). Runs in the serial `pos` project. The tests own the tables E2E-BL1..BL6 (reused one after another: the file is serial and each test cleans first) of the
 // Bistro "E2E" area (created here), never the sample orders. Setup and "other device" steps go through
 // the real roles with supabase-js; the service role only cleans and restores the sold-out flag.
 // Prices (seed): Ciorbă de legume 18,00 and Mici cu muștar 32,00.
@@ -214,6 +214,8 @@ test.describe("bill: overpayment and a stale split", () => {
 
     await demoLogin(page, slug, "waiter");
     await page.goto(billUrl(table.id));
+    // The test below relies on live updates: wait for the channel first.
+    await expect(page.getByRole("status").getByText("Live")).toBeVisible();
     await expect(page.getByTestId("bill-balance")).toHaveText(money("68,00"));
 
     // Cash: too little is refused, enough shows the change (tip included); card shows none.
@@ -239,7 +241,7 @@ test.describe("bill: overpayment and a stale split", () => {
     const under = await rpcPay(WAITER, orderId, { kind: "amount", amount: 100 });
     expect(under.error?.code).toBe("POS15");
     await expect(page.getByTestId("bill-balance")).toHaveText(money("68,00"));
-    expect(await rpcCount(orderId)).toBe(0);
+    expect(await activePaymentCount(orderId)).toBe(0);
 
     // Split in 2 (34,00 each) and open part 1.
     await page.getByRole("button", { name: "Equal split", exact: true }).click();
@@ -262,7 +264,7 @@ test.describe("bill: overpayment and a stale split", () => {
     });
     expect(stale.error?.code).toBe("POS16");
     expect(stale.error?.message).toBe("part_amount_changed");
-    expect(await rpcCount(orderId)).toBe(0);
+    expect(await activePaymentCount(orderId)).toBe(0);
 
     // Pay both parts from this screen (the form of part 1 is still open, with the new amount).
     await page.getByRole("button", { name: /^Pay 50,00/ }).click();
@@ -279,6 +281,22 @@ test.describe("bill: overpayment and a stale split", () => {
     await page.getByRole("button", { name: /^Pay 32,00/ }).click();
     await expect(page.getByTestId("bill-balance")).toHaveText(money("0,00"));
     await expect(page.getByTestId("bill-paid")).toHaveText(money("132,00"));
+  });
+});
+
+test.describe("bill: two devices", () => {
+  test("two devices paying the whole balance at once: exactly one wins (AC 23)", async () => {
+    const table = billTable(2);
+    await cleanTables([table.id]);
+    const { orderId } = await seedOrder(slug, table.id, [A], { send: true });
+    const results = await Promise.all([
+      rpcPay(WAITER, orderId, { kind: "amount", amount: 1800 }),
+      rpcPay(MANAGER, orderId, { kind: "amount", amount: 1800 }),
+    ]);
+    expect(results.filter((r) => r.error === null)).toHaveLength(1);
+    const failed = results.find((r) => r.error !== null);
+    expect(["POS04", "POS15"]).toContain(failed?.error?.code);
+    expect(await activePaymentCount(orderId)).toBe(1);
   });
 });
 
@@ -311,11 +329,11 @@ test.describe("bill: stale split in the UI", () => {
     await expect(parts.nth(0)).toContainText("50,00");
     await expect(parts.nth(0)).not.toContainText("Paid");
     await expect(page.getByTestId("bill-paid")).toHaveText(money("0,00"));
-    expect(await rpcCount(orderId)).toBe(0);
+    expect(await activePaymentCount(orderId)).toBe(0);
   });
 });
 
-async function rpcCount(orderId: string): Promise<number> {
+async function activePaymentCount(orderId: string): Promise<number> {
   const res = await (
     await signedIn(MANAGER)
   )
@@ -364,7 +382,7 @@ test.describe("bill: voids", () => {
       p_reason: "not allowed",
     });
     expect(direct.error?.code).toBe("42501");
-    expect(await rpcCount(orderId)).toBe(1);
+    expect(await activePaymentCount(orderId)).toBe(1);
     await waiter.context().close();
 
     // The manager cannot void the line while its unit is paid (UI and database).
@@ -394,7 +412,7 @@ test.describe("bill: voids", () => {
     await voidDialog.getByRole("button", { name: "Void payment" }).click();
     // Without a reason nothing is sent: the dialog stays and the payment still counts.
     await expect(voidDialog).toBeVisible();
-    expect(await rpcCount(orderId)).toBe(1);
+    expect(await activePaymentCount(orderId)).toBe(1);
     await voidDialog.getByLabel("Reason (required)").fill("charged the wrong guest");
     await voidDialog.getByRole("button", { name: "Void payment" }).click();
     await expect(voidDialog).toBeHidden();
@@ -406,7 +424,7 @@ test.describe("bill: voids", () => {
     await expect(page.getByTestId("bill-line").filter({ hasText: A.name })).not.toContainText(
       "Paid",
     );
-    expect(await rpcCount(orderId)).toBe(0);
+    expect(await activePaymentCount(orderId)).toBe(0);
   });
 });
 
@@ -488,9 +506,10 @@ test.describe("orders list and closed orders", () => {
     // A waiter has no Closed today tab, and the tab's URL gives the open list.
     await expect(page.getByRole("link", { name: "Closed today" })).toHaveCount(0);
     await page.goto(`/r/${slug}/pos/orders?tab=closed`);
+    await page.getByLabel("Search by table or order number").fill("E2E-BL5");
+    await expect(page.getByTestId("open-order")).toHaveCount(1);
     await expect(page.getByTestId("closed-order")).toHaveCount(0);
     await expect(page.getByText("No orders were closed today.")).toHaveCount(0);
-    await expect(page.getByTestId("orders-header")).toBeVisible();
 
     // A row opens its order.
     await page.getByLabel("Search by table or order number").fill("e2e-bl5");

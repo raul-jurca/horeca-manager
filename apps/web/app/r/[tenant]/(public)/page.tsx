@@ -11,6 +11,7 @@ import { Card } from "@/components/ui";
 import { JsonLd } from "@/components/public/JsonLd";
 import { HoursTable } from "@/components/public/HoursTable";
 import { LiveHoursTable, LiveOpenStatus } from "@/components/public/LiveOpening";
+import { BookLink } from "@/components/public/BookLink";
 import { MenuLink, MenuLinkFallback } from "@/components/public/MenuLink";
 import { PLACEHOLDER_TENANT } from "./static-params";
 
@@ -78,7 +79,7 @@ export default async function TenantPage({ params }: PageProps<"/r/[tenant]">) {
             </Suspense>
           </div>
         ) : null}
-        <div className="pt-2">
+        <div className="flex flex-wrap items-center gap-3 pt-2">
           {has_menu ? (
             <Suspense fallback={<MenuLinkFallback slug={slug} />}>
               <MenuLink slug={slug} />
@@ -86,6 +87,9 @@ export default async function TenantPage({ params }: PageProps<"/r/[tenant]">) {
           ) : (
             <p className="text-body font-medium text-ink-muted">{MENU_COMING_SOON}</p>
           )}
+          <Suspense fallback={null}>
+            <BookLink slug={slug} tenantId={profile.id} />
+          </Suspense>
         </div>
       </header>
 

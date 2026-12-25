@@ -111,6 +111,7 @@ describe("changeMyPassword", () => {
     expect(m.updateUser).toHaveBeenCalledWith({
       password: "new-password-12",
       current_password: "old-password-1",
+      data: { password_set: true },
     });
     expect(m.signOut).toHaveBeenCalledWith({ scope: "others" });
   });

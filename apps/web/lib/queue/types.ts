@@ -59,7 +59,11 @@ export type StaffQueueSnapshot = {
   tenantId: string;
   /** The caller's role: the settings form is for owner and manager; a host's Seat opens no order. */
   role: TenantRole;
+  /** The restaurant's time zone, for "Called 19:42". */
+  timezone: string;
   serverNow: string;
+  /** What the estimates came from; the walk-in preview adds one hypothetical entry to it. */
+  etaInputs: QueueEtaInputs;
   entries: StaffQueueEntry[];
   /** Groups and people waiting or called. */
   groups: number;

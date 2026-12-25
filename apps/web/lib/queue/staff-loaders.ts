@@ -50,7 +50,9 @@ export async function getStaffQueue(slug: string): Promise<StaffQueueSnapshot> {
   return {
     tenantId: tenant.id,
     role,
+    timezone: tenant.timezone,
     serverNow: inputs.server_now,
+    etaInputs: inputs,
     entries,
     groups: entries.length,
     people: entries.reduce((sum, e) => sum + e.party, 0),

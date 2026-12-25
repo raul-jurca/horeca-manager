@@ -1,15 +1,8 @@
 import "server-only";
 import QRCode from "qrcode";
+import { QR_OPTIONS as options } from "./options";
 
 export const QR_PNG_WIDTH = 1024;
-
-// Literal black on white, not design tokens: scanners need maximum contrast
-// and a light background, and a dark theme must never invert the code.
-const options = {
-  errorCorrectionLevel: "M",
-  margin: 4, // the quiet zone the QR spec requires
-  color: { dark: "#000000", light: "#ffffff" },
-} as const;
 
 function assertUrl(url: string): void {
   let parsed: URL;

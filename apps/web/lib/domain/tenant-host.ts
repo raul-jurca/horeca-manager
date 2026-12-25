@@ -28,7 +28,7 @@ function isReserved(name: string): boolean {
 }
 
 /** Lowercase, drop port and trailing dot. Returns "" when unusable. */
-function normalizeHost(raw: string | null | undefined): string {
+export function normalizeHost(raw: string | null | undefined): string {
   if (!raw) return "";
   let host = raw.trim().toLowerCase();
   // IPv6 literals are never tenant hosts.
@@ -44,7 +44,7 @@ function normalizeHost(raw: string | null | undefined): string {
  * domain, IP, missing host) or is the apex. Nested hosts return a dotted
  * string, which callers reject because it is not a valid slug.
  */
-function subdomainOf(host: string, root: string): string | null {
+export function subdomainOf(host: string, root: string): string | null {
   if (!host || !root || host === root) return null;
   const suffix = `.${root}`;
   if (!host.endsWith(suffix)) return null;

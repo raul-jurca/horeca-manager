@@ -229,7 +229,7 @@ invite flow end to end.
       the invite.
       - The invitee opens the link in a fresh browser context, sets a password, types a
         display name and accepts.
-      - They land in `/pos` of the new restaurant as owner.
+      - They land on the owner's home page, `/r/<slug>/manage`, the same rule as sign-in (Q-O, decided 2026-12-25).
       - The admin's list shows "Has owner".
     - **Existing user.** An existing user accepts from their account page.
     - **Cleanup.** The test restaurant is removed at the end through the Q-M fixture

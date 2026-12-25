@@ -79,9 +79,13 @@ describe("not-in-plan/[feature] route (the proxy's rewrite target)", () => {
   it("returns to the page that was asked for, not to an unsafe or looping path", async () => {
     state.features = ["public_page"];
     state.isDemo = true;
-    const html = await (await call("bistro", "pos", "http://x.test/r/bistro/pos/tables?a=1")).text();
+    const html = await (
+      await call("bistro", "pos", "http://x.test/r/bistro/pos/tables?a=1")
+    ).text();
     expect(html).toContain('value="/pos/tables?a=1"');
-    const direct = await (await call("bistro", "pos", "http://x.test/r/bistro/not-in-plan/pos")).text();
+    const direct = await (
+      await call("bistro", "pos", "http://x.test/r/bistro/not-in-plan/pos")
+    ).text();
     expect(direct).not.toContain('name="return_to"');
   });
 

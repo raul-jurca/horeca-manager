@@ -6,7 +6,11 @@ vi.mock("@/lib/routing/tenant-path.server", () => ({
 }));
 
 const m = vi.hoisted(() => ({
-  tenant: { id: "t1", slug: "bistro", is_demo: true } as { id: string; slug: string; is_demo: boolean },
+  tenant: { id: "t1", slug: "bistro", is_demo: true } as {
+    id: string;
+    slug: string;
+    is_demo: boolean;
+  },
   membership: { features: ["public_page"], planCode: "menu" } as unknown,
   membershipFails: false,
   rpc: vi.fn(),

@@ -1,5 +1,5 @@
 import { expect, test, type Browser, type Page } from "@playwright/test";
-import { demoLogin, subdomain } from "./helpers";
+import { demoLogin, emailLogin, subdomain } from "./helpers";
 import {
   ITEMS,
   TENANT_ID,
@@ -124,7 +124,7 @@ test.describe("orders: waiter", () => {
     const table = barulTable(1);
     await cleanTables([table]);
     await seedOrder("barul-vechi", table, [{ id: ITEMS["barul-vechi"].a.id }], { send: true });
-    await demoLogin(page, "barul-vechi", "waiter");
+    await emailLogin(page, "barul-vechi", "waiter@barul-vechi.demo", "path", /\/pos$/);
 
     await page.goto(orderUrl("barul-vechi", table));
     await page.getByRole("button", { name: "Bill requested" }).click();
@@ -186,7 +186,7 @@ test.describe("orders: realtime", () => {
     const slug = "barul-vechi";
 
     // Context B watches the map.
-    await demoLogin(page, slug, "waiter");
+    await emailLogin(page, slug, "waiter@barul-vechi.demo", "path", /\/pos$/);
     await openE2eMap(page, slug);
     await page.evaluate(() => {
       (globalThis as Record<string, unknown>).__noReload = true;
@@ -195,7 +195,7 @@ test.describe("orders: realtime", () => {
 
     // Context A opens and sends.
     const a = await newPage(browser, baseURL);
-    await demoLogin(a, slug, "waiter");
+    await emailLogin(a, slug, "waiter@barul-vechi.demo", "path", /\/pos$/);
     await a.goto(orderUrl(slug, table));
     await a.getByRole("button", { name: "Open order" }).click();
     await expect(tile(page, "E2E-2")).toContainText("Seated");
@@ -308,7 +308,7 @@ test.describe("orders: tablet, 1280x800 with touch", () => {
     await cleanTables([table]);
     const slug = "barul-vechi";
     const { a } = ITEMS[slug];
-    await demoLogin(page, slug, "waiter");
+    await emailLogin(page, slug, "waiter@barul-vechi.demo", "path", /\/pos$/);
     await page.goto(orderUrl(slug, table));
 
     await page.getByRole("button", { name: "Open order" }).tap();

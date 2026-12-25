@@ -1,5 +1,6 @@
+import { tmpdir } from "node:os";
 import { existsSync } from "node:fs";
-import { resolve } from "node:path";
+import { join, resolve } from "node:path";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { expect, type Page } from "@playwright/test";
 import { PASSWORD } from "./helpers";
@@ -377,4 +378,96 @@ export async function sendMoreAs(
 export async function setItemAvailable(itemId: string, available: boolean): Promise<void> {
   const res = await serviceClient().from("menu_items").update({ available }).eq("id", itemId);
   if (res.error) throw new Error(`menu item: ${res.error.message}`);
+}
+
+// ---- Plans (013) ----------------------------------------------------------------------------------
+export const PLAN_CODES = ["menu", "service", "full"] as const;
+export type PlanCode = (typeof PLAN_CODES)[number];
+
+/** Put the demo tenant (bistro) on a plan directly (service role, local only), bypassing the 5 s switch limit. */
+export async function setBistroPlan(plan: PlanCode): Promise<void> {
+  const res = await serviceClient()
+    .from("tenants")
+    .update({ plan_code: plan })
+    .eq("id", TENANT_ID.bistro);
+  if (res.error) throw new Error(`set plan: ${res.error.message}`);
+}
+
+/** The current plan of the demo tenant (assertions only). */
+export async function bistroPlan(): Promise<PlanCode> {
+  const res = await serviceClient()
+    .from("tenants")
+    .select("plan_code")
+    .eq("id", TENANT_ID.bistro)
+    .single();
+  if (res.error) throw new Error(res.error.message);
+  return res.data.plan_code as PlanCode;
+}
+
+/**
+ * The sample floor of the demo tenant (spec 013 AC 6): the open orders on S2, S4, T2 and B3 with
+ * their lines (status, quantity) and payments. Read-only; the guard spec compares it with the seed.
+ */
+export async function sampleFloor() {
+  const db = serviceClient();
+  const tables = must(
+    await db
+      .from("dining_tables")
+      .select("id,label")
+      .eq("tenant_id", TENANT_ID.bistro)
+      .in("label", ["S2", "S4", "T2", "B3"]),
+    "sample tables",
+  ) as { id: string; label: string }[];
+  const label = new Map(tables.map((t) => [t.id, t.label]));
+  const orders = must(
+    await db
+      .from("orders")
+      .select("id,table_id,status,guest_count,bill_requested_at")
+      .eq("tenant_id", TENANT_ID.bistro)
+      .in("table_id", [...label.keys()]),
+    "sample orders",
+  ) as {
+    id: string;
+    table_id: string;
+    status: string;
+    guest_count: number;
+    bill_requested_at: string | null;
+  }[];
+  const ids = orders.map((o) => o.id);
+  const lines = must(
+    await db.from("order_lines").select("order_id,name,quantity,status").in("order_id", ids),
+    "sample lines",
+  ) as { order_id: string; name: string; quantity: number; status: string }[];
+  const payments = must(
+    await db.from("payments").select("order_id,amount_minor,kind").in("order_id", ids),
+    "sample payments",
+  ) as { order_id: string; amount_minor: number; kind: string }[];
+  return orders
+    .map((o) => ({
+      table: label.get(o.table_id)!,
+      status: o.status,
+      guests: o.guest_count,
+      billRequested: o.bill_requested_at !== null,
+      lines: lines
+        .filter((l) => l.order_id === o.id)
+        .map((l) => `${l.name} x${l.quantity} ${l.status}`)
+        .sort(),
+      payments: payments
+        .filter((p) => p.order_id === o.id)
+        .map((p) => `${p.kind} ${p.amount_minor}`),
+    }))
+    .sort((a, b) => a.table.localeCompare(b.table));
+}
+
+/** Where the baseline of the sample floor is kept between the setup project and the guard project. */
+export const SAMPLE_FLOOR_SNAPSHOT = join(
+  tmpdir(),
+  `horeca-e2e-sample-floor-${process.env.E2E_PORT ?? "3000"}.json`,
+);
+
+/** Names of the lines of an order (service role, assertions only). */
+export async function orderLines(orderId: string): Promise<string[]> {
+  const res = await serviceClient().from("order_lines").select("name").eq("order_id", orderId);
+  if (res.error) throw new Error(res.error.message);
+  return res.data.map((l) => l.name as string).sort();
 }

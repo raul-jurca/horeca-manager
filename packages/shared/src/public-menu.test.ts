@@ -57,6 +57,8 @@ describe("menu item labels", () => {
     price_minor: 3800,
     currency: "RON",
     available: true,
+    featured: false,
+    archived_at: null,
     sort_order: 1,
   };
   it("row requires valid allergens and dietary", () => {

@@ -117,14 +117,14 @@ isOneToOne: false
                   ]
                 },"menu_items": {
                   Row: {
-                    "allergens": (string)[],"available": boolean,"category_id": string,"created_at": string,"currency": string,"description": string | null,"dietary": (string)[],"id": string,"name": string,"price_minor": number,"sort_order": number,"tenant_id": string,"updated_at": string
+                    "allergens": (string)[],"archived_at": string | null,"available": boolean,"category_id": string,"created_at": string,"currency": string,"description": string | null,"dietary": (string)[],"featured": boolean,"id": string,"name": string,"price_minor": number,"sort_order": number,"tenant_id": string,"updated_at": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "allergens"?: (string)[],"available"?: boolean,"category_id": string,"created_at"?: string,"currency"?: string,"description"?: string | null,"dietary"?: (string)[],"id"?: string,"name": string,"price_minor": number,"sort_order"?: number,"tenant_id": string,"updated_at"?: string
+                    "allergens"?: (string)[],"archived_at"?: string | null,"available"?: boolean,"category_id": string,"created_at"?: string,"currency"?: string,"description"?: string | null,"dietary"?: (string)[],"featured"?: boolean,"id"?: string,"name": string,"price_minor": number,"sort_order"?: number,"tenant_id": string,"updated_at"?: string
                   }
                   Update: {
-                    "allergens"?: (string)[],"available"?: boolean,"category_id"?: string,"created_at"?: string,"currency"?: string,"description"?: string | null,"dietary"?: (string)[],"id"?: string,"name"?: string,"price_minor"?: number,"sort_order"?: number,"tenant_id"?: string,"updated_at"?: string
+                    "allergens"?: (string)[],"archived_at"?: string | null,"available"?: boolean,"category_id"?: string,"created_at"?: string,"currency"?: string,"description"?: string | null,"dietary"?: (string)[],"featured"?: boolean,"id"?: string,"name"?: string,"price_minor"?: number,"sort_order"?: number,"tenant_id"?: string,"updated_at"?: string
                   }
                   Relationships: [
                     {
@@ -772,9 +772,29 @@ isOneToOne: false
 "e2e_res_insert":
 { Args: { "p_channel": string,"p_email": string,"p_minutes"?: number,"p_name": string,"p_party": number,"p_phone": string,"p_slug": string,"p_starts_at": string,"p_status": string,"p_table_label": string,"p_token": string }; Returns: string
                            },
+"e2e_staff_sends":
+{ Args: { "p_invite_id"?: string,"p_n": number,"p_slug": string }; Returns: undefined
+                           },
+"e2e_staff_tenant":
+{ Args: { "p_members": Json,"p_plan": string,"p_slug": string }; Returns: Json
+                           },
 "is_platform_admin":
 { Args: Record<PropertyKey, never>; Returns: boolean
                            },
+"manage_delete_category":
+{ Args: { "p_category_id": string,"p_tenant_id": string }; Returns: string
+                           },
+"manage_delete_item":
+{ Args: { "p_item_id": string,"p_tenant_id": string }; Returns: string
+                           },
+"manage_get_profile":
+{ Args: { "p_tenant_id": string }; Returns: Database["public"]['CompositeTypes']["manage_profile_view"]
+                          SetofOptions: {
+        from: "*"
+        to: "manage_profile_view"
+        isOneToOne: true
+        isSetofReturn: false
+      } },
 "manage_invite_staff":
 { Args: { "p_email": string,"p_role": string,"p_tenant_id": string }; Returns: {
               "email": string,"expires_at": string,"invite_id": string,"role": string,"sent_at": string,"tenant_name": string,"tenant_slug": string
@@ -790,9 +810,65 @@ isOneToOne: false
               "created_at": string,"email": string,"expires_at": string,"invite_id": string,"role": string,"sent_at": string,"state": string
             }[]
                            },
+"manage_move_category":
+{ Args: { "p_category_id": string,"p_tenant_id": string,"p_to_index": number }; Returns: {
+              "created_at": string,
+"id": string,
+"name": string,
+"sort_order": number,
+"station": string,
+"tenant_id": string,
+"updated_at": string
+            }[]
+                          SetofOptions: {
+        from: "*"
+        to: "menu_categories"
+        isOneToOne: false
+        isSetofReturn: true
+      } },
+"manage_move_item":
+{ Args: { "p_item_id": string,"p_tenant_id": string,"p_to_index": number }; Returns: {
+              "allergens": (string)[],
+"archived_at": string | null,
+"available": boolean,
+"category_id": string,
+"created_at": string,
+"currency": string,
+"description": string | null,
+"dietary": (string)[],
+"featured": boolean,
+"id": string,
+"name": string,
+"price_minor": number,
+"sort_order": number,
+"tenant_id": string,
+"updated_at": string
+            }[]
+                          SetofOptions: {
+        from: "*"
+        to: "menu_items"
+        isOneToOne: false
+        isSetofReturn: true
+      } },
 "manage_remove_member":
 { Args: { "p_member_id": string,"p_tenant_id": string }; Returns: undefined
                            },
+"manage_replace_hours":
+{ Args: { "p_rows": Json,"p_tenant_id": string }; Returns: {
+              "closes_at": string,
+"created_at": string,
+"id": string,
+"opens_at": string,
+"tenant_id": string,
+"updated_at": string,
+"weekday": number
+            }[]
+                          SetofOptions: {
+        from: "*"
+        to: "opening_hours"
+        isOneToOne: false
+        isSetofReturn: true
+      } },
 "manage_resend_invite":
 { Args: { "p_invite_id": string,"p_tenant_id": string }; Returns: {
               "email": string,"expires_at": string,"invite_id": string,"role": string,"sent_at": string,"tenant_name": string,"tenant_slug": string
@@ -860,6 +936,54 @@ isOneToOne: false
               "active_members": number,"invitable_roles": (string)[],"is_demo": boolean,"max_staff": number,"open_invites": number,"plan_code": string
             }[]
                            },
+"manage_update_profile":
+{ Args: { "p_address": string,"p_country"?: string,"p_description": string,"p_name": string,"p_phone": string,"p_tenant_id": string,"p_timezone"?: string }; Returns: Database["public"]['CompositeTypes']["manage_profile"]
+                          SetofOptions: {
+        from: "*"
+        to: "manage_profile"
+        isOneToOne: true
+        isSetofReturn: false
+      } },
+"manage_upsert_category":
+{ Args: { "p_category_id": string,"p_name": string,"p_station": string,"p_tenant_id": string }; Returns: {
+              "created_at": string,
+"id": string,
+"name": string,
+"sort_order": number,
+"station": string,
+"tenant_id": string,
+"updated_at": string
+            }
+                          SetofOptions: {
+        from: "*"
+        to: "menu_categories"
+        isOneToOne: true
+        isSetofReturn: false
+      } },
+"manage_upsert_item":
+{ Args: { "p_allergens": (string)[],"p_available": boolean,"p_category_id": string,"p_description": string,"p_dietary": (string)[],"p_featured": boolean,"p_item_id": string,"p_name": string,"p_price_minor": number,"p_tenant_id": string }; Returns: {
+              "allergens": (string)[],
+"archived_at": string | null,
+"available": boolean,
+"category_id": string,
+"created_at": string,
+"currency": string,
+"description": string | null,
+"dietary": (string)[],
+"featured": boolean,
+"id": string,
+"name": string,
+"price_minor": number,
+"sort_order": number,
+"tenant_id": string,
+"updated_at": string
+            }
+                          SetofOptions: {
+        from: "*"
+        to: "menu_items"
+        isOneToOne: true
+        isSetofReturn: false
+      } },
 "member_context":
 { Args: { "p_tenant_id": string }; Returns: {
               "display_name": string,"features": (string)[],"plan_code": string,"role": Database["public"]['Enums']["tenant_role"]
@@ -1647,12 +1771,14 @@ isOneToOne: false
 "set_menu_item_available":
 { Args: { "p_available": boolean,"p_item_id": string }; Returns: {
               "allergens": (string)[],
+"archived_at": string | null,
 "available": boolean,
 "category_id": string,
 "created_at": string,
 "currency": string,
 "description": string | null,
 "dietary": (string)[],
+"featured": boolean,
 "id": string,
 "name": string,
 "price_minor": number,
@@ -1671,6 +1797,14 @@ isOneToOne: false
               "currency": string,"currency_symbol": string,"decimal_separator": string,"symbol_position": string,"symbol_space": boolean,"thousands_separator": string
             }[]
                            },
+"set_tenant_money_display":
+{ Args: { "p_decimal_separator": string,"p_position": string,"p_space": boolean,"p_symbol": string,"p_tenant_id": string,"p_thousands_separator": string }; Returns: Database["public"]['CompositeTypes']["manage_money_display"]
+                          SetofOptions: {
+        from: "*"
+        to: "manage_money_display"
+        isOneToOne: true
+        isSetofReturn: false
+      } },
 "touch_member_seen":
 { Args: { "p_tenant_id": string }; Returns: undefined
                            },
@@ -1685,7 +1819,13 @@ isOneToOne: false
             "tenant_role": "owner"|"manager"|"waiter"|"host"|"kitchen"
           }
           CompositeTypes: {
-            "queue_add_result": {
+            "manage_money_display": {
+                        "currency": string | null,"currency_symbol": string | null,"symbol_position": string | null,"symbol_space": boolean | null,"decimal_separator": string | null,"thousands_separator": string | null
+                      },"manage_profile": {
+                        "id": string | null,"slug": string | null,"name": string | null,"description": string | null,"address": string | null,"phone": string | null,"timezone": string | null,"country": string | null
+                      },"manage_profile_view": {
+                        "id": string | null,"slug": string | null,"name": string | null,"description": string | null,"address": string | null,"phone": string | null,"timezone": string | null,"country": string | null,"is_demo": boolean | null
+                      },"queue_add_result": {
                         "id": string | null,"status": string | null,"token": string | null
                       },"queue_write_result": {
                         "id": string | null,"status": string | null,"table_id": string | null,"notification_ids": (string)[] | null

@@ -1,5 +1,5 @@
 begin;
-select plan(270);
+select plan(271);
 
 -- ================================================================== fixtures
 -- Runs as postgres (bypasses RLS). Tenant A has an owner, manager, waiter and host; tenant B a manager and a waiter.
@@ -378,19 +378,20 @@ select is((select md5(row(name, description, price_minor, currency, category_id,
 reset role; select pg_temp.act('00000000-0000-0000-0000-0000000000a2');
 select throws_ok($$select public.pos_add_line('aaaaaaaa-0000-0000-0000-000000000001', (select id from public.orders where table_id = 'aaaaaaaa-0000-0000-0000-0000000000d2' and status = 'open'), 'aaaaaaaa-0000-0000-0000-0000000000e1', 1, null, gen_random_uuid())$$, 'POS08', 'unavailable_item', 'a sold-out item can no longer be added');
 select is((public.set_menu_item_available('aaaaaaaa-0000-0000-0000-0000000000e1', true)).available, true, 'and can be switched back');
-select is_empty($$update public.menu_items set name = 'Hacked' where id = 'aaaaaaaa-0000-0000-0000-0000000000e1' returning 1$$, 'a waiter has no direct update on menu_items');
-select is_empty($$update public.menu_items set available = false returning 1$$, 'not even on `available`');
+select throws_ok($$update public.menu_items set name = 'Hacked' where id = 'aaaaaaaa-0000-0000-0000-0000000000e1' returning 1$$, '42501', null, 'a waiter has no direct update on menu_items');
+select throws_ok($$update public.menu_items set available = false returning 1$$, '42501', null, 'not even on `available` (spec 006 Q-X: set_menu_item_available is the only way)');
 select throws_ok($$insert into public.menu_items (tenant_id, category_id, name, price_minor) values ('aaaaaaaa-0000-0000-0000-000000000001', 'aaaaaaaa-0000-0000-0000-0000000000c1', 'X', 1)$$, '42501', null, 'a waiter cannot insert menu items');
-select is_empty($$delete from public.menu_items returning 1$$, 'a waiter cannot delete menu items');
+select throws_ok($$delete from public.menu_items returning 1$$, '42501', null, 'a waiter cannot delete menu items');
 select throws_ok($$select public.set_menu_item_available(gen_random_uuid(), false)$$, '42501', 'forbidden', 'an unknown item is answered like a foreign one');
 reset role;
 
 reset role; select pg_temp.act('00000000-0000-0000-0000-0000000000a1');
-select is_empty($$update public.menu_categories set station = 'bar' where id = 'bbbbbbbb-0000-0000-0000-0000000000c1' returning 1$$, 'a manager of A cannot change B''s category station');
-select isnt_empty($$update public.menu_categories set station = 'bar' where id = 'aaaaaaaa-0000-0000-0000-0000000000c1' returning 1$$, 'a manager changes a category station');
+select throws_ok($$update public.menu_categories set station = 'bar' where id = 'bbbbbbbb-0000-0000-0000-0000000000c1' returning 1$$, '42501', null, 'a manager of A cannot change B''s category station directly (spec 006 Q-X)');
+select is((select station from public.manage_upsert_category('aaaaaaaa-0000-0000-0000-000000000001', 'aaaaaaaa-0000-0000-0000-0000000000c1', 'Mains A', 'bar')), 'bar', 'a manager changes a category station through manage_upsert_category');
+select throws_ok($$select public.manage_upsert_category('aaaaaaaa-0000-0000-0000-000000000001', 'bbbbbbbb-0000-0000-0000-0000000000c1', 'x', 'bar')$$, 'MG010', null, 'and not B''s');
 reset role;
 reset role; select pg_temp.act('00000000-0000-0000-0000-0000000000a2');
-select is_empty($$update public.menu_categories set station = 'kitchen' returning 1$$, 'a waiter cannot change a category station');
+select throws_ok($$update public.menu_categories set station = 'kitchen' returning 1$$, '42501', null, 'a waiter cannot change a category station');
 reset role;
 
 -- ================================================ direct writes fail with 42501

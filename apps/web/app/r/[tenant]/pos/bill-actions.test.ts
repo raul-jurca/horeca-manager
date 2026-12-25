@@ -106,6 +106,8 @@ const itemRow = {
   sort_order: 0,
   allergens: [],
   dietary: [],
+  featured: false,
+  archived_at: null,
   created_at: ts,
   updated_at: ts,
 };

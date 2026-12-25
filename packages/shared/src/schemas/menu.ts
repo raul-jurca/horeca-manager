@@ -58,6 +58,10 @@ export const menuItemSchema = z.object({
   sort_order: sortOrderSchema,
   allergens: z.array(allergenSchema),
   dietary: z.array(dietarySchema),
+  /** The "House recommendation" star (spec 006 AC 10). */
+  featured: z.boolean(),
+  /** Set when an item with history is retired; clients never read such a row (RLS), definers can. */
+  archived_at: timestampSchema.nullable(),
   created_at: timestampSchema,
   updated_at: timestampSchema,
 }) satisfies z.ZodType<Tables["menu_items"]["Row"]>;

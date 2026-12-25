@@ -1,5 +1,5 @@
 begin;
-select plan(26);
+select plan(27);
 
 insert into auth.users (id, instance_id, aud, role, email) values
   ('00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'mgr-a@test.local'),
@@ -37,30 +37,35 @@ reset role;
 set local role authenticated;
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000000b1","role":"authenticated"}', true);
 select throws_ok($$insert into public.opening_hours (tenant_id, weekday, opens_at, closes_at) values ('aaaaaaaa-0000-0000-0000-000000000001', 1, '10:00', '20:00')$$, '42501', null, 'manager B cannot insert into A');
-select is_empty($$update public.opening_hours set opens_at = '08:00' returning 1$$, 'manager B cannot update A hours');
-select is_empty($$delete from public.opening_hours returning 1$$, 'manager B cannot delete A hours');
+select throws_ok($$update public.opening_hours set opens_at = '08:00' returning 1$$, '42501', null, 'manager B cannot update A hours (spec 006 Q-X: no direct writes)');
+select throws_ok($$delete from public.opening_hours returning 1$$, '42501', null, 'manager B cannot delete A hours');
 reset role;
 
 -- waiter of A
 set local role authenticated;
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000000a2","role":"authenticated"}', true);
 select throws_ok($$insert into public.opening_hours (tenant_id, weekday, opens_at, closes_at) values ('aaaaaaaa-0000-0000-0000-000000000001', 1, '10:00', '20:00')$$, '42501', null, 'waiter A cannot insert hours');
-select is_empty($$update public.opening_hours set opens_at = '08:00' returning 1$$, 'waiter A cannot update hours');
-select is_empty($$delete from public.opening_hours returning 1$$, 'waiter A cannot delete hours');
+select throws_ok($$update public.opening_hours set opens_at = '08:00' returning 1$$, '42501', null, 'waiter A cannot update hours');
+select throws_ok($$delete from public.opening_hours returning 1$$, '42501', null, 'waiter A cannot delete hours');
 reset role;
 
 -- manager of A
 set local role authenticated;
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000000a1","role":"authenticated"}', true);
-select lives_ok($$insert into public.opening_hours (tenant_id, weekday, opens_at, closes_at) values ('aaaaaaaa-0000-0000-0000-000000000001', 1, '10:00', '20:00')$$, 'manager A inserts hours');
-select results_eq($$update public.opening_hours set closes_at = '21:00' where weekday = 1 returning weekday$$, $$values (1::smallint)$$, 'manager A updates hours');
-select throws_ok($$update public.opening_hours set tenant_id = 'bbbbbbbb-0000-0000-0000-000000000001'$$, '42501', null, 'tenant_id is immutable');
+select throws_ok($$insert into public.opening_hours (tenant_id, weekday, opens_at, closes_at) values ('aaaaaaaa-0000-0000-0000-000000000001', 1, '10:00', '20:00')$$, '42501', null, 'manager A cannot insert hours directly (spec 006 Q-X): manage_replace_hours is the only writer');
+select lives_ok($$select public.manage_replace_hours('aaaaaaaa-0000-0000-0000-000000000001', '[{"weekday":4,"opens_at":"12:00","closes_at":"01:00"},{"weekday":1,"opens_at":"10:00","closes_at":"20:00"}]')$$, 'manager A replaces the week');
+select results_eq($$select closes_at from public.opening_hours where weekday = 1 and tenant_id = 'aaaaaaaa-0000-0000-0000-000000000001'$$, $$values ('20:00'::time)$$, 'and the new row is there');
+select throws_ok($$update public.opening_hours set tenant_id = 'bbbbbbbb-0000-0000-0000-000000000001'$$, '42501', null, 'tenant_id is immutable (and nothing is writable)');
+reset role;
+-- the table constraints still hold for any writer (as postgres, the seed and the fixtures)
 select throws_ok($$insert into public.opening_hours (tenant_id, weekday, opens_at, closes_at) values ('aaaaaaaa-0000-0000-0000-000000000001', 7, '10:00', '20:00')$$, '23514', null, 'weekday out of range rejected');
 select throws_ok($$insert into public.opening_hours (tenant_id, weekday, opens_at, closes_at) values ('aaaaaaaa-0000-0000-0000-000000000001', 2, '10:00', '10:00')$$, '23514', null, 'empty period rejected');
 select throws_ok($$insert into public.opening_hours (tenant_id, weekday, opens_at, closes_at) values ('aaaaaaaa-0000-0000-0000-000000000001', 2, '10:00', '24:00')$$, '23514', null, '24:00 rejected');
 select throws_ok($$update public.menu_items set allergens = '{gluten,kryptonite}'$$, '23514', null, 'invalid allergen rejected');
 select throws_ok($$update public.menu_items set dietary = '{keto}'$$, '23514', null, 'invalid dietary code rejected');
-select results_eq($$delete from public.opening_hours where weekday = 1 returning weekday$$, $$values (1::smallint)$$, 'manager A deletes hours');
+set local role authenticated;
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000000a1","role":"authenticated"}', true);
+select is((select count(*)::int from public.manage_replace_hours('aaaaaaaa-0000-0000-0000-000000000001', '[]')), 0, 'manager A clears the hours (a week of "Closed")');
 reset role;
 
 -- profile constraints (as postgres)

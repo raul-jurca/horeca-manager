@@ -8,6 +8,8 @@
 -- Idempotent: db reset starts from an empty schema; a manual re-run is harmless.
 
 select private.seed_demo_tenant();
+-- Spec 006: the country, the Recommended star and an archived dish of the demo restaurant.
+select private.seed_demo_manage_state(id) from public.tenants where slug = 'bistro' and is_demo;
 select private.seed_demo_orders(id) from public.tenants where slug = 'bistro' and is_demo;
 select private.seed_demo_reservations(id) from public.tenants where slug = 'bistro' and is_demo;
 

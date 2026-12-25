@@ -171,7 +171,7 @@ select is((select count(*)::int from probe_kitchen where fname in ('pos_open_ord
   'catalog: the probe really reaches the named writers (open order, add line, payment, voids, sold-out switch, reservation, queue, manage)');
 -- the same for every function that names kitchen: its source says so
 select is((select array_agg(p.proname::text order by p.proname) from pg_proc p
-  where p.pronamespace in ('public'::regnamespace, 'private'::regnamespace) and p.prokind = 'f' and p.prosrc ~ 'kitchen' and p.proname ~ '^(pos_|reservation_|queue_|manage_|qu_|res_)'),
+  where p.pronamespace in ('public'::regnamespace, 'private'::regnamespace) and p.prokind = 'f' and p.prosrc ~ $re$array\[[^]]*'kitchen'[^]]*\]$re$ and p.proname ~ '^(pos_|reservation_|queue_|manage_|qu_|res_)'),
   array['pos_bump_ticket', 'pos_set_line_status', 'pos_set_ticket_status', 'pos_unbump_ticket'],
   'catalog: of the POS, reservation, queue and manage functions only the four station functions name kitchen in a role list');
 

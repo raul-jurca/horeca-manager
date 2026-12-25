@@ -44,6 +44,8 @@ const item = (n: number, category_id: string, available = true) => ({
   sort_order: n,
   allergens: [],
   dietary: [],
+  featured: false,
+  archived_at: null,
   created_at: ts,
   updated_at: ts,
 });

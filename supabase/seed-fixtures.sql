@@ -525,3 +525,35 @@ begin
 end $$;
 revoke all on function public.e2e_drop_tenant(text) from public, anon, authenticated;
 grant execute on function public.e2e_drop_tenant(text) to service_role;
+
+
+-- Reservations (spec 004): a second tenant with its own settings and bookings, for isolation tests and e2e.
+-- Times are fixed local times on the next days (Europe/Bucharest), so they are always in the future.
+insert into public.reservation_settings (tenant_id, duration, min_lead, horizon_days, max_party, auto_confirm_max, accepting) values
+  ('10000000-0000-0000-0000-000000000002', 90, 30, 30, 10, 4, true)
+on conflict do nothing;
+
+insert into public.reservations (id, tenant_id, starts_at, ends_at, party, name, phone, email, notify_channel, note,
+  status, table_id, source, manage_token_hash, created_by)
+select v.id::uuid, '10000000-0000-0000-0000-000000000002',
+  (((now() at time zone 'Europe/Bucharest')::date + v.day_off) + v.local_time) at time zone 'Europe/Bucharest',
+  (((now() at time zone 'Europe/Bucharest')::date + v.day_off) + v.local_time) at time zone 'Europe/Bucharest' + interval '90 minutes',
+  v.party, v.name, v.phone, v.email, v.channel, v.note, v.status, t.id, 'online',
+  extensions.digest(extensions.gen_random_bytes(16), 'sha256'), null
+from (values
+  ('b0000000-0000-0000-0002-000000000001', 1, time '19:00', 2, 'Luca Preda',    '+40722000201', 'luca.preda@example.com',    'email', null,               'booked',    '1'),
+  ('b0000000-0000-0000-0002-000000000002', 1, time '20:00', 4, 'Elisa Moraru',  '+40722000202', 'elisa.moraru@example.com',  'email', 'Quiet corner',     'booked',    '3'),
+  ('b0000000-0000-0000-0002-000000000003', 2, time '13:00', 3, 'Marius Zamfir', '+40722000203', null,                        'phone', null,               'booked',    '5'),
+  ('b0000000-0000-0000-0002-000000000004', 3, time '19:30', 7, 'Carmen Iliescu','+40722000204', 'carmen.iliescu@example.com','email', 'Company dinner',   'requested', null)
+) as v(id, day_off, local_time, party, name, phone, email, channel, note, status, label)
+left join public.dining_tables t on t.tenant_id = '10000000-0000-0000-0000-000000000002' and t.label = v.label
+on conflict do nothing;
+
+insert into public.reservation_events (tenant_id, reservation_id, actor, action, details)
+select r.tenant_id, r.id, 'guest', 'created', jsonb_build_object('source', r.source, 'status', r.status, 'party', r.party)
+from public.reservations r where r.tenant_id = '10000000-0000-0000-0000-000000000002';
+
+insert into public.notifications (tenant_id, reservation_id, channel, recipient, template, status)
+select r.tenant_id, r.id, r.notify_channel, r.email, 'reservation_requested', 'queued'
+from public.reservations r
+where r.tenant_id = '10000000-0000-0000-0000-000000000002' and r.status = 'requested';

@@ -20,6 +20,7 @@ export const MANAGE_COPY = {
     invalid_input: "Type your password.",
     signed_out: "Your session ended. Sign in again.",
     forbidden: "Only owners and managers can open Admin.",
+    access_off: "Your access to this restaurant is turned off.",
     not_in_plan: "Admin is not part of this restaurant's plan.",
     reauth_required: "Type your password to continue.",
     wrong_password: "Incorrect password. Try again.",

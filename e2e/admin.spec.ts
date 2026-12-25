@@ -5,12 +5,12 @@ import {
   FORMAT_SLUG,
   FORMAT_TENANT_ID,
   OWNER_EMAIL,
+  formatCurrencies,
   resetFormatTenant,
 } from "./admin-support";
 
 // Spec 009 AC 12. Serial: the currency change is shared state of e2e-format,
 // a tenant no other spec uses. The `admin` project resets it before and after.
-test.describe.configure({ mode: "serial" });
 
 const DETAILS = `/admin/tenants/${FORMAT_TENANT_ID}`;
 const ITEM = "e0000000-0000-0000-0093-000000000001";
@@ -86,12 +86,15 @@ test.describe("gates", () => {
   });
 
   test("admin.<root> keeps the path in the 308", async ({ request }) => {
-    const res = await request.get(`${root}/tenants/x`, {
+    const res = await request.get(`${root}/tenants/x?a=1`, {
       maxRedirects: 0,
       headers: { host: `admin.localhost:${PORT}` },
     });
     expect(res.status()).toBe(308);
-    expect(res.headers().location).toMatch(new RegExp(`^http://localhost:${PORT}/admin`));
+    const loc = new URL(res.headers().location!);
+    expect(loc.origin).toBe(`http://localhost:${PORT}`);
+    expect(loc.pathname).toMatch(/^\/admin(\/tenants\/x)?$/);
+    expect(loc.search).toBe("?a=1");
   });
 
   test("/admin on a tenant subdomain is a 404", async ({ request }) => {
@@ -104,6 +107,7 @@ test.describe("gates", () => {
 });
 
 test.describe("platform admin", () => {
+  test.describe.configure({ mode: "serial" });
   // Each test starts from the seeded RON format, so none depends on another's currency change.
   test.beforeEach(resetFormatTenant);
 
@@ -137,11 +141,23 @@ test.describe("platform admin", () => {
     const field = page.getByLabel(/Currency code/);
     await field.fill("EUR");
     await context.clearCookies({ name: "hm_admin" });
+    const answered = page.waitForResponse((r) => r.request().method() === "POST");
     await page.getByRole("button", { name: "Save currency" }).click();
-    // The server action is gated like a page: it never reports success.
+    await answered;
+    // The server action is gated like a page: it never reports success and nothing changed.
     await expect(page.getByRole("status").filter({ hasText: "Currency changed" })).toHaveCount(0);
+    expect(await formatCurrencies()).toEqual({ tenant: "RON", items: ["RON", "RON"] });
     await page.goto(DETAILS);
     await expect(page).toHaveURL(/\/admin\/reauth/);
+  });
+
+  test("an invalid currency code is refused in the form and changes nothing", async ({ page }) => {
+    await adminSignIn(page, DETAILS);
+    await page.getByLabel(/Currency code/).fill("ZZ");
+    await expect(page.getByRole("button", { name: "Save currency" })).toBeDisabled();
+    await page.getByLabel(/Currency code/).fill("QQQ");
+    await expect(page.getByRole("button", { name: "Save currency" })).toBeDisabled();
+    expect(await formatCurrencies()).toEqual({ tenant: "RON", items: ["RON", "RON"] });
   });
 
   test("list, details, change to EUR; public menu, JSON-LD and the closed RON order", async ({
@@ -175,7 +191,13 @@ test.describe("platform admin", () => {
 
     await pub.goto(`/r/${FORMAT_SLUG}/menu/${ITEM}`);
     await expect(pub.locator("main")).toContainText(/1\.234,50\s*EUR/);
+    // Another restaurant keeps its own currency.
+    await pub.goto("/r/bistro/menu");
+    await expect(pub.getByRole("listitem").filter({ hasText: "Ciorbă de burtă" })).toContainText(
+      /28,00\s*lei/,
+    );
     await guest.close();
+    expect(await formatCurrencies()).toEqual({ tenant: "EUR", items: ["EUR", "EUR"] });
 
     // The order closed before the change keeps its own currency.
     const staff = await browser.newContext({ baseURL });

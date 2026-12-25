@@ -81,3 +81,16 @@ files.
   #117.
 - **iOS push** needs an installed web app (phase 10).
 - **PR size.** Q1 and Q3 may each need two PRs.
+
+## Decisions taken during implementation
+- **U8. A booked table stays busy until its booking ends.** Spec AC 1 says a booked table
+  "counts as busy from that reservation's start". The reservation occupies the table until its
+  end, so `queue_eta_inputs` gives that table the latest `ends_at` among booked reservations
+  starting within `avg_turn_minutes`, as its `free_at`. "Computed from spec 004's booked starts"
+  in AC 1 means the booking window, start to end. (Tech lead, 2026-12-25.)
+- **U9. A queue seat marks its table.** A table that the queue seated within the last
+  `avg_turn_minutes` counts as occupied until an order on it closes, so a host's Seat (which
+  opens no order) is not offered twice. Its `free_at` is the seat time plus `avg_turn_minutes`.
+  (Tech lead, 2026-12-25.)
+- **U10. Ties between tables.** When tables are free at the same time, the smallest goes
+  first: `queue_eta_inputs` orders tables by capacity, then id. (Tech lead, 2026-12-25.)

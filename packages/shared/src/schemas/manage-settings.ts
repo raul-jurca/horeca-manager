@@ -142,6 +142,9 @@ export const moveItemInputSchema = z.object({
 });
 export const deleteCategoryInputSchema = z.object({ category_id: idSchema });
 export const deleteItemInputSchema = z.object({ item_id: idSchema });
+/** `manage_set_item_featured`: the star only, so a tap never overwrites a concurrent edit of the item. */
+export const setItemFeaturedSchema = z.object({ item_id: idSchema, featured: z.boolean() });
+export type SetItemFeaturedInput = z.infer<typeof setItemFeaturedSchema>;
 
 /**
  * `manage_upsert_item`; `item_id` null creates. The price is in minor units of the tenant's currency; there is no

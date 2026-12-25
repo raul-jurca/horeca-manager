@@ -877,6 +877,30 @@ isOneToOne: false
 "manage_revoke_invite":
 { Args: { "p_invite_id": string,"p_tenant_id": string }; Returns: undefined
                            },
+"manage_set_item_featured":
+{ Args: { "p_featured": boolean,"p_item_id": string,"p_tenant_id": string }; Returns: {
+              "allergens": (string)[],
+"archived_at": string | null,
+"available": boolean,
+"category_id": string,
+"created_at": string,
+"currency": string,
+"description": string | null,
+"dietary": (string)[],
+"featured": boolean,
+"id": string,
+"name": string,
+"price_minor": number,
+"sort_order": number,
+"tenant_id": string,
+"updated_at": string
+            }
+                          SetofOptions: {
+        from: "*"
+        to: "menu_items"
+        isOneToOne: true
+        isSetofReturn: false
+      } },
 "manage_set_member_active":
 { Args: { "p_active": boolean,"p_member_id": string,"p_tenant_id": string }; Returns: {
               "active": boolean,

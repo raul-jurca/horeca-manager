@@ -3,6 +3,7 @@ import type { MenuItem, TenantMoneyFormat } from "@repo/shared";
 import { cn } from "@/components/ui";
 import { ItemLabels } from "./ItemLabels";
 import { Price } from "./Price";
+import { RecommendedBadge } from "./RecommendedBadge";
 
 /**
  * One menu row, a link to the item page. The href is relative (`menu/<id>`):
@@ -44,6 +45,11 @@ export function MenuItemRow({
             className={item.available ? "text-ink" : "text-ink-muted"}
           />
         </span>
+        {item.featured ? (
+          <span className="block">
+            <RecommendedBadge />
+          </span>
+        ) : null}
         {item.available ? null : (
           <span className="inline-block rounded-sm border border-line-strong px-2 py-0.5 text-label font-medium text-ink-muted">
             Sold out

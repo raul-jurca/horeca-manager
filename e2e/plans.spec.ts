@@ -53,8 +53,10 @@ test.describe("plan Menu (e2e-menu)", () => {
     // The Admin navigation follows the plan too: no reservation or queue settings on the Menu plan.
     await expect(page.getByRole("navigation", { name: "Admin" }).getByRole("link")).toHaveText([
       "Dashboard",
+      "Menu",
       "Staff",
       "QR code",
+      "Settings",
     ]);
     await expectStatus(page, `/r/${MENU}/manage/qr`, 200);
     await expect(

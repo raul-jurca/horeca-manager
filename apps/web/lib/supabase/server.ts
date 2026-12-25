@@ -29,3 +29,19 @@ export async function createClient() {
     },
   });
 }
+
+/**
+ * A client for work scheduled with `after()`. Next refuses `cookies()` (and the store it returned) once the response
+ * is on its way, so the cookies are read NOW, into a snapshot the client reads from later, and nothing is written
+ * back (a refreshed session is the proxy's job). Call it before `after()`, never inside the callback.
+ */
+export async function createDetachedClient() {
+  const snapshot = (await cookies()).getAll();
+  const { url, anonKey } = supabaseEnv();
+  return createServerClient<Database>(url, anonKey, {
+    cookies: {
+      getAll: () => snapshot,
+      setAll() {},
+    },
+  });
+}

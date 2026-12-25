@@ -33,6 +33,8 @@ export const MANAGE_COPY = {
     checking: "Checking that Admin is still unlocked…",
     nav: {
       dashboard: "Dashboard",
+      menu: "Menu",
+      settings: "Settings",
       staff: "Staff",
       qr: "QR code",
       reservations: "Reservation settings",

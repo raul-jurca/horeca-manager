@@ -37,6 +37,25 @@ describe("MenuItemRow", () => {
     expect(screen.queryByText("Sold out")).toBeNull();
   });
 
+  it("shows the house recommendation as text, only for a featured item", () => {
+    const { rerender } = render(
+      <ul>
+        <MenuItemRow format={DEFAULT_MONEY_FORMAT} item={item} href="menu/e1" />
+      </ul>,
+    );
+    expect(screen.queryByText("House recommendation")).toBeNull();
+    rerender(
+      <ul>
+        <MenuItemRow
+          format={DEFAULT_MONEY_FORMAT}
+          item={{ ...item, featured: true }}
+          href="menu/e1"
+        />
+      </ul>,
+    );
+    expect(screen.getByText("House recommendation")).toBeTruthy();
+  });
+
   it("labels an unavailable item as sold out", () => {
     render(
       <ul>

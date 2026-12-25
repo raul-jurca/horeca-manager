@@ -10,6 +10,7 @@ import {
   moveCategoryInputSchema,
   moveItemInputSchema,
   upsertCategoryInputSchema,
+  setItemFeaturedSchema,
   upsertItemInputSchema,
   type DeleteItemResult,
   type MenuCategory,
@@ -109,6 +110,29 @@ export async function upsertItem(slug: string, input: unknown) {
         p_dietary: a.dietary,
         p_available: nullable(a.available),
         p_featured: nullable(a.featured),
+      }),
+    shape: (d): MenuItem | null => {
+      const row = manageItemSchema.safeParse(first(d));
+      return row.success ? row.data : null;
+    },
+    tags: menuTags,
+  });
+}
+
+/**
+ * Flip the Recommended star and nothing else (`manage_set_item_featured`), so a tap never resends, and so never
+ * overwrites, a concurrent edit of the item. Answers the item.
+ */
+export async function setItemFeatured(slug: string, input: unknown) {
+  return runManage({
+    slug,
+    schema: setItemFeaturedSchema,
+    input,
+    call: ({ ctx, supabase }, a) =>
+      supabase.rpc("manage_set_item_featured", {
+        p_tenant_id: ctx.tenant.id,
+        p_item_id: a.item_id,
+        p_featured: a.featured,
       }),
     shape: (d): MenuItem | null => {
       const row = manageItemSchema.safeParse(first(d));

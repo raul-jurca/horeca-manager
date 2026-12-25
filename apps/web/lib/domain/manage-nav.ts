@@ -15,17 +15,19 @@ import { featuresForPath } from "./staff-areas";
  */
 export type ManageNavEntry = {
   path: string;
-  key: "dashboard" | "staff" | "qr" | "reservations" | "queue";
+  key: "dashboard" | "menu" | "settings" | "staff" | "qr" | "reservations" | "queue";
   leavesAdmin?: boolean;
 };
 
 export const MANAGE_NAV: readonly ManageNavEntry[] = [
   { path: "/manage", key: "dashboard" },
+  { path: "/manage/menu", key: "menu" },
   { path: "/manage/staff", key: "staff" },
   { path: "/manage/qr", key: "qr" },
+  { path: "/manage/settings", key: "settings" },
   { path: "/pos/reservations", key: "reservations", leavesAdmin: true },
   { path: "/pos/queue", key: "queue", leavesAdmin: true },
-  // TODO (plan 006, later parts): Menu, Tables, Settings.
+  // TODO (plan 006, later parts): Tables.
 ];
 
 /** The entries the plan allows, in order. */

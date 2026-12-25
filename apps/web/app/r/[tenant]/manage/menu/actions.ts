@@ -12,6 +12,7 @@ import * as menu from "@/lib/manage/menu";
  * - `deleteCategoryAction(slug, { category_id })` -> category id (`category_not_empty`)
  * - `upsertItemAction(slug, { item_id | null, category_id, name, description?, price_minor, allergens, dietary,
  *   available | null, featured | null })` -> `MenuItem`
+ * - `setItemFeaturedAction(slug, { item_id, featured })` -> `MenuItem` (the star only)
  * - `moveItemAction(slug, { item_id, to_index })` -> `MenuItem[]` (the category's items in the new order)
  * - `deleteItemAction(slug, { item_id })` -> `"deleted" | "archived"`
  */
@@ -26,6 +27,9 @@ export async function deleteCategoryAction(slug: string, input: unknown) {
 }
 export async function upsertItemAction(slug: string, input: unknown) {
   return menu.upsertItem(slug, input);
+}
+export async function setItemFeaturedAction(slug: string, input: unknown) {
+  return menu.setItemFeatured(slug, input);
 }
 export async function moveItemAction(slug: string, input: unknown) {
   return menu.moveItem(slug, input);

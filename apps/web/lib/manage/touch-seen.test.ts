@@ -7,7 +7,7 @@ const m = vi.hoisted(() => ({
 }));
 vi.mock("server-only", () => ({}));
 vi.mock("next/server", () => ({ after: m.after }));
-vi.mock("@/lib/supabase/server", () => ({ createClient: m.createClient }));
+vi.mock("@/lib/supabase/server", () => ({ createDetachedClient: m.createClient }));
 
 import { touchMemberSeen } from "./touch-seen";
 
@@ -20,6 +20,17 @@ beforeEach(() => {
 });
 
 describe("touchMemberSeen", () => {
+  it("makes the (detached) client before after() is scheduled", async () => {
+    const order: string[] = [];
+    m.createClient.mockImplementation(async () => {
+      order.push("client");
+      return { rpc: m.rpc };
+    });
+    m.after.mockImplementation(() => order.push("after"));
+    await touchMemberSeen(TENANT);
+    expect(order).toEqual(["client", "after"]);
+  });
+
   it("schedules the call after the response and does not run it inline", async () => {
     await touchMemberSeen(TENANT);
     expect(m.after).toHaveBeenCalledTimes(1);

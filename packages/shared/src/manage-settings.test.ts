@@ -12,6 +12,7 @@ import {
   moneyDisplayInputSchema,
   profileInputSchema,
   replaceHoursInputSchema,
+  setItemFeaturedSchema,
   upsertCategoryInputSchema,
   upsertItemInputSchema,
 } from "./index";
@@ -43,6 +44,7 @@ describe("settings and menu: parity with the migrations", () => {
     for (const fn of [
       "manage_update_profile",
       "manage_get_profile",
+      "manage_set_item_featured",
       "set_tenant_money_display",
       "manage_replace_hours",
       "manage_upsert_category",
@@ -140,6 +142,14 @@ describe("hours input", () => {
     expect(
       replaceHoursInputSchema.safeParse({ rows: Array(HOURS_MAX_ROWS + 1).fill(row) }).success,
     ).toBe(false);
+  });
+});
+
+describe("setItemFeaturedSchema", () => {
+  it("takes an item id and a boolean", () => {
+    expect(setItemFeaturedSchema.safeParse({ item_id: id, featured: true }).success).toBe(true);
+    expect(setItemFeaturedSchema.safeParse({ item_id: id, featured: null }).success).toBe(false);
+    expect(setItemFeaturedSchema.safeParse({ item_id: "x", featured: true }).success).toBe(false);
   });
 });
 

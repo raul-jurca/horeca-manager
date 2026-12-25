@@ -136,7 +136,7 @@ $$;
 select is(
   (select count(*)::int from pg_proc p where p.pronamespace = 'public'::regnamespace
    and (p.proname like 'manage\_%' or p.proname in ('touch_member_seen', 'my_membership_off'))),
-  29, 'twenty-seven manage_* functions (ten of 006a, ten of 006b, get_profile, set_item_featured, the five session ones of #167, and the two of 006e), touch_member_seen and my_membership_off (no overloads)');
+  38, 'thirty-six manage_* functions (ten of 006a, ten of 006b, get_profile, set_item_featured, the five session ones of #167, the two of 006e, and the nine of 006c), touch_member_seen and my_membership_off (no overloads)');
 select is(
   (select count(*)::int from pg_proc p where p.pronamespace = 'public'::regnamespace
    and (p.proname like 'manage\_%' or p.proname in ('touch_member_seen', 'my_membership_off'))

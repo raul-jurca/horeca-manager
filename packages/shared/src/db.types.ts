@@ -45,14 +45,14 @@ isOneToOne: false
                   ]
                 },"dining_tables": {
                   Row: {
-                    "area_id": string,"created_at": string,"height": number,"id": string,"label": string,"pos_x": number,"pos_y": number,"seats": number,"shape": string,"tenant_id": string,"updated_at": string,"width": number
+                    "archived_at": string | null,"area_id": string | null,"created_at": string,"height": number,"id": string,"label": string,"pos_x": number,"pos_y": number,"seats": number,"shape": string,"tenant_id": string,"updated_at": string,"width": number
                   }
                   ComputedFields: never
                   Insert: {
-                    "area_id": string,"created_at"?: string,"height"?: number,"id"?: string,"label": string,"pos_x"?: number,"pos_y"?: number,"seats": number,"shape"?: string,"tenant_id": string,"updated_at"?: string,"width"?: number
+                    "archived_at"?: string | null,"area_id"?: string | null,"created_at"?: string,"height"?: number,"id"?: string,"label": string,"pos_x"?: number,"pos_y"?: number,"seats": number,"shape"?: string,"tenant_id": string,"updated_at"?: string,"width"?: number
                   }
                   Update: {
-                    "area_id"?: string,"created_at"?: string,"height"?: number,"id"?: string,"label"?: string,"pos_x"?: number,"pos_y"?: number,"seats"?: number,"shape"?: string,"tenant_id"?: string,"updated_at"?: string,"width"?: number
+                    "archived_at"?: string | null,"area_id"?: string | null,"created_at"?: string,"height"?: number,"id"?: string,"label"?: string,"pos_x"?: number,"pos_y"?: number,"seats"?: number,"shape"?: string,"tenant_id"?: string,"updated_at"?: string,"width"?: number
                   }
                   Relationships: [
                     {
@@ -807,11 +807,20 @@ isOneToOne: false
 "manage_close_session":
 { Args: { "p_tenant_id": string }; Returns: undefined
                            },
+"manage_delete_area":
+{ Args: { "p_area_id": string,"p_tenant_id": string }; Returns: string
+                           },
 "manage_delete_category":
 { Args: { "p_category_id": string,"p_tenant_id": string }; Returns: string
                            },
 "manage_delete_item":
 { Args: { "p_item_id": string,"p_tenant_id": string }; Returns: string
+                           },
+"manage_delete_map_element":
+{ Args: { "p_element_id": string,"p_tenant_id": string }; Returns: string
+                           },
+"manage_delete_table":
+{ Args: { "p_table_id": string,"p_tenant_id": string }; Returns: string
                            },
 "manage_get_profile":
 { Args: { "p_tenant_id": string }; Returns: Database["public"]['CompositeTypes']["manage_profile_view"]
@@ -842,6 +851,23 @@ isOneToOne: false
               "created_at": string,"email": string,"expires_at": string,"invite_id": string,"role": string,"sent_at": string,"state": string
             }[]
                            },
+"manage_move_area":
+{ Args: { "p_area_id": string,"p_tenant_id": string,"p_to_index": number }; Returns: {
+              "created_at": string,
+"grid_height": number,
+"grid_width": number,
+"id": string,
+"name": string,
+"sort_order": number,
+"tenant_id": string,
+"updated_at": string
+            }[]
+                          SetofOptions: {
+        from: "*"
+        to: "areas"
+        isOneToOne: false
+        isSetofReturn: true
+      } },
 "manage_move_category":
 { Args: { "p_category_id": string,"p_tenant_id": string,"p_to_index": number }; Returns: {
               "created_at": string,
@@ -881,6 +907,48 @@ isOneToOne: false
         to: "menu_items"
         isOneToOne: false
         isSetofReturn: true
+      } },
+"manage_move_map_element":
+{ Args: { "p_area_id"?: string,"p_element_id": string,"p_pos_x": number,"p_pos_y": number,"p_tenant_id": string,"p_version": string }; Returns: {
+              "area_id": string,
+"created_at": string,
+"height": number,
+"id": string,
+"kind": string,
+"label": string | null,
+"pos_x": number,
+"pos_y": number,
+"tenant_id": string,
+"updated_at": string,
+"width": number
+            }
+                          SetofOptions: {
+        from: "*"
+        to: "map_elements"
+        isOneToOne: true
+        isSetofReturn: false
+      } },
+"manage_move_table":
+{ Args: { "p_area_id"?: string,"p_pos_x": number,"p_pos_y": number,"p_table_id": string,"p_tenant_id": string,"p_version": string }; Returns: {
+              "archived_at": string | null,
+"area_id": string | null,
+"created_at": string,
+"height": number,
+"id": string,
+"label": string,
+"pos_x": number,
+"pos_y": number,
+"seats": number,
+"shape": string,
+"tenant_id": string,
+"updated_at": string,
+"width": number
+            }
+                          SetofOptions: {
+        from: "*"
+        to: "dining_tables"
+        isOneToOne: true
+        isSetofReturn: false
       } },
 "manage_open_session":
 { Args: { "p_password": string,"p_tenant_id": string }; Returns: boolean
@@ -1009,6 +1077,23 @@ isOneToOne: false
         isOneToOne: true
         isSetofReturn: false
       } },
+"manage_upsert_area":
+{ Args: { "p_area_id": string,"p_grid_height": number,"p_grid_width": number,"p_name": string,"p_tenant_id": string,"p_version": string }; Returns: {
+              "created_at": string,
+"grid_height": number,
+"grid_width": number,
+"id": string,
+"name": string,
+"sort_order": number,
+"tenant_id": string,
+"updated_at": string
+            }
+                          SetofOptions: {
+        from: "*"
+        to: "areas"
+        isOneToOne: true
+        isSetofReturn: false
+      } },
 "manage_upsert_category":
 { Args: { "p_category_id": string,"p_name": string,"p_station": string,"p_tenant_id": string }; Returns: {
               "created_at": string,
@@ -1046,6 +1131,48 @@ isOneToOne: false
                           SetofOptions: {
         from: "*"
         to: "menu_items"
+        isOneToOne: true
+        isSetofReturn: false
+      } },
+"manage_upsert_map_element":
+{ Args: { "p_area_id": string,"p_element_id": string,"p_height": number,"p_kind": string,"p_label": string,"p_pos_x": number,"p_pos_y": number,"p_tenant_id": string,"p_version": string,"p_width": number }; Returns: {
+              "area_id": string,
+"created_at": string,
+"height": number,
+"id": string,
+"kind": string,
+"label": string | null,
+"pos_x": number,
+"pos_y": number,
+"tenant_id": string,
+"updated_at": string,
+"width": number
+            }
+                          SetofOptions: {
+        from: "*"
+        to: "map_elements"
+        isOneToOne: true
+        isSetofReturn: false
+      } },
+"manage_upsert_table":
+{ Args: { "p_area_id": string,"p_height": number,"p_label": string,"p_pos_x": number,"p_pos_y": number,"p_seats": number,"p_shape": string,"p_table_id": string,"p_tenant_id": string,"p_version": string,"p_width": number }; Returns: {
+              "archived_at": string | null,
+"area_id": string | null,
+"created_at": string,
+"height": number,
+"id": string,
+"label": string,
+"pos_x": number,
+"pos_y": number,
+"seats": number,
+"shape": string,
+"tenant_id": string,
+"updated_at": string,
+"width": number
+            }
+                          SetofOptions: {
+        from: "*"
+        to: "dining_tables"
         isOneToOne: true
         isSetofReturn: false
       } },

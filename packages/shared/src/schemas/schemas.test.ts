@@ -211,6 +211,7 @@ describe("floor schemas", () => {
       shape: "square",
       width: 2,
       height: 2,
+      archived_at: null,
     };
     expect(diningTableSchema.safeParse(ok).success).toBe(true);
     expect(diningTableSchema.safeParse({ ...ok, seats: 0 }).success).toBe(false);
@@ -218,6 +219,21 @@ describe("floor schemas", () => {
     expect(diningTableSchema.safeParse({ ...ok, label: "x".repeat(41) }).success).toBe(false);
     expect(diningTableSchema.safeParse({ ...ok, label: "x".repeat(40) }).success).toBe(true);
     expect(diningTableSchema.safeParse({ ...ok, pos_x: 1.5 }).success).toBe(false);
+  });
+  it("dining table: an archived table may have lost its area", () => {
+    const archived = {
+      ...base,
+      area_id: null,
+      label: "S7",
+      seats: 4,
+      pos_x: 0,
+      pos_y: 0,
+      shape: "square",
+      width: 2,
+      height: 2,
+      archived_at: "2026-11-25T09:00:00+00:00",
+    };
+    expect(diningTableSchema.safeParse(archived).success).toBe(true);
   });
   it("dining table: shape and size", () => {
     const ok = {
@@ -230,6 +246,7 @@ describe("floor schemas", () => {
       shape: "stool",
       width: 1,
       height: 1,
+      archived_at: null,
     };
     expect(diningTableSchema.safeParse(ok).success).toBe(true);
     expect(diningTableSchema.safeParse({ ...ok, shape: "rectangle", width: 4 }).success).toBe(true);

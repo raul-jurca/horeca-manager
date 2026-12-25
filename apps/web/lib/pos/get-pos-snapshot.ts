@@ -81,6 +81,8 @@ export async function getPosSnapshot(slug: string): Promise<PosSnapshot> {
       .from("dining_tables")
       .select("id,area_id,label,seats,shape,width,height,pos_x,pos_y")
       .eq("tenant_id", tenant.id)
+      // spec 003 amendment 6 AC 2: an archived table is on no map (it stays readable for history elsewhere)
+      .is("archived_at", null)
       .order("label"),
     supabase
       .from("map_elements")
@@ -107,6 +109,7 @@ export async function getPosSnapshot(slug: string): Promise<PosSnapshot> {
   );
   const tablesByArea = new Map<string, PosMapArea["tables"]>();
   for (const t of tableRow.array().parse(tables.data)) {
+    if (t.area_id === null) continue; // only an archived table has no area; the query already excludes those
     const open = openByTable.get(t.id);
     const list = tablesByArea.get(t.area_id) ?? [];
     list.push({

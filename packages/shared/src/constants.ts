@@ -245,6 +245,45 @@ export const MANAGE_ERROR_CODES = {
 } as const;
 export type ManageErrorCode = keyof typeof MANAGE_ERROR_CODES;
 
+/**
+ * Tables, areas and map elements (spec 006 AC 14-18, migration 20270110000100). Details of the manage codes:
+ *   area_not_empty (MG003): `tables` or `map_elements` (what is still in the area).
+ *   map_conflict (MG004): `bounds` (off the grid) or `overlap` (on another active table or map element).
+ *   stale_version (MG005): the `updated_at` that was read is not the stored one ("Someone else changed this; reload").
+ *   table_in_use (MG006): `<holder>:<id>` with holder `order`, `booking`, `seated`, `called` or `queue_seated`, or
+ *   `seats:<booking id>` when lowering the seats would leave a future booking without a table that fits.
+ *   not_found (MG010): unknown, foreign or ARCHIVED row. invalid_input (22023): detail is the field; for a table also
+ *   `label_taken` (another active table has the label). `limit_reached` (PL002, detail `max_areas`) comes from
+ *   `PLAN_ERROR_CODES`.
+ */
+export const TABLE_HOLDERS = [
+  "order",
+  "booking",
+  "seated",
+  "called",
+  "queue_seated",
+  "seats",
+] as const;
+export type TableHolder = (typeof TABLE_HOLDERS)[number];
+/** `manage_delete_table` returns one of these: archived when anything references the table, else deleted. */
+export const DELETE_TABLE_RESULTS = ["deleted", "archived"] as const;
+export type DeleteTableResult = (typeof DELETE_TABLE_RESULTS)[number];
+/** Grid bounds of an area (`areas_grid_*_range`), seats and size limits of `manage_upsert_table`. */
+export const AREA_GRID_MIN = 4;
+export const AREA_GRID_MAX = 200;
+export const TABLE_LABEL_MAX = 40;
+export const TABLE_SEATS_MAX = 99;
+export const TABLE_SIZE_MAX = 20;
+export const MAP_ELEMENT_SIZE_MAX = 200;
+export const MAP_ELEMENT_LABEL_MAX = 40;
+/** The position a writer accepts (anything past the grid is MG004 `bounds`, not `invalid_input`). */
+export const TABLES_POSITION_MAX = 1000;
+/** The private Realtime topic of table, area and map element changes; event `tables`, payload `TablesEvent`. */
+export const TABLES_REALTIME_EVENT = "tables";
+export const tablesTopic = (tenantId: string) => `tenant:${tenantId}:tables`;
+export const TABLES_EVENT_KINDS = ["area", "table", "map_element"] as const;
+export const TABLES_EVENT_ACTIONS = ["created", "updated", "moved", "deleted", "archived"] as const;
+
 /** An invite is valid for this long after it is sent (`admin_send_invite`). */
 export const INVITE_VALID_DAYS = 7;
 /** Sends of one invite allowed per hour (`admin_send_invite`, then `invite_rate_limited`). */

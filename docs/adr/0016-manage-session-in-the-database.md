@@ -60,5 +60,5 @@ own JWT could call them directly and skip the password check (issue #167).
   (40P01) and a retry works. A non-sliding first check in the staff writers would remove it; left for when they are next edited.
 - The demo's one-click logins share one account per role, so "close all sessions" of one visitor ends the others' (demo only).
 - Reads that never go through a definer (a page's own select on public menu data) are not gated by the session.
-- Not covered: direct writes to `areas` and `dining_tables` by an owner or manager (RLS policies of the schema
-  migration). They need their own `manage_*` definers (006c) before the gate covers the floor.
+- Covered since 006c (migration 20270110000000): `areas`, `dining_tables` and `map_elements` have no client write grant
+  and no write policy; every floor write is a `manage_*` definer behind the gate.

@@ -89,7 +89,7 @@ select throws_ok($$update public.areas set grid_width = 10 where id = 'aaaaaaaa-
 select throws_ok($$update public.areas set grid_height = 10 where id = 'aaaaaaaa-0000-0000-0000-0000000006a1'$$, '42501', null, 'manager cannot update grid_height');
 select throws_ok($$insert into public.dining_tables (tenant_id, area_id, label, seats, shape) values ('aaaaaaaa-0000-0000-0000-000000000006', 'aaaaaaaa-0000-0000-0000-0000000006a1', 'X', 1, 'stool')$$, '42501', null, 'manager cannot insert a table with a shape');
 select throws_ok($$insert into public.areas (tenant_id, name, grid_width) values ('aaaaaaaa-0000-0000-0000-000000000006', 'X', 10)$$, '42501', null, 'manager cannot insert an area with a canvas size');
-select lives_ok($$update public.dining_tables set label = 'T1b', seats = 5 where id = 'aaaaaaaa-0000-0000-0000-0000000006d1'$$, 'manager can still update the old columns');
+select throws_ok($$update public.dining_tables set label = 'T1b', seats = 5 where id = 'aaaaaaaa-0000-0000-0000-0000000006d1'$$, '42501', null, 'nor the old columns (spec 006 Q-X: manage_upsert_table is the only writer)');
 reset role;
 
 -- ====================================================== seeded layout fits (demo data)

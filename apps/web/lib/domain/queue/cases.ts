@@ -101,13 +101,14 @@ export const ETA_CASES: EtaCase[] = [
     expected: [eta(1, 20), eta(2, 20)],
   },
   {
-    name: "reservation-driven free_at: a free table booked in 40 min is busy from then",
+    name: "reservation-driven free_at: a free table booked in 40 min is busy until the booking ends",
     now: NOW,
     avg_turn_minutes: 60,
-    // SQL returns the reservation start as free_at for a table booked within avg_turn.
-    tables: [t(2, null, "2026-12-25T18:40:00Z")],
+    // SQL returns the reservation's ends_at as free_at for a table booked within avg_turn: a booking from
+    // 18:40 to 20:40 (120 min), so the table is free at 20:40.
+    tables: [t(2, null, "2026-12-25T20:40:00Z")],
     entries: [e(1, 2)],
-    expected: [eta(1, 40)],
+    expected: [eta(1, 160)],
   },
   {
     name: "avg_turn chaining on one free table",

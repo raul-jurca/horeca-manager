@@ -265,13 +265,27 @@ language sql stable set search_path = '' as $$
 $$;
 revoke all on function private.qu_status(public.queue_entries) from public, anon, authenticated;
 
--- A table is occupied when it has an open order, or a seated booking that has not ended (a host seats a booking
--- without opening an order). A queue entry seated by a host leaves no mark: only orders and bookings count.
+-- The mark a host's Seat leaves (a host opens no order): the closed_at of the latest queue entry seated on the
+-- table within the last avg_turn_minutes, unless an order on that table was closed (paid or cancelled) after it:
+-- then the party has left and the mark lapses. Null when there is none.
+create function private.qu_seat_mark(p_tenant_id uuid, p_table_id uuid) returns timestamptz
+language sql stable set search_path = '' as $$
+  select max(q.closed_at)
+  from public.queue_entries q
+  where q.tenant_id = p_tenant_id and q.table_id = p_table_id and q.status = 'seated'
+    and q.closed_at > now() - make_interval(mins => (private.qu_settings(p_tenant_id)).avg_turn_minutes)
+    and not exists (select 1 from public.orders o
+                    where o.tenant_id = p_tenant_id and o.table_id = p_table_id and o.status <> 'open' and o.closed_at > q.closed_at);
+$$;
+revoke all on function private.qu_seat_mark(uuid, uuid) from public, anon, authenticated;
+
+-- A table is occupied when it has an open order, a seated booking that has not ended, or the mark of a queue Seat.
 create function private.qu_table_occupied(p_tenant_id uuid, p_table_id uuid) returns boolean
 language sql stable set search_path = '' as $$
   select exists (select 1 from public.orders o where o.tenant_id = p_tenant_id and o.table_id = p_table_id and o.status = 'open')
       or exists (select 1 from public.reservations r where r.tenant_id = p_tenant_id and r.table_id = p_table_id
-                 and r.status = 'seated' and r.ends_at > now());
+                 and r.status = 'seated' and r.ends_at > now())
+      or private.qu_seat_mark(p_tenant_id, p_table_id) is not null;
 $$;
 revoke all on function private.qu_table_occupied(uuid, uuid) from public, anon, authenticated;
 
@@ -366,8 +380,11 @@ end $$;
 --            now, else the raw instant (the app clamps it to now + 5 minutes):
 --              * occupied: the open order's opened_at + avg_turn_minutes (a seated booking without an order counts
 --                as occupied since its starts_at);
---              * a `booked` reservation starting within the next avg_turn_minutes: that reservation's starts_at
---                (the earliest one). Both apply: the later instant wins.
+--              * a queue Seat on it within the last avg_turn_minutes with no order closed since (the host's Seat
+--                opens no order): the seat time + avg_turn_minutes;
+--              * a `booked` reservation starting within the next avg_turn_minutes: the table is busy for the
+--                reservation itself, so that reservation's ends_at (the latest one).
+--              All that apply: the latest instant wins.
 --            Ordered by capacity, then id, so equal free times go to the smallest table (tech lead decision).
 --   entries  the waiting entries that have not expired: party, area_id and position, where position is the rank
 --            (1 = next), ordered by position.
@@ -397,9 +414,10 @@ begin
               where r.tenant_id = v_id and r.table_id = d.id and r.status = 'seated' and r.ends_at > now()
                 and not exists (select 1 from public.orders o2 where o2.tenant_id = v_id and o2.table_id = d.id and o2.status = 'open')
               order by r.starts_at desc limit 1),
-            (select min(r.starts_at) from public.reservations r
+            (select max(r.ends_at) from public.reservations r
               where r.tenant_id = v_id and r.table_id = d.id and r.status = 'booked'
-                and r.starts_at >= now() and r.starts_at <= now() + v_turn_i)
+                and r.starts_at >= now() and r.starts_at <= now() + v_turn_i),
+            private.qu_seat_mark(v_id, d.id) + v_turn_i
           ) as free_at
         from public.dining_tables d where d.tenant_id = v_id
       ) x), '[]'::jsonb),

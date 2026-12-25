@@ -415,8 +415,26 @@ select is((select r.status from public.queue_seat('a0000000-0000-0000-0016-00000
 select pg_temp.act_pg();
 select is((select count(*)::int from public.orders where tenant_id = 'a0000000-0000-0000-0016-000000000001' and table_id = 'a0000000-0000-0000-0016-0000000000d4'), 0, 'seat: a host opens no order');
 select is((select count(*)::int from public.orders where tenant_id = 'a0000000-0000-0000-0016-000000000001'), 1, 'seat: one order in total (A2)');
+-- a host's Seat marks the table (spec decision: closed_at + avg_turn, until an order on it closes later)
+select is((select count(*)::int from private.qu_seat_mark('a0000000-0000-0000-0016-000000000001', 'a0000000-0000-0000-0016-0000000000d4') m where m is not null), 1, 'seat mark: the host''s Seat on A4 left a mark');
+select is((select count(*)::int from public.queue_eta_inputs('q-a') e, jsonb_array_elements(e.tables) t where t->>'free_at' is not null and (t->>'capacity')::int = 4), 2, 'seat mark: eta inputs: A2 (open order) and A4 (the mark) are not free now');
+select pg_temp.act_auth('00000000-0000-0000-0016-0000000000a3');
+select is((select count(*)::int from public.queue_free_tables('a0000000-0000-0000-0016-000000000001', 3)), 0, 'seat mark: no table is free for 3: A2 order, A3 seated booking, A4 the mark');
+with c as (select * from public.queue_add_walk_in('a0000000-0000-0000-0016-000000000001', 'Next', 2)) insert into ctx select 'nx', token from c;
+select is(pg_temp.err(format($f$select public.queue_seat('a0000000-0000-0000-0016-000000000001', %L, 'a0000000-0000-0000-0016-0000000000d4')$f$, pg_temp.eid('nx'))), 'QU007|table_occupied|A4', 'seat mark: a second Seat on A4 is refused');
+select pg_temp.act_pg();
+-- the party leaves: an order on A4 closes after the Seat, so the mark lapses
+update public.queue_entries set closed_at = now() - interval '5 minutes', joined_at = now() - interval '20 minutes' where id = pg_temp.eid('g2');
+insert into public.orders (tenant_id, table_id, status, guest_count, opened_by, opened_at, closed_at)
+values ('a0000000-0000-0000-0016-000000000001', 'a0000000-0000-0000-0016-0000000000d4', 'closed', 3, '00000000-0000-0000-0016-0000000000a4', now() - interval '4 minutes', now());
+select is(private.qu_seat_mark('a0000000-0000-0000-0016-000000000001', 'a0000000-0000-0000-0016-0000000000d4'), null, 'seat mark: lapses once an order on the table closes later');
+select pg_temp.act_auth('00000000-0000-0000-0016-0000000000a3');
+select is((select string_agg(f.label, ',') from public.queue_free_tables('a0000000-0000-0000-0016-000000000001', 3) f), 'A4', 'seat mark: A4 is free again');
+select is((select r.status from public.queue_seat('a0000000-0000-0000-0016-000000000001', pg_temp.eid('nx'), 'a0000000-0000-0000-0016-0000000000d4') r), 'seated', 'seat mark: and can be seated again');
+select pg_temp.act_pg();
+
 -- an order opened by someone else between the check and the seat is refused and rolled back
-select is((select count(*)::int from public.queue_entries where tenant_id = 'a0000000-0000-0000-0016-000000000001' and status = 'seated'), 2, 'seat: two seated entries');
+select is((select count(*)::int from public.queue_entries where tenant_id = 'a0000000-0000-0000-0016-000000000001' and status = 'seated'), 3, 'seat: three seated entries (g3, g2 and Next)');
 
 -- remove
 select pg_temp.act_auth('00000000-0000-0000-0016-0000000000a2');
@@ -537,7 +555,7 @@ select is(pg_temp.err($$select * from public.queue_join('q-o', 'Late', 2, null, 
 -- ================================================================== free_at: the semantics of apps/web/lib/domain/queue/cases.ts
 -- parity: free tables are free now (null)
 -- parity: occupied tables free at opened_at + avg_turn_minutes (the app clamps to now + 5 minutes)
--- parity: reservation-driven free_at: a free table booked within avg_turn is returned at the reservation's start
+-- parity: reservation-driven free_at: a free table booked within avg_turn is returned at the reservation's ends_at
 select pg_temp.act_pg();
 insert into public.queue_settings (tenant_id, avg_turn_minutes) values ('c0000000-0000-0000-0016-000000000008', 60);
 insert into public.orders (tenant_id, table_id, guest_count, opened_by, opened_at) values
@@ -558,9 +576,10 @@ grant all on p_inputs to public;
 -- tables are ordered by capacity, then id: P1 (2), P2 (2), P3 (4), P4 (4), P5 (6)
 select is((select (t->>'free_at') is null from p_inputs, jsonb_array_elements(tables) with ordinality x(t, i) where i = 1), true, 'free_at: P1 (a cancelled booking in 30 minutes does not count) is free now: null');
 select is((select ((t->>'free_at')::timestamptz - now()) from p_inputs, jsonb_array_elements(tables) with ordinality x(t, i) where i = 2), interval '40 minutes', 'free_at: P2, an order opened 20 minutes ago with avg_turn 60, frees in 40 minutes');
-select is((select ((t->>'free_at')::timestamptz - now()) from p_inputs, jsonb_array_elements(tables) with ordinality x(t, i) where i = 3), interval '40 minutes', 'free_at: P3, free but booked in 40 minutes, is the reservation''s start');
+select is((select ((t->>'free_at')::timestamptz - now()) from p_inputs, jsonb_array_elements(tables) with ordinality x(t, i) where i = 3), interval '160 minutes', 'free_at: P3, free but booked in 40 minutes (for 2 hours), is the reservation''s ends_at');
 select is((select (t->>'free_at') is null from p_inputs, jsonb_array_elements(tables) with ordinality x(t, i) where i = 4), true, 'free_at: P4, booked in 90 minutes (beyond avg_turn), is free now');
-select is((select ((t->>'free_at')::timestamptz - now()) from p_inputs, jsonb_array_elements(tables) with ordinality x(t, i) where i = 5), interval '30 minutes', 'free_at: P5, an overdue order (opened 90 minutes ago) and a booking in 30 minutes: the later instant, the booking');
+select is((select ((t->>'free_at')::timestamptz - now()) from p_inputs, jsonb_array_elements(tables) with ordinality x(t, i) where i = 5), interval '150 minutes', 'free_at: P5, an overdue order (opened 90 minutes ago) and a booking in 30 minutes: the later instant, the booking''s ends_at');
+-- parity: seat mark: a table a queue Seat filled within avg_turn (no order closed since) frees at closed_at + avg_turn
 select is((select (e.avg_turn_minutes)::text from p_inputs e), '60', 'free_at: the avg turn is returned for the app''s clamp');
 
 -- ================================================================== Realtime on tenant:<id>:queue

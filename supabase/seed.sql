@@ -7,6 +7,10 @@
 -- Test fixtures (barul-vechi, the e2e tenants) are in seed-fixtures.sql, loaded locally and in CI only.
 -- Idempotent: db reset starts from an empty schema; a manual re-run is harmless.
 
+-- Spec 006 amendment 1: the activity log's triggers do not write while this flag is on (honoured only for a trusted role,
+-- never anon or authenticated). The seed's log is written by private.seed_demo_activity below.
+select set_config('app.seeding', 'on', false);
+
 select private.seed_demo_tenant();
 -- Spec 006: the country, the Recommended star and an archived dish of the demo restaurant.
 select private.seed_demo_manage_state(id) from public.tenants where slug = 'bistro' and is_demo;
@@ -18,3 +22,8 @@ select private.seed_demo_queue(id) from public.tenants where slug = 'bistro' and
 -- Staff (spec 006): "Last active" times for the demo members, so /manage/staff is not empty. The members and their
 -- roles come from private.seed_demo_tenant (bistro) and seed-fixtures.sql (barul-vechi), which repeats this call.
 select private.demo_last_seen(id) from public.tenants where is_demo;
+
+-- Spec 006 amendment 1 (AC 10): the demo's activity log, built from the orders seeded above.
+select private.seed_demo_activity(id) from public.tenants where slug = 'bistro' and is_demo;
+
+select set_config('app.seeding', 'off', false);

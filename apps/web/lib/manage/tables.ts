@@ -272,8 +272,7 @@ export async function loadTablesEditorPage(
       .from("dining_tables")
       .select("*")
       .eq("tenant_id", gate.tenant.id)
-      .is("archived_at", null)
-      .order("label"),
+      .is("archived_at", null),
     supabase
       .from("map_elements")
       .select("*")
@@ -298,6 +297,10 @@ export async function loadTablesEditorPage(
     if (!a) continue;
     a.tables.push(t);
     tableCount++;
+  }
+  // "T2" before "T10": the database sorts as text
+  for (const a of byArea.values()) {
+    a.tables.sort((x, y) => x.label.localeCompare(y.label, undefined, { numeric: true }));
   }
   for (const e of es.data) byArea.get(e.area_id)?.map_elements.push(e);
 

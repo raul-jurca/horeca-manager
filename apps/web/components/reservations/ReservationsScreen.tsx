@@ -108,7 +108,7 @@ export function ReservationsScreen({
   });
 
   // A table added, renamed, moved or archived in /manage/tables (spec 006 AC 17-18): reload the pickers.
-  useTablesChannel(snap.tenantId, () => void reload());
+  useTablesChannel(snap.tenantId, () => void reload(), { onSubscribed: () => void reload() });
 
   const nowMs = serverNow(offset, clock > 0 ? clock : Date.parse(snap.serverTime) - offset);
   const window = dayWindow(nowMs, snap.timezone, snap.settings.horizon_days);

@@ -66,7 +66,10 @@ export default async function MenuPage({ params }: PageProps<"/r/[tenant]/menu">
     <>
       <JsonLd data={menuJsonLd(profile, categories, canonicalUrl(slug, "/menu"))} />
       <CategoryNav categories={categories} />
-      <main className="mx-auto w-full max-w-3xl flex-1 space-y-8 px-5 pt-6 pb-12 sm:px-8">
+      <main
+        data-testid="menu-content"
+        className="mx-auto w-full max-w-3xl flex-1 space-y-8 px-5 pt-6 pb-12 sm:px-8"
+      >
         <h1 className="font-serif text-[44px] leading-[48px] tracking-tight text-ink sm:text-display-xl">
           Menu
         </h1>

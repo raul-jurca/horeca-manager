@@ -169,7 +169,7 @@ export function StatsView({
 }) {
   const showTabs = state.kind !== "locked-stats";
   return (
-    <div className="space-y-4">
+    <div data-testid="stats-content" className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
         <h1 className="font-serif text-4xl leading-tight tracking-tight text-ink">
           {STATS_COPY.title}

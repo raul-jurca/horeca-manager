@@ -228,6 +228,13 @@ type tokens), never a raw colour.
   `router.push` or `router.replace` to the same URL. Moving to another table is a navigation and may show one.
 - A failed refresh or an offline device keeps the current content (offline wording belongs to spec 007).
 - An error goes to the route's `error.tsx`.
+- **A cached, prerendered page has no `loading.tsx`.** The public home page, the menu and the item page are
+  served from the cache. A loading boundary above them would stream their content behind a script, and with
+  JavaScript off the page would be blank. Their content is already in the HTML, so there is nothing to wait for.
+  A page that reads the request (cookies, search params, a booking token) is dynamic and does have one.
+- **An in-form placeholder has no `LoadingRegion` when a status line already says it.** The booking form's
+  time grid shows `TimeGridSkeleton` while a day loads, next to its own "Loading times" status. A second region
+  would announce the same thing twice.
 
 **Motion**
 

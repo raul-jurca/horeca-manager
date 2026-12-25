@@ -12,3 +12,4 @@ export * from "./reservations";
 export * from "./queue";
 export * from "./manage";
 export * from "./manage-staff";
+export * from "./manage-settings";

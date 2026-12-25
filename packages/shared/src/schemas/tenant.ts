@@ -151,12 +151,6 @@ export const tenantProfileSchema = tenantPublicSchema.extend({
 >;
 export type TenantProfile = z.infer<typeof tenantProfileSchema>;
 
-/** Columns an owner may update (the column-level grant). */
-export const tenantUpdateSchema = z.object({
-  name: nameSchema,
-  timezone: timezoneSchema,
-}) satisfies z.ZodType<Pick<Tables["tenants"]["Update"], "name" | "timezone">>;
-
 /** A member's display name: trimmed length 1 to 60 (the table's check constraint). */
 export const displayNameSchema = z.string().trim().min(1).max(60);
 

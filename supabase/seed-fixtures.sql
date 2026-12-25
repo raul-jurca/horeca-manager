@@ -649,9 +649,9 @@ from public.queue_entries q where q.tenant_id = '10000000-0000-0000-0000-0000000
 
 -- ------------------------------------------- queue e2e (spec 005, plan Q6)
 -- e2e-queue (N = 94, plan Full, not a demo) is the queue e2e's own restaurant. It is open around the clock, so the
--- tests never depend on the time of day (barul-vechi has hours, and closes on Mondays): two overlapping rows per
--- weekday (06:00 to 05:59 the next day, 18:00 to 17:59 the next day) cover every instant with at least 11 hours
--- left, because one opening-hours row can neither be 24 hours long nor leave no gap. Two areas (so the area
+-- tests never depend on the time of day (barul-vechi has hours, and closes on Mondays): "open all day" on every
+-- weekday is two touching rows (00:00-12:00 and 12:00-00:00, spec 006 Q-V). A whole week of touching rows has no end,
+-- so an entry expires 12 hours after it joined. Two areas (so the area
 -- preference shows), eight tables, and one user per queue role (owner, manager, host, waiter), ids ...00b1 to b4.
 insert into public.tenants (id, slug, name, timezone, is_demo, plan_code) values
   ('10000000-0000-0000-0000-000000000094', 'e2e-queue', 'E2E Queue', 'Europe/Bucharest', false, 'full')
@@ -791,7 +791,7 @@ begin
   if p_open then
     insert into public.opening_hours (tenant_id, weekday, opens_at, closes_at)
     select v_tenant, d, t.o, t.c
-    from generate_series(0, 6) d, (values (time '06:00', time '05:59'), (time '18:00', time '17:59')) t(o, c);
+    from generate_series(0, 6) d, (values (time '00:00', time '12:00'), (time '12:00', time '00:00')) t(o, c);
   end if;
 end $$;
 revoke all on function public.e2e_queue_hours(boolean) from public, anon, authenticated;

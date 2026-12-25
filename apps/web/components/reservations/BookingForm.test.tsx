@@ -217,7 +217,11 @@ describe("BookingForm submit", () => {
       "textContent",
       expect.stringContaining("Something went wrong"),
     );
-    expect(screen.getByRole("button", { name: /^Book for/ })).toHaveProperty("disabled", false);
+    // The alert is set before the transition ends, so wait for the button to come back.
+    expect(await screen.findByRole("button", { name: /^Book for/ })).toHaveProperty(
+      "disabled",
+      false,
+    );
   });
 
   it("slot_taken: says so, clears the pick and reloads the times", async () => {

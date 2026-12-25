@@ -1,5 +1,5 @@
 begin;
-select plan(49);
+select plan(52);
 
 -- ---------------------------------------------------------------- fixtures
 -- Runs as postgres (bypasses RLS). Fixed UUIDs keep assertions readable.
@@ -95,9 +95,10 @@ select throws_ok($$insert into public.areas (tenant_id, name) values ('aaaaaaaa-
   '42501', null, 'B member cannot insert area with tenant A id');
 select throws_ok($$insert into public.menu_categories (tenant_id, name) values ('aaaaaaaa-0000-0000-0000-000000000001', 'Evil')$$,
   '42501', null, 'B member cannot insert menu category with tenant A id');
-select is_empty($$ update public.menu_items set name = 'Hacked' returning 1 $$, 'B member updates no A menu items');
-select is_empty($$ delete from public.menu_items returning 1 $$, 'B member deletes no A menu items');
-select is_empty($$ update public.tenants set name = 'Hacked' returning 1 $$, 'B manager (not owner) cannot rename tenants');
+-- spec 006 Q-X: no client has a write grant on the menu, so the answer is a permission error, not an empty result
+select throws_ok($$ update public.menu_items set name = 'Hacked' returning 1 $$, '42501', null, 'B member updates no A menu items');
+select throws_ok($$ delete from public.menu_items returning 1 $$, '42501', null, 'B member deletes no A menu items');
+select throws_ok($$ update public.tenants set name = 'Hacked' returning 1 $$, '42501', null, 'B manager (not owner) cannot rename tenants');
 select throws_ok($$insert into public.tenant_members (tenant_id, user_id, role)
   values ('aaaaaaaa-0000-0000-0000-000000000001', '00000000-0000-0000-0000-0000000000b1', 'owner')$$,
   '42501', null, 'no client writes to tenant_members (self-escalation blocked)');
@@ -111,26 +112,30 @@ select is((select count(*)::int from public.dining_tables), 1, 'waiter reads own
 select throws_ok($$insert into public.menu_items (tenant_id, category_id, name, price_minor)
   values ('aaaaaaaa-0000-0000-0000-000000000001', 'aaaaaaaa-0000-0000-0000-0000000000c1', 'W', 1)$$,
   '42501', null, 'waiter cannot insert menu items');
-select is_empty($$ update public.menu_items set name = 'W' returning 1 $$, 'waiter cannot update menu items');
-select is_empty($$ delete from public.menu_items returning 1 $$, 'waiter cannot delete menu items');
+select throws_ok($$ update public.menu_items set name = 'W' returning 1 $$, '42501', null, 'waiter cannot update menu items');
+select throws_ok($$ delete from public.menu_items returning 1 $$, '42501', null, 'waiter cannot delete menu items');
 reset role;
 
 -- ------------------------------------------------------------ manager in A
 set local role authenticated;
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000000a1","role":"authenticated"}', true);
 
-select lives_ok($$insert into public.menu_items (tenant_id, category_id, name, price_minor)
-  values ('aaaaaaaa-0000-0000-0000-000000000001', 'aaaaaaaa-0000-0000-0000-0000000000c1', 'Soup', 1800)$$, 'manager inserts menu item');
-select isnt_empty($$ update public.menu_items set price_minor = 2000 where name = 'Soup' returning 1 $$, 'manager updates menu item');
-select isnt_empty($$ delete from public.menu_items where name = 'Soup' returning 1 $$, 'manager deletes menu item');
+-- spec 006 Q-X: a manager writes the menu through the definer functions only
+select throws_ok($$insert into public.menu_items (tenant_id, category_id, name, price_minor)
+  values ('aaaaaaaa-0000-0000-0000-000000000001', 'aaaaaaaa-0000-0000-0000-0000000000c1', 'Soup', 1800)$$, '42501', null, 'manager cannot insert menu items directly');
+select throws_ok($$ update public.menu_items set price_minor = 2000 where name = 'Schnitzel' returning 1 $$, '42501', null, 'manager cannot update menu items directly');
+select throws_ok($$ delete from public.menu_items where name = 'Schnitzel' returning 1 $$, '42501', null, 'manager cannot delete menu items directly');
+select lives_ok($$select public.manage_upsert_item('aaaaaaaa-0000-0000-0000-000000000001', null, 'aaaaaaaa-0000-0000-0000-0000000000c1', 'Soup', null, 1800, null, null, null, null)$$, 'manager inserts a menu item through manage_upsert_item');
+select is((select public.manage_delete_item('aaaaaaaa-0000-0000-0000-000000000001', (select id from public.menu_items where name = 'Soup'))), 'deleted', 'and deletes it through manage_delete_item');
 select is((select count(*)::int from public.tenant_members), 3, 'manager reads own tenant members');
-select is_empty($$ update public.tenants set name = 'Renamed' where slug = 'tenant-a' returning 1 $$, 'manager (not owner) cannot rename tenant');
+select throws_ok($$ update public.tenants set name = 'Renamed' where slug = 'tenant-a' returning 1 $$, '42501', null, 'manager (not owner) cannot rename tenant');
 reset role;
 
 -- ------------------------------------------------------------- owner in A
 set local role authenticated;
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000000c1","role":"authenticated"}', true);
-select isnt_empty($$ update public.tenants set name = 'Renamed' where slug = 'tenant-a' returning 1 $$, 'owner can rename own tenant');
+select throws_ok($$ update public.tenants set name = 'Renamed' where slug = 'tenant-a' returning 1 $$, '42501', null, 'not even the owner renames the tenant directly (spec 006: manage_update_profile)');
+select is((select (public.manage_update_profile('aaaaaaaa-0000-0000-0000-000000000001', 'Renamed', null, null, null)).name), 'Renamed', 'the owner renames it through manage_update_profile');
 select throws_ok($$update public.tenants set slug = 'stolen' where slug = 'tenant-a'$$, '42501', null, 'owner cannot change slug (column grant)');
 select throws_ok($$insert into public.tenant_members (tenant_id, user_id, role)
   values ('aaaaaaaa-0000-0000-0000-000000000001', '00000000-0000-0000-0000-0000000000b1', 'waiter')$$,

@@ -122,6 +122,11 @@ export const THOUSANDS_SEPARATORS = [".", ",", "\u00a0", ""] as const;
 export type ThousandsSeparator = (typeof THOUSANDS_SEPARATORS)[number];
 export const MAX_CURRENCY_SYMBOL_LENGTH = 8;
 
+/** Spec 006 AC 10: the largest price, 1.000.000,00, in minor units (`menu_items_price_max`). */
+export const MAX_PRICE_MINOR = 100_000_000;
+/** `manage_replace_hours` refuses a week with more rows than this. */
+export const HOURS_MAX_ROWS = 70;
+
 /**
  * Errors raised by the platform admin functions (`private.admin_raise`, migration 20261229000000):
  * `message` is the code, `code` the SQLSTATE. `invalid_input` carries `detail` = `tenant_id` or `currency`.

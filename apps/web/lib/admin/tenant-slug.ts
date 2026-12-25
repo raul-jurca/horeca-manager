@@ -1,5 +1,5 @@
 import "server-only";
-import { tenantSlugSchema } from "@repo/shared";
+import { idSchema, tenantSlugSchema } from "@repo/shared";
 import type { AdminActionError } from "@/lib/auth/admin-types";
 import { createClient } from "@/lib/supabase/server";
 import { mapAdminRpcError } from "./errors";
@@ -12,6 +12,7 @@ import { mapAdminRpcError } from "./errors";
 export async function getTenantSlug(
   id: string,
 ): Promise<{ ok: true; slug: string } | { ok: false; error: AdminActionError }> {
+  if (!idSchema.safeParse(id).success) return { ok: false, error: "invalid_input" };
   const { data, error } = await (
     await createClient()
   )

@@ -9,8 +9,8 @@ describe("mapAdminRpcError", () => {
     }
   });
 
-  it("maps a stray foreign-key error to tenant_not_empty", () => {
-    expect(mapAdminRpcError("23503")).toBe("tenant_not_empty");
+  it("does not read a stray foreign-key error as tenant_not_empty (only deleteTenant does)", () => {
+    expect(mapAdminRpcError("23503")).toBe("unavailable");
   });
 
   it("maps anything else to unavailable, never leaking the database text", () => {

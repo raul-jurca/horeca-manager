@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import { connection } from "next/server";
 import { AdminHeader } from "@/components/admin/AdminHeader";
 import { TenantList } from "@/components/admin/TenantList";
@@ -20,6 +21,8 @@ export default async function AdminHomePage({ searchParams }: PageProps<"/admin"
   const params = parseAdminListParams(await searchParams);
   const admin = await requireAdmin({ next: adminListHref(params) });
   const { rows, total, page } = await getAdminTenants(params.search, params.page);
+  // A page past the end (a stale link, a search that now matches less) goes back to the first page.
+  if (rows.length === 0 && page > 1) redirect(adminListHref({ search: params.search, page: 1 }));
   return (
     <>
       <AdminHeader email={admin.email} />

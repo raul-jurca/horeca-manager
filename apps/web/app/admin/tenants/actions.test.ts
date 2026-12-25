@@ -187,6 +187,21 @@ describe("createTenant", () => {
   });
 });
 
+describe("a stray foreign-key error outside delete", () => {
+  it("is not reported as tenant_not_empty", async () => {
+    m.rpc.mockResolvedValue(dbError("23503"));
+    expect(await createTenant(createInput)).toEqual({ ok: false, error: "unavailable" });
+    expect(await inviteOwner({ tenant_id: T, email: "a@b.co" })).toEqual({
+      ok: false,
+      error: "unavailable",
+    });
+    expect(await setTenantPlan({ tenant_id: T, plan_code: "full" })).toEqual({
+      ok: false,
+      error: "unavailable",
+    });
+  });
+});
+
 describe("updateTenant", () => {
   it("updates, then drops the slug's tag and tenants", async () => {
     const res = await updateTenant({ tenant_id: T, name: " Run Xyz 2 ", timezone: "UTC" });
@@ -196,7 +211,12 @@ describe("updateTenant", () => {
       p_name: "Run Xyz 2",
       p_timezone: "UTC",
     });
-    expect(tags()).toEqual(["updateTag:tenant:run-xyz", "updateTag:tenants"]);
+    expect(tags()).toEqual([
+      "updateTag:tenant:run-xyz",
+      `updateTag:tenant:${T}:menu`,
+      `updateTag:tenant:${T}:hours`,
+      "updateTag:tenants",
+    ]);
   });
 
   it("ignores a slug sent by the client", async () => {

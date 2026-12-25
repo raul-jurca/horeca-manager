@@ -79,8 +79,7 @@ export async function updateTenant(
   const row = adminTenantResultSchema.safeParse(data);
   if (!row.success) return { ok: false, error: "unavailable" };
 
-  updateTag(`tenant:${row.data.slug}`);
-  updateTag("tenants");
+  for (const tag of tenantCacheTags(row.data)) updateTag(tag);
   return { ok: true, data: { name: row.data.name, timezone: row.data.timezone } };
 }
 
@@ -102,7 +101,13 @@ export async function deleteTenant(input: unknown): Promise<AdminActionResult<ne
   ).rpc("admin_delete_tenant", {
     p_tenant_id: parsed.data.tenant_id,
   });
-  if (error) return { ok: false, error: mapAdminRpcError(error.code) };
+  if (error) {
+    // A foreign key the function did not foresee also means "not empty" here, and only here.
+    return {
+      ok: false,
+      error: error.code === "23503" ? "tenant_not_empty" : mapAdminRpcError(error.code),
+    };
+  }
 
   updateTag("tenants");
   updateTag(`tenant:${tenant.slug}`);

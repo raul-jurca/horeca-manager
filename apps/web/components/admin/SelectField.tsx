@@ -19,11 +19,14 @@ export function SelectField({
   className,
   required,
   children,
+  "aria-describedby": extraDescribedBy,
   ...rest
 }: SelectFieldProps) {
   const errorId = `${id}-error`;
   const hintId = `${id}-hint`;
-  const describedBy = [error ? errorId : null, hint ? hintId : null].filter(Boolean).join(" ");
+  const describedBy = [error ? errorId : null, hint ? hintId : null, extraDescribedBy]
+    .filter(Boolean)
+    .join(" ");
   return (
     <div className="flex flex-col gap-1.5">
       <Label htmlFor={id}>

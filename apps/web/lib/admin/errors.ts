@@ -17,7 +17,6 @@ export function mapAdminRpcError(code: string | undefined): AdminActionError {
     case ADMIN_ERROR_CODES.slug_taken:
       return "slug_taken";
     case ADMIN_ERROR_CODES.tenant_not_empty:
-    case "23503": // a foreign key the function did not foresee: the restaurant is not empty
       return "tenant_not_empty";
     case ADMIN_ERROR_CODES.invite_exists:
       return "invite_exists";

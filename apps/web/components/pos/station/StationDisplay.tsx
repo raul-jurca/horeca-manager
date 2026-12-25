@@ -10,7 +10,7 @@ import {
   unbumpTicket,
 } from "@/app/r/[tenant]/pos/station-actions";
 import { setLineStatus } from "@/app/r/[tenant]/pos/actions";
-import { AlertIcon, Badge, Button, CheckIcon, GridIcon } from "@/components/ui";
+import { AlertIcon, Badge, Button, CheckIcon, EmptyState, GridIcon, Notice } from "@/components/ui";
 import { STATION_COPY, stationSummaryText } from "@/lib/copy/pos";
 import {
   activeTickets,
@@ -28,7 +28,7 @@ import { clockOffset, serverNow } from "@/lib/realtime/clock";
 import { useTenantChannel } from "@/lib/realtime/use-tenant-channel";
 import { useNow } from "../use-now";
 import { RecallList } from "./RecallList";
-import { TicketCard, type TicketHandlers } from "./TicketCard";
+import { TicketCard, type TicketAction, type TicketHandlers } from "./TicketCard";
 
 /**
  * The live kitchen or bar display. The server renders the first snapshot; afterwards the whole
@@ -56,7 +56,8 @@ export function StationDisplay({
   const [snapshot, setSnapshot] = useState(initial);
   const [offset, setOffset] = useState(() => clockOffset(initial.serverTime, Date.now()));
   const [error, setError] = useState<string | null>(null);
-  const [busyKey, setBusyKey] = useState<string | null>(null);
+  const [busy, setBusy] = useState<{ key: string; action: TicketAction } | null>(null);
+  const busyKey = busy?.key ?? null;
   const [recallOpen, setRecallOpen] = useState(false);
   const clientNow = useNow();
   const requestId = useRef(0);
@@ -98,8 +99,8 @@ export function StationDisplay({
   // Run a write, then reload. A repeated "Start" fails with `invalid_transition`: the work is
   // already done, so it is not an error for the cook.
   const run = useCallback(
-    async (key: string, call: () => Promise<PosActionResult<unknown>>) => {
-      setBusyKey(key);
+    async (key: string, action: TicketAction, call: () => Promise<PosActionResult<unknown>>) => {
+      setBusy({ key, action });
       let failure: string | null = null;
       try {
         const res = await call();
@@ -112,7 +113,7 @@ export function StationDisplay({
       } finally {
         // After the reload, which clears the error of an earlier refresh.
         if (failure) setError(failure);
-        setBusyKey(null);
+        setBusy(null);
       }
     },
     [reload],
@@ -125,19 +126,20 @@ export function StationDisplay({
   });
   const handlers: TicketHandlers = {
     onStart: (t) =>
-      void run(t.key, () => setTicketStatus(slug, { ...key(t), status: "preparing" })),
-    onReady: (t) => void run(t.key, () => setTicketStatus(slug, { ...key(t), status: "ready" })),
-    onHandOver: (t) => void run(t.key, () => bumpTicket(slug, key(t))),
+      void run(t.key, "start", () => setTicketStatus(slug, { ...key(t), status: "preparing" })),
+    onReady: (t) =>
+      void run(t.key, "ready", () => setTicketStatus(slug, { ...key(t), status: "ready" })),
+    onHandOver: (t) => void run(t.key, "handOver", () => bumpTicket(slug, key(t))),
     onLineStart: (l: TicketLine) =>
-      void run(ticketKey({ ...l, send_batch: l.send_batch ?? 0 }), () =>
+      void run(ticketKey({ ...l, send_batch: l.send_batch ?? 0 }), "line", () =>
         setLineStatus(slug, { line_id: l.id, status: "preparing" }),
       ),
     onLineReady: (l: TicketLine) =>
-      void run(ticketKey({ ...l, send_batch: l.send_batch ?? 0 }), () =>
+      void run(ticketKey({ ...l, send_batch: l.send_batch ?? 0 }), "line", () =>
         setLineStatus(slug, { line_id: l.id, status: "ready" }),
       ),
   };
-  const onUnbump = (t: Ticket) => void run(t.key, () => unbumpTicket(slug, key(t)));
+  const onUnbump = (t: Ticket) => void run(t.key, "unbump", () => unbumpTicket(slug, key(t)));
 
   const title = STATION_COPY.title[station];
   return (
@@ -181,12 +183,7 @@ export function StationDisplay({
         </div>
       </div>
 
-      {error ? (
-        <p role="alert" className="text-body font-medium text-danger-ink">
-          <span aria-hidden="true">! </span>
-          {error}
-        </p>
-      ) : null}
+      {error ? <Notice tone="danger">{error}</Notice> : null}
 
       {recallOpen ? (
         <RecallList
@@ -195,6 +192,7 @@ export function StationDisplay({
           timeZone={snapshot.timeZone}
           readOnly={readOnly}
           busyKey={busyKey}
+          pending={busy?.action === "unbump"}
           onUnbump={onUnbump}
         />
       ) : null}
@@ -215,9 +213,7 @@ export function StationDisplay({
               <span className="font-normal text-ink-muted tn">{columns[column].length}</span>
             </h2>
             {columns[column].length === 0 ? (
-              <p className="rounded-ticket border border-dashed border-line-strong p-4 text-body text-ink-muted">
-                {STATION_COPY.emptyColumn[column]}
-              </p>
+              <EmptyState title={STATION_COPY.emptyColumn[column]} as="p" compact />
             ) : (
               columns[column].map((t) => (
                 <TicketCard
@@ -227,6 +223,7 @@ export function StationDisplay({
                   role={role}
                   readOnly={readOnly}
                   busy={busyKey === t.key}
+                  pending={busy?.key === t.key ? busy.action : null}
                   handlers={handlers}
                 />
               ))

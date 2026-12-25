@@ -256,6 +256,27 @@ describe("StationDisplay", () => {
     expect(m.getStationSnapshotAction).toHaveBeenCalledTimes(3);
   });
 
+  it("while a Start is in flight the ticket's buttons are disabled and Start shows its pending label", async () => {
+    let finish: (v: { ok: true; data: null }) => void = () => {};
+    m.setTicketStatus.mockReturnValueOnce(new Promise((r) => (finish = r)));
+    setup([
+      ticket({ order_id: ID(1), key: "n", tableLabel: "A1", lines: [line("sent")] }),
+      ticket({ order_id: ID(2), key: "p", tableLabel: "B2", lines: [line("preparing")] }),
+    ]);
+    const start = screen.getByRole("button", { name: "Start ticket, table A1" });
+    await act(async () => {
+      fireEvent.click(start);
+    });
+    expect(start.getAttribute("aria-busy")).toBe("true");
+    expect((start as HTMLButtonElement).disabled).toBe(true);
+    expect(start.textContent).toContain("Saving…");
+    // another ticket is untouched
+    const other = screen.getByRole("button", { name: "Mark ticket ready, table B2" });
+    expect((other as HTMLButtonElement).disabled).toBe(false);
+    await act(async () => finish({ ok: true, data: null }));
+    expect((start as HTMLButtonElement).disabled).toBe(false);
+  });
+
   it("offers Start and Ready on a new ticket, Ready on a preparing one, Handed over on a ready one", () => {
     setup([
       ticket({ order_id: ID(1), key: "n", tableLabel: "A1", lines: [line("sent")] }),
@@ -265,7 +286,8 @@ describe("StationDisplay", () => {
     const names = (c: string) =>
       inColumn(c)
         .getAllByRole("button")
-        .map((b) => b.textContent);
+        // a PendingButton also holds its (hidden) pending label
+        .map((b) => b.textContent?.replace("Saving…", ""));
     expect(names("new")).toEqual(["Start", "Ready"]);
     expect(names("preparing")).toEqual(["Ready"]);
     expect(names("ready")).toEqual(["Handed over"]);

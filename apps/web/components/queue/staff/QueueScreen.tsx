@@ -28,7 +28,9 @@ import {
   buttonClasses,
   CheckIcon,
   CloseIcon,
+  EmptyState,
   Modal,
+  Notice,
   QueueIcon,
   cn,
 } from "@/components/ui";
@@ -289,40 +291,38 @@ export function QueueScreen({
         </div>
       </div>
 
-      <div role="status" className="empty:hidden">
+      <div className="empty:hidden">
         {notice ? (
-          <div
+          <Notice
+            tone="success"
             data-testid="notice"
-            className="flex items-center gap-3 rounded-card border border-line bg-success-soft p-3 text-body font-medium text-success-ink"
+            action={
+              <Button
+                variant="ghost"
+                size="icon"
+                aria-label={copy.close}
+                onClick={() => setNotice(null)}
+              >
+                <CloseIcon />
+              </Button>
+            }
           >
-            <CheckIcon size={18} className="shrink-0" />
-            <span>{notice}</span>
-            <Button
-              variant="ghost"
-              size="icon"
-              aria-label={copy.close}
-              className="ml-auto"
-              onClick={() => setNotice(null)}
-            >
-              <CloseIcon />
-            </Button>
-          </div>
+            {notice}
+          </Notice>
         ) : null}
       </div>
       <Problem>{problem}</Problem>
       {loadFailed ? (
-        <p
-          role="alert"
-          className="flex flex-wrap items-center gap-3 text-body font-medium text-danger-ink"
+        <Notice
+          tone="danger"
+          action={
+            <Button size="sm" variant="outline" onClick={() => void reload()}>
+              {copy.retry}
+            </Button>
+          }
         >
-          <span>
-            <span aria-hidden="true">! </span>
-            {copy.loadError}
-          </span>
-          <Button size="sm" variant="outline" onClick={() => void reload()}>
-            {copy.retry}
-          </Button>
-        </p>
+          {copy.loadError}
+        </Notice>
       ) : null}
 
       <div className="grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-[minmax(0,1fr)_24rem]">
@@ -331,13 +331,13 @@ export function QueueScreen({
             {copy.listLabel}
           </h2>
           {snap.entries.length === 0 ? (
-            <div
-              data-testid="queue-empty"
-              className="flex flex-col items-center gap-2 rounded-card border border-dashed border-line-strong bg-surface p-8 text-center"
-            >
-              <QueueIcon size={32} className="text-ink-muted" />
-              <p className="text-heading font-semibold text-ink">{copy.empty}</p>
-              <p className="text-body text-ink-muted">{copy.emptyHint}</p>
+            <div data-testid="queue-empty">
+              <EmptyState
+                icon={<QueueIcon size={32} />}
+                title={copy.empty}
+                text={copy.emptyHint}
+                as="p"
+              />
             </div>
           ) : (
             <ol className="flex flex-col gap-2.5">
@@ -445,10 +445,7 @@ export function QueueScreen({
                 </p>
               </>
             ) : (
-              <p role="alert" className="text-body font-medium text-danger-ink">
-                <span aria-hidden="true">! </span>
-                {copy.walkIn.qrNoLink}
-              </p>
+              <Notice tone="danger">{copy.walkIn.qrNoLink}</Notice>
             )}
             <Button onClick={() => setDialog(null)}>{copy.walkIn.done}</Button>
           </div>

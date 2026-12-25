@@ -18,7 +18,16 @@ import {
 } from "@/app/r/[tenant]/pos/reservations/actions";
 import { roleMayWrite } from "@/components/pos/order-rules";
 import { useNow } from "@/components/pos/use-now";
-import { AlertIcon, Badge, Button, CalendarIcon, CheckIcon, CloseIcon, cn } from "@/components/ui";
+import {
+  AlertIcon,
+  Badge,
+  Button,
+  CalendarIcon,
+  CheckIcon,
+  CloseIcon,
+  Notice as NoticeBox,
+  cn,
+} from "@/components/ui";
 import { reservationsCopy } from "@/lib/copy/reservations";
 import { localDayString } from "@/lib/domain/reservations/day";
 import {
@@ -78,6 +87,8 @@ export function ReservationsScreen({
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [dialog, setDialog] = useState<Dialog | null>(null);
   const [busy, setBusy] = useState(false);
+  /** The write started from the detail panel itself (the others open a dialog), for its pending label. */
+  const [panelAction, setPanelAction] = useState<"arrived" | "no_show" | null>(null);
   const busyRef = useRef(false);
   const [notice, setNotice] = useState<Notice | null>(null);
   const [panelError, setPanelError] = useState<PanelError | null>(null);
@@ -192,11 +203,22 @@ export function ReservationsScreen({
         if (!noShowAllowed(row.starts_at, nowMs)) {
           return setPanelError({ code: "too_early", message: reservationsCopy.errors.too_early });
         }
-        await direct(() => markNoShow(slug, { id: row.id }));
+        setPanelAction("no_show");
+        try {
+          await direct(() => markNoShow(slug, { id: row.id }));
+        } finally {
+          setPanelAction(null);
+        }
         return;
       }
       case "arrived": {
-        const res = await direct(() => markArrived(slug, { id: row.id }));
+        setPanelAction("arrived");
+        let res: Awaited<ReturnType<typeof direct>>;
+        try {
+          res = await direct(() => markArrived(slug, { id: row.id }));
+        } finally {
+          setPanelAction(null);
+        }
         if (!res.ok) return;
         const label = res.data.table_id ? (tableLabels.get(res.data.table_id) ?? "") : "";
         if (res.data.table_id && roleMayWrite(snap.role)) {
@@ -277,56 +299,48 @@ export function ReservationsScreen({
         </div>
       </div>
 
-      <div role="status" className="empty:hidden">
+      <div className="empty:hidden">
         {notice ? (
-          <div
+          <NoticeBox
             data-testid="notice"
-            className={cn(
-              "flex flex-wrap items-center gap-x-3 gap-y-1 rounded-card border border-line p-3 text-body font-medium",
-              notice.phone
-                ? "bg-warning-soft text-warning-ink"
-                : "bg-success-soft text-success-ink",
-            )}
+            tone={notice.phone ? "warning" : "success"}
+            action={
+              <Button
+                variant="ghost"
+                size="icon"
+                aria-label={copy.detail.close}
+                onClick={() => setNotice(null)}
+              >
+                <CloseIcon />
+              </Button>
+            }
           >
-            {notice.phone ? (
-              <AlertIcon size={18} className="shrink-0" />
-            ) : (
-              <CheckIcon size={18} className="shrink-0" />
-            )}
             <span>{notice.text}</span>
             {notice.phone ? (
-              <a
-                href={`tel:${notice.phone}`}
-                className="tn inline-flex min-h-11 items-center underline focus-ring"
-              >
-                {copy.detail.callGuest(notice.phone)}
-              </a>
+              <>
+                {" "}
+                <a
+                  href={`tel:${notice.phone}`}
+                  className="tn inline-flex min-h-11 items-center font-medium underline focus-ring"
+                >
+                  {copy.detail.callGuest(notice.phone)}
+                </a>
+              </>
             ) : null}
-            <Button
-              variant="ghost"
-              size="icon"
-              aria-label={copy.detail.close}
-              className="ml-auto"
-              onClick={() => setNotice(null)}
-            >
-              <CloseIcon />
-            </Button>
-          </div>
+          </NoticeBox>
         ) : null}
       </div>
       {loadFailed ? (
-        <p
-          role="alert"
-          className="flex flex-wrap items-center gap-3 text-body font-medium text-danger-ink"
+        <NoticeBox
+          tone="danger"
+          action={
+            <Button size="sm" variant="outline" onClick={() => void reload()}>
+              {copy.retry}
+            </Button>
+          }
         >
-          <span>
-            <span aria-hidden="true">! </span>
-            {copy.loadError}
-          </span>
-          <Button size="sm" variant="outline" onClick={() => void reload()}>
-            {copy.retry}
-          </Button>
-        </p>
+          {copy.loadError}
+        </NoticeBox>
       ) : null}
 
       <div className="grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-[minmax(0,1fr)_22rem]">
@@ -395,6 +409,7 @@ export function ReservationsScreen({
           timeZone={snap.timezone}
           nowMs={nowMs}
           busy={busy}
+          pendingAction={panelAction}
           error={panelError}
           tableHref={
             selected?.table_id && roleMayWrite(snap.role)

@@ -1,8 +1,6 @@
 import type { Metadata } from "next";
 import { connection } from "next/server";
-import { Suspense } from "react";
 import { QueueScreen } from "@/components/queue/staff/QueueScreen";
-import { QueueSkeleton } from "@/components/pos/Skeletons";
 import { roleMayEditQueueSettings } from "@/lib/domain/queue/staff-view";
 import { requireFeature } from "@/lib/plans/require-feature";
 import { getQueueAreas } from "@/lib/queue/public-loaders";
@@ -15,17 +13,12 @@ export const instant = false;
 
 export const metadata: Metadata = { title: "Queue · POS", robots: { index: false } };
 
-export default function QueuePage({ params }: Pick<PageProps<"/r/[tenant]/pos/queue">, "params">) {
-  return (
-    <Suspense fallback={<QueueSkeleton />}>
-      <Queue params={params} />
-    </Suspense>
-  );
-}
-
-// Private data: request time, the user's client, behind Suspense. A layout is not re-rendered on client
-// navigation, so the page checks its own feature and role (kitchen, or a wrong plan, is the 403 page).
-async function Queue({ params }: Pick<PageProps<"/r/[tenant]/pos/queue">, "params">) {
+// Private data: request time, the user's client, behind `loading.tsx`, the one placeholder of the route
+// (spec 014 AC 6). A layout is not re-rendered on client navigation, so the page checks its own feature and
+// role (kitchen, or a wrong plan, is the 403 page).
+export default async function QueuePage({
+  params,
+}: Pick<PageProps<"/r/[tenant]/pos/queue">, "params">) {
   await connection();
   const { tenant: slug } = await params;
   const { role } = await requireFeature(slug, QUEUE_FEATURE, QUEUE_STAFF_ROLES, {

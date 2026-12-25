@@ -1,5 +1,5 @@
 import type { TenantRole } from "@repo/shared";
-import { AlertIcon, Badge, Button, CheckIcon, ClockIcon, cn } from "@/components/ui";
+import { AlertIcon, Badge, Button, CheckIcon, ClockIcon, PendingButton, cn } from "@/components/ui";
 import { canTransition } from "@/lib/domain/line-status";
 import {
   isLate,
@@ -10,6 +10,9 @@ import {
 } from "@/lib/domain/tickets";
 import { minutesLabel, STATION_COPY, ticketByline } from "@/lib/copy/pos";
 import { LINE_STATUS_LABELS } from "../order-rules";
+
+/** The write in flight on a ticket (for the pending label of its button). */
+export type TicketAction = "start" | "ready" | "handOver" | "line" | "unbump";
 
 export type TicketHandlers = {
   onStart: (ticket: Ticket) => void;
@@ -30,6 +33,7 @@ export function TicketCard({
   role,
   readOnly,
   busy,
+  pending = null,
   handlers,
 }: {
   ticket: Ticket;
@@ -38,6 +42,8 @@ export function TicketCard({
   role: TenantRole;
   readOnly: boolean;
   busy: boolean;
+  /** Which button's write is in flight on this ticket; that button shows the pending label. */
+  pending?: TicketAction | null;
   handlers: TicketHandlers;
 }) {
   const column = ticketColumn(ticket);
@@ -110,38 +116,44 @@ export function TicketCard({
       {canStart || canReady || canHandOver ? (
         <div className="flex flex-wrap gap-2">
           {canStart ? (
-            <Button
+            <PendingButton
               size="md"
               variant={column === "new" ? "primary" : "outline"}
+              pending={pending === "start"}
+              pendingLabel={STATION_COPY.pending}
               disabled={busy}
               aria-label={STATION_COPY.startTicket(ticket.tableLabel)}
               onClick={() => handlers.onStart(ticket)}
             >
               {STATION_COPY.start}
-            </Button>
+            </PendingButton>
           ) : null}
           {canReady ? (
-            <Button
+            <PendingButton
               size="md"
               variant={column === "preparing" ? "primary" : "outline"}
+              pending={pending === "ready"}
+              pendingLabel={STATION_COPY.pending}
               disabled={busy}
               aria-label={STATION_COPY.readyTicket(ticket.tableLabel)}
               onClick={() => handlers.onReady(ticket)}
             >
               <CheckIcon size={18} />
               {STATION_COPY.ready}
-            </Button>
+            </PendingButton>
           ) : null}
           {canHandOver ? (
-            <Button
+            <PendingButton
               size="md"
               variant="primary"
+              pending={pending === "handOver"}
+              pendingLabel={STATION_COPY.pending}
               disabled={busy}
               aria-label={STATION_COPY.handOverTicket(ticket.tableLabel)}
               onClick={() => handlers.onHandOver(ticket)}
             >
               {STATION_COPY.handedOver}
-            </Button>
+            </PendingButton>
           ) : null}
         </div>
       ) : null}

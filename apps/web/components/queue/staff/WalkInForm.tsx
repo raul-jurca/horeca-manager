@@ -2,7 +2,7 @@
 
 import { QUEUE_NAME_MAX, type QueueArea } from "@repo/shared";
 import { useId, useState, type FormEvent } from "react";
-import { Button, FieldError, Input, cn } from "@/components/ui";
+import { FieldError, Input, PendingButton, cn } from "@/components/ui";
 import { queueCopy, staffEtaLabel } from "@/lib/copy/queue";
 import { parseParty, type WalkInPreview } from "@/lib/domain/queue/staff-view";
 import { Problem, type SubmitResult } from "./Dialogs";
@@ -184,9 +184,9 @@ export function WalkInForm({
         </p>
       ) : null}
       <Problem>{problem}</Problem>
-      <Button type="submit" size="block" loading={busy}>
-        {busy ? copy.submitting : copy.submit}
-      </Button>
+      <PendingButton type="submit" size="block" pending={busy} pendingLabel={copy.submitting}>
+        {copy.submit}
+      </PendingButton>
     </form>
   );
 }

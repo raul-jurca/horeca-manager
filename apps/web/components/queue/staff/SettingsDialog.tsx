@@ -10,7 +10,7 @@ import {
   type UpdateQueueSettingsInput,
 } from "@repo/shared";
 import { useId, useState, type FormEvent } from "react";
-import { Button, Input, Modal } from "@/components/ui";
+import { Button, Checkbox, Input, Modal, PendingButton } from "@/components/ui";
 import { queueCopy } from "@/lib/copy/queue";
 import { parseBounded } from "@/lib/domain/queue/staff-view";
 import { Problem, type SubmitResult } from "./Dialogs";
@@ -80,15 +80,12 @@ export function SettingsDialog({
   return (
     <Modal open onClose={busy ? () => {} : onClose} title={copy.title}>
       <form onSubmit={handle} className="flex flex-col gap-3" noValidate>
-        <label className="flex min-h-11 items-center gap-3 text-body font-medium text-ink">
-          <input
-            type="checkbox"
-            checked={accepting}
-            onChange={(e) => setAccepting(e.target.checked)}
-            className="size-6 accent-brand focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-ink"
-          />
-          {copy.accepting}
-        </label>
+        <Checkbox
+          id={`${ids}-accepting`}
+          label={copy.accepting}
+          checked={accepting}
+          onChange={(e) => setAccepting(e.target.checked)}
+        />
         {FIELDS.map((f) => (
           <Input
             key={f.key}
@@ -106,9 +103,9 @@ export function SettingsDialog({
           <Button variant="outline" onClick={onClose} disabled={busy}>
             {queueCopy.staff.cancel}
           </Button>
-          <Button type="submit" loading={busy}>
+          <PendingButton type="submit" pending={busy} pendingLabel={queueCopy.staff.pending}>
             {copy.save}
-          </Button>
+          </PendingButton>
         </div>
       </form>
     </Modal>

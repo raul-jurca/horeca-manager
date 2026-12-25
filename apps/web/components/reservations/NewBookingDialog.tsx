@@ -7,7 +7,7 @@ import {
   type StaffBookingInput,
 } from "@repo/shared";
 import { useId, useState, type FormEvent } from "react";
-import { Button, FieldError, Input, Label, Modal } from "@/components/ui";
+import { Button, FieldError, Input, Modal, PendingButton, Textarea } from "@/components/ui";
 import { reservationsCopy } from "@/lib/copy/reservations";
 import { SlotPicker, TablePicker } from "./Pickers";
 import { Problem, type SubmitResult } from "./Dialogs";
@@ -173,26 +173,27 @@ export function NewBookingDialog({
           onChange={(e) => setEmail(e.target.value)}
           error={errors.email}
         />
-        <div className="flex flex-col gap-1.5">
-          <Label htmlFor={`${ids}-note`}>{copy.note}</Label>
-          <textarea
-            id={`${ids}-note`}
-            rows={2}
-            maxLength={RESERVATION_NOTE_MAX}
-            value={note}
-            onChange={(e) => setNote(e.target.value)}
-            className="rounded-field border border-line-strong bg-surface p-3 text-base text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-ink"
-          />
-          <FieldError id={`${ids}-note-error`}>{errors.note}</FieldError>
-        </div>
+        <Textarea
+          id={`${ids}-note`}
+          label={copy.note}
+          rows={2}
+          maxLength={RESERVATION_NOTE_MAX}
+          value={note}
+          onChange={(e) => setNote(e.target.value)}
+          error={errors.note}
+        />
         <Problem>{error}</Problem>
         <div className="flex flex-wrap justify-end gap-2">
           <Button variant="outline" onClick={onClose} disabled={busy}>
             {reservationsCopy.staff.dialog.cancel}
           </Button>
-          <Button type="submit" loading={busy}>
+          <PendingButton
+            type="submit"
+            pending={busy}
+            pendingLabel={reservationsCopy.staff.dialog.pending}
+          >
             {copy.submit}
-          </Button>
+          </PendingButton>
         </div>
       </form>
     </Modal>

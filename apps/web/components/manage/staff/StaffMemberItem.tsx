@@ -8,8 +8,16 @@ import {
   rolesViewerMayGive,
   viewerMayManageMember,
 } from "@/lib/domain/staff-rules";
-import { PendingButton } from "../PendingButton";
-import { Badge, Button, CheckIcon, CloseIcon, Input, Select, UserIcon } from "@/components/ui";
+import {
+  Badge,
+  Button,
+  CheckIcon,
+  CloseIcon,
+  Input,
+  PendingButton,
+  Select,
+  UserIcon,
+} from "@/components/ui";
 
 export type MemberAction =
   | { kind: "role"; role: StaffInviteRole }

@@ -48,6 +48,8 @@ export type DataTableProps<Row> = {
   columns: readonly DataTableColumn<Row>[];
   rows: readonly Row[];
   getRowKey: (row: Row, index: number) => string;
+  /** A `data-testid` for each body row, for tests that find a record by its row. */
+  getRowTestId?: (row: Row, index: number) => string;
   /** Names the table. Required for screen readers; with `captionHidden` it is not shown. */
   caption: string;
   captionHidden?: boolean;
@@ -71,6 +73,7 @@ export function DataTable<Row>({
   columns,
   rows,
   getRowKey,
+  getRowTestId,
   caption,
   captionHidden = false,
   empty,
@@ -116,7 +119,11 @@ export function DataTable<Row>({
         </thead>
         <tbody>
           {rows.map((row, r) => (
-            <tr key={getRowKey(row, r)} className="border-b border-line last:border-b-0">
+            <tr
+              key={getRowKey(row, r)}
+              data-testid={getRowTestId?.(row, r)}
+              className="border-b border-line last:border-b-0"
+            >
               {columns.map((col, i) =>
                 i === 0 ? (
                   <th

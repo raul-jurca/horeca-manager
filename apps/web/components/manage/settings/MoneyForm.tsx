@@ -6,9 +6,8 @@ import type { MoneyDisplayInput, TenantMoneyFormat } from "@repo/shared";
 import { updateMoneyDisplayAction } from "@/app/r/[tenant]/manage/settings/actions";
 import { SETTINGS_COPY as C, settingsErrorText } from "@/lib/copy/manage-settings";
 import { previewMoneyDisplay } from "@/lib/domain/money-display-preview";
-import { Card, Checkbox, Input, Select } from "@/components/ui";
+import { Card, Checkbox, Input, PendingButton, Select } from "@/components/ui";
 import { FormNotice, notice, type FormNoticeValue } from "../FormNotice";
-import { PendingButton } from "../PendingButton";
 
 const NBSP = "\u00a0";
 

@@ -3,7 +3,16 @@
 import Link from "next/link";
 import { useCallback, useId, useRef, useState } from "react";
 import { getOpenOrdersAction } from "@/app/r/[tenant]/pos/bill-actions";
-import { AlertIcon, Badge, CheckIcon, SearchIcon, cn, type BadgeTone } from "@/components/ui";
+import {
+  AlertIcon,
+  Badge,
+  CheckIcon,
+  EmptyState,
+  Notice,
+  SearchIcon,
+  cn,
+  type BadgeTone,
+} from "@/components/ui";
 import { ORDERS_COPY, formatStaffTime, posCopy } from "@/lib/copy/pos";
 import {
   ORDER_FILTERS,
@@ -147,27 +156,16 @@ export function OpenOrdersList({
         ))}
       </div>
 
-      {error ? (
-        <p role="alert" className="text-body font-medium text-danger-ink">
-          <span aria-hidden="true">! </span>
-          {error}
-        </p>
-      ) : null}
+      {error ? <Notice tone="danger">{error}</Notice> : null}
 
       {snapshot.orders.length === 0 ? (
-        <p
-          role="status"
-          className="rounded-card border border-line bg-surface p-6 text-body text-ink-muted"
-        >
-          {ORDERS_COPY.empty}
-        </p>
+        <div role="status">
+          <EmptyState title={ORDERS_COPY.empty} as="p" />
+        </div>
       ) : rows.length === 0 ? (
-        <p
-          role="status"
-          className="rounded-card border border-line bg-surface p-6 text-body text-ink-muted"
-        >
-          {ORDERS_COPY.noMatch}
-        </p>
+        <div role="status">
+          <EmptyState title={ORDERS_COPY.noMatch} as="p" />
+        </div>
       ) : (
         <div className="flex flex-col gap-2">
           <div

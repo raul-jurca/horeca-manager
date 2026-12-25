@@ -1,9 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
-import { Suspense } from "react";
 import { OrderScreen } from "@/components/pos/OrderScreen";
-import { OrderSkeleton } from "@/components/pos/Skeletons";
 import { areaRoles } from "@/lib/domain/staff-areas";
 import { requireFeature } from "@/lib/plans/require-feature";
 import { getOrderDetail } from "@/lib/pos/get-order-detail";
@@ -16,19 +14,9 @@ export const metadata: Metadata = { title: "Order · POS", robots: { index: fals
 
 type Params = PageProps<"/r/[tenant]/pos/tables/[tableId]">["params"];
 
-export default function TableOrderPage({
-  params,
-}: Pick<PageProps<"/r/[tenant]/pos/tables/[tableId]">, "params">) {
-  return (
-    <Suspense fallback={<OrderSkeleton />}>
-      <TableOrder params={params} />
-    </Suspense>
-  );
-}
-
-// Private data: request time, the user's client, behind Suspense (plan 003, L3). An unknown id or
-// another tenant's table gives null, which is the not-found view.
-async function TableOrder({ params }: { params: Params }) {
+// Private data: request time, the user's client, behind `loading.tsx`, the one placeholder of the route
+// (plan 003, L3; spec 014 AC 6). An unknown id or another tenant's table gives null, which is the not-found view.
+export default async function TableOrderPage({ params }: { params: Params }) {
   // Supabase's session check reads Date.now(); wait for a real request first (as the layout does).
   await connection();
   const { tenant: slug, tableId } = await params;

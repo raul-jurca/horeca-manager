@@ -16,9 +16,8 @@ import {
   weekFitsRowLimit,
   type EditorWeek,
 } from "@/lib/domain/hours/editor";
-import { Button, Card, Checkbox, ClockIcon, Select } from "@/components/ui";
+import { Button, Card, Checkbox, ClockIcon, PendingButton, Select } from "@/components/ui";
 import { FormNotice, notice, type FormNoticeValue } from "../FormNotice";
-import { PendingButton } from "../PendingButton";
 
 /**
  * The week editor (spec 006 AC 7). Per day: Closed (no periods), one or more periods in 15-minute steps, or "Open all

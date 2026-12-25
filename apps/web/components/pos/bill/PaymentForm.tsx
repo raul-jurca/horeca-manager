@@ -2,7 +2,7 @@
 
 import { PAYMENT_METHODS, type PaymentMethod, type TenantMoneyFormat } from "@repo/shared";
 import { useId, useState } from "react";
-import { Button, FieldError, cn } from "@/components/ui";
+import { FieldError, PendingButton, cn } from "@/components/ui";
 import { BILL_COPY } from "@/lib/copy/pos";
 import { cashChange } from "@/lib/domain/bill";
 import { resolveTip } from "@/lib/domain/tip";
@@ -18,11 +18,15 @@ export function PaymentForm({
   amountMinor,
   format,
   busy,
+  paying = false,
   onPay,
 }: {
   amountMinor: number;
   format: TenantMoneyFormat;
+  /** Any write is in flight: the button is disabled. */
   busy: boolean;
+  /** This payment is the write in flight: the button shows its pending label. */
+  paying?: boolean;
   onPay: (payment: { method: PaymentMethod; tipMinor: number }) => void;
 }) {
   const id = useId();
@@ -106,9 +110,15 @@ export function PaymentForm({
         </div>
       ) : null}
 
-      <Button type="submit" size="lg" disabled={invalid} loading={busy}>
+      <PendingButton
+        type="submit"
+        size="lg"
+        disabled={invalid || busy}
+        pending={paying}
+        pendingLabel={BILL_COPY.pending.pay}
+      >
         {BILL_COPY.payButton(money(amountMinor + tipMinor))}
-      </Button>
+      </PendingButton>
     </form>
   );
 }

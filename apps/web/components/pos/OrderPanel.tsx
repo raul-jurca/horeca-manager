@@ -2,7 +2,16 @@
 
 import type { Order, OrderLine, TenantMoneyFormat, TenantRole } from "@repo/shared";
 import Link from "next/link";
-import { Badge, Button, ReceiptIcon, UserIcon, buttonClasses } from "@/components/ui";
+import {
+  Badge,
+  Button,
+  EmptyState,
+  Notice,
+  PendingButton,
+  ReceiptIcon,
+  UserIcon,
+  buttonClasses,
+} from "@/components/ui";
 import { BILL_COPY } from "@/lib/copy/pos";
 import { OrderLineRow, type OrderLineHandlers } from "./OrderLineRow";
 import { orderControls } from "./order-rules";
@@ -26,6 +35,7 @@ export function OrderPanel({
   format,
   role,
   busy,
+  sending = false,
   handlers,
   billHref,
 }: {
@@ -34,6 +44,8 @@ export function OrderPanel({
   format: TenantMoneyFormat;
   role: TenantRole;
   busy: boolean;
+  /** "Send" is the write in flight: it shows its pending label. */
+  sending?: boolean;
   handlers: OrderPanelHandlers;
   /** The bill screen of this order; every role may open it (a host reads it only). */
   billHref?: string;
@@ -83,15 +95,16 @@ export function OrderPanel({
       </div>
 
       {c.roleReadOnly ? (
-        <p className="rounded-md bg-surface-sunken p-3 text-body-sm text-ink-muted">
-          View only. Your role cannot change orders.
-        </p>
+        <Notice tone="info">View only. Your role cannot change orders.</Notice>
       ) : null}
 
       {lines.length === 0 ? (
-        <p className="py-6 text-center text-body text-ink-muted">
-          No items yet. Tap an item on the menu to add it.
-        </p>
+        <EmptyState
+          title="No items yet."
+          text="Tap an item on the menu to add it."
+          as="p"
+          compact
+        />
       ) : (
         <ul aria-label="Order lines">
           {lines.map((line) => (
@@ -120,9 +133,15 @@ export function OrderPanel({
               {pluralize(c.draftCount, "item")} not sent yet
             </p>
           ) : null}
-          <Button size="lg" disabled={!c.canSend || busy} onClick={handlers.onSend}>
+          <PendingButton
+            size="lg"
+            pending={sending}
+            pendingLabel="Sending…"
+            disabled={!c.canSend || busy}
+            onClick={handlers.onSend}
+          >
             Send
-          </Button>
+          </PendingButton>
           <div className="flex flex-wrap gap-2">
             <Button variant="outline" size="sm" disabled={busy} onClick={handlers.onToggleBill}>
               {c.billRequested ? "Undo bill request" : "Bill requested"}

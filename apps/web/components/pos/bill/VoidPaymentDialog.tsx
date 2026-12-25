@@ -2,7 +2,7 @@
 
 import { MAX_VOID_REASON_LENGTH, type Payment, type TenantMoneyFormat } from "@repo/shared";
 import { useId, useState, type FormEvent } from "react";
-import { Button, FieldError, Label, Modal } from "@/components/ui";
+import { Button, FieldError, Label, Modal, PendingButton } from "@/components/ui";
 import { BILL_COPY } from "@/lib/copy/pos";
 import { formatMoney } from "@/lib/format/money";
 
@@ -69,9 +69,14 @@ export function VoidPaymentDialog({
           <Button variant="outline" onClick={close}>
             {BILL_COPY.voidKeep}
           </Button>
-          <Button type="submit" variant="danger" loading={busy}>
+          <PendingButton
+            type="submit"
+            variant="danger"
+            pending={busy}
+            pendingLabel={BILL_COPY.pending.voidPayment}
+          >
             {BILL_COPY.voidPayment}
-          </Button>
+          </PendingButton>
         </div>
       </form>
     </Modal>

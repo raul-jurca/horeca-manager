@@ -34,9 +34,9 @@ import {
   Input,
   Modal,
   Notice,
+  PendingButton,
   Select,
 } from "@/components/ui";
-import { PendingButton } from "../PendingButton";
 import { StaffMemberItem, type MemberAction } from "./StaffMemberItem";
 
 type NoticeState = { tone: "ok" | "error"; text: string; id: number } | null;

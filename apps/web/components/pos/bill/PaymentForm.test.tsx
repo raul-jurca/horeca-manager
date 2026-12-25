@@ -12,6 +12,19 @@ function setup(amount = 18600, busy = false) {
 const pay = () => screen.getByRole("button", { name: /^Pay / }) as HTMLButtonElement;
 
 describe("PaymentForm", () => {
+  it("shows the pending label on the button while this payment is in flight", () => {
+    render(<PaymentForm amountMinor={18600} format={FORMAT} busy paying onPay={vi.fn()} />);
+    const button = screen.getByRole("button", { name: "Paying…" }) as HTMLButtonElement;
+    expect(button.disabled).toBe(true);
+    expect(button.getAttribute("aria-busy")).toBe("true");
+  });
+
+  it("is disabled but keeps its label when another write is in flight", () => {
+    setup(18600, true);
+    expect(pay().disabled).toBe(true);
+    expect(screen.queryByRole("button", { name: "Paying…" })).toBeNull();
+  });
+
   it("shows the amount plus the tip on the button and sends the method and tip", () => {
     const onPay = setup();
     expect(pay().textContent).toContain("186,00");

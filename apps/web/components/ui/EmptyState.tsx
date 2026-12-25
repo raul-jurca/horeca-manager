@@ -8,6 +8,7 @@ export function EmptyState({
   text,
   action,
   as: Heading = "h2",
+  compact = false,
   className,
 }: {
   /** Decorative icon (pass an icon from `ui/icons`); the title carries the meaning. */
@@ -17,12 +18,15 @@ export function EmptyState({
   action?: ReactNode;
   /** Heading level to fit the page outline. */
   as?: "h2" | "h3" | "h4" | "p";
+  /** Less padding, for a panel that is already narrow (the order panel, a menu section). */
+  compact?: boolean;
   className?: string;
 }) {
   return (
     <div
       className={cn(
-        "flex flex-col items-center gap-3 rounded-card border border-dashed border-line-strong bg-surface px-6 py-10 text-center",
+        "flex flex-col items-center rounded-card border border-dashed border-line-strong bg-surface text-center",
+        compact ? "gap-1 px-4 py-4" : "gap-3 px-6 py-10",
         className,
       )}
     >

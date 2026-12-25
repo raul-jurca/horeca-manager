@@ -12,7 +12,21 @@ import {
   setSplit,
   voidPayment,
 } from "@/app/r/[tenant]/pos/bill-actions";
-import { AlertIcon, Badge, Button, CheckIcon, ClockIcon, buttonClasses, cn } from "@/components/ui";
+import {
+  AlertIcon,
+  Badge,
+  Button,
+  CheckIcon,
+  ClockIcon,
+  DataTable,
+  DescriptionList,
+  EmptyState,
+  Notice,
+  PendingButton,
+  buttonClasses,
+  cn,
+  type DataTableColumn,
+} from "@/components/ui";
 import { ACTIVITY_COPY } from "@/lib/copy/manage-activity";
 import { canViewActivity } from "@/lib/domain/activity/access";
 import { BILL_COPY, billErrorText, closeReasonsText } from "@/lib/copy/pos";
@@ -36,6 +50,11 @@ import { PaymentForm } from "./PaymentForm";
 import { VoidPaymentDialog } from "./VoidPaymentDialog";
 
 type Mode = "rest" | "split" | "items";
+const STEP_BUTTON =
+  "inline-flex size-11 items-center justify-center rounded-pill border border-line-strong bg-surface text-body font-semibold text-ink focus-ring [--focus-gap:var(--hm-surface)] disabled:opacity-50";
+const AMOUNT = "tn font-mono text-price text-ink";
+/** Which write is in flight, so only its button shows the pending label. */
+type Acting = "pay" | "close" | "split" | "clearSplit";
 
 /**
  * The bill of one table (spec 003 AC 21-26, amendments 4 and 5). The server renders the first view;
@@ -65,6 +84,7 @@ export function BillScreen({
   const [bill, setBill] = useState(initial);
   const [message, setMessage] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [acting, setActing] = useState<Acting | null>(null);
   const [mode, setMode] = useState<Mode>("rest");
   const [picked, setPicked] = useState<Record<string, number>>({});
   const [partCount, setPartCount] = useState(2);
@@ -125,11 +145,13 @@ export function BillScreen({
   /** Run one write at a time; reload after it either way. Resolves to an error text, null on success, or undefined when skipped. */
   async function act<T>(
     op: () => Promise<PosActionResult<T>>,
+    kind: Acting | null,
     onError?: (code: string) => string | null,
   ) {
     if (working.current) return undefined; // skipped: another write is in flight
     working.current = true;
     setBusy(true);
+    setActing(kind);
     setMessage(null);
     let text: string | null = null;
     try {
@@ -144,6 +166,7 @@ export function BillScreen({
     } finally {
       working.current = false;
       setBusy(false);
+      setActing(null);
     }
     setMessage(text);
     return text;
@@ -156,14 +179,16 @@ export function BillScreen({
       | { kind: "equal_part"; split_seq: number; split_part: number; amount_minor: number },
     p: { method: Payment["method"]; tipMinor: number },
   ) =>
-    act(() =>
-      recordPayment(slug, {
-        ...base,
-        order_id: order.id,
-        method: p.method,
-        tip_minor: p.tipMinor,
-        client_key: crypto.randomUUID(),
-      }),
+    act(
+      () =>
+        recordPayment(slug, {
+          ...base,
+          order_id: order.id,
+          method: p.method,
+          tip_minor: p.tipMinor,
+          client_key: crypto.randomUUID(),
+        }),
+      "pay",
     ).then((text) => {
       if (text === null) {
         setPicked({});
@@ -172,14 +197,16 @@ export function BillScreen({
     });
 
   const closeNow = () =>
-    void act(() =>
-      closeOrder(slug, { order_id: order.id, expected_version: latest.current.order.version }),
+    void act(
+      () =>
+        closeOrder(slug, { order_id: order.id, expected_version: latest.current.order.version }),
+      "close",
     ).then((text) => {
       if (text === null) router.push(mapHref);
     });
 
   const confirmVoid = async (payment: Payment, reason: string) => {
-    const text = await act(() => voidPayment(slug, { payment_id: payment.id, reason }));
+    const text = await act(() => voidPayment(slug, { payment_id: payment.id, reason }), null);
     return text === undefined ? BILL_COPY.busyTryAgain : text;
   };
 
@@ -196,6 +223,133 @@ export function BillScreen({
     split !== null &&
     order.split_parts !== null &&
     canClearSplit({ parts: order.split_parts, seq: order.split_seq }, payments);
+
+  const stepperShown = canWrite && effectiveMode === "items";
+  const lineColumns: DataTableColumn<BillView["lines"][number]>[] = [
+    {
+      key: "item",
+      header: BILL_COPY.linesColumns.item,
+      cell: (l) => {
+        const paid = paidUnits.get(l.id) ?? 0;
+        const state = linePaidState(l.quantity, paid);
+        return (
+          <span className="text-body text-ink">
+            <span className="tn font-mono">{l.quantity} ×</span> {l.name}
+            {state === "paid" ? (
+              <Badge tone="success" icon={<CheckIcon size={14} />} className="ml-2">
+                {BILL_COPY.paidLine}
+              </Badge>
+            ) : state === "partly_paid" ? (
+              <Badge tone="info" className="ml-2">
+                {BILL_COPY.unitsPaid(paid, l.quantity)}
+              </Badge>
+            ) : null}
+          </span>
+        );
+      },
+    },
+    {
+      key: "price",
+      header: BILL_COPY.linesColumns.price,
+      align: "end",
+      cell: (l) => (
+        <span className="tn font-mono text-price text-ink">
+          {formatMoney(l.unit_price_minor * l.quantity, format, l.currency)}
+        </span>
+      ),
+    },
+    ...(canWrite
+      ? [
+          {
+            key: "units",
+            header: BILL_COPY.linesColumns.units,
+            headerHidden: true,
+            cell: (l: BillView["lines"][number]) => {
+              const open = unpaidUnits(l, paidUnits.get(l.id) ?? 0);
+              if (!stepperShown || open <= 0) return null;
+              const count = picked[l.id] ?? 0;
+              return (
+                <span
+                  role="group"
+                  aria-label={BILL_COPY.itemUnits(l.name)}
+                  className="flex items-center justify-end gap-1"
+                >
+                  <button
+                    type="button"
+                    aria-label={BILL_COPY.fewerUnits(l.name)}
+                    disabled={count <= 0 || busy}
+                    onClick={() => setPicked((p) => ({ ...p, [l.id]: Math.max(0, count - 1) }))}
+                    className={STEP_BUTTON}
+                  >
+                    −
+                  </button>
+                  <output
+                    className="tn min-w-8 text-center font-mono text-body text-ink"
+                    aria-label={BILL_COPY.unitsOutput(l.name, count, open)}
+                  >
+                    {count}
+                  </output>
+                  <button
+                    type="button"
+                    aria-label={BILL_COPY.moreUnits(l.name)}
+                    disabled={count >= open || busy}
+                    onClick={() => setPicked((p) => ({ ...p, [l.id]: Math.min(open, count + 1) }))}
+                    className={STEP_BUTTON}
+                  >
+                    +
+                  </button>
+                </span>
+              );
+            },
+          },
+        ]
+      : []),
+  ];
+  const paymentColumns: DataTableColumn<Payment>[] = [
+    {
+      key: "payment",
+      header: BILL_COPY.paymentsColumns.payment,
+      cell: (p) => (
+        <span
+          className={cn(
+            "text-body",
+            isActivePayment(p) ? "text-ink" : "font-normal text-ink-subtle line-through",
+          )}
+        >
+          {BILL_COPY.methods[p.method]} · {BILL_COPY.paymentKinds[p.kind]}
+          {p.split_part ? ` · ${BILL_COPY.partTitle(p.split_part)}` : ""}
+          {p.tip_minor > 0 ? ` · ${BILL_COPY.tipShown(money(p.tip_minor))}` : ""}
+        </span>
+      ),
+    },
+    {
+      key: "amount",
+      header: BILL_COPY.paymentsColumns.amount,
+      align: "end",
+      cell: (p) => (
+        <span className={cn("tn font-mono text-price", !isActivePayment(p) && "line-through")}>
+          {money(p.amount_minor)}
+        </span>
+      ),
+    },
+    {
+      key: "actions",
+      header: BILL_COPY.paymentsColumns.actions,
+      headerHidden: true,
+      align: "end",
+      cell: (p) =>
+        !isActivePayment(p) ? (
+          <Badge tone="danger" icon={<AlertIcon size={14} />}>
+            {BILL_COPY.voided}
+            {p.void_reason ? `: ${p.void_reason}` : ""}
+          </Badge>
+        ) : canVoid ? (
+          <Button variant="outline" size="sm" disabled={busy} onClick={() => setVoidTarget(p)}>
+            {BILL_COPY.voidPayment}
+          </Button>
+        ) : null,
+    },
+  ];
 
   return (
     <div className="flex flex-col gap-4">
@@ -234,189 +388,97 @@ export function BillScreen({
         </div>
       </div>
 
-      {message ? (
-        <p role="alert" className="text-body font-medium text-danger-ink">
-          <span aria-hidden="true">! </span>
-          {message}
-        </p>
-      ) : null}
+      {message ? <Notice tone="danger">{message}</Notice> : null}
 
       <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_24rem]">
         <div className="flex flex-col gap-4">
-          <section
-            aria-label={BILL_COPY.linesTitle}
-            className="rounded-card border border-line bg-surface p-4"
-          >
-            <h2 className="mb-2 text-heading font-semibold text-ink">{BILL_COPY.linesTitle}</h2>
-            {lines.length === 0 ? (
-              <p className="text-body text-ink-muted">{BILL_COPY.noLines}</p>
-            ) : (
-              <ul className="divide-y divide-line">
-                {lines.map((l) => {
-                  const paid = paidUnits.get(l.id) ?? 0;
-                  const state = linePaidState(l.quantity, paid);
-                  const open = unpaidUnits(l, paid);
-                  const count = picked[l.id] ?? 0;
-                  const selectable = canWrite && effectiveMode === "items" && open > 0;
-                  return (
-                    <li
-                      key={l.id}
-                      className="flex flex-wrap items-center gap-3 py-2"
-                      data-testid="bill-line"
-                    >
-                      <span className="min-w-0 flex-1 text-body text-ink">
-                        <span className="tn font-mono">{l.quantity} ×</span> {l.name}
-                        {state === "paid" ? (
-                          <Badge tone="success" icon={<CheckIcon size={14} />} className="ml-2">
-                            {BILL_COPY.paidLine}
-                          </Badge>
-                        ) : state === "partly_paid" ? (
-                          <Badge tone="info" className="ml-2">
-                            {BILL_COPY.unitsPaid(paid, l.quantity)}
-                          </Badge>
-                        ) : null}
-                      </span>
-                      <span className="tn font-mono text-price text-ink">
-                        {formatMoney(l.unit_price_minor * l.quantity, format, l.currency)}
-                      </span>
-                      {selectable ? (
-                        <span
-                          role="group"
-                          aria-label={BILL_COPY.itemUnits(l.name)}
-                          className="flex items-center gap-1"
-                        >
-                          <button
-                            type="button"
-                            aria-label={BILL_COPY.fewerUnits(l.name)}
-                            disabled={count <= 0 || busy}
-                            onClick={() =>
-                              setPicked((p) => ({ ...p, [l.id]: Math.max(0, count - 1) }))
-                            }
-                            className="inline-flex size-11 items-center justify-center rounded-pill border border-line-strong bg-surface text-body font-semibold text-ink focus-ring [--focus-gap:var(--hm-surface)] disabled:opacity-50"
-                          >
-                            −
-                          </button>
-                          <output
-                            className="tn min-w-8 text-center font-mono text-body text-ink"
-                            aria-label={BILL_COPY.unitsOutput(l.name, count, open)}
-                          >
-                            {count}
-                          </output>
-                          <button
-                            type="button"
-                            aria-label={BILL_COPY.moreUnits(l.name)}
-                            disabled={count >= open || busy}
-                            onClick={() =>
-                              setPicked((p) => ({ ...p, [l.id]: Math.min(open, count + 1) }))
-                            }
-                            className="inline-flex size-11 items-center justify-center rounded-pill border border-line-strong bg-surface text-body font-semibold text-ink focus-ring [--focus-gap:var(--hm-surface)] disabled:opacity-50"
-                          >
-                            +
-                          </button>
-                        </span>
-                      ) : null}
-                    </li>
-                  );
-                })}
-              </ul>
-            )}
-          </section>
+          <div className="flex flex-col gap-2">
+            <h2 className="text-heading font-semibold text-ink">{BILL_COPY.linesTitle}</h2>
+            <DataTable
+              caption={BILL_COPY.linesTitle}
+              captionHidden
+              columns={lineColumns}
+              rows={lines}
+              getRowKey={(l) => l.id}
+              getRowTestId={() => "bill-line"}
+              empty={<EmptyState title={BILL_COPY.noLines} as="p" compact />}
+            />
+          </div>
 
-          <section
-            aria-label={BILL_COPY.paymentsTitle}
-            className="rounded-card border border-line bg-surface p-4"
-          >
-            <h2 className="mb-2 text-heading font-semibold text-ink">{BILL_COPY.paymentsTitle}</h2>
-            {payments.length === 0 ? (
-              <p className="text-body text-ink-muted">{BILL_COPY.noPayments}</p>
-            ) : (
-              <ul className="divide-y divide-line">
-                {payments.map((p) => {
-                  const active = isActivePayment(p);
-                  return (
-                    <li
-                      key={p.id}
-                      className="flex flex-wrap items-center gap-3 py-2"
-                      data-testid="bill-payment"
-                    >
-                      <span
-                        className={cn(
-                          "min-w-0 flex-1 text-body",
-                          active ? "text-ink" : "text-ink-subtle line-through",
-                        )}
-                      >
-                        {BILL_COPY.methods[p.method]} · {BILL_COPY.paymentKinds[p.kind]}
-                        {p.split_part ? ` · ${BILL_COPY.partTitle(p.split_part)}` : ""}
-                        {p.tip_minor > 0 ? ` · ${BILL_COPY.tipShown(money(p.tip_minor))}` : ""}
-                      </span>
-                      <span className={cn("tn font-mono text-price", !active && "line-through")}>
-                        {money(p.amount_minor)}
-                      </span>
-                      {!active ? (
-                        <Badge tone="danger" icon={<AlertIcon size={14} />}>
-                          {BILL_COPY.voided}
-                          {p.void_reason ? `: ${p.void_reason}` : ""}
-                        </Badge>
-                      ) : canVoid ? (
-                        <Button
-                          variant="outline"
-                          size="sm"
-                          disabled={busy}
-                          onClick={() => setVoidTarget(p)}
-                        >
-                          {BILL_COPY.voidPayment}
-                        </Button>
-                      ) : null}
-                    </li>
-                  );
-                })}
-              </ul>
-            )}
-          </section>
+          <div className="flex flex-col gap-2">
+            <h2 className="text-heading font-semibold text-ink">{BILL_COPY.paymentsTitle}</h2>
+            <DataTable
+              caption={BILL_COPY.paymentsTitle}
+              captionHidden
+              columns={paymentColumns}
+              rows={payments}
+              getRowKey={(p) => p.id}
+              getRowTestId={() => "bill-payment"}
+              empty={<EmptyState title={BILL_COPY.noPayments} as="p" compact />}
+            />
+          </div>
         </div>
 
         <aside
           aria-label={BILL_COPY.title}
           className="flex flex-col gap-4 lg:sticky lg:top-4 lg:self-start"
         >
-          <dl className="grid grid-cols-2 gap-x-4 gap-y-1 rounded-card border border-line bg-surface p-4">
-            <dt className="text-body text-ink-muted">{BILL_COPY.total}</dt>
-            <dd className="tn text-right font-mono text-price text-ink" data-testid="bill-total">
-              {money(summary.totalMinor)}
-            </dd>
-            <dt className="text-body text-ink-muted">{BILL_COPY.paid}</dt>
-            <dd className="tn text-right font-mono text-price text-ink" data-testid="bill-paid">
-              {money(summary.paidMinor)}
-            </dd>
-            {summary.tipsMinor > 0 ? (
-              <>
-                <dt className="text-body text-ink-muted">{BILL_COPY.tips}</dt>
-                <dd className="tn text-right font-mono text-price text-ink">
-                  {money(summary.tipsMinor)}
-                </dd>
-              </>
-            ) : null}
-            <dt className="border-t border-line pt-1 text-heading font-semibold text-ink">
-              {BILL_COPY.balance}
-            </dt>
-            <dd
-              className="tn border-t border-line pt-1 text-right font-mono text-heading font-semibold text-ink"
-              data-testid="bill-balance"
-            >
-              {money(balance)}
-            </dd>
-          </dl>
+          <div className="rounded-card border border-line bg-surface px-4 py-1">
+            <DescriptionList
+              layout="inline"
+              dense
+              items={[
+                {
+                  key: "total",
+                  term: BILL_COPY.total,
+                  details: (
+                    <span data-testid="bill-total" className={AMOUNT}>
+                      {money(summary.totalMinor)}
+                    </span>
+                  ),
+                },
+                {
+                  key: "paid",
+                  term: BILL_COPY.paid,
+                  details: (
+                    <span data-testid="bill-paid" className={AMOUNT}>
+                      {money(summary.paidMinor)}
+                    </span>
+                  ),
+                },
+                ...(summary.tipsMinor > 0
+                  ? [
+                      {
+                        key: "tips",
+                        term: BILL_COPY.tips,
+                        details: <span className={AMOUNT}>{money(summary.tipsMinor)}</span>,
+                      },
+                    ]
+                  : []),
+                {
+                  key: "balance",
+                  term: (
+                    <span className="text-heading font-semibold text-ink">{BILL_COPY.balance}</span>
+                  ),
+                  details: (
+                    <span
+                      className={cn(AMOUNT, "text-heading font-semibold")}
+                      data-testid="bill-balance"
+                    >
+                      {money(balance)}
+                    </span>
+                  ),
+                },
+              ]}
+            />
+          </div>
 
           {!canWrite ? (
-            <p className="rounded-card border border-line bg-surface p-4 text-body text-ink-muted">
-              {BILL_COPY.readOnly}
-            </p>
+            <Notice tone="info">{BILL_COPY.readOnly}</Notice>
           ) : (
             <section className="flex flex-col gap-4 rounded-card border border-line bg-surface p-4">
               {splitFinished ? (
-                <p role="status" className="text-body font-medium text-ink">
-                  {BILL_COPY.splitFinished(money(balance))}
-                </p>
+                <Notice tone="info">{BILL_COPY.splitFinished(money(balance))}</Notice>
               ) : null}
 
               {split === null ? (
@@ -454,6 +516,7 @@ export function BillScreen({
                   amountMinor={balance}
                   format={format}
                   busy={busy}
+                  paying={acting === "pay"}
                   onPay={(p) => void pay({ kind: "amount", amount_minor: balance }, p)}
                 />
               ) : effectiveMode === "items" ? (
@@ -470,6 +533,7 @@ export function BillScreen({
                         amountMinor={itemAmount.amountMinor}
                         format={format}
                         busy={busy}
+                        paying={acting === "pay"}
                         onPay={(p) => void pay({ kind: "items", lines: selection }, p)}
                       />
                     </>
@@ -510,7 +574,9 @@ export function BillScreen({
                   {!canSplit(balance, partCount) ? (
                     <p className="text-body-sm text-ink-muted">{BILL_COPY.splitTooSmall}</p>
                   ) : null}
-                  <Button
+                  <PendingButton
+                    pending={acting === "split"}
+                    pendingLabel={BILL_COPY.pending.split}
                     disabled={!canSplit(balance, partCount) || busy}
                     onClick={() =>
                       void act(
@@ -520,12 +586,13 @@ export function BillScreen({
                             parts: partCount,
                             expected_version: latest.current.order.version,
                           }),
+                        "split",
                         (code) => (code === "split_active" ? BILL_COPY.splitPartPaid : null),
                       )
                     }
                   >
                     {BILL_COPY.splitInto}
-                  </Button>
+                  </PendingButton>
                 </div>
               ) : (
                 <div className="flex flex-col gap-3">
@@ -573,6 +640,7 @@ export function BillScreen({
                       amountMinor={chosenPart.amountMinor}
                       format={format}
                       busy={busy}
+                      paying={acting === "pay"}
                       onPay={(p) =>
                         void pay(
                           {
@@ -587,20 +655,24 @@ export function BillScreen({
                     />
                   ) : null}
                   {clearAllowed ? (
-                    <Button
+                    <PendingButton
                       variant="outline"
+                      pending={acting === "clearSplit"}
+                      pendingLabel={BILL_COPY.pending.clearSplit}
                       disabled={busy}
                       onClick={() =>
-                        void act(() =>
-                          clearSplit(slug, {
-                            order_id: order.id,
-                            expected_version: latest.current.order.version,
-                          }),
+                        void act(
+                          () =>
+                            clearSplit(slug, {
+                              order_id: order.id,
+                              expected_version: latest.current.order.version,
+                            }),
+                          "clearSplit",
                         )
                       }
                     >
                       {BILL_COPY.clearSplit}
-                    </Button>
+                    </PendingButton>
                   ) : anyPartPaid ? (
                     <p className="text-body-sm text-ink-muted">{BILL_COPY.splitPartPaid}</p>
                   ) : null}
@@ -608,14 +680,16 @@ export function BillScreen({
               )}
 
               <div className="flex flex-col gap-2 border-t border-line pt-3">
-                <Button
+                <PendingButton
                   size="lg"
+                  pending={acting === "close"}
+                  pendingLabel={BILL_COPY.pending.close}
                   disabled={!summary.close.ok || busy}
                   aria-describedby="close-reasons"
                   onClick={closeNow}
                 >
                   {BILL_COPY.close}
-                </Button>
+                </PendingButton>
                 {!summary.close.ok ? (
                   <ul
                     id="close-reasons"

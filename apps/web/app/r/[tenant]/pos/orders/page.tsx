@@ -1,10 +1,8 @@
 import type { Metadata } from "next";
 import { connection } from "next/server";
-import { Suspense } from "react";
 import { ClosedTodayList } from "@/components/pos/orders/ClosedTodayList";
 import { OpenOrdersList } from "@/components/pos/orders/OpenOrdersList";
 import { OrdersTabs } from "@/components/pos/orders/OrdersTabs";
-import { OrdersSkeleton } from "@/components/pos/Skeletons";
 import { areaRoles } from "@/lib/domain/staff-areas";
 import { requireFeature } from "@/lib/plans/require-feature";
 import { getClosedToday } from "@/lib/pos/get-closed-today";
@@ -16,20 +14,10 @@ export const instant = false;
 
 export const metadata: Metadata = { title: "Orders · POS", robots: { index: false } };
 
-export default function OrdersPage({
-  params,
-  searchParams,
-}: Pick<PageProps<"/r/[tenant]/pos/orders">, "params" | "searchParams">) {
-  return (
-    <Suspense fallback={<OrdersSkeleton />}>
-      <Orders params={params} searchParams={searchParams} />
-    </Suspense>
-  );
-}
-
-// Private data: request time, the user's client, behind Suspense. "Closed today" is read only for an
-// owner or a manager (spec 003 amendment 2, AC 9): anyone else asking for the tab gets the open list.
-async function Orders({
+// Private data: request time, the user's client, behind `loading.tsx`, which is the one placeholder of the
+// route (spec 014 AC 6). "Closed today" is read only for an owner or a manager (spec 003 amendment 2,
+// AC 9): anyone else asking for the tab gets the open list.
+export default async function OrdersPage({
   params,
   searchParams,
 }: Pick<PageProps<"/r/[tenant]/pos/orders">, "params" | "searchParams">) {

@@ -4,8 +4,7 @@ import Link from "next/link";
 import { useActionState, useEffect } from "react";
 import { manageUnlock, type ManageUnlockResult } from "@/app/r/[tenant]/manage/actions";
 import { MANAGE_COPY } from "@/lib/copy/manage";
-import { buttonClasses, Card, Input, Notice } from "@/components/ui";
-import { PendingButton } from "./PendingButton";
+import { buttonClasses, Card, Input, Notice, PendingButton } from "@/components/ui";
 
 const PASSWORD_ID = "manage-password";
 

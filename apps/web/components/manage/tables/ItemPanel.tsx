@@ -11,9 +11,8 @@ import {
 import type { TableShape } from "@repo/shared";
 import { TABLES_COPY as C, kindWord } from "@/lib/copy/manage-tables";
 import { applyShapeRules, humanCell } from "@/lib/domain/table-editor";
-import { Button, Input, Select } from "@/components/ui";
+import { Button, Input, PendingButton, Select } from "@/components/ui";
 import { FormNotice, type FormNoticeValue } from "../FormNotice";
-import { PendingButton } from "../PendingButton";
 import type { EditorItem } from "./items";
 
 const whole = (v: string, min: number, max: number) => {

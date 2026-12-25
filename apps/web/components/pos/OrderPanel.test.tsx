@@ -34,6 +34,32 @@ function setup(role: TenantRole, lines = [makeLine()], order = makeOrder(), busy
 const send = () => screen.getByRole("button", { name: "Send" }) as HTMLButtonElement;
 
 describe("OrderPanel", () => {
+  it("shows Sending… on the Send button while the send is in flight, and keeps it disabled", () => {
+    render(
+      <OrderPanel
+        order={makeOrder()}
+        lines={[makeLine()]}
+        format={FORMAT}
+        role="waiter"
+        busy
+        sending
+        handlers={{
+          onQuantity: vi.fn(),
+          onNote: vi.fn(),
+          onRemove: vi.fn(),
+          onServed: vi.fn(),
+          onVoid: vi.fn(),
+          onSend: vi.fn(),
+          onToggleBill: vi.fn(),
+          onCancel: vi.fn(),
+          onGuests: vi.fn(),
+        }}
+      />,
+    );
+    const button = screen.getByRole("button", { name: "Sending…" }) as HTMLButtonElement;
+    expect(button.disabled).toBe(true);
+  });
+
   it("links to the bill for every role, host included", () => {
     setup("host");
     expect(screen.getByRole("link", { name: "Bill" }).getAttribute("href")).toBe(

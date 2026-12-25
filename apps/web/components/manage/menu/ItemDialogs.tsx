@@ -15,9 +15,17 @@ import { MENU_COPY as C, settingsErrorText } from "@/lib/copy/manage-settings";
 import { priceInputText } from "@/lib/domain/menu-admin";
 import { formatMoney, parseMoneyInput } from "@/lib/format/money";
 import type { MenuAdminCategory } from "@/lib/manage/menu";
-import { Button, Checkbox, CheckboxGroup, Input, Modal, Select, Textarea } from "@/components/ui";
+import {
+  Button,
+  Checkbox,
+  CheckboxGroup,
+  Input,
+  Modal,
+  PendingButton,
+  Select,
+  Textarea,
+} from "@/components/ui";
 import { FormNotice, notice, type FormNoticeValue } from "../FormNotice";
-import { PendingButton } from "../PendingButton";
 
 /** Create (`item` null) or edit an item. The price is typed in the restaurant's format and stored in minor units. */
 export function ItemFormDialog({

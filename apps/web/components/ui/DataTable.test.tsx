@@ -35,6 +35,12 @@ function setup(extra: Partial<React.ComponentProps<typeof DataTable<Row>>> = {})
 }
 
 describe("DataTable", () => {
+  it("puts the row test id on each body row", () => {
+    setup({ getRowTestId: (r) => `row-${r.id}` });
+    expect(screen.getByTestId("row-2").textContent).toContain("Bar");
+    expect(screen.queryAllByTestId(/^row-/)).toHaveLength(2);
+  });
+
   it("is a named table with column headers and row headers", () => {
     setup();
     const table = screen.getByRole("table", { name: "Restaurants" });

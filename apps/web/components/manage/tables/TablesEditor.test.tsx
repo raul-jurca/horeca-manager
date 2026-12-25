@@ -522,6 +522,7 @@ describe("TablesEditor: panel", () => {
     fireEvent.change(screen.getByLabelText(/^Width/), { target: { value: "5" } });
     fireEvent.click(screen.getByRole("button", { name: "Save changes" }));
     await waitFor(() => expect(m.upsertElement).toHaveBeenCalled());
+    expect(await screen.findByText(/Saved Bar\./)).toBeTruthy();
     expect(m.upsertElement.mock.calls[0]![1]).toMatchObject({
       element_id: id(50),
       version: stamp,

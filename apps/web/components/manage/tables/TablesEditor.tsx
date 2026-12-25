@@ -315,7 +315,7 @@ export function TablesEditor({
     setSaving(false);
     if (res.ok) {
       setAreas((cur) => mergeElement(cur, res.data));
-      setPanelResult(notice("ok", C.panel.saved(selectedItem?.title ?? "")));
+      setPanelResult(notice("ok", C.panel.saved(res.data.label ?? kindWord(res.data.kind))));
     } else {
       setPanelResult(
         notice(

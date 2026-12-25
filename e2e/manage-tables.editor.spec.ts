@@ -162,7 +162,7 @@ test.describe("tables and map elements", () => {
     await p.getByLabel("Label (optional)").fill("Main bar");
     await p.getByLabel("Width (cells)").fill("5");
     await p.getByRole("button", { name: "Save changes" }).click();
-    await expect(notice(page, /^Done\. Saved /)).toBeVisible();
+    await expect(notice(page, "Done. Saved Main bar.")).toBeVisible();
     await expect(elementTile(page, "bar")).toContainText("Main bar");
     expect((await elementRows(t))[0]).toMatchObject({ kind: "bar", width: 5 });
 

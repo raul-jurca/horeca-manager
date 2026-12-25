@@ -101,7 +101,7 @@ const pl = (payment_id: string, order_line_id: string, quantity: number): Paymen
   updated_at: "2026-12-24T10:00:00.000Z",
 });
 
-function setup(view: BillView, role: TenantRole = "waiter") {
+function setup(view: BillView, role: TenantRole = "waiter", historyHref?: string | null) {
   return render(
     <BillScreen
       slug="bistro"
@@ -109,6 +109,7 @@ function setup(view: BillView, role: TenantRole = "waiter") {
       role={role}
       mapHref="/pos"
       orderHref="/pos/tables/x"
+      historyHref={historyHref}
     />,
   );
 }
@@ -158,6 +159,30 @@ describe("BillScreen figures and paid marks", () => {
   it("shows the fiscal receipt hint as plain text", () => {
     setup(bill([line(1)]));
     expect(screen.getByText("The fiscal receipt is issued from the cash register.")).toBeTruthy();
+  });
+});
+
+describe("BillScreen order history link (spec 006 amendment 1)", () => {
+  const href = "/manage/activity/orders/o1";
+  const link = () => screen.queryByRole("link", { name: /Order history/ });
+
+  it.each(["owner", "manager"] as const)("shows it to the %s, into Admin", (role) => {
+    setup(bill([line(1)]), role, href);
+    expect(link()?.getAttribute("href")).toBe(href);
+    expect(link()?.textContent).toBe("History");
+  });
+
+  it.each(["waiter", "host", "kitchen"] as const)(
+    "hides it from the %s, even if given a link",
+    (role) => {
+      setup(bill([line(1)]), role, href);
+      expect(link()).toBeNull();
+    },
+  );
+
+  it("hides it when the page passes no link", () => {
+    setup(bill([line(1)]), "owner", null);
+    expect(link()).toBeNull();
   });
 });
 

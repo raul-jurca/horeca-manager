@@ -72,3 +72,34 @@ export function dayBounds(now: Date | number, timeZone: string): { from: string;
     ).toISOString(),
   };
 }
+
+/** `YYYY-MM-DD` of a real calendar date, as numbers, or null. */
+function parseYmd(ymd: string): { year: number; month: number; day: number } | null {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(ymd);
+  if (!m) return null;
+  const [year, month, day] = [Number(m[1]), Number(m[2]), Number(m[3])];
+  const d = new Date(Date.UTC(year, month - 1, day));
+  return d.getUTCFullYear() === year && d.getUTCMonth() === month - 1 && d.getUTCDate() === day
+    ? { year, month, day }
+    : null;
+}
+
+/**
+ * The instant (ISO string) at which the calendar day `ymd` (`YYYY-MM-DD`) starts in `timeZone`, or null when `ymd` is
+ * not a real date. `offsetDays` moves the day first (1 gives the start of the next day: the exclusive end of `ymd`).
+ */
+export function localDayStart(ymd: string, timeZone: string, offsetDays = 0): string | null {
+  const p = parseYmd(ymd);
+  if (!p) return null;
+  const d = new Date(Date.UTC(p.year, p.month - 1, p.day + offsetDays));
+  return new Date(
+    startOfDay(d.getUTCFullYear(), d.getUTCMonth() + 1, d.getUTCDate(), timeZone),
+  ).toISOString();
+}
+
+/** `YYYY-MM-DD` of the calendar day that contains `now` in `timeZone`, moved by `offsetDays`. */
+export function localDayOf(now: Date | number, timeZone: string, offsetDays = 0): string {
+  const w = wallClock(typeof now === "number" ? now : now.getTime(), timeZone);
+  const d = new Date(Date.UTC(w.year, w.month - 1, w.day + offsetDays));
+  return d.toISOString().slice(0, 10);
+}

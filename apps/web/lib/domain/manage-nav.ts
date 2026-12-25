@@ -15,7 +15,16 @@ import { featuresForPath } from "./staff-areas";
  */
 export type ManageNavEntry = {
   path: string;
-  key: "dashboard" | "menu" | "tables" | "settings" | "staff" | "qr" | "reservations" | "queue";
+  key:
+    | "dashboard"
+    | "menu"
+    | "tables"
+    | "settings"
+    | "staff"
+    | "activity"
+    | "qr"
+    | "reservations"
+    | "queue";
   leavesAdmin?: boolean;
 };
 
@@ -24,6 +33,7 @@ export const MANAGE_NAV: readonly ManageNavEntry[] = [
   { path: "/manage/menu", key: "menu" },
   { path: "/manage/tables", key: "tables" },
   { path: "/manage/staff", key: "staff" },
+  { path: "/manage/activity", key: "activity" },
   { path: "/manage/qr", key: "qr" },
   { path: "/manage/settings", key: "settings" },
   { path: "/pos/reservations", key: "reservations", leavesAdmin: true },

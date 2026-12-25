@@ -37,6 +37,7 @@ export const MANAGE_COPY = {
       tables: "Tables",
       settings: "Settings",
       staff: "Staff",
+      activity: "Activity",
       qr: "QR code",
       reservations: "Reservation settings",
       queue: "Queue settings",

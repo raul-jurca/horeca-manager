@@ -91,6 +91,8 @@ describe("featuresForPath", () => {
     ["/manage", ["menu_admin"]],
     ["/manage/qr", ["menu_admin"]],
     ["/manage/qr/svg", ["menu_admin"]],
+    ["/manage/activity", ["pos"]],
+    ["/manage/activity/orders/0b1a", ["pos"]],
   ])("%s needs %j", (path, features) => expect(featuresForPath(path)).toEqual(features));
 
   it.each(["/", "/login", "/menu", "/menu/abc", "/managed", "/kitchen", "/account", "/account/x"])(

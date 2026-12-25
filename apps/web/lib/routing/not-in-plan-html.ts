@@ -1,4 +1,4 @@
-import { PLAN_NAMES, lowestPlanFor, type Feature } from "@repo/shared";
+import { PLAN_CODES, PLAN_NAMES, lowestPlanFor, type Feature, type PlanCode } from "@repo/shared";
 import { FEATURE_LABELS, PLAN_COPY } from "@/lib/copy/plans";
 
 const escapeHtml = (value: string) => value.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
@@ -19,8 +19,48 @@ a{display:flex;min-height:44px;align-items:center;justify-content:center;padding
 a.primary{background:var(--brand);color:var(--on-brand)}
 a.primary:hover{background:var(--brand-hover)}
 a.secondary{border:1px solid var(--line-strong);color:var(--ink)}
-a:focus-visible{outline:none;box-shadow:0 0 0 2px var(--surface),0 0 0 4px var(--focus)}
+.switch{display:flex;flex-direction:column;gap:12px;margin-top:8px;padding-top:20px;border-top:1px solid var(--line)}
+.switch h2{margin:0;font-size:15px;line-height:22px;font-weight:600}
+.switch .buttons{display:flex;flex-wrap:wrap;justify-content:center;gap:8px}
+.switch .error{color:var(--ink);font-weight:500}
+button{min-height:44px;padding:0 20px;border:1px solid var(--line-strong);border-radius:9999px;background:var(--surface);color:var(--ink);font:inherit;font-weight:500;cursor:pointer}
+button:hover:not([disabled]){background:var(--brand-soft)}
+button[disabled]{cursor:default;background:var(--brand-soft);color:var(--brand-ink);border-color:var(--brand)}
+a:focus-visible,button:focus-visible{outline:none;box-shadow:0 0 0 2px var(--surface),0 0 0 4px var(--focus)}
 `;
+
+/** The "Switch the demo plan" form: only passed for a signed-in member of the demo tenant. */
+export type DemoSwitch = {
+  /** Where the form POSTs (the not-in-plan route, in the host form the visitor used). */
+  action: string;
+  currentPlan: PlanCode;
+  /** Tenant-relative path to come back to after the switch; omitted when there is none. */
+  returnTo?: string | null;
+  /** An error from the last attempt (e.g. the rate limit), shown above the buttons. */
+  message?: string | null;
+};
+
+function switchForm(feature: Feature, form: DemoSwitch): string {
+  const buttons = PLAN_CODES.map((code) => {
+    const current = code === form.currentPlan;
+    return `<button type="submit" name="plan_code" value="${code}"${current ? " disabled" : ""}>${escapeHtml(current ? `${PLAN_NAMES[code]} (current)` : PLAN_COPY.lockedSwitchButton(code))}</button>`;
+  }).join("\n");
+  const message = form.message
+    ? `\n<p class="error" role="alert">${escapeHtml(PLAN_COPY.switchErrorPrefix)} ${escapeHtml(form.message)}</p>`
+    : "";
+  const returnTo = form.returnTo
+    ? `\n<input type="hidden" name="return_to" value="${escapeHtml(form.returnTo)}">`
+    : "";
+  return `
+<form class="switch" method="post" action="${escapeHtml(form.action)}">
+<h2>${escapeHtml(PLAN_COPY.lockedSwitchHeading)}</h2>
+<p>${escapeHtml(PLAN_COPY.lockedSwitchHint)} ${escapeHtml(PLAN_COPY.lockedSwitchCurrent(form.currentPlan))}.</p>${message}
+<input type="hidden" name="feature" value="${feature}">${returnTo}
+<div class="buttons">
+${buttons}
+</div>
+</form>`;
+}
 
 /**
  * Self-contained 403 document for a locked feature, served by the not-in-plan route handler
@@ -34,11 +74,14 @@ export function notInPlanHtml({
   feature,
   home,
   alternative,
+  demoSwitch,
 }: {
   feature: Feature;
   home: string;
   /** A screen the member's plan includes: its href and label. */
   alternative?: { href: string; label: string } | null;
+  /** The demo plan switch, for a signed-in member of the demo tenant only. */
+  demoSwitch?: DemoSwitch | null;
 }): string {
   const plan = lowestPlanFor(feature);
   const label = FEATURE_LABELS[feature];
@@ -62,7 +105,7 @@ export function notInPlanHtml({
 <p>${escapeHtml(PLAN_COPY.lockedBody(label, plan))}</p>
 <p class="plan"><span>${escapeHtml(PLAN_COPY.lockedPlanLabel)}:</span> <strong>${escapeHtml(PLAN_NAMES[plan])}</strong></p>
 <div class="actions">${secondary}
-</div>
+</div>${demoSwitch ? switchForm(feature, demoSwitch) : ""}
 </div>
 </main>
 </body>

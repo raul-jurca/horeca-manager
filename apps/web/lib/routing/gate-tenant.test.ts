@@ -270,27 +270,39 @@ describe("staff routes, locked plan feature -> 403 Not in your plan", () => {
 
   it("locks /pos on the Menu plan, naming the feature", async () => {
     expect(rewrite(await gate("/r/bistro/pos", { role: "owner", plan: "menu" }))).toBe(
-      "/r/bistro/not-in-plan?feature=pos",
+      "/r/bistro/not-in-plan/pos",
     );
     expect(
       rewrite(
         await gate("/pos/tables", { role: "waiter", plan: "menu" }, `bistro.localhost:${PORT}`),
       ),
-    ).toBe("/r/bistro/not-in-plan?feature=pos");
+    ).toBe("/r/bistro/not-in-plan/pos");
+  });
+
+  it("carries the feature in the PATH, never the query (root cause: a handler behind a rewrite sees the original URL, so a rewritten ?feature= is lost and the handler answered 404)", async () => {
+    for (const [path, host] of [
+      ["/r/bistro/pos", undefined],
+      ["/pos", `bistro.localhost:${PORT}`],
+    ] as const) {
+      const res = await gate(path, { role: "waiter", plan: "menu" }, host);
+      const url = new URL(res!.headers.get("x-middleware-rewrite")!);
+      expect(url.pathname).toBe("/r/bistro/not-in-plan/pos");
+      expect(url.search).toBe("");
+    }
   });
 
   it("locks the stations on a plan without kds, and lets kds-only tenants in", async () => {
     const noKds = { role: "waiter", features: ["pos"] } as const;
     expect(rewrite(await gate("/r/bistro/pos/kitchen", noKds))).toBe(
-      "/r/bistro/not-in-plan?feature=kds",
+      "/r/bistro/not-in-plan/kds",
     );
     expect(rewrite(await gate("/r/bistro/pos/bar", noKds))).toBe(
-      "/r/bistro/not-in-plan?feature=kds",
+      "/r/bistro/not-in-plan/kds",
     );
     const kdsOnly = { role: "waiter", features: ["kds"] } as const;
     expect(await gate("/r/bistro/pos/kitchen", kdsOnly)).toBeNull();
     expect(await gate("/r/bistro/pos/bar", kdsOnly)).toBeNull();
-    expect(rewrite(await gate("/r/bistro/pos", kdsOnly))).toBe("/r/bistro/not-in-plan?feature=pos");
+    expect(rewrite(await gate("/r/bistro/pos", kdsOnly))).toBe("/r/bistro/not-in-plan/pos");
   });
 
   it("keeps Menu-plan managers on /manage and /manage/qr", async () => {
@@ -300,7 +312,7 @@ describe("staff routes, locked plan feature -> 403 Not in your plan", () => {
 
   it("locks when menu_admin is missing", async () => {
     expect(rewrite(await gate("/r/bistro/manage/qr", { role: "owner", features: ["pos"] }))).toBe(
-      "/r/bistro/not-in-plan?feature=menu_admin",
+      "/r/bistro/not-in-plan/menu_admin",
     );
   });
 
@@ -315,7 +327,7 @@ describe("staff routes, locked plan feature -> 403 Not in your plan", () => {
       "/r/bistro/pos/tables/../kitchen",
     ]) {
       expect(rewrite(await gate(path, { role: "waiter", features: ["pos"] })), path).toBe(
-        "/r/bistro/not-in-plan?feature=kds",
+        "/r/bistro/not-in-plan/kds",
       );
     }
   });
@@ -329,7 +341,7 @@ describe("staff routes, locked plan feature -> 403 Not in your plan", () => {
   it("reads the plan fresh on every request (no cache between calls)", async () => {
     const s = session({ user: { id: "u1" }, role: "waiter", plan: "menu" });
     expect(rewrite(await gateTenantRequest(req("/r/bistro/pos"), s))).toBe(
-      "/r/bistro/not-in-plan?feature=pos",
+      "/r/bistro/not-in-plan/pos",
     );
     const upgraded = session({ user: { id: "u1" }, role: "waiter", plan: "service" });
     expect(await gateTenantRequest(req("/r/bistro/pos"), upgraded)).toBeNull();

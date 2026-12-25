@@ -5,7 +5,7 @@
 --
 -- try(sql) runs a statement as the current persona and returns 'ok' or 'SQLSTATE/message/detail'.
 begin;
-select no_plan();
+select plan(132);
 
 -- ================================================================== fixtures (as postgres)
 create temp table ids (k text primary key, id uuid not null);
@@ -75,7 +75,7 @@ create function pg_temp.age(p_k text, p_t text, p_idle interval, p_issued interv
 create function pg_temp.seen_age(p_k text, p_t text, p_n int default 1) returns interval language sql security definer as $$
   select now() - last_seen_at from private.manage_sessions
   where user_id = pg_temp.u(p_k) and tenant_id = pg_temp.t(p_t) and session_id = pg_temp.sid(p_k, p_n) $$;
-create function pg_temp.sessions() returns int language sql security definer as $$ select count(*)::int from private.manage_sessions $$;
+create function pg_temp.sessions() returns int language sql security definer as $$ select count(*)::int from private.manage_sessions where user_id in (select id from ids) $$;
 create function pg_temp.pw_checks(p_k text) returns int language sql security definer as $$
   select count(*)::int from private.password_checks where user_id = pg_temp.u(p_k) $$;
 

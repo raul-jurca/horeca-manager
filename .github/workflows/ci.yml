@@ -30,6 +30,7 @@ jobs:
       NEXT_PUBLIC_SUPABASE_ANON_KEY: ci-placeholder-anon-key
       SUPABASE_SERVICE_ROLE_KEY: ci-placeholder-service-role-key
       ROOT_DOMAIN: localhost:3000
+      REAUTH_TOKEN_SECRET: ci-test-reauth-token-secret-0123456789abcdef
     steps:
       - uses: actions/checkout@v7
       - uses: pnpm/action-setup@v6 # version comes from packageManager
@@ -84,6 +85,10 @@ jobs:
     env:
       ROOT_DOMAIN: localhost:3000
       CI: "true"
+      # Fixed test value (not a secret): `next start` runs with NODE_ENV=production, which requires it.
+      # Set here in the job env, so the "Export Supabase connection settings" step and its
+      # 3-line check on supabase.env are untouched.
+      REAUTH_TOKEN_SECRET: ci-test-reauth-token-secret-0123456789abcdef
     steps:
       - uses: actions/checkout@v7
       - uses: pnpm/action-setup@v6

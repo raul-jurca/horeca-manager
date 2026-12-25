@@ -10,6 +10,12 @@ describe("accessDeniedHtml", () => {
     expect(html).toContain('<meta name="robots" content="noindex">');
   });
 
+  it("takes a custom label for the first link, escaped", () => {
+    const html = accessDeniedHtml({ home: "/", login: "/admin/login", homeLabel: "Home <b>" });
+    expect(html).toContain("Home &#60;b&#62;");
+    expect(html).not.toContain("Go to the restaurant page");
+  });
+
   it("escapes hrefs", () => {
     const html = accessDeniedHtml({ home: '/"><script>x</script>', login: "/a&b" });
     expect(html).not.toContain("<script>");

@@ -1,4 +1,5 @@
 import type { NextRequest } from "next/server";
+import { gateAdminRequest } from "@/lib/routing/gate-admin";
 import { gateTenantRequest } from "@/lib/routing/gate-tenant";
 import { routeRequest } from "@/lib/routing/route-request";
 import { refreshSession } from "@/lib/supabase/proxy";
@@ -15,7 +16,9 @@ export async function proxy(request: NextRequest) {
   const routed = routeRequest(request, session.requestHeaders);
   // 404 / 307 / 403 must be decided here: with cacheComponents a layout or page
   // can no longer change the status once the static shell is streaming (issue #18).
-  const gated = await gateTenantRequest(request, session);
+  // The admin gate runs first: /admin lives on the root host only and is never a tenant route.
+  const gated =
+    (await gateAdminRequest(request, session)) ?? (await gateTenantRequest(request, session));
   return session.apply(gated ?? routed);
 }
 

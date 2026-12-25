@@ -121,3 +121,25 @@ export type DecimalSeparator = (typeof DECIMAL_SEPARATORS)[number];
 export const THOUSANDS_SEPARATORS = [".", ",", "\u00a0", ""] as const;
 export type ThousandsSeparator = (typeof THOUSANDS_SEPARATORS)[number];
 export const MAX_CURRENCY_SYMBOL_LENGTH = 8;
+
+/**
+ * Errors raised by the platform admin functions (`private.admin_raise`, migration 20261229000000):
+ * `message` is the code, `code` the SQLSTATE. `invalid_input` carries `detail` = `tenant_id` or `currency`.
+ * `open_orders`: the tenant has an open order, so its currency cannot change yet.
+ */
+export const ADMIN_ERROR_CODES = {
+  forbidden: "42501",
+  invalid_input: "22023",
+  not_found: "AD001",
+  open_orders: "AD002",
+} as const;
+export type AdminErrorCode = keyof typeof ADMIN_ERROR_CODES;
+
+/**
+ * The ISO 4217 codes `set_tenant_currency` accepts (table `private.iso_currencies`, active codes in
+ * December 2026; no funds, metals or test codes). Must match the migration: a test compares them.
+ */
+export const ISO_4217_CODES: readonly string[] =
+  "AED AFN ALL AMD AOA ARS AUD AWG AZN BAM BBD BDT BHD BIF BMD BND BOB BRL BSD BTN BWP BYN BZD CAD CDF CHF CLP CNY COP CRC CUP CVE CZK DJF DKK DOP DZD EGP ERN ETB EUR FJD FKP GBP GEL GHS GIP GMD GNF GTQ GYD HKD HNL HTG HUF IDR ILS INR IQD IRR ISK JMD JOD JPY KES KGS KHR KMF KPW KRW KWD KYD KZT LAK LBP LKR LRD LSL LYD MAD MDL MGA MKD MMK MNT MOP MRU MUR MVR MWK MXN MYR MZN NAD NGN NIO NOK NPR NZD OMR PAB PEN PGK PHP PKR PLN PYG QAR RON RSD RUB RWF SAR SBD SCR SDG SEK SGD SHP SLE SOS SRD SSP STN SVC SYP SZL THB TJS TMT TND TOP TRY TTD TWD TZS UAH UGX USD UYU UZS VED VES VND VUV WST XAF XCD XCG XOF XPF YER ZAR ZMW ZWG".split(
+    " ",
+  );

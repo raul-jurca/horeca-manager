@@ -354,3 +354,81 @@ insert into public.menu_items (id, tenant_id, category_id, name, description, pr
   ('e0000000-0000-0000-0091-000000000001', '10000000-0000-0000-0000-000000000091', 'c0000000-0000-0000-0091-000000000001', 'Test schnitzel', 'Fixture item', 4500, 'RON', true, 1),
   ('e0000000-0000-0000-0092-000000000001', '10000000-0000-0000-0000-000000000092', 'c0000000-0000-0000-0092-000000000001', 'Test schnitzel', 'Fixture item', 4500, 'RON', true, 1)
 on conflict do nothing;
+
+
+-- ------------------------------------------- platform admin and e2e-format (spec 009)
+-- admin@platform.test is the platform admin of local and CI (not a member of any tenant). In a real
+-- deployment the first admin is added by hand (README): this file is never loaded there.
+-- e2e-format (N = 93) is only for the platform admin e2e: full plan, RON, one category, two items (one is
+-- 1.234,50), one owner, a table, and one CLOSED RON order with a payment. No order is ever open, so the
+-- currency can be changed. The e2e global setup restores RON through the admin UI.
+insert into public.tenants (id, slug, name, timezone, is_demo, plan_code) values
+  ('10000000-0000-0000-0000-000000000093', 'e2e-format', 'E2E Format', 'Europe/Bucharest', false, 'full')
+on conflict do nothing;
+
+
+insert into auth.users (instance_id, id, aud, role, email, encrypted_password, email_confirmed_at,
+  raw_app_meta_data, raw_user_meta_data, created_at, updated_at,
+  confirmation_token, recovery_token, email_change, email_change_token_new, email_change_token_current, phone_change, phone_change_token, reauthentication_token) values
+  ('00000000-0000-0000-0000-000000000000', '11111111-0000-0000-0000-000000000090', 'authenticated', 'authenticated', 'admin@platform.test', crypt('Password@123!', gen_salt('bf')), now(),
+   '{"provider":"email","providers":["email"]}', '{}', now(), now(), '', '', '', '', '', '', '', ''),
+  ('00000000-0000-0000-0000-000000000000', '11111111-0000-0000-0000-000000000095', 'authenticated', 'authenticated', 'owner@e2e-format.test', crypt('Password@123!', gen_salt('bf')), now(),
+   '{"provider":"email","providers":["email"]}', '{}', now(), now(), '', '', '', '', '', '', '', '')
+on conflict do nothing;
+
+
+insert into auth.identities (id, user_id, provider, provider_id, identity_data, last_sign_in_at, created_at, updated_at) values
+  ('11111111-0000-0000-0000-000000000090', '11111111-0000-0000-0000-000000000090', 'email', '11111111-0000-0000-0000-000000000090', jsonb_build_object('sub', '11111111-0000-0000-0000-000000000090', 'email', 'admin@platform.test', 'email_verified', true, 'phone_verified', false), now(), now(), now()),
+  ('11111111-0000-0000-0000-000000000095', '11111111-0000-0000-0000-000000000095', 'email', '11111111-0000-0000-0000-000000000095', jsonb_build_object('sub', '11111111-0000-0000-0000-000000000095', 'email', 'owner@e2e-format.test', 'email_verified', true, 'phone_verified', false), now(), now(), now())
+on conflict do nothing;
+
+
+insert into private.platform_admins (user_id) values ('11111111-0000-0000-0000-000000000090')
+on conflict do nothing;
+
+
+insert into public.tenant_members (tenant_id, user_id, role, display_name) values
+  ('10000000-0000-0000-0000-000000000093', '11111111-0000-0000-0000-000000000095', 'owner', 'Format Owner')
+on conflict do nothing;
+
+
+insert into public.areas (id, tenant_id, name, sort_order, grid_width, grid_height) values
+  ('a0000000-0000-0000-0093-000000000001', '10000000-0000-0000-0000-000000000093', 'Main room', 1, 10, 6)
+on conflict do nothing;
+
+
+insert into public.dining_tables (id, tenant_id, area_id, label, seats, shape, width, height, pos_x, pos_y) values
+  ('d0000000-0000-0000-0093-000000000001', '10000000-0000-0000-0000-000000000093', 'a0000000-0000-0000-0093-000000000001', 'F1', 4, 'square', 2, 2, 1, 1)
+on conflict do nothing;
+
+
+insert into public.menu_categories (id, tenant_id, name, sort_order) values
+  ('c0000000-0000-0000-0093-000000000001', '10000000-0000-0000-0000-000000000093', 'Mains', 1)
+on conflict do nothing;
+
+
+insert into public.menu_items (id, tenant_id, category_id, name, description, price_minor, currency, available, sort_order) values
+  ('e0000000-0000-0000-0093-000000000001', '10000000-0000-0000-0000-000000000093', 'c0000000-0000-0000-0093-000000000001', 'Tasting menu for the table', 'Priced to show a thousands separator', 123450, 'RON', true, 1),
+  ('e0000000-0000-0000-0093-000000000002', '10000000-0000-0000-0000-000000000093', 'c0000000-0000-0000-0093-000000000001', 'Lemonade', null, 1200, 'RON', true, 2)
+on conflict do nothing;
+
+
+-- One closed order in RON: one served line and one cash payment of the whole total.
+insert into public.orders (id, tenant_id, table_id, status, guest_count, opened_by, opened_at, closed_at) values
+  ('b0000000-0000-0000-0093-000000000001', '10000000-0000-0000-0000-000000000093', 'd0000000-0000-0000-0093-000000000001', 'closed', 4,
+   '11111111-0000-0000-0000-000000000095', now() - interval '3 hours', now() - interval '2 hours')
+on conflict do nothing;
+
+
+insert into public.order_lines (id, tenant_id, order_id, menu_item_id, name, unit_price_minor, currency, station, quantity,
+  status, send_batch, client_key, sent_at, ready_at, served_at) values
+  ('b1000000-0000-0000-0093-000000000001', '10000000-0000-0000-0000-000000000093', 'b0000000-0000-0000-0093-000000000001',
+   'e0000000-0000-0000-0093-000000000001', 'Tasting menu for the table', 123450, 'RON', 'kitchen', 1,
+   'served', 1, gen_random_uuid(), now() - interval '175 minutes', now() - interval '150 minutes', now() - interval '145 minutes')
+on conflict do nothing;
+
+
+insert into public.payments (id, tenant_id, order_id, amount_minor, tip_minor, kind, method, client_key, created_by, created_at) values
+  ('b2000000-0000-0000-0093-000000000001', '10000000-0000-0000-0000-000000000093', 'b0000000-0000-0000-0093-000000000001',
+   123450, 0, 'amount', 'cash', gen_random_uuid(), '11111111-0000-0000-0000-000000000095', now() - interval '2 hours')
+on conflict do nothing;

@@ -177,13 +177,14 @@ async function menuItemGate(
  * into a `no-store` redirect Location, never used to pick the tenant; values
  * that are not a plain host[:port] fall back to `nextUrl`.
  */
-function requestOrigin(request: NextRequest): string {
+export function requestOrigin(request: Pick<Request, "headers" | "url">): string {
+  const url = new URL(request.url);
   const host = request.headers.get("host");
   const forwarded = request.headers.get("x-forwarded-proto")?.split(",")[0]?.trim();
   const protocol = forwarded === "https" || forwarded === "http" ? forwarded : undefined;
-  const scheme = protocol ?? request.nextUrl.protocol.replace(/:$/, "");
+  const scheme = protocol ?? url.protocol.replace(/:$/, "");
   if (host && /^[a-z0-9.-]+(?::\d{1,5})?$/i.test(host)) return `${scheme}://${host}`;
-  return request.nextUrl.origin;
+  return url.origin;
 }
 
 /**
@@ -212,7 +213,7 @@ export function redirectToLogin(opts: {
   return response;
 }
 
-function unavailable(): NextResponse {
+export function unavailable(): NextResponse {
   return new NextResponse("Service temporarily unavailable", {
     status: 503,
     headers: { "cache-control": "no-store", "retry-after": "5" },

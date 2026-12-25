@@ -6,3 +6,4 @@ export * from "./pos";
 export * from "./tenant";
 export * from "./auth";
 export * from "./plan-actions";
+export * from "./admin";

@@ -37,7 +37,7 @@ export function areaRoles(name: StaffAreaName): readonly TenantRole[] | undefine
   return STAFF_AREAS[name].roles ?? undefined;
 }
 
-function pathCandidates(relPath: string): string[] {
+export function pathCandidates(relPath: string): string[] {
   const candidates = new Set<string>([relPath]);
   let current = relPath;
   for (let i = 0; i < 2; i++) {
@@ -54,7 +54,7 @@ function pathCandidates(relPath: string): string[] {
 }
 
 /** A segment without `.rsc` / `.segments` / `;x` suffixes (prefetch and RSC variants): fail closed. */
-function bareSegment(segment: string): string {
+export function bareSegment(segment: string): string {
   return /^[^.;]*/.exec(segment)?.[0] ?? "";
 }
 
@@ -66,7 +66,7 @@ function bareSegment(segment: string): string {
  * - literal: only empty and `.` segments dropped, `..` kept as text.
  * Both readings are checked and any hit counts, so neither can hide a staff route.
  */
-function segmentViews(candidate: string): string[][] {
+export function segmentViews(candidate: string): string[][] {
   const keep = (s: string) => s !== "";
   const resolved = canonicalPath(candidate).split("/").filter(keep);
   const literal = candidate

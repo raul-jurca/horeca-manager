@@ -1,0 +1,297 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+const TENANT = "11111111-1111-4111-8111-111111111111";
+const USER = "55555555-5555-4555-8555-555555555555";
+
+const m = vi.hoisted(() => ({
+  calls: [] as string[],
+  updateTag: vi.fn(),
+  signIn: vi.fn(),
+  signOut: vi.fn(),
+  getUser: vi.fn(),
+  rpc: vi.fn(),
+  issue: vi.fn(),
+  clear: vi.fn(),
+  guard: vi.fn(),
+  redirect: vi.fn((url: string) => {
+    throw new Error(`REDIRECT:${url}`);
+  }),
+}));
+
+vi.mock("server-only", () => ({}));
+vi.mock("next/cache", () => ({
+  updateTag: (tag: string) => {
+    m.calls.push(`updateTag:${tag}`);
+    m.updateTag(tag);
+  },
+  revalidateTag: () => {
+    throw new Error("a Server Action must use updateTag");
+  },
+}));
+vi.mock("next/navigation", () => ({ redirect: m.redirect }));
+vi.mock("@/lib/supabase/server", () => ({
+  createClient: async () => ({
+    auth: { signInWithPassword: m.signIn, signOut: m.signOut, getUser: m.getUser },
+    rpc: (name: string, args?: unknown) => {
+      m.calls.push(`rpc:${name}`);
+      return m.rpc(name, args);
+    },
+  }),
+}));
+vi.mock("@/lib/auth/reauth-token", () => ({
+  issueReauthToken: m.issue,
+  clearReauthToken: m.clear,
+}));
+vi.mock("@/lib/auth/require-admin", () => ({ requireAdminResult: m.guard }));
+
+import { adminReauth, adminSignIn, adminSignOut, setTenantCurrency } from "./actions";
+
+const form = (fields: Record<string, string>) => {
+  const f = new FormData();
+  for (const [k, v] of Object.entries(fields)) f.set(k, v);
+  return f;
+};
+
+const row = (over: object = {}) => ({
+  id: TENANT,
+  name: "E2E Format",
+  slug: "e2e-format",
+  timezone: "Europe/Bucharest",
+  plan_code: "full",
+  is_demo: false,
+  created_at: "2026-12-01T00:00:00Z",
+  currency: "RON",
+  currency_symbol: "RON",
+  symbol_position: "suffix",
+  symbol_space: true,
+  decimal_separator: ",",
+  thousands_separator: ".",
+  ...over,
+});
+const eurFormat = {
+  currency: "EUR",
+  currency_symbol: "EUR",
+  symbol_position: "suffix",
+  symbol_space: true,
+  decimal_separator: ",",
+  thousands_separator: ".",
+};
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  m.calls.length = 0;
+  m.signIn.mockResolvedValue({ data: { user: { id: USER } }, error: null });
+  m.signOut.mockResolvedValue({ error: null });
+  m.getUser.mockResolvedValue({
+    data: { user: { id: USER, email: "admin@platform.test" } },
+    error: null,
+  });
+  m.rpc.mockResolvedValue({ data: true, error: null });
+  m.guard.mockResolvedValue({ ok: true, data: { userId: USER, email: "admin@platform.test" } });
+});
+
+describe("adminSignIn", () => {
+  const good = { email: "admin@platform.test", password: "Password@123!" };
+
+  it("signs in, requires admin, issues the token and redirects to a safe next", async () => {
+    await expect(adminSignIn(null, form({ ...good, next: "/admin/tenants/x" }))).rejects.toThrow(
+      "REDIRECT:/admin/tenants/x",
+    );
+    expect(m.signIn).toHaveBeenCalledWith(good);
+    expect(m.rpc).toHaveBeenCalledWith("is_platform_admin", undefined);
+    expect(m.issue).toHaveBeenCalledWith("admin", USER);
+  });
+
+  it("falls back to /admin for an unsafe next", async () => {
+    for (const next of ["//evil.com", "https://evil.com", "/r/bistro/manage", "/admin/login"]) {
+      await expect(adminSignIn(null, form({ ...good, next }))).rejects.toThrow("REDIRECT:/admin");
+    }
+  });
+
+  it("a non-admin is signed out and gets the SAME error as a wrong password", async () => {
+    m.rpc.mockResolvedValue({ data: false, error: null });
+    const notAdmin = await adminSignIn(null, form(good));
+    m.signIn.mockResolvedValue({ data: { user: null }, error: { status: 400 } });
+    const wrong = await adminSignIn(null, form(good));
+    expect(notAdmin).toEqual({ ok: false, error: "invalid_credentials" });
+    expect(notAdmin).toEqual(wrong);
+    expect(m.signOut).toHaveBeenCalledWith({ scope: "local" });
+    expect(m.issue).not.toHaveBeenCalled();
+  });
+
+  it("maps backend trouble to unavailable and signs out when the admin check fails", async () => {
+    m.signIn.mockResolvedValue({ data: { user: null }, error: { status: 503 } });
+    expect(await adminSignIn(null, form(good))).toEqual({ ok: false, error: "unavailable" });
+    m.signIn.mockResolvedValue({ data: { user: null }, error: { status: 429 } });
+    expect(await adminSignIn(null, form(good))).toEqual({ ok: false, error: "unavailable" });
+    m.signIn.mockResolvedValue({ data: { user: { id: USER } }, error: null });
+    m.rpc.mockResolvedValue({ data: null, error: { message: "boom" } });
+    expect(await adminSignIn(null, form(good))).toEqual({ ok: false, error: "unavailable" });
+    expect(m.signOut).toHaveBeenCalled();
+    expect(m.issue).not.toHaveBeenCalled();
+  });
+
+  it("rejects bad input before touching Auth", async () => {
+    expect(await adminSignIn(null, form({ email: "nope", password: "x" }))).toEqual({
+      ok: false,
+      error: "invalid_input",
+    });
+    expect(await adminSignIn(null, form({ email: good.email }))).toEqual({
+      ok: false,
+      error: "invalid_input",
+    });
+    expect(m.signIn).not.toHaveBeenCalled();
+  });
+});
+
+describe("adminReauth", () => {
+  it("verifies the password of the CURRENT user, never an email from the form", async () => {
+    await expect(
+      adminReauth(null, form({ password: "Password@123!", email: "evil@x.test", next: "/admin" })),
+    ).rejects.toThrow("REDIRECT:/admin");
+    expect(m.signIn).toHaveBeenCalledWith({
+      email: "admin@platform.test",
+      password: "Password@123!",
+    });
+    expect(m.issue).toHaveBeenCalledWith("admin", USER);
+  });
+
+  it("wrong password -> invalid_credentials, no token", async () => {
+    m.signIn.mockResolvedValue({ data: { user: null }, error: { status: 400 } });
+    expect(await adminReauth(null, form({ password: "nope" }))).toEqual({
+      ok: false,
+      error: "invalid_credentials",
+    });
+    expect(m.issue).not.toHaveBeenCalled();
+  });
+
+  it("signed out -> signed_out; signed in but not an admin -> forbidden, password never checked", async () => {
+    m.getUser.mockResolvedValue({ data: { user: null }, error: null });
+    expect(await adminReauth(null, form({ password: "x" }))).toEqual({
+      ok: false,
+      error: "signed_out",
+    });
+    m.getUser.mockResolvedValue({
+      data: { user: { id: USER, email: "o@e2e-format.test" } },
+      error: null,
+    });
+    m.rpc.mockResolvedValue({ data: false, error: null });
+    expect(await adminReauth(null, form({ password: "x" }))).toEqual({
+      ok: false,
+      error: "forbidden",
+    });
+    expect(m.signIn).not.toHaveBeenCalled();
+    expect(m.issue).not.toHaveBeenCalled();
+  });
+
+  it("rejects an empty password", async () => {
+    expect(await adminReauth(null, form({}))).toEqual({ ok: false, error: "invalid_input" });
+  });
+});
+
+describe("adminSignOut", () => {
+  it("clears the token, signs out and goes to the login", async () => {
+    await expect(adminSignOut()).rejects.toThrow("REDIRECT:/admin/login");
+    expect(m.clear).toHaveBeenCalledWith("admin");
+    expect(m.signOut).toHaveBeenCalledWith({ scope: "local" });
+  });
+});
+
+describe("setTenantCurrency", () => {
+  function rpcs(over: { list?: unknown; set?: unknown } = {}) {
+    m.rpc.mockImplementation(async (name: string) => {
+      if (name === "admin_list_tenants") return over.list ?? { data: [row()], error: null };
+      if (name === "set_tenant_currency") return over.set ?? { data: [eurFormat], error: null };
+      return { data: true, error: null };
+    });
+  }
+
+  it("changes the currency, then drops the tenant's cache tags", async () => {
+    rpcs();
+    const res = await setTenantCurrency({ tenant_id: TENANT, currency: "EUR" });
+    expect(res).toEqual({ ok: true, data: eurFormat });
+    expect(m.rpc).toHaveBeenCalledWith("set_tenant_currency", {
+      p_tenant_id: TENANT,
+      p_currency: "EUR",
+    });
+    expect(
+      m.calls.filter((c) => c.startsWith("updateTag") || c === "rpc:set_tenant_currency"),
+    ).toEqual([
+      "rpc:set_tenant_currency",
+      "updateTag:tenant:e2e-format",
+      `updateTag:tenant:${TENANT}:menu`,
+      "updateTag:tenants",
+    ]);
+  });
+
+  it("returns the guard's error and does nothing else", async () => {
+    for (const error of ["signed_out", "forbidden", "reauth_required"] as const) {
+      m.guard.mockResolvedValue({ ok: false, error });
+      expect(await setTenantCurrency({ tenant_id: TENANT, currency: "EUR" })).toEqual({
+        ok: false,
+        error,
+      });
+    }
+    expect(m.rpc).not.toHaveBeenCalled();
+    expect(m.updateTag).not.toHaveBeenCalled();
+  });
+
+  it("rejects invalid input before any database call", async () => {
+    for (const input of [
+      null,
+      {},
+      { tenant_id: "nope", currency: "EUR" },
+      { tenant_id: TENANT, currency: "XXX" },
+      { tenant_id: TENANT, currency: "eur" },
+      { tenant_id: TENANT },
+    ]) {
+      expect(await setTenantCurrency(input)).toEqual({ ok: false, error: "invalid_input" });
+    }
+    expect(m.rpc).not.toHaveBeenCalled();
+  });
+
+  it("an empty result is not a success and invalidates nothing", async () => {
+    rpcs({ set: { data: [], error: null } });
+    expect(await setTenantCurrency({ tenant_id: TENANT, currency: "EUR" })).toEqual({
+      ok: false,
+      error: "unavailable",
+    });
+    expect(m.updateTag).not.toHaveBeenCalled();
+  });
+
+  it("an unknown tenant is not_found (from the list, or from the function)", async () => {
+    rpcs({ list: { data: [], error: null } });
+    expect(await setTenantCurrency({ tenant_id: TENANT, currency: "EUR" })).toEqual({
+      ok: false,
+      error: "not_found",
+    });
+    rpcs({ set: { data: null, error: { code: "AD001", message: "not_found" } } });
+    expect(await setTenantCurrency({ tenant_id: TENANT, currency: "EUR" })).toEqual({
+      ok: false,
+      error: "not_found",
+    });
+  });
+
+  it.each([
+    ["42501", "forbidden"],
+    ["22023", "invalid_input"],
+    ["AD002", "open_orders"],
+    ["XX000", "unavailable"],
+  ])("maps database code %s to %s and invalidates nothing", async (code, error) => {
+    rpcs({ set: { data: null, error: { code, message: "x" } } });
+    expect(await setTenantCurrency({ tenant_id: TENANT, currency: "EUR" })).toEqual({
+      ok: false,
+      error,
+    });
+    expect(m.updateTag).not.toHaveBeenCalled();
+  });
+
+  it("a failed list is not a success and invalidates nothing", async () => {
+    rpcs({ list: { data: null, error: { code: "42501", message: "x" } } });
+    expect(await setTenantCurrency({ tenant_id: TENANT, currency: "EUR" })).toEqual({
+      ok: false,
+      error: "forbidden",
+    });
+    expect(m.updateTag).not.toHaveBeenCalled();
+  });
+});

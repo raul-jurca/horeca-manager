@@ -40,3 +40,14 @@ export type AdminTenantRow = z.infer<typeof adminTenantRowSchema>;
 /** What `set_tenant_currency` returns: the tenant's money format after the change. */
 export const setTenantCurrencyResultSchema = tenantMoneyFormatSchema;
 export type SetTenantCurrencyResult = z.infer<typeof setTenantCurrencyResultSchema>;
+
+/** Platform admin sign-in form (`adminSignIn`). `next` is read separately and sanitised on the server. */
+export const adminSignInSchema = z.object({
+  email: z.email().max(320),
+  password: z.string().min(1).max(200),
+});
+export type AdminSignInInput = z.infer<typeof adminSignInSchema>;
+
+/** Password re-auth form (`adminReauth`). The email is the signed-in user's, never a form field. */
+export const adminReauthSchema = z.object({ password: z.string().min(1).max(200) });
+export type AdminReauthInput = z.infer<typeof adminReauthSchema>;

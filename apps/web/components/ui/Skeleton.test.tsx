@@ -73,7 +73,7 @@ describe("skeleton motion (globals.css)", () => {
   });
 
   it("hides by opacity only", () => {
-    const block = css.slice(css.indexOf("@keyframes hm-skeleton-appear"), css.indexOf("@utility"));
+    const block = css.slice(css.indexOf("@keyframes hm-skeleton-appear"), css.indexOf("Keyboard focus (design README)"));
     expect(block).not.toMatch(/display:|visibility:/);
   });
 });

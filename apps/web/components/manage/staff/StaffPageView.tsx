@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
-import type { StaffInviteRole } from "@repo/shared";
+import { TENANT_ROLES, type StaffInviteRole } from "@repo/shared";
 import {
   inviteStaffAction,
   removeMemberAction,
@@ -14,6 +14,9 @@ import {
 } from "@/app/r/[tenant]/manage/staff/actions";
 import { STAFF_COPY, staffErrorText } from "@/lib/copy/manage-staff";
 import {
+  accountsLine,
+  filterByRole,
+  roleCounts,
   rolesViewerMayGive,
   seatsFull,
   seatsLine,
@@ -23,7 +26,8 @@ import {
 import type { StaffPageData } from "@/lib/manage/staff";
 import type { StaffActionError } from "@/lib/manage/staff-errors";
 import { Badge, Button, Card, ClockIcon, Input, Label, Modal } from "@/components/ui";
-import { selectClass, StaffMemberItem, type MemberAction } from "./StaffMemberItem";
+import { selectClass } from "./select-class";
+import { StaffMemberItem, type MemberAction } from "./StaffMemberItem";
 
 type Notice = { tone: "ok" | "error"; text: string } | null;
 type Result = { ok: true } | { ok: false; error: StaffActionError };
@@ -61,31 +65,38 @@ export function StaffPageView({ data, nowIso }: { data: StaffPageData; nowIso: s
   const giveRoles = rolesViewerMayGive(viewerRole, summary.invitable_roles);
   const [role, setRole] = useState<StaffInviteRole | "">(giveRoles[0] ?? "");
   const full = seatsFull(summary);
+  const [filter, setFilter] = useState<string | null>(null);
+  const counts = roleCounts(members, TENANT_ROLES);
+  const shown = filterByRole(members, filter);
 
   /** Run an action, show its result, reload the list. */
-  function run(fn: () => Promise<Result>, done: string, after?: () => void) {
+  function run(
+    fn: () => Promise<Result>,
+    done: string,
+    after?: (res: Result) => void,
+  ): Promise<boolean> {
     setNotice(null);
-    startTransition(async () => {
-      const res = await fn();
-      if (res.ok) {
-        setNotice({ tone: "ok", text: done });
-        after?.();
-      } else {
-        setNotice({ tone: "error", text: staffErrorText(res.error, summary.max_staff) });
-      }
-      if (res.ok || REFRESH_ON.includes(res.error)) router.refresh();
+    return new Promise((resolve) => {
+      startTransition(async () => {
+        const res = await fn();
+        if (res.ok) setNotice({ tone: "ok", text: done });
+        else setNotice({ tone: "error", text: staffErrorText(res.error, summary.max_staff) });
+        after?.(res);
+        if (res.ok || REFRESH_ON.includes(res.error)) router.refresh();
+        resolve(res.ok);
+      });
     });
   }
 
-  function memberAction(id: string, name: string, a: MemberAction) {
+  function memberAction(id: string, name: string, a: MemberAction): Promise<boolean> | void {
     const slug = tenant.slug;
     if (a.kind === "role") {
-      run(
+      return run(
         () => setMemberRoleAction(slug, { member_id: id, role: a.role }),
-        STAFF_COPY.members.changed(name, STAFF_COPY.roles[a.role] ?? a.role),
+        STAFF_COPY.members.changed(name, STAFF_COPY.roles[a.role]),
       );
     } else if (a.kind === "rename") {
-      run(
+      return run(
         () => setMemberNameAction(slug, { member_id: id, name: a.name }),
         STAFF_COPY.members.renamed(a.name.trim()),
       );
@@ -166,7 +177,9 @@ export function StaffPageView({ data, nowIso }: { data: StaffPageData; nowIso: s
                 run(
                   () => inviteStaffAction(tenant.slug, { email, role }),
                   STAFF_COPY.invite.sent(sentTo),
-                  () => setEmail(""),
+                  (res) => {
+                    if (res.ok || res.error === "email_failed") setEmail("");
+                  },
                 );
               }}
             >
@@ -190,7 +203,7 @@ export function StaffPageView({ data, nowIso }: { data: StaffPageData; nowIso: s
                 >
                   {giveRoles.map((r) => (
                     <option key={r} value={r}>
-                      {STAFF_COPY.roles[r] ?? r}
+                      {STAFF_COPY.roles[r]}
                     </option>
                   ))}
                 </select>
@@ -210,11 +223,34 @@ export function StaffPageView({ data, nowIso }: { data: StaffPageData; nowIso: s
         <h2 id="team-title" className="text-heading font-semibold text-ink">
           {STAFF_COPY.members.title}
         </h2>
+        <p className="text-body-sm text-ink-muted">{accountsLine(members)}</p>
+        {counts.length > 1 ? (
+          <div role="group" aria-label={STAFF_COPY.members.filter} className="flex flex-wrap gap-2">
+            {[
+              { role: null, label: STAFF_COPY.members.all, count: members.length },
+              ...counts.map((c) => ({
+                role: c.role as string | null,
+                label: STAFF_COPY.roles[c.role],
+                count: c.count,
+              })),
+            ].map((c) => (
+              <Button
+                key={c.role ?? "all"}
+                size="sm"
+                variant={filter === c.role ? "dark" : "outline"}
+                aria-pressed={filter === c.role}
+                onClick={() => setFilter(c.role)}
+              >
+                {c.label} ({c.count})
+              </Button>
+            ))}
+          </div>
+        ) : null}
         {members.length === 0 ? (
           <p className="text-body text-ink-muted">{STAFF_COPY.members.empty}</p>
         ) : (
           <ul className="space-y-3">
-            {members.map((m) => (
+            {shown.map((m) => (
               <StaffMemberItem
                 key={m.member_id}
                 member={m}
@@ -255,7 +291,7 @@ export function StaffPageView({ data, nowIso }: { data: StaffPageData; nowIso: s
                     <p className="min-w-0 text-body font-semibold text-ink [overflow-wrap:anywhere]">
                       {i.email}
                     </p>
-                    <Badge tone="neutral">{STAFF_COPY.roles[i.role] ?? i.role}</Badge>
+                    <Badge tone="neutral">{STAFF_COPY.roles[i.role]}</Badge>
                     <Badge
                       tone={i.state === "expired" ? "warning" : "info"}
                       icon={<ClockIcon size={14} />}
@@ -275,7 +311,7 @@ export function StaffPageView({ data, nowIso }: { data: StaffPageData; nowIso: s
                         disabled={busy}
                         aria-label={`${STAFF_COPY.invites.resend} ${i.email}`}
                         onClick={() =>
-                          run(
+                          void run(
                             () => resendStaffInviteAction(tenant.slug, { invite_id: i.invite_id }),
                             STAFF_COPY.invites.resent(i.email),
                           )
@@ -316,11 +352,10 @@ export function StaffPageView({ data, nowIso }: { data: StaffPageData; nowIso: s
           </Button>
           <Button
             variant="dark"
-            loading={busy}
             onClick={() => {
               const c = confirm;
               setConfirm(null);
-              if (c) run(c.run, c.done);
+              if (c) void run(c.run, c.done);
             }}
           >
             {confirm?.action}

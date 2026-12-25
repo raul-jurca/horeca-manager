@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
 import {
+  accountsLine,
+  filterByRole,
   lastActiveText,
+  roleCounts,
   rolesViewerMayGive,
   seatsFull,
   seatsLine,
@@ -69,4 +72,26 @@ describe("lastActiveText", () => {
     ["2027-01-09T09:00:00Z", "Yesterday"],
     ["2027-01-05T12:00:00Z", "5 days ago"],
   ])("%s -> %s", (iso, text) => expect(lastActiveText(iso, now)).toBe(text));
+});
+
+describe("counts and filters", () => {
+  const ms = [
+    { role: "owner", active: true },
+    { role: "waiter", active: true },
+    { role: "waiter", active: false },
+  ] as const;
+  it("counts accounts and active ones", () => {
+    expect(accountsLine(ms)).toBe("3 accounts · 2 active");
+    expect(accountsLine([{ active: true }])).toBe("1 account · 1 active");
+  });
+  it("counts roles that exist, in order", () => {
+    expect(roleCounts(ms, ["owner", "manager", "host", "waiter"])).toEqual([
+      { role: "owner", count: 1 },
+      { role: "waiter", count: 2 },
+    ]);
+  });
+  it("filters by role, or not at all", () => {
+    expect(filterByRole(ms, "waiter")).toHaveLength(2);
+    expect(filterByRole(ms, null)).toHaveLength(3);
+  });
 });

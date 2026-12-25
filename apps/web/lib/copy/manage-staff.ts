@@ -1,3 +1,4 @@
+import type { TenantRole } from "@repo/shared";
 import type { StaffActionError } from "@/lib/manage/staff-errors";
 
 /** English UI strings of `/manage/staff` (spec 006 AC 19-27). `{max}` is the plan's `max_staff`. */
@@ -31,6 +32,8 @@ export const STAFF_COPY = {
   },
   members: {
     title: "Team",
+    filter: "Filter by role",
+    all: "All",
     empty: "No one on the team yet.",
     you: "You",
     active: "Active",
@@ -85,8 +88,8 @@ export const STAFF_COPY = {
     resent: (email: string) => `Invitation sent again to ${email}.`,
     revoked: (email: string) => `Invitation for ${email} revoked.`,
   },
-  roles: { owner: "Owner", manager: "Manager", host: "Host", waiter: "Waiter" } as Record<
-    string,
+  roles: { owner: "Owner", manager: "Manager", host: "Host", waiter: "Waiter" } satisfies Record<
+    TenantRole,
     string
   >,
   errors: {

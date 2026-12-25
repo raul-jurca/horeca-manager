@@ -12,7 +12,7 @@ export function rolesViewerMayGive(
 ): StaffInviteRole[] {
   if (viewer === "owner") return [...invitable];
   if (viewer === "manager")
-    return invitable.filter((r) => MANAGER_MANAGED_ROLES.includes(r as never));
+    return invitable.filter((r) => (MANAGER_MANAGED_ROLES as readonly string[]).includes(r));
   return [];
 }
 
@@ -76,4 +76,28 @@ export function shortDate(iso: string): string {
     month: "short",
     timeZone: "UTC",
   }).format(new Date(iso));
+}
+
+/** "6 accounts · 5 active" (every member, turned-off ones included). */
+export function accountsLine(members: readonly { active: boolean }[]): string {
+  const active = members.filter((m) => m.active).length;
+  return `${members.length} ${members.length === 1 ? "account" : "accounts"} · ${active} active`;
+}
+
+/** Roles that have at least one member, in the order of `order`, with their counts (the filter chips). */
+export function roleCounts<R extends string>(
+  members: readonly { role: R }[],
+  order: readonly R[],
+): { role: R; count: number }[] {
+  return order
+    .map((role) => ({ role, count: members.filter((m) => m.role === role).length }))
+    .filter((c) => c.count > 0);
+}
+
+/** The members to show for a role filter (`null` = everyone). */
+export function filterByRole<M extends { role: string }>(
+  members: readonly M[],
+  role: string | null,
+): M[] {
+  return role === null ? [...members] : members.filter((m) => m.role === role);
 }

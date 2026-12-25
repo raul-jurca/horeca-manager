@@ -156,9 +156,55 @@ describe("members", () => {
     fireEvent.change(screen.getByLabelText(/^Name of Person 2/), { target: { value: " Maria " } });
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
     await waitFor(() =>
-      expect(a.name).toHaveBeenCalledWith("bistro", { member_id: id(2), name: " Maria " }),
+      expect(a.name).toHaveBeenCalledWith("bistro", { member_id: id(2), name: "Maria" }),
     );
     expect((await screen.findByRole("status")).textContent).toContain("Saved: Maria.");
+  });
+});
+
+describe("counts, filter and rename", () => {
+  it("shows accounts and active counts and filters by role", () => {
+    view(data());
+    expect(screen.getByText("3 accounts · 2 active")).toBeTruthy();
+    const all = screen.getByRole("button", { name: "All (3)" });
+    expect(all.getAttribute("aria-pressed")).toBe("true");
+    fireEvent.click(screen.getByRole("button", { name: "Waiter (1)" }));
+    expect(screen.getByRole("button", { name: "Waiter (1)" }).getAttribute("aria-pressed")).toBe(
+      "true",
+    );
+    expect(screen.queryByText("Person 2")).toBeNull();
+    expect(screen.getByText("Person 3")).toBeTruthy();
+  });
+
+  it("keeps the rename form open, with the typed name, when the server refuses", async () => {
+    a.name.mockResolvedValue({ ok: false, error: "role_rule" });
+    view(data());
+    fireEvent.click(screen.getByRole("button", { name: /Rename Person 2/ }));
+    fireEvent.change(screen.getByLabelText(/^Name of Person 2/), { target: { value: "Maria" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    await screen.findByRole("alert");
+    expect((screen.getByLabelText(/^Name of Person 2/) as HTMLInputElement).value).toBe("Maria");
+  });
+
+  it("clears the email when the invitation was saved but the email failed", async () => {
+    a.invite.mockResolvedValue({ ok: false, error: "email_failed", invite_id: id(7) });
+    view(data());
+    fireEvent.change(screen.getByLabelText(/Email/), { target: { value: "n@x.test" } });
+    fireEvent.click(screen.getByRole("button", { name: "Send invitation" }));
+    await screen.findByRole("alert");
+    expect((screen.getByLabelText(/Email/) as HTMLInputElement).value).toBe("");
+  });
+
+  it("shows no role picker when the plan offers the manager no role", () => {
+    view(
+      data({
+        viewerRole: "manager",
+        members: [member(3, "waiter")],
+        summary: { invitable_roles: ["manager"] },
+      }),
+    );
+    expect(screen.queryByLabelText("Role of Person 3")).toBeNull();
+    expect(screen.getByRole("button", { name: "Rename Person 3" })).toBeTruthy();
   });
 });
 
@@ -299,6 +345,11 @@ describe("open invitations", () => {
     fireEvent.click(screen.getByRole("button", { name: /Resend i2@x.test/ }));
     await waitFor(() => expect(a.resend).toHaveBeenCalledWith("bistro", { invite_id: id(2) }));
     await screen.findByText(/Invitation sent again to i2@x.test/);
+    await waitFor(() =>
+      expect(
+        (screen.getByRole("button", { name: /Revoke i2@x.test/ }) as HTMLButtonElement).disabled,
+      ).toBe(false),
+    );
     fireEvent.click(screen.getByRole("button", { name: /Revoke i2@x.test/ }));
     fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Revoke" }));
     await waitFor(() => expect(a.revoke).toHaveBeenCalledWith("bistro", { invite_id: id(2) }));

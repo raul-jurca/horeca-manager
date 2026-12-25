@@ -8,10 +8,8 @@ import {
   rolesViewerMayGive,
   viewerMayManageMember,
 } from "@/lib/domain/staff-rules";
+import { selectClass } from "./select-class";
 import { Badge, Button, CheckIcon, CloseIcon, Input, Label, UserIcon } from "@/components/ui";
-
-export const selectClass =
-  "min-h-11 rounded-field border border-line-strong bg-surface px-3 text-body text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-ink disabled:opacity-50";
 
 export type MemberAction =
   | { kind: "role"; role: StaffInviteRole }
@@ -39,16 +37,17 @@ export function StaffMemberItem({
   readOnly: boolean;
   busy: boolean;
   nowIso: string;
-  onAction: (a: MemberAction) => void;
+  /** Resolves true when the change went through (a rename form stays open on a refusal). */
+  onAction: (a: MemberAction) => Promise<boolean> | void;
 }) {
   const copy = STAFF_COPY.members;
   const [renaming, setRenaming] = useState(false);
   const [name, setName] = useState(member.display_name);
   const may = !readOnly && viewerMayManageMember(viewer, member);
   const options = rolesViewerMayGive(viewer, invitable);
-  const roleLabel = STAFF_COPY.roles[member.role] ?? member.role;
+  const roleLabel = STAFF_COPY.roles[member.role];
   // The current role stays in the list even when the plan or the viewer would not offer it.
-  const current = (options as string[]).includes(member.role) ? [] : [member.role];
+  const current = (options as readonly string[]).includes(member.role) ? [] : [member.role];
 
   return (
     <li className="space-y-3 rounded-card border border-line bg-surface px-4 py-4 sm:px-5">
@@ -86,10 +85,10 @@ export function StaffMemberItem({
         renaming ? (
           <form
             className="flex flex-wrap items-end gap-2"
-            onSubmit={(e) => {
+            onSubmit={async (e) => {
               e.preventDefault();
-              onAction({ kind: "rename", name });
-              setRenaming(false);
+              const ok = await onAction({ kind: "rename", name: name.trim() });
+              if (ok !== false) setRenaming(false);
             }}
           >
             <div className="min-w-0 flex-1">
@@ -99,6 +98,7 @@ export function StaffMemberItem({
                 value={name}
                 maxLength={60}
                 required
+                pattern=".*\S.*"
                 autoFocus
                 onChange={(e) => setName(e.target.value)}
               />
@@ -109,6 +109,7 @@ export function StaffMemberItem({
             <Button
               size="sm"
               variant="ghost"
+              type="button"
               onClick={() => {
                 setRenaming(false);
                 setName(member.display_name);
@@ -119,24 +120,26 @@ export function StaffMemberItem({
           </form>
         ) : (
           <div className="flex flex-wrap items-end gap-2">
-            <div className="flex flex-col gap-1.5">
-              <Label htmlFor={`role-${member.member_id}`}>{copy.role(member.display_name)}</Label>
-              <select
-                id={`role-${member.member_id}`}
-                className={selectClass}
-                value={member.role}
-                disabled={busy}
-                onChange={(e) =>
-                  onAction({ kind: "role", role: e.target.value as StaffInviteRole })
-                }
-              >
-                {[...current, ...options].map((r) => (
-                  <option key={r} value={r} disabled={current.includes(r)}>
-                    {STAFF_COPY.roles[r] ?? r}
-                  </option>
-                ))}
-              </select>
-            </div>
+            {options.length > 0 ? (
+              <div className="flex flex-col gap-1.5">
+                <Label htmlFor={`role-${member.member_id}`}>{copy.role(member.display_name)}</Label>
+                <select
+                  id={`role-${member.member_id}`}
+                  className={selectClass}
+                  value={member.role}
+                  disabled={busy}
+                  onChange={(e) =>
+                    onAction({ kind: "role", role: e.target.value as StaffInviteRole })
+                  }
+                >
+                  {[...current, ...options].map((r) => (
+                    <option key={r} value={r} disabled={current.includes(r)}>
+                      {STAFF_COPY.roles[r as TenantRole]}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            ) : null}
             <Button
               size="sm"
               variant="outline"

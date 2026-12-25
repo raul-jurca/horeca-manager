@@ -17,7 +17,7 @@ env:
   # Origin for canonical URLs, sitemap and QR codes; `next build` requires it.
   NEXT_PUBLIC_SITE_URL: http://localhost:3000
   # Services the app and the tests do not use; skipping them saves start-up time.
-  SUPABASE_EXCLUDE: studio,imgproxy,edge-runtime,logflare,vector,supavisor,mailpit,postgres-meta
+  SUPABASE_EXCLUDE: studio,imgproxy,edge-runtime,logflare,vector,supavisor,postgres-meta
 
 jobs:
   checks:

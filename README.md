@@ -191,6 +191,54 @@ admins.
 > `supabase db push --include-seed`. The fixture adds `admin@platform.test` with a known
 > password.
 
+## Accounts (phase 6, in progress)
+
+Phase 6 is in progress (spec 010a; the invite half, 010b, comes after it). Every signed-in
+staff member, and the platform admin, has a "My account" page. The user chip in the staff
+header links to it.
+
+- **Page.** `/r/<restaurant>/account` for staff (also on the restaurant's subdomain) and
+  `/admin/account` for the platform admin. It shows the email read-only and has three forms:
+  the display name, the password and the theme.
+- **Display name.** 1 to 40 characters, stored per restaurant. The header shows the new name
+  on the next render.
+- **Password.** Asks for the current password and the new one twice. The new one has at least
+  10 characters and differs from the current one. A wrong current password gets the same
+  message as a wrong login, and five wrong tries in 15 minutes lock the form for a while.
+- **Theme.** System, Light or Dark, set as `data-theme` on the staff and admin screens.
+- **Forgot password.** Linked from every login page. The form always answers "If an account
+  exists, we sent a link", so it never reveals whether an account exists. The email links to
+  `/auth/confirm`, which only shows a Continue button (a mail scanner that opens the link
+  cannot use it up). Then `/auth/reset` takes the new password and signs the user in. The
+  link works once, in any browser.
+- **Demo accounts.** They are shared by every visitor, so their display name and password
+  are read-only on the page, forgot password sends nothing for them, and a theme is kept in
+  the browser only.
+
+### Mail locally
+
+`supabase start` also starts Mailpit, which catches every email the local Auth sends (reset
+links, later invites). Open `http://127.0.0.1:54324` to read them; nothing leaves your
+machine. The Playwright tests read the same inbox through its HTTP API
+(`e2e/support/mailpit.ts`). The templates are in `supabase/templates/` and are wired in
+`supabase/config.jsonc`. After you change the config, restart the local stack once so Auth
+picks it up.
+
+### Hosted Supabase settings needed at launch
+
+`supabase/config.jsonc` only configures the local stack. In the hosted project's dashboard,
+under Authentication, set the same things by hand before launch:
+
+1. **Email templates.** Paste the templates from `supabase/templates/` (reset password, invite and
+   sign-in link). Each links to
+   `{{ .SiteURL }}/auth/confirm?token_hash=...`, so the Site URL must be the production URL.
+2. **Minimum password length** of 10 (`minimum_password_length`).
+3. **Require current password** when updating a password (`require_current_password`).
+4. **Redirect URLs.** Allow the production origin and the tenant subdomain wildcard, for
+   example `https://example.com/**` and `https://*.example.com/**`.
+5. **SMTP.** Hosted Supabase's built-in mailer is limited to a few emails an hour. Set a real
+   SMTP provider for anything beyond a demo.
+
 ## Public page and QR menu
 
 Each restaurant has a public page for guests and search engines, and a menu that the
@@ -521,7 +569,8 @@ All scripts are in the root `package.json`.
   viewports. The config starts its own dev server. Needs `supabase start` and
   `pnpm db:reset`. The first run may need `pnpm exec playwright install chromium`.
   If port 3000 is busy, run `E2E_PORT=3111 pnpm test:e2e`. The POS tests need the service
-  role key (see "Run the POS tests locally").
+  role key (see "Run the POS tests locally"). The account tests also read Mailpit
+  (`http://127.0.0.1:54324`), so Mailpit must run: do not exclude it from `supabase start`.
 
 ## Environment variables
 

@@ -58,7 +58,7 @@ begin
   end if;
   select * into v from public.public_page_menu where tenant_id = p_tenant_id;
   if not found or not v.shown then
-    return jsonb_build_object('shown', false, 'title', case when found then to_jsonb(v.title) else null end, 'items', '[]'::jsonb);
+    return jsonb_build_object('shown', false, 'title', null, 'items', '[]'::jsonb);  -- a hidden title is not published either
   end if;
   return jsonb_build_object('shown', true, 'title', to_jsonb(v.title),
     'items', (select coalesce(jsonb_agg(e - 'available' - 'category_id'), '[]'::jsonb)

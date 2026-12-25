@@ -241,7 +241,7 @@ select is((public.manage_get_public_page_menu(pg_temp.t('A')) ->> 'shown'), 'fal
 select is(pg_temp.adm('A'), 'Burrata,Tiramisu', 'with the dishes still picked');
 reset role;
 select pg_temp.as_anon();
-select is(pg_temp.pub_json('A'), '{"shown": false, "title": "Hidden", "items": []}'::jsonb, 'hidden: the public read returns no items');
+select is(pg_temp.pub_json('A'), '{"shown": false, "title": null, "items": []}'::jsonb, 'hidden: the public read returns no items and no title');
 reset role;
 
 -- ================================================================== every plan reads (public_page), isolation of the data

@@ -361,7 +361,7 @@ on conflict do nothing;
 -- deployment the first admin is added by hand (README): this file is never loaded there.
 -- e2e-format (N = 93) is only for the platform admin e2e: full plan, RON, one category, two items (one is
 -- 1.234,50), one owner, a table, and one CLOSED RON order with a payment. No order is ever open, so the
--- currency can be changed. The e2e global setup restores RON through the admin UI.
+-- currency can be changed. The admin e2e restores this format with the service-role client (local and CI only).
 insert into public.tenants (id, slug, name, timezone, is_demo, plan_code) values
   ('10000000-0000-0000-0000-000000000093', 'e2e-format', 'E2E Format', 'Europe/Bucharest', false, 'full')
 on conflict do nothing;

@@ -14,7 +14,7 @@ import { createClient } from "@/lib/supabase/server";
 import { mapReservationError, reservationError } from "./errors";
 import type { ReservationActionResult, StaffWriteData } from "./types";
 
-/** The four staff roles of `/pos/reservations`. */
+/** Owner, manager, host and waiter (every staff role but kitchen) for `/pos/reservations`. */
 export const RESERVATION_STAFF_ROLES = [
   "owner",
   "manager",

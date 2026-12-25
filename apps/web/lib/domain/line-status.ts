@@ -3,7 +3,7 @@ import type { LineStatus, TenantRole } from "@repo/shared";
 /**
  * Who may move an order line where (spec 003, AC 11). Pure: no framework imports.
  *
- * Mirrors supabase/migrations/20261224000000_pos.sql exactly; the database stays the authority:
+ * Mirrors supabase/migrations/20261224000000_pos.sql as amended by 20270106000100_kitchen_role.sql; the database stays the authority:
  * - `pos_set_line_status`: owner, manager, waiter;
  *   sent -> preparing, sent|preparing -> ready, sent|preparing|ready -> served.
  *   The station transitions (preparing, ready) also accept kitchen (migration 20270106000100); served does not.

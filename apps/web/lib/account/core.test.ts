@@ -56,6 +56,7 @@ describe("changePassword", () => {
     expect(m.updateUser).toHaveBeenCalledWith({
       password: "new-password-12",
       current_password: "old-password-1",
+      data: { password_set: true },
     });
     expect(m.signOut).toHaveBeenCalledWith({ scope: "others" });
   });
@@ -140,7 +141,10 @@ describe("setNewPassword", () => {
   });
   it("sets the password without a current one and ends the other sessions", async () => {
     expect(await setNewPassword(actor(), set)).toEqual({ ok: true, data: undefined });
-    expect(m.updateUser).toHaveBeenCalledWith({ password: "new-password-12" });
+    expect(m.updateUser).toHaveBeenCalledWith({
+      password: "new-password-12",
+      data: { password_set: true },
+    });
     expect(calls).toEqual(["updateUser", "signOut"]);
   });
   it("needs the same password twice", async () => {

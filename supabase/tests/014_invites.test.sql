@@ -345,6 +345,37 @@ select throws_ok($$select public.my_has_password()$$, '42501', null, 'my_has_pas
 reset role;
 select ok(not has_function_privilege('authenticated', 'private.has_password(uuid)', 'execute'), 'the private helper is not callable by clients');
 
+-- ================================================================== invited users: GoTrue's temporary hash (GH #119)
+-- An invited user (invited_at set) has a random temp hash from GoTrue; only the password_set flag counts.
+insert into auth.users (id, instance_id, aud, role, email, email_confirmed_at, encrypted_password, invited_at, raw_user_meta_data) values
+  ('00000000-0000-0000-0000-000000000121', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'tmp-noflag@inv.local', now(), extensions.crypt('temp-random', extensions.gen_salt('bf')), now(), '{}'),
+  ('00000000-0000-0000-0000-000000000122', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'tmp-flag@inv.local', now(), extensions.crypt('temp-random', extensions.gen_salt('bf')), now(), '{"password_set": "true"}'),
+  ('00000000-0000-0000-0000-000000000123', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'plain@inv.local', now(), extensions.crypt('Right-pass-1', extensions.gen_salt('bf')), null, '{}'),
+  ('00000000-0000-0000-0000-000000000124', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'tmp-false@inv.local', now(), extensions.crypt('temp-random', extensions.gen_salt('bf')), now(), '{"password_set": "false"}'),
+  ('00000000-0000-0000-0000-000000000125', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'tmp-other@inv.local', now(), extensions.crypt('temp-random', extensions.gen_salt('bf')), now(), '{"password_set": "yes"}'),
+  ('00000000-0000-0000-0000-000000000126', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'tmp-bool@inv.local', now(), extensions.crypt('temp-random', extensions.gen_salt('bf')), now(), '{"password_set": true}'),
+  ('00000000-0000-0000-0000-000000000127', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'flag-nohash@inv.local', now(), '', now(), '{"password_set": "true"}');
+insert into public.tenant_invites (id, tenant_id, email, sent_at, expires_at) values
+  ('11111111-0000-0000-0000-000000000121', 'cccccccc-0000-0000-0000-000000000021', 'tmp-noflag@inv.local', now(), now() + interval '7 days'),
+  ('11111111-0000-0000-0000-000000000122', 'cccccccc-0000-0000-0000-000000000021', 'tmp-flag@inv.local', now(), now() + interval '7 days');
+select pg_temp.act_auth('00000000-0000-0000-0000-000000000121');
+select is(public.my_has_password(), false, 'invited user with the temp hash and no flag: no password yet');
+select throws_ok($$select * from public.accept_invite('11111111-0000-0000-0000-000000000121', 'Tmp Noflag')$$, 'IV009', 'invite_password_required', 'accept: refused for an invited user who has not set a password');
+reset role; select pg_temp.act_auth('00000000-0000-0000-0000-000000000122');
+select is(public.my_has_password(), true, 'invited user with password_set = true: has a password');
+select lives_ok($$select * from public.accept_invite('11111111-0000-0000-0000-000000000122', 'Tmp Flag')$$, 'accept: fine once the flag is set');
+reset role; select pg_temp.act_auth('00000000-0000-0000-0000-000000000123');
+select is(public.my_has_password(), true, 'non-invited user with a password: true (invited_at null)');
+reset role; select pg_temp.act_auth('00000000-0000-0000-0000-000000000124');
+select is(public.my_has_password(), false, 'invited user with password_set = false: false');
+reset role; select pg_temp.act_auth('00000000-0000-0000-0000-000000000125');
+select is(public.my_has_password(), false, 'invited user with password_set = other string: false');
+reset role; select pg_temp.act_auth('00000000-0000-0000-0000-000000000126');
+select is(public.my_has_password(), true, 'invited user with a JSON boolean true (what updateUser data { password_set: true } stores): true');
+reset role; select pg_temp.act_auth('00000000-0000-0000-0000-000000000127');
+select is(public.my_has_password(), false, 'the flag alone, with no hash: false');
+reset role;
+
 -- ================================================================== my_open_invites
 -- fresh invites for the isolation checks (the earlier ones were consumed)
 insert into public.tenant_invites (tenant_id, email, sent_at, expires_at, accepted_at, revoked_at) values

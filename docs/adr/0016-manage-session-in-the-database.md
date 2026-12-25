@@ -34,6 +34,7 @@ own JWT could call them directly and skip the password check (issue #167).
   cookie. The stay call (`manage_touch_session`) slides both back; a `false` answers 401 and clears the cookie.
 - **Page loads.** `requireManagePage` calls `manage_touch_session` after the cookie check; `false` redirects to the
   unlock form. Both idle clocks (10 minutes) therefore slide on page loads, actions and the stay call.
+- **Cost.** One extra `manage_touch_session` RPC per `/manage` page render, besides the slide inside each definer.
 - **Sign-out.** `signOutEndingManageSessions` calls `manage_close_my_sessions` before `signOut`.
 - **The cookie stays.** It is the UX layer (idle cover, redirects, leave grace). The database is the enforcement.
   Both use the same 10-minute and 8-hour limits.

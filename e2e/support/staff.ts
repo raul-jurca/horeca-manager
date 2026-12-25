@@ -173,6 +173,17 @@ export async function refusal(
   };
 }
 
+/** `refusal` without opening a session first: for tests of the session gate itself (MG017). */
+export async function refusalNoSession(
+  client: SupabaseClient,
+  fn: string,
+  args: Record<string, unknown>,
+): Promise<Refusal> {
+  const res = await client.rpc(fn, args);
+  expect(res.error, `${fn} should be refused`).not.toBeNull();
+  return { code: res.error!.code, message: res.error!.message, details: res.error!.details ?? "" };
+}
+
 /** A signed-in supabase-js client for a staff user. */
 export const clientFor = (u: StaffUser) => signedIn(u.email);
 

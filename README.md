@@ -113,7 +113,10 @@ Later phases (see [docs/ROADMAP.md](docs/ROADMAP.md)):
   - Settings: profile, weekly opening hours (overnight rows and "Open all day"), and money
     display with a live preview
   - Menu: categories with a station, items with the Recommended star, and delete or archive
-  - Still to come: database-enforced re-login (#167), the public-page menu, the tables editor,
+  - The password re-login of `/manage` is enforced in the database too: a manage session per Auth session
+    and restaurant (10 minutes idle, 8 hours at most), opened by the unlock form, so a signed-in manager's own
+    token cannot call the `manage_*` functions without it (ADR 0016)
+  - Still to come: the public-page menu, the tables editor,
     stats and the activity log
 - Phase 10: offline order queue (PWA), nightly demo reset, rate limiting, deploy
 - Phase 11 to 13: guest requests from table QR codes, floor and POS extras, and

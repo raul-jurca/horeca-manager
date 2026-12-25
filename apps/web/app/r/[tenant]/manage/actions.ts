@@ -74,6 +74,7 @@ export async function manageUnlock(
   if (check.data !== true) return { ok: false, error: "wrong_password" };
 
   try {
+    // If this fails the database session stays open without a cookie: harmless, it idles out in 10 minutes.
     await issueManageToken(ctx.user.id, ctx.tenant.id, sessionId);
   } catch {
     return { ok: false, error: "unavailable" }; // secret missing or too short: never open

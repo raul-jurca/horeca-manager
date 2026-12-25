@@ -180,7 +180,7 @@ describe("updateProfile", () => {
     ["a missing name", {}],
     ["no input", undefined],
   ])("invalid input (%s): invalid_input, no database call, no tag", async (_n, input) => {
-    await expect(updateProfile("bistro", input)).resolves.toEqual({
+    await expect(updateProfile("bistro", input)).resolves.toMatchObject({
       ok: false,
       error: "invalid_input",
     });
@@ -257,7 +257,7 @@ describe("updateMoneyDisplay", () => {
     ["a bad position", { ...input, position: "middle" }],
     ["a thousands separator outside the list", { ...input, thousands_separator: ";" }],
   ])("invalid input (%s) is refused before the database", async (_n, bad) => {
-    await expect(updateMoneyDisplay("bistro", bad)).resolves.toEqual({
+    await expect(updateMoneyDisplay("bistro", bad)).resolves.toMatchObject({
       ok: false,
       error: "invalid_input",
     });
@@ -323,7 +323,7 @@ describe("replaceHours", () => {
     ["24:00", [{ weekday: 0, opens_at: "11:00", closes_at: "24:00" }]],
     ["more than 70 rows", Array.from({ length: 71 }, () => rows[0])],
   ])("invalid rows (%s) are refused before the database", async (_n, bad) => {
-    await expect(replaceHours("bistro", { rows: bad })).resolves.toEqual({
+    await expect(replaceHours("bistro", { rows: bad })).resolves.toMatchObject({
       ok: false,
       error: "invalid_input",
     });
@@ -408,5 +408,53 @@ describe("loadSettingsPage", () => {
   ])("a failed or malformed read (%s) fails the whole load", async (table, answer) => {
     m.tables[table] = answer;
     await expect(loadSettingsPage("bistro")).resolves.toEqual({ ok: false, error: "unavailable" });
+  });
+});
+
+describe("a refused input names its field (so the form can highlight it)", () => {
+  const input = {
+    symbol: "lei",
+    position: "suffix",
+    space: true,
+    decimal_separator: ",",
+    thousands_separator: ".",
+  };
+  it.each([
+    ["profile name", () => updateProfile("bistro", { ...profileInput, name: " " }), "name"],
+    ["profile phone", () => updateProfile("bistro", { ...profileInput, phone: "call" }), "phone"],
+    [
+      "profile timezone",
+      () => updateProfile("bistro", { ...profileInput, timezone: "Mars/Base" }),
+      "timezone",
+    ],
+    [
+      "money symbol",
+      () => updateMoneyDisplay("bistro", { ...input, symbol: "123456789" }),
+      "symbol",
+    ],
+    [
+      "money position",
+      () => updateMoneyDisplay("bistro", { ...input, position: "middle" }),
+      "position",
+    ],
+    [
+      "hours rows (the top-level field)",
+      () =>
+        replaceHours("bistro", { rows: [{ weekday: 7, opens_at: "11:00", closes_at: "23:00" }] }),
+      "rows",
+    ],
+  ])("%s", async (_n, call, detail) => {
+    await expect(call()).resolves.toEqual({ ok: false, error: "invalid_input", detail });
+  });
+
+  it("gives no detail for a field outside the allow-list, or for a non-object input", async () => {
+    await expect(updateProfile("bistro", undefined)).resolves.toEqual({
+      ok: false,
+      error: "invalid_input",
+    });
+    await expect(updateMoneyDisplay("bistro", "x")).resolves.toEqual({
+      ok: false,
+      error: "invalid_input",
+    });
   });
 });

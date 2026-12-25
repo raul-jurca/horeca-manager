@@ -5,7 +5,7 @@ import type { z } from "zod";
 import type { Database } from "@repo/shared";
 import { requireManage, type ManageContext } from "@/lib/auth/require-manage";
 import { createClient } from "@/lib/supabase/server";
-import { mapSettingsRpcError, type SettingsActionResult } from "./settings-errors";
+import { fieldOfIssue, mapSettingsRpcError, type SettingsActionResult } from "./settings-errors";
 
 export type Db = SupabaseClient<Database>;
 export type Guarded = { ctx: ManageContext; supabase: Db };
@@ -42,7 +42,11 @@ export async function runManage<S extends z.ZodType, T>(opts: {
   const g = await requireManage(opts.slug, "menu_admin");
   if (!g.ok) return g;
   const parsed = opts.schema.safeParse(opts.input);
-  if (!parsed.success) return { ok: false, error: "invalid_input" };
+  if (!parsed.success) {
+    // name the field of the first issue so the form can highlight it, as for a database refusal
+    const detail = fieldOfIssue(parsed.error.issues[0]);
+    return { ok: false, error: "invalid_input", ...(detail ? { detail } : {}) };
+  }
   const guarded: Guarded = { ctx: g.data, supabase: await createClient() };
   const { data, error } = await opts.call(guarded, parsed.data);
   if (error) return mapSettingsRpcError(error as { code?: string; details?: string | null });

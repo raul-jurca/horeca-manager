@@ -191,6 +191,28 @@ splits into a db PR and an app PR, the db PR first.
 - **D5 · docs-writer.** README, ROADMAP phase 9 done, ADR for archive and the stats known
   limit.
 
+**Deviations as built (006d).**
+- The service day is per opening-hours row (AC 30, U15), not the merged open period. The ADR
+  is ADR 0017.
+- Week and Month are the last 7 and the last 30 service days (spec AC 31), not calendar weeks.
+- The averages (per bill, per cover) are computed in the database by `stats_day` and
+  `stats_range`. The TypeScript helpers in `lib/domain/stats/` group, format and mark the hour
+  in progress.
+- The existing partial index `orders_tenant_closed_idx` (`tenant_id, closed_at` where closed) is
+  reused. The new index is `payments_tenant_created_idx`.
+- The demo has five closed, paid orders today. The open orders keep the numbers 1 to 4.
+- Design disagreements, decided for the spec or the design README:
+  - No "Servire" (serving time) figure. The spec does not ask for it.
+  - Tips, covers and average per cover are shown, because spec AC 30 lists them.
+  - Tables occupied now is a card of its own.
+  - Figures use Geist Mono, not the serif of the screen, as `docs/design/README.md` sets it
+    for prices and numbers.
+  - The active tab has the brand fill.
+  - The hour in progress has a dashed outline and the text "In progress", not colour alone.
+  - The copy is English.
+  - The existing `/manage` shell is kept.
+  - "Up to HH:MM" shows the compute time, per AC 30.
+
 ## Risks
 - **Grant revocation breaks a caller we didn't find.** The inventory runs in each part; CI's
   e2e is the backstop.

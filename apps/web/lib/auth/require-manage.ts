@@ -18,7 +18,7 @@ import { tenantHref } from "@/lib/routing/tenant-path.server";
 import { createClient } from "@/lib/supabase/server";
 import { getTenantBySlug, type TenantWithFormat } from "@/lib/tenant/get-tenant";
 import type { Membership } from "@/lib/tenant/get-membership";
-import { hasValidManageToken } from "./reauth-token";
+import { hasValidManageToken, verifyAndSlideManageToken } from "./reauth-token";
 
 /** The default feature of `/manage`: every plan has it. Pages and actions of a gated feature pass their own. */
 const BASE_FEATURE: Feature = "menu_admin";
@@ -83,7 +83,8 @@ export async function checkManageAccess(
  * 2. membership, active flag and role: `member_context` returns no row for a non-member or a turned-off
  *    member, and the role must be owner or manager -> `forbidden`
  * 3. the plan feature of the page (`need`, default `menu_admin`) -> `not_in_plan`
- * 4. the manage token, bound to this user AND to the tenant the ROUTE `slug` resolves to -> `reauth_required`
+ * 4. the manage token, bound to this user AND to the tenant the ROUTE `slug` resolves to -> `reauth_required`;
+ *    a valid one is slid forward (the action's own response carries the refreshed cookie)
  *
  * The role and the plan are read fresh on every call, so a demoted, turned-off or downgraded member fails
  * even while a token is still valid: the token alone grants nothing. Expected failures are values; an
@@ -96,7 +97,7 @@ export async function requireManage(
   const access = await checkManageAccess(slug, need);
   if (!access.ok) return access;
   try {
-    if (!(await hasValidManageToken(access.data.user.id, access.data.tenant.id))) {
+    if (!(await verifyAndSlideManageToken(access.data.user.id, access.data.tenant.id))) {
       return { ok: false, error: "reauth_required" };
     }
   } catch {

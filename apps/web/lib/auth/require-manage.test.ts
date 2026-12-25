@@ -45,6 +45,10 @@ vi.mock("./reauth-token", () => ({
     m.calls.push("token");
     return m.hasToken(...a);
   },
+  verifyAndSlideManageToken: async (...a: unknown[]) => {
+    m.calls.push("token");
+    return m.hasToken(...a);
+  },
 }));
 vi.mock("@/lib/plans/require-feature", async (orig) => ({
   ...(await orig<typeof import("@/lib/plans/require-feature")>()),

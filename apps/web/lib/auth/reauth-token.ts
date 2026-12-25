@@ -53,3 +53,28 @@ export async function clearReauthToken(scope: ReauthScope): Promise<void> {
     maxAge: 0,
   });
 }
+
+/**
+ * For `requireManage` (Server Actions and Route Handlers): is the `manage` token valid for this user in THIS
+ * tenant, and if so slide its idle window by writing the refreshed cookie. The proxy slides only on real
+ * navigations; an action slides here, inside its own response, so a later `clearReauthToken("manage")` in the
+ * same action ("Close now") deterministically wins over the slide instead of racing a proxy Set-Cookie.
+ */
+export async function verifyAndSlideManageToken(
+  userId: string,
+  tenantId: string,
+): Promise<boolean> {
+  const store = await cookies();
+  const verified = verifyReauthToken(store.get(REAUTH_COOKIES.manage.name)?.value, {
+    sub: userId,
+    scope: "manage",
+    tid: tenantId,
+  });
+  if (!verified) return false;
+  try {
+    store.set(REAUTH_COOKIES.manage.name, verified.refreshed, reauthCookieOptions("manage"));
+  } catch {
+    // Read-only context (a Server Component): the proxy's slide on the navigation covers it.
+  }
+  return true;
+}

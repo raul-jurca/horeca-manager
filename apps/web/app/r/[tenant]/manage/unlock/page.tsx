@@ -26,6 +26,7 @@ export default async function ManageUnlockPage({
     if (view.error === "signed_out") {
       redirect(await tenantHref(slug, `/login?next=${encodeURIComponent("/manage")}`));
     }
+    if (view.error === "unavailable") throw new Error("Could not verify the manage session");
     forbidden();
   }
   return (

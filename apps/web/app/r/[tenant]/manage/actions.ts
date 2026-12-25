@@ -32,7 +32,8 @@ function field(formData: FormData, name: string): string | undefined {
  * slug resolves to (re-resolved on the server), then it redirects to a sanitised `next` or `/manage`.
  *
  * Errors: `invalid_input`, `signed_out`, `forbidden` (not an active owner or manager here),
- * `not_in_plan`, `wrong_password`, `too_many_attempts`, `unavailable`.
+ * `not_in_plan`, `wrong_password`, `too_many_attempts`, `unavailable`. An unknown slug is a 404 (the tenant
+ * lookup throws `notFound()`).
  */
 export async function manageUnlock(
   _prev: ManageUnlockResult | null,

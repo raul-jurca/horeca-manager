@@ -54,8 +54,8 @@ export const NOT_IN_PLAN_SEGMENT = "not-in-plan";
  *   feature is locked         -> 403 (rewrite to the not-in-plan route handler)
  * - /manage page (not /manage/unlock), no valid manage token -> 307 to /manage/unlock?next=... (a Server
  *   Action POST is answered by the action, `requireManage`: `reauth_required`). The token must be bound to
- *   THIS route's tenant id and user. A valid one is slid forward through `effects` (real navigations and
- *   Server Action POSTs only, never a prefetch). The role check above runs first, so a demoted member
+ *   THIS route's tenant id and user. A valid one is slid forward through `effects` (real navigations only,
+ *   never a prefetch or an action POST: actions slide it themselves). The role check above runs first, so a demoted member
  *   gets the 403 and the token is revoked.
  *
  * Role and plan come from ONE `member_context` RPC per request, never cached:
@@ -169,8 +169,9 @@ export async function gateTenantRequest(
       const here = loginNextFor(relPath, request.nextUrl.search);
       return redirectToUnlock({ request, slug, host, root, next: safeManageNext(here) });
     }
-    // Only real use slides the idle window: a prefetch must not keep a forgotten tablet unlocked.
-    if (isServerActionRequest(request) || isUserNavigation(request)) {
+    // Only a real navigation slides here: a prefetch must not keep a forgotten tablet unlocked, and a Server
+    // Action slides the token itself (`requireManage`), so its own cookie writes (Close now) are not raced.
+    if (isUserNavigation(request)) {
       effects.cookies.push(slideManageCookie(verified.refreshed));
     }
   }

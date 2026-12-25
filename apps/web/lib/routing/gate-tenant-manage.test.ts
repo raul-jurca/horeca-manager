@@ -145,14 +145,14 @@ describe("/manage with a manage token", () => {
     expect(effects.cookies[0]!.value).not.toBe("");
   });
 
-  it("slides on an RSC client navigation and on a Server Action POST", async () => {
+  it("slides on an RSC client navigation, but not on a Server Action POST (the action slides it itself)", async () => {
     const rsc = await gate(req("/r/bistro/manage", { ...withToken(), rsc: "1" }));
     expect(rsc.effects.cookies).toHaveLength(1);
     const action = await gate(
       req("/r/bistro/manage", { ...withToken(), "next-action": "a" }, "POST"),
     );
     expect(action.res).toBeNull();
-    expect(action.effects.cookies).toHaveLength(1);
+    expect(action.effects.cookies).toEqual([]);
   });
 
   it.each([

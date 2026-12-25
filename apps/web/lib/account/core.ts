@@ -34,6 +34,7 @@ function invalid(error: ZodError): AccountResult<never> {
 /** `updateUser` failure -> code. Auth never says more than this to the browser. */
 export function passwordUpdateError(error: AuthErrorLike): AccountError {
   switch (error?.code) {
+    // same_password is merged on purpose: the message already says to pick one not used before.
     case "weak_password":
     case "same_password":
       return "weak_password";

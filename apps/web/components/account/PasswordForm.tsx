@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState } from "react";
+import { useActionState, useEffect, useRef } from "react";
 import { PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH } from "@repo/shared";
 import type { AccountResult } from "@/lib/account/types";
 import { ACCOUNT_COPY } from "@/lib/copy/account";
@@ -25,9 +25,13 @@ export function PasswordForm({
 }) {
   const [state, formAction, pending] = useActionState<AccountResult | null, FormData>(action, null);
   const copy = ACCOUNT_COPY.password;
+  const formRef = useRef<HTMLFormElement>(null);
+  // Empty the three fields after a change, without remounting the live region that announces it.
+  useEffect(() => {
+    if (state?.ok) formRef.current?.reset();
+  }, [state]);
   return (
-    // Keyed on success so the three fields are emptied after a change.
-    <form action={formAction} className="space-y-4" key={state?.ok ? "done" : "form"}>
+    <form ref={formRef} action={formAction} className="space-y-4">
       {tenantSlug ? <input type="hidden" name="tenant" value={tenantSlug} /> : null}
       {locked ? <p className="text-body text-ink-muted">{copy.lockedNote}</p> : null}
       <Input

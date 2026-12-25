@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const m = vi.hoisted(() => ({
+  afterTasks: [] as Promise<void>[],
   resetForEmail: vi.fn(),
   hasRecoverySession: vi.fn(),
   loadMyTenants: vi.fn(),
@@ -15,6 +16,7 @@ const m = vi.hoisted(() => ({
 }));
 
 vi.mock("server-only", () => ({}));
+vi.mock("next/server", () => ({ after: (fn: () => Promise<void>) => m.afterTasks.push(fn()) }));
 vi.mock("next/navigation", () => ({ redirect: m.redirect }));
 vi.mock("@/lib/supabase/mailer", () => ({
   createMailerClient: () => ({ auth: { resetPasswordForEmail: m.resetForEmail } }),
@@ -35,6 +37,8 @@ vi.mock("@/lib/supabase/server", () => ({
 
 import { requestPasswordReset, resetPassword } from "./actions";
 
+const flush = () => Promise.all(m.afterTasks.splice(0));
+
 const form = (o: Record<string, string>) => {
   const f = new FormData();
   for (const [k, v] of Object.entries(o)) f.set(k, v);
@@ -45,6 +49,7 @@ const set = { new_password: "new-password-12", confirm_password: "new-password-1
 
 beforeEach(() => {
   vi.clearAllMocks();
+  m.afterTasks.length = 0;
   vi.spyOn(console, "error").mockImplementation(() => {});
   m.resetForEmail.mockResolvedValue({ error: null });
   m.hasRecoverySession.mockResolvedValue({ userId: "u1" });
@@ -59,6 +64,7 @@ describe("requestPasswordReset", () => {
   it("sends the mail with the cookie-less mailer and answers neutrally", async () => {
     const res = await requestPasswordReset(null, form({ email: "ana@bar.test", tenant: "bar" }));
     expect(res).toEqual({ ok: true, data: undefined });
+    await flush();
     expect(m.resetForEmail).toHaveBeenCalledWith("ana@bar.test", {
       redirectTo: expect.stringMatching(/\/auth\/reset$/),
     });
@@ -68,6 +74,7 @@ describe("requestPasswordReset", () => {
     const real = await requestPasswordReset(null, form({ email: "ana@bar.test" }));
     const demo = await requestPasswordReset(null, form({ email: "Waiter@Bistro.DEMO" }));
     expect(demo).toEqual(real);
+    await flush();
     expect(m.resetForEmail).toHaveBeenCalledTimes(1);
   });
 
@@ -86,6 +93,7 @@ describe("requestPasswordReset", () => {
       ok: true,
       data: undefined,
     });
+    await flush();
   });
 
   it.each([
@@ -105,6 +113,17 @@ describe("requestPasswordReset", () => {
       ok: false,
       error: "invalid_input",
     });
+  });
+});
+
+describe("requestPasswordReset timing", () => {
+  it("answers before a slow mailer finishes", async () => {
+    let release: () => void = () => {};
+    m.resetForEmail.mockReturnValue(new Promise((r) => (release = () => r({ error: null }))));
+    const res = await requestPasswordReset(null, form({ email: "ana@bar.test" }));
+    expect(res).toEqual({ ok: true, data: undefined });
+    release();
+    await flush();
   });
 });
 

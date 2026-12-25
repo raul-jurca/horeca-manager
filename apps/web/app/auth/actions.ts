@@ -1,6 +1,7 @@
 "use server";
 
 import { redirect } from "next/navigation";
+import { after } from "next/server";
 import { forgotPasswordInputSchema } from "@repo/shared";
 import { setNewPassword } from "@/lib/account/core";
 import { isDemoOnlyAccount, loadMyTenants } from "@/lib/account/memberships";
@@ -27,7 +28,7 @@ function text(formData: FormData, name: string): string | undefined {
  * (`isDemoAccountEmail`), not by a lookup: a lookup by email would need the service role and would be an
  * account-existence oracle. The reset page checks again by membership before it changes anything.
  *
- * The mail is sent by the cookie-less mailer client, so the link works in any browser (AC 9a). Where the
+ * The mail is sent after the response (no timing difference) by the cookie-less mailer client, so the link works in any browser (AC 9a). Where the
  * link leads comes from the email template (`{{ .SiteURL }}/auth/confirm`); `redirectTo` must only be an
  * allowed redirect URL.
  */
@@ -42,14 +43,19 @@ export async function requestPasswordReset(
   if (!parsed.success) return { ok: false, error: "invalid_input" };
 
   if (!isDemoAccountEmail(parsed.data.email)) {
-    try {
-      const { error } = await createMailerClient().auth.resetPasswordForEmail(parsed.data.email, {
-        redirectTo: `${siteUrl()}/auth/reset`,
-      });
-      if (error) console.error("resetPasswordForEmail failed", error.status, error.code);
-    } catch (e) {
-      console.error("resetPasswordForEmail threw", e instanceof Error ? e.name : "unknown");
-    }
+    const email = parsed.data.email;
+    // After the response: Auth answers an unknown email at once but sends the mail for a real one before
+    // answering, so waiting for it would show in the response time which accounts exist.
+    after(async () => {
+      try {
+        const { error } = await createMailerClient().auth.resetPasswordForEmail(email, {
+          redirectTo: `${siteUrl()}/auth/reset`,
+        });
+        if (error) console.error("resetPasswordForEmail failed", error.status, error.code);
+      } catch (e) {
+        console.error("resetPasswordForEmail threw", e instanceof Error ? e.name : "unknown");
+      }
+    });
   }
   return { ok: true, data: undefined };
 }
@@ -73,7 +79,7 @@ export async function resetPassword(
   const tenants = await loadMyTenants(supabase, userId);
   if (!tenants) return { ok: false, error: "unavailable" };
   const done = await setNewPassword(
-    { supabase, userId: userId, locked: isDemoOnlyAccount(tenants) },
+    { supabase, userId, locked: isDemoOnlyAccount(tenants) },
     {
       new_password: text(formData, "new_password"),
       confirm_password: text(formData, "confirm_password"),

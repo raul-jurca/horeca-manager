@@ -79,7 +79,7 @@ export async function changeMyPassword(
   });
 }
 
-/** Save the theme (AC 4). Not locked for demo accounts: it is a per-browser preference. */
+/** Save the theme (AC 4). Not locked for demo accounts, but note the row is the account's: visitors of a shared demo account share one theme. */
 export async function updateTheme(
   _prev: AccountResult<{ theme: Theme }> | null,
   formData: FormData,

@@ -11,6 +11,7 @@ import {
 import { MENU_COPY as C, settingsErrorText } from "@/lib/copy/manage-settings";
 import { featuredToggleInput, filterItems, neighbourIndex } from "@/lib/domain/menu-admin";
 import { formatMoney } from "@/lib/format/money";
+import type { MenuTabHrefs } from "@/lib/manage/menu-tab-hrefs";
 import type { MenuAdminCategory, MenuAdminPageData } from "@/lib/manage/menu";
 import {
   AlertIcon,
@@ -26,6 +27,7 @@ import {
 } from "@/components/ui";
 import { FormNotice, notice, type FormNoticeValue } from "../FormNotice";
 import { CategoryTabs } from "./CategoryTabs";
+import { MenuTabs } from "./MenuTabs";
 import { CategoryFormDialog, DeleteCategoryDialog } from "./CategoryDialogs";
 import { DeleteItemDialog, ItemFormDialog } from "./ItemDialogs";
 
@@ -41,7 +43,13 @@ type Dialog =
  * (`loadMenuAdminPage`) and is reloaded with `router.refresh()` after every change. Reordering uses up and down buttons
  * (touch and keyboard); the database decides what is allowed.
  */
-export function MenuAdminView({ data }: { data: MenuAdminPageData }) {
+export function MenuAdminView({
+  data,
+  tabHrefs,
+}: {
+  data: MenuAdminPageData;
+  tabHrefs: MenuTabHrefs;
+}) {
   const router = useRouter();
   const { tenant, format, categories, items, total } = data;
   const slug = tenant.slug;
@@ -148,6 +156,7 @@ export function MenuAdminView({ data }: { data: MenuAdminPageData }) {
           <h1 className="text-title font-semibold text-ink">{C.title}</h1>
           <p className="text-body text-ink-muted">{C.count(total)}</p>
         </div>
+        <MenuTabs current="products" hrefs={tabHrefs} />
         <Button onClick={() => setDialog({ kind: "item", item: null })} disabled={noCategories}>
           {C.items.new}
         </Button>

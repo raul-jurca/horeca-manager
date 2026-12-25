@@ -30,6 +30,7 @@ const ERRORS: Record<SettingsActionError, string> = {
   timezone_blocked:
     "The timezone cannot change yet: {blockers}. Close open orders, move future bookings and clear the queue first.",
   category_not_empty: "Move or delete its items first.",
+  too_many_public_items: "The page shows at most four dishes. Remove one and publish again.",
   not_found: "That item or category no longer exists. The list was reloaded.",
   demo_locked:
     "This is the demo restaurant: its name, description, address and phone cannot change.",
@@ -141,6 +142,7 @@ export const SETTINGS_COPY = {
 
 export const MENU_COPY = {
   title: "Menu",
+  tabs: { label: "Parts of the menu", products: "Products", publicPage: "Public page" },
   loading: "Loading the menu…",
   loadError: {
     title: "We could not load the menu",
@@ -223,5 +225,75 @@ export const MENU_COPY = {
     moveDown: (n: string) => `Move ${n} down`,
     moved: (n: string, pos: number, of: number) => `${n} moved to position ${pos} of ${of}.`,
     moveNote: "Choose one category to change the order of its items.",
+  },
+} as const;
+
+/** English UI strings of `/manage/menu/public` (spec 006 AC 13a, 13b). One place. */
+export const PUBLIC_MENU_COPY = {
+  title: "Menu",
+  metaTitle: "Menu on the public page",
+  loading: "Loading the public page menu…",
+  loadError: {
+    title: "We could not load the public page menu",
+    body: "Nothing was changed. Try again in a moment.",
+    retry: "Try again",
+  },
+  errorPrefix: "Error:",
+  doneNote: "Done:",
+  published: "Published. Guests see it now.",
+  discarded: "Changes discarded.",
+  statusDirty: "Unpublished changes",
+  statusClean: "Published on the page",
+  publish: "Publish",
+  publishing: "Publishing…",
+  published_label: "Published",
+  discard: "Discard",
+  picked: {
+    title: "On the public page",
+    orderNote: "The order here is the order on the page.",
+    counter: (n: number, max: number) => `${n} of ${max}`,
+    empty: "No dish picked. Add from the list below, at most four.",
+    unavailable: "Unavailable today. Not shown until it is back.",
+    moveUp: (n: string) => `Move up: ${n}`,
+    moveDown: (n: string) => `Move down: ${n}`,
+    remove: "Remove",
+    removeLabel: (n: string) => `Remove from the page: ${n}`,
+    moved: (n: string, pos: number, of: number) => `${n} moved to position ${pos} of ${of}.`,
+    removed: (n: string) => `${n} removed from the page.`,
+    added: (n: string) => `${n} added to the page.`,
+  },
+  add: {
+    title: "Add from the menu",
+    search: "Search the menu",
+    add: "Add",
+    addLabel: (n: string) => `Add to the page: ${n}`,
+    unavailable: "unavailable today",
+    full: "Four dishes are already on the page. Remove one to add another.",
+    noMatch: (q: string) => `No product matches "${q}".`,
+    allPicked: "Every product is already on the page.",
+    noProducts: "The menu has no products yet. Add some on the Products tab.",
+  },
+  settings: {
+    show: "Show the section on the page",
+    title: "Section title",
+    titleHint: (def: string) => `Up to 30 characters. Blank shows "${def}".`,
+    titleTooLong: "At most 30 characters.",
+    on: "On",
+    off: "Off",
+  },
+  preview: {
+    title: "Preview",
+    caption: "How it looks on the public page",
+    open: "Open the page",
+    newTab: "(opens in a new tab)",
+    hidden: 'The section is hidden. The page keeps only the "See the menu" button.',
+    none: "Pick at least one dish for the section to appear.",
+    allUnavailable: "The picked dishes are unavailable today, so the section does not appear.",
+  },
+  leave: {
+    title: "Leave this page?",
+    body: "You have unpublished changes. Leave without publishing?",
+    stay: "Stay",
+    leave: "Leave",
   },
 } as const;

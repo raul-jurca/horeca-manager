@@ -27,6 +27,7 @@ vi.mock("@/app/r/[tenant]/manage/menu/actions", () => ({
 
 import { MenuAdminView } from "./MenuAdminView";
 
+const TABS = { products: "/r/bistro/manage/menu", publicPage: "/r/bistro/manage/menu/public" };
 beforeEach(() => vi.clearAllMocks());
 afterEach(cleanup);
 
@@ -101,7 +102,7 @@ const row = (name: string) => screen.getByText(name).closest("li") as HTMLElemen
 
 describe("MenuAdminView list", () => {
   it("shows tabs with counts, prices in the tenant format and availability as words", () => {
-    render(<MenuAdminView data={data()} />);
+    render(<MenuAdminView data={data()} tabHrefs={TABS} />);
     expect(screen.getByRole("button", { name: "All 3" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Starters 2" })).toBeTruthy();
     expect(row("Burrata").textContent?.replace(/\u00a0/g, " ")).toContain("14,01 lei");
@@ -111,7 +112,7 @@ describe("MenuAdminView list", () => {
   });
 
   it("filters by category and by search, and says when nothing matches", () => {
-    render(<MenuAdminView data={data()} />);
+    render(<MenuAdminView data={data()} tabHrefs={TABS} />);
     fireEvent.click(screen.getByRole("button", { name: "Drinks 1" }));
     expect(screen.queryByText("Burrata")).toBeNull();
     expect(screen.getByText("Lemonade")).toBeTruthy();
@@ -125,20 +126,20 @@ describe("MenuAdminView list", () => {
 
   it("has empty states for no categories and for an empty category", () => {
     const { unmount } = render(
-      <MenuAdminView data={data({ categories: [], items: [], total: 0 })} />,
+      <MenuAdminView data={data({ categories: [], items: [], total: 0 })} tabHrefs={TABS} />,
     );
     expect(screen.getByText(/No categories yet/)).toBeTruthy();
     expect((screen.getByRole("button", { name: "New item" }) as HTMLButtonElement).disabled).toBe(
       true,
     );
     unmount();
-    render(<MenuAdminView data={data()} />);
+    render(<MenuAdminView data={data()} tabHrefs={TABS} />);
     fireEvent.click(screen.getByRole("button", { name: "Desserts 0" }));
     expect(screen.getByText("No items here yet.")).toBeTruthy();
   });
 
   it("marks a recommended item with a text-labelled, pressed toggle", () => {
-    render(<MenuAdminView data={data()} />);
+    render(<MenuAdminView data={data()} tabHrefs={TABS} />);
     const on = within(row("Burrata")).getByRole("button", { name: "Recommended: Burrata" });
     expect(on.getAttribute("aria-pressed")).toBe("true");
     expect(on.textContent).toBe("Recommended");
@@ -149,7 +150,7 @@ describe("MenuAdminView list", () => {
 
   it("toggles the star with the item id and the new value only", async () => {
     a.setItemFeatured.mockResolvedValue({ ok: true, data: item(2, 1, { featured: true }) });
-    render(<MenuAdminView data={data()} />);
+    render(<MenuAdminView data={data()} tabHrefs={TABS} />);
     fireEvent.click(within(row("Tartar")).getByRole("button", { name: "Recommended: Tartar" }));
     await waitFor(() => expect(a.setItemFeatured).toHaveBeenCalled());
     expect(a.setItemFeatured.mock.calls[0]![1]).toEqual({ item_id: id(2), featured: true });
@@ -161,7 +162,7 @@ describe("MenuAdminView list", () => {
 describe("MenuAdminView reorder", () => {
   it("moves a category with the up and down buttons and disables them at the ends", async () => {
     a.moveCategory.mockResolvedValue({ ok: true, data: [] });
-    render(<MenuAdminView data={data()} />);
+    render(<MenuAdminView data={data()} tabHrefs={TABS} />);
     fireEvent.click(screen.getByRole("button", { name: "Starters 2" }));
     expect(
       (screen.getByRole("button", { name: "Move Starters up" }) as HTMLButtonElement).disabled,
@@ -175,7 +176,7 @@ describe("MenuAdminView reorder", () => {
   it("moves a category by dragging, with one action call and the new position announced", async () => {
     a.moveCategory.mockResolvedValue({ ok: true, data: [] });
     HTMLElement.prototype.setPointerCapture = vi.fn();
-    render(<MenuAdminView data={data()} />);
+    render(<MenuAdminView data={data()} tabHrefs={TABS} />);
     const handles = data().categories.map((c) =>
       document.querySelector<HTMLElement>(`[data-drag-handle="${c.id}"]`)!,
     );
@@ -200,7 +201,7 @@ describe("MenuAdminView reorder", () => {
 
   it("offers item order only inside one category", async () => {
     a.moveItem.mockResolvedValue({ ok: true, data: [] });
-    render(<MenuAdminView data={data()} />);
+    render(<MenuAdminView data={data()} tabHrefs={TABS} />);
     expect(screen.queryByRole("button", { name: "Move Tartar up" })).toBeNull();
     expect(screen.getByText("Choose one category to change the order of its items.")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Starters 2" }));
@@ -215,7 +216,7 @@ describe("MenuAdminView focus after a move", () => {
   it("moves focus to the other button when the pressed one becomes disabled", async () => {
     a.moveCategory.mockResolvedValue({ ok: true, data: [] });
     const first = data();
-    const { rerender } = render(<MenuAdminView data={first} />);
+    const { rerender } = render(<MenuAdminView data={first} tabHrefs={TABS} />);
     fireEvent.click(screen.getByRole("button", { name: "Drinks 1" }));
     const up = screen.getByRole("button", { name: "Move Drinks up" });
     up.focus();
@@ -223,7 +224,12 @@ describe("MenuAdminView focus after a move", () => {
     await waitFor(() => expect(a.moveCategory).toHaveBeenCalled());
     // The server put Drinks first: its up button is now disabled.
     const [starters, drinks, desserts] = first.categories;
-    rerender(<MenuAdminView data={{ ...first, categories: [drinks!, starters!, desserts!] }} />);
+    rerender(
+      <MenuAdminView
+        data={{ ...first, categories: [drinks!, starters!, desserts!] }}
+        tabHrefs={TABS}
+      />,
+    );
     await waitFor(() =>
       expect(document.activeElement).toBe(screen.getByRole("button", { name: "Move Drinks down" })),
     );
@@ -233,7 +239,7 @@ describe("MenuAdminView focus after a move", () => {
 describe("MenuAdminView item form field errors", () => {
   it("marks the field the server names and focuses it", async () => {
     a.upsertItem.mockResolvedValue({ ok: false, error: "invalid_input", detail: "description" });
-    render(<MenuAdminView data={data()} />);
+    render(<MenuAdminView data={data()} tabHrefs={TABS} />);
     fireEvent.click(screen.getByRole("button", { name: "New item" }));
     const dialog = screen.getByRole("dialog");
     fireEvent.change(within(dialog).getByLabelText(/^Name/), { target: { value: "Soup" } });
@@ -248,7 +254,7 @@ describe("MenuAdminView item form field errors", () => {
 
 describe("MenuAdminView item form", () => {
   function openNew() {
-    render(<MenuAdminView data={data()} />);
+    render(<MenuAdminView data={data()} tabHrefs={TABS} />);
     fireEvent.click(screen.getByRole("button", { name: "New item" }));
     return screen.getByRole("dialog");
   }
@@ -295,7 +301,7 @@ describe("MenuAdminView item form", () => {
   });
 
   it("starts an edit from the stored price typed the way the restaurant types it", () => {
-    render(<MenuAdminView data={data()} />);
+    render(<MenuAdminView data={data()} tabHrefs={TABS} />);
     fireEvent.click(screen.getByRole("button", { name: "Edit Burrata" }));
     const dialog = screen.getByRole("dialog");
     expect((within(dialog).getByLabelText(/^Price/) as HTMLInputElement).value).toBe("14,01");
@@ -326,7 +332,7 @@ describe("MenuAdminView delete", () => {
 
   it("says Deleted when the item had no history", async () => {
     a.deleteItem.mockResolvedValue({ ok: true, data: "deleted" });
-    render(<MenuAdminView data={data()} />);
+    render(<MenuAdminView data={data()} tabHrefs={TABS} />);
     const dialog = startDelete("Tartar");
     fireEvent.click(within(dialog).getByRole("button", { name: "Delete" }));
     await waitFor(() => expect(a.deleteItem).toHaveBeenCalledWith("bistro", { item_id: id(2) }));
@@ -336,7 +342,7 @@ describe("MenuAdminView delete", () => {
 
   it("says Archived (it was ordered before) when the item had history", async () => {
     a.deleteItem.mockResolvedValue({ ok: true, data: "archived" });
-    render(<MenuAdminView data={data()} />);
+    render(<MenuAdminView data={data()} tabHrefs={TABS} />);
     const dialog = startDelete("Tartar");
     expect(dialog.textContent).toContain("archived instead");
     fireEvent.click(within(dialog).getByRole("button", { name: "Delete" }));
@@ -345,7 +351,7 @@ describe("MenuAdminView delete", () => {
 
   it("keeps the dialog open with the reason when the delete fails", async () => {
     a.deleteItem.mockResolvedValue({ ok: false, error: "not_found" });
-    render(<MenuAdminView data={data()} />);
+    render(<MenuAdminView data={data()} tabHrefs={TABS} />);
     const dialog = startDelete("Tartar");
     fireEvent.click(within(dialog).getByRole("button", { name: "Delete" }));
     await waitFor(() =>
@@ -355,7 +361,7 @@ describe("MenuAdminView delete", () => {
 
   it("explains category_not_empty", async () => {
     a.deleteCategory.mockResolvedValue({ ok: false, error: "category_not_empty" });
-    render(<MenuAdminView data={data()} />);
+    render(<MenuAdminView data={data()} tabHrefs={TABS} />);
     fireEvent.click(screen.getByRole("button", { name: "Starters 2" }));
     fireEvent.click(screen.getByRole("button", { name: "Delete" }));
     const dialog = screen.getByRole("dialog");
@@ -369,7 +375,7 @@ describe("MenuAdminView delete", () => {
 
   it("deletes an empty category", async () => {
     a.deleteCategory.mockResolvedValue({ ok: true, data: id(3) });
-    render(<MenuAdminView data={data()} />);
+    render(<MenuAdminView data={data()} tabHrefs={TABS} />);
     fireEvent.click(screen.getByRole("button", { name: "Desserts 0" }));
     fireEvent.click(screen.getByRole("button", { name: "Delete" }));
     fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Delete" }));
@@ -383,7 +389,7 @@ describe("MenuAdminView delete", () => {
 describe("MenuAdminView category form", () => {
   it("creates a category with a station", async () => {
     a.upsertCategory.mockResolvedValue({ ok: true, data: { name: "Wines" } });
-    render(<MenuAdminView data={data()} />);
+    render(<MenuAdminView data={data()} tabHrefs={TABS} />);
     fireEvent.click(screen.getByRole("button", { name: "New category" }));
     const dialog = screen.getByRole("dialog");
     fireEvent.change(within(dialog).getByLabelText(/Category name/), {
@@ -403,7 +409,7 @@ describe("MenuAdminView category form", () => {
 
   it("renames a category and requires a name", async () => {
     a.upsertCategory.mockResolvedValue({ ok: true, data: { name: "Starter" } });
-    render(<MenuAdminView data={data()} />);
+    render(<MenuAdminView data={data()} tabHrefs={TABS} />);
     fireEvent.click(screen.getByRole("button", { name: "Starters 2" }));
     fireEvent.click(screen.getByRole("button", { name: "Edit category" }));
     const dialog = screen.getByRole("dialog");

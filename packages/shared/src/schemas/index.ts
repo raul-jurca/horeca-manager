@@ -13,3 +13,4 @@ export * from "./queue";
 export * from "./manage";
 export * from "./manage-staff";
 export * from "./manage-settings";
+export * from "./manage-public-menu";

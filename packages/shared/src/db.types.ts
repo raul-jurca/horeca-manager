@@ -343,6 +343,26 @@ isOneToOne: false
                   Relationships: [
                     
                   ]
+                },"public_page_menu": {
+                  Row: {
+                    "created_at": string,"item_ids": (string)[],"shown": boolean,"tenant_id": string,"title": string | null,"updated_at": string,"updated_by": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"item_ids"?: (string)[],"shown"?: boolean,"tenant_id": string,"title"?: string | null,"updated_at"?: string,"updated_by"?: string | null
+                  }
+                  Update: {
+                    "created_at"?: string,"item_ids"?: (string)[],"shown"?: boolean,"tenant_id"?: string,"title"?: string | null,"updated_at"?: string,"updated_by"?: string | null
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "public_page_menu_tenant_id_fkey"
+      columns: ["tenant_id"]
+isOneToOne: true
+      referencedRelation: "tenants"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"queue_entries": {
                   Row: {
                     "area_id": string | null,"called_at": string | null,"closed_at": string | null,"created_at": string,"created_by": string | null,"expires_at": string,"id": string,"joined_at": string,"name": string,"party": number,"phone": string | null,"position": number,"source": string,"status": string,"table_id": string | null,"tenant_id": string,"updated_at": string
@@ -801,6 +821,9 @@ isOneToOne: false
         isOneToOne: true
         isSetofReturn: false
       } },
+"manage_get_public_page_menu":
+{ Args: { "p_tenant_id": string }; Returns: Json
+                           },
 "manage_invite_staff":
 { Args: { "p_email": string,"p_role": string,"p_tenant_id": string }; Returns: {
               "email": string,"expires_at": string,"invite_id": string,"role": string,"sent_at": string,"tenant_name": string,"tenant_slug": string
@@ -861,6 +884,9 @@ isOneToOne: false
       } },
 "manage_open_session":
 { Args: { "p_password": string,"p_tenant_id": string }; Returns: boolean
+                           },
+"manage_publish_public_page_menu":
+{ Args: { "p_item_ids": (string)[],"p_shown": boolean,"p_tenant_id": string,"p_title": string }; Returns: Json
                            },
 "manage_remove_member":
 { Args: { "p_member_id": string,"p_tenant_id": string }; Returns: undefined
@@ -1540,6 +1566,9 @@ isOneToOne: false
         isOneToOne: true
         isSetofReturn: false
       } },
+"public_page_menu_section":
+{ Args: { "p_tenant_id": string }; Returns: Json
+                           },
 "queue_add_walk_in":
 { Args: { "p_area_id"?: string,"p_name": string,"p_party": number,"p_phone"?: string,"p_tenant_id": string }; Returns: Database["public"]['CompositeTypes']["queue_add_result"]
                           SetofOptions: {

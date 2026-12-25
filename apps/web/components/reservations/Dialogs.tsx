@@ -56,7 +56,7 @@ function useSubmit(run: () => SubmitResult) {
   return { busy, error, setError, submit };
 }
 
-function Problem({ children }: { children: ReactNode }) {
+export function Problem({ children }: { children: ReactNode }) {
   if (!children) return null;
   return (
     <p role="alert" className="text-body font-medium text-danger-ink">
@@ -136,6 +136,11 @@ export function TableDialog({
     e.preventDefault();
     if (formBusy) return;
     const picked = new FormData(e.currentTarget).get("table");
+    // No radio yet: the free tables are still loading (or none is free). Never send a blank choice.
+    if (picked === null) {
+      setFormError(copy.dialog.pickTable);
+      return;
+    }
     setFormBusy(true);
     setFormError(null);
     const message = await onSubmit(typeof picked === "string" && picked ? picked : null);
@@ -230,7 +235,10 @@ export function ChangeDialog({
           min={1}
           max={99}
           value={partyText}
-          onChange={(e) => setPartyText(e.target.value)}
+          onChange={(e) => {
+            setPartyText(e.target.value);
+            setStartsAt(null); // the times were counted for the old party
+          }}
           error={fieldError ?? undefined}
         />
         <Input

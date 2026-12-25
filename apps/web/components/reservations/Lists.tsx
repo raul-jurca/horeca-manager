@@ -113,7 +113,7 @@ export function DayList({
               <span className="flex flex-col items-end gap-1">
                 <BookingStatus status={r.status} />
                 <span className="tn text-body-sm text-ink-muted">
-                  {table ? `Table ${table}` : copy.noTable}
+                  {table ? copy.tableName(table) : copy.noTable}
                 </span>
               </span>
             </button>

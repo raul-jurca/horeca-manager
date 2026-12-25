@@ -2,7 +2,7 @@
 import type { TenantRole } from "@repo/shared";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { addDays } from "@/lib/domain/reservations/staff-view";
+import { addDays, formatDayLabel } from "@/lib/domain/reservations/staff-view";
 import type { StaffDaySnapshot, StaffWriteData } from "@/lib/reservations/types";
 import { makeMessage, makeRow, makeSnapshot } from "./fixtures";
 
@@ -463,5 +463,81 @@ describe("live updates and the day picker", () => {
     expect((screen.getByRole("button", { name: "Next day" }) as HTMLButtonElement).disabled).toBe(
       true,
     );
+  });
+
+  it("keeps the picked day when a channel reload fires while the day is loading", async () => {
+    const snap = makeSnapshot();
+    setup(snap);
+    const next = addDays(snap.day, 1);
+    let finish: (v: StaffDaySnapshot) => void = () => {};
+    m.getStaffDayAction.mockImplementation(
+      (_slug: string, day: string) =>
+        new Promise<StaffDaySnapshot>((r) => {
+          if (day === next) finish = r;
+          else r(snap);
+        }),
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Next day" }));
+    await act(async () => m.channel.current!.onChange()); // a write by someone else, meanwhile
+    await waitFor(() => expect(m.getStaffDayAction).toHaveBeenLastCalledWith("bistro", next));
+    await act(async () => finish({ ...snap, day: next }));
+    await waitFor(() =>
+      expect(screen.getByTestId("day-label").textContent).toBe(formatDayLabel(next)),
+    );
+  });
+
+  it("two quick taps on 'Next day' step two days", async () => {
+    const snap = makeSnapshot();
+    setup(snap);
+    m.getStaffDayAction.mockImplementation(async (_s: string, day: string) => ({ ...snap, day }));
+    fireEvent.click(screen.getByRole("button", { name: "Next day" }));
+    fireEvent.click(screen.getByRole("button", { name: "Next day" }));
+    await waitFor(() =>
+      expect(m.getStaffDayAction).toHaveBeenLastCalledWith("bistro", addDays(snap.day, 2)),
+    );
+  });
+});
+
+describe("new booking on another day", () => {
+  it("jumps to the booking's day and says so", async () => {
+    const snap = makeSnapshot();
+    const day = addDays(snap.day, 3);
+    const startsAt = `${day}T17:00:00+00:00`;
+    m.getStaffAvailabilityAction.mockResolvedValue({
+      ok: true,
+      data: [{ starts_at: startsAt, local_time: "19:00", available: true, reason: null }],
+    });
+    m.createStaffBooking.mockResolvedValue(written({ id: "n1", starts_at: startsAt }));
+    setup(snap);
+    m.getStaffDayAction.mockResolvedValue({
+      ...snap,
+      day,
+      reservations: [makeRow({ id: "n1", name: "Marin" })],
+    });
+    fireEvent.click(screen.getByRole("button", { name: "New booking" }));
+    const dialog = within(screen.getByRole("dialog"));
+    fireEvent.change(dialog.getByLabelText("Day"), { target: { value: day } });
+    fireEvent.click(await dialog.findByRole("radio", { name: /19:00/ }));
+    fireEvent.change(dialog.getByLabelText("Name"), { target: { value: "Marin" } });
+    fireEvent.change(dialog.getByRole("textbox", { name: "Phone" }), {
+      target: { value: "0721000111" },
+    });
+    fireEvent.click(dialog.getByRole("button", { name: "Create booking" }));
+    await waitFor(() => expect(m.getStaffDayAction).toHaveBeenLastCalledWith("bistro", day));
+    expect((await screen.findByTestId("notice")).textContent).toContain("Booking created for");
+    expect(screen.getByRole("button", { name: /Open booking of Marin/ })).toBeTruthy();
+  });
+});
+
+describe("table dialog before the tables load", () => {
+  it("does not send a blank choice", async () => {
+    m.getFreeTablesAction.mockReturnValue(new Promise(() => {}));
+    setup(makeSnapshot({ reservations: [makeRow()] }));
+    open("Ionescu");
+    fireEvent.click(detail().getByRole("button", { name: "Change table" }));
+    const dialog = within(screen.getByRole("dialog"));
+    fireEvent.click(dialog.getByRole("button", { name: "Use this table" }));
+    expect(dialog.getByText(/pick one/)).toBeTruthy();
+    expect(m.assignReservationTable).not.toHaveBeenCalled();
   });
 });

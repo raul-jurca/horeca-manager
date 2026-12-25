@@ -113,8 +113,10 @@ export function TableShape({
                   reservationsCopy.staff.reservedBadge(reservedAt)
                 ) : (
                   <>
-                    <span className="sr-only">Reserved </span>
-                    {reservedAt}
+                    <span aria-hidden="true">{reservedAt}</span>
+                    <span className="sr-only">
+                      {reservationsCopy.staff.reservedBadge(reservedAt)}
+                    </span>
                   </>
                 )}
               </span>

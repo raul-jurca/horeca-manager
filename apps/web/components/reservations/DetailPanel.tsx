@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { useEffect, useRef } from "react";
 import { Button, CloseIcon, buttonClasses } from "@/components/ui";
 import { reservationsCopy } from "@/lib/copy/reservations";
 import {
@@ -45,6 +46,11 @@ export function DetailPanel({
   onAction: (action: StaffAction) => void;
   onClose: () => void;
 }) {
+  const panel = useRef<HTMLElement>(null);
+  // A disabled button drops focus to the page when a write starts; hand it back to the panel when it ends.
+  useEffect(() => {
+    if (!busy && document.activeElement === document.body) panel.current?.focus();
+  }, [busy]);
   const base =
     "rounded-t-card border-t border-line bg-surface-raised p-4 shadow-lg lg:sticky lg:top-4 lg:self-start lg:rounded-card lg:border lg:shadow-none";
   if (!row) {
@@ -62,9 +68,11 @@ export function DetailPanel({
   const noShowHint = `no-show-hint-${row.id}`;
   return (
     <aside
+      ref={panel}
+      tabIndex={-1}
       aria-label={copy.detail.label}
       data-testid="detail-panel"
-      className={`${base} fixed inset-x-0 bottom-0 z-30 max-h-[65dvh] overflow-y-auto lg:max-h-none`}
+      className={`${base} focus:outline-none fixed inset-x-0 bottom-0 z-30 max-h-[65dvh] overflow-y-auto lg:max-h-none`}
     >
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">

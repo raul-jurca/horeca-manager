@@ -13,7 +13,7 @@ import {
 import { useId, useState, type FormEvent } from "react";
 import { Button, Input, Modal } from "@/components/ui";
 import { reservationsCopy } from "@/lib/copy/reservations";
-import type { SubmitResult } from "./Dialogs";
+import { Problem, type SubmitResult } from "./Dialogs";
 
 const copy = reservationsCopy.staff.settingsForm;
 
@@ -106,12 +106,7 @@ export function SettingsDialog({
           />
           {copy.accepting}
         </label>
-        {error ? (
-          <p role="alert" className="text-body font-medium text-danger-ink">
-            <span aria-hidden="true">! </span>
-            {error}
-          </p>
-        ) : null}
+        <Problem>{error}</Problem>
         <div className="flex flex-wrap justify-end gap-2">
           <Button variant="outline" onClick={onClose} disabled={busy}>
             {reservationsCopy.staff.dialog.cancel}

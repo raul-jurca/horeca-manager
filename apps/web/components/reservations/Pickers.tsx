@@ -162,10 +162,10 @@ export function TablePicker({
                   className="peer sr-only"
                 />
                 <span className={cn(choice, "flex-col gap-0 py-1")}>
-                  <span className="tn">
-                    <span className="sr-only">Table </span>
+                  <span className="tn" aria-hidden="true">
                     {t.label}
                   </span>
+                  <span className="sr-only">{copy.tableName(t.label)}</span>
                   <span className="text-body-sm font-normal">
                     {copy.dialog.tableSeats(t.seats)}
                   </span>

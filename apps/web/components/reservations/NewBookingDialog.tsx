@@ -1,11 +1,16 @@
 "use client";
 
-import { staffBookingInputSchema, type StaffBookingInput } from "@repo/shared";
+import {
+  RESERVATION_NAME_MAX,
+  RESERVATION_NOTE_MAX,
+  staffBookingInputSchema,
+  type StaffBookingInput,
+} from "@repo/shared";
 import { useId, useState, type FormEvent } from "react";
 import { Button, FieldError, Input, Label, Modal } from "@/components/ui";
 import { reservationsCopy } from "@/lib/copy/reservations";
 import { SlotPicker, TablePicker } from "./Pickers";
-import type { SubmitResult } from "./Dialogs";
+import { Problem, type SubmitResult } from "./Dialogs";
 
 const copy = reservationsCopy.staff.form;
 
@@ -92,7 +97,10 @@ export function NewBookingDialog({
             min={1}
             max={99}
             value={partyText}
-            onChange={(e) => setPartyText(e.target.value)}
+            onChange={(e) => {
+              setPartyText(e.target.value);
+              setStartsAt(null); // the times were counted for the old party
+            }}
             error={errors.party}
           />
           <Input
@@ -123,7 +131,7 @@ export function NewBookingDialog({
           id={`${ids}-name`}
           label={copy.name}
           autoComplete="off"
-          maxLength={60}
+          maxLength={RESERVATION_NAME_MAX}
           value={name}
           onChange={(e) => setName(e.target.value)}
           error={errors.name}
@@ -170,19 +178,14 @@ export function NewBookingDialog({
           <textarea
             id={`${ids}-note`}
             rows={2}
-            maxLength={300}
+            maxLength={RESERVATION_NOTE_MAX}
             value={note}
             onChange={(e) => setNote(e.target.value)}
             className="rounded-field border border-line-strong bg-surface p-3 text-base text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-ink"
           />
           <FieldError id={`${ids}-note-error`}>{errors.note}</FieldError>
         </div>
-        {error ? (
-          <p role="alert" className="text-body font-medium text-danger-ink">
-            <span aria-hidden="true">! </span>
-            {error}
-          </p>
-        ) : null}
+        <Problem>{error}</Problem>
         <div className="flex flex-wrap justify-end gap-2">
           <Button variant="outline" onClick={onClose} disabled={busy}>
             {reservationsCopy.staff.dialog.cancel}

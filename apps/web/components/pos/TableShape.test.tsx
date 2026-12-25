@@ -119,8 +119,8 @@ describe("TableShape", () => {
     it("shows the time with a clock on a narrow tile, the word 'Reserved' kept for screen readers", () => {
       renderShape(make({ seats: 2 }), "free", { reservedAt: "20:30" });
       const badge = screen.getByTestId("reserved-badge");
-      expect(badge.textContent).toBe("Reserved 20:30");
-      expect(badge.querySelector(".sr-only")?.textContent).toBe("Reserved ");
+      expect(badge.querySelector("span[aria-hidden]")?.textContent).toBe("20:30");
+      expect(badge.querySelector(".sr-only")?.textContent).toBe("Reserved 20:30");
     });
 
     it("is in the accessible text of a stool", () => {

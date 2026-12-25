@@ -110,4 +110,22 @@ describe("NewBookingDialog", () => {
     expect((await dialog.findByText(/just taken/)).textContent).toBeTruthy();
     expect(onSubmit).toHaveBeenCalledTimes(1);
   });
+
+  it("clears the chosen time when the party changes (the times were counted for the old party)", async () => {
+    const onSubmit = setup();
+    const dialog = within(screen.getByRole("dialog"));
+    const slot = (await dialog.findByRole("radio", { name: /20:00/ })) as HTMLInputElement;
+    fireEvent.click(slot);
+    expect(slot.checked).toBe(true);
+    fireEvent.change(dialog.getByLabelText("Party size"), { target: { value: "5" } });
+    const reloaded = (await waitFor(() => {
+      expect(m.getStaffAvailabilityAction).toHaveBeenLastCalledWith(
+        "bistro",
+        expect.objectContaining({ party: 5 }),
+      );
+      return dialog.getByRole("radio", { name: /20:00/ });
+    })) as HTMLInputElement;
+    expect(reloaded.checked).toBe(false);
+    expect(onSubmit).not.toHaveBeenCalled();
+  });
 });

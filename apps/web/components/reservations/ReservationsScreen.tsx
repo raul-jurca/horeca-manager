@@ -19,6 +19,7 @@ import { roleMayWrite } from "@/components/pos/order-rules";
 import { useNow } from "@/components/pos/use-now";
 import { AlertIcon, Badge, Button, CalendarIcon, CheckIcon, CloseIcon, cn } from "@/components/ui";
 import { reservationsCopy } from "@/lib/copy/reservations";
+import { localDayString } from "@/lib/domain/reservations/day";
 import {
   addDays,
   dayTotals,
@@ -83,24 +84,21 @@ export function ReservationsScreen({
   const requestId = useRef(0);
   const clock = useNow();
 
-  const reload = useCallback(
-    async (day?: string) => {
-      const id = ++requestId.current;
-      let res: StaffDaySnapshot;
-      try {
-        res = await getStaffDayAction(slug, day ?? dayRef.current);
-      } catch {
-        if (id === requestId.current) setLoadFailed(true);
-        return;
-      }
-      if (id !== requestId.current) return; // a newer reload is in flight or done
-      dayRef.current = res.day;
-      setSnap(res);
-      setOffset(clockOffset(res.serverTime, Date.now()));
-      setLoadFailed(false);
-    },
-    [slug],
-  );
+  const reload = useCallback(async () => {
+    const id = ++requestId.current;
+    let res: StaffDaySnapshot;
+    try {
+      res = await getStaffDayAction(slug, dayRef.current);
+    } catch {
+      if (id === requestId.current) setLoadFailed(true);
+      return;
+    }
+    if (id !== requestId.current) return; // a newer reload is in flight or done
+    dayRef.current = res.day;
+    setSnap(res);
+    setOffset(clockOffset(res.serverTime, Date.now()));
+    setLoadFailed(false);
+  }, [slug]);
 
   const status = useReservationsChannel({
     tenantId: snap.tenantId,
@@ -114,16 +112,20 @@ export function ReservationsScreen({
     () => new Map(snap.tables.map((t) => [t.id, t.label])),
     [snap.tables],
   );
-  const selected =
-    [...snap.reservations, ...snap.toConfirm].find((r) => r.id === selectedId) ?? null;
+  const findRow = (id: string) =>
+    [...snap.reservations, ...snap.toConfirm].find((r) => r.id === id) ?? null;
+  const selected = selectedId ? findRow(selectedId) : null;
   const canManage = MANAGE_ROLES.includes(snap.role);
   const totals = dayTotals(snap.reservations);
 
+  // The wanted day is set at once (a ref), so a reload that the channel or a write starts meanwhile asks
+  // for the same day, and two quick taps on "Next day" step twice instead of landing on one day.
   function changeDay(day: string) {
     if (day < window.min || day > window.max) return;
+    dayRef.current = day;
     setSelectedId(null);
     setPanelError(null);
-    void reload(day);
+    void reload();
   }
 
   /** One write at a time; reload after it, success or not. */
@@ -131,7 +133,7 @@ export function ReservationsScreen({
     op: () => Promise<ReservationActionResult<StaffWriteData>>,
   ): Promise<ReservationActionResult<StaffWriteData>> {
     if (busyRef.current) {
-      return { ok: false, error: reservationError("internal") };
+      return { ok: false, error: { code: "internal", message: copy.busy } };
     }
     busyRef.current = true;
     setBusy(true);
@@ -207,10 +209,7 @@ export function ReservationsScreen({
     }
   }
 
-  const dialogRow =
-    dialog && "id" in dialog
-      ? ([...snap.reservations, ...snap.toConfirm].find((r) => r.id === dialog.id) ?? null)
-      : null;
+  const dialogRow = dialog && "id" in dialog ? findRow(dialog.id) : null;
 
   return (
     <div className={cn("flex flex-col gap-4", selected && "pb-72 lg:pb-0")}>
@@ -222,7 +221,7 @@ export function ReservationsScreen({
             size="icon"
             aria-label={copy.dayPicker.previous}
             disabled={snap.day <= window.min}
-            onClick={() => changeDay(addDays(snap.day, -1))}
+            onClick={() => changeDay(addDays(dayRef.current, -1))}
           >
             <span aria-hidden="true">‹</span>
           </Button>
@@ -237,7 +236,7 @@ export function ReservationsScreen({
             size="icon"
             aria-label={copy.dayPicker.next}
             disabled={snap.day >= window.max}
-            onClick={() => changeDay(addDays(snap.day, 1))}
+            onClick={() => changeDay(addDays(dayRef.current, 1))}
           >
             <span aria-hidden="true">›</span>
           </Button>
@@ -274,14 +273,22 @@ export function ReservationsScreen({
         </div>
       </div>
 
-      <div aria-live="polite" className="flex flex-col gap-2 empty:hidden">
+      <div role="status" className="empty:hidden">
         {notice ? (
           <div
-            role="status"
             data-testid="notice"
-            className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-card border border-line bg-warning-soft p-3 text-body font-medium text-warning-ink"
+            className={cn(
+              "flex flex-wrap items-center gap-x-3 gap-y-1 rounded-card border border-line p-3 text-body font-medium",
+              notice.phone
+                ? "bg-warning-soft text-warning-ink"
+                : "bg-success-soft text-success-ink",
+            )}
           >
-            <AlertIcon size={18} className="shrink-0" />
+            {notice.phone ? (
+              <AlertIcon size={18} className="shrink-0" />
+            ) : (
+              <CheckIcon size={18} className="shrink-0" />
+            )}
             <span>{notice.text}</span>
             {notice.phone ? (
               <a
@@ -302,21 +309,21 @@ export function ReservationsScreen({
             </Button>
           </div>
         ) : null}
-        {loadFailed ? (
-          <p
-            role="alert"
-            className="flex flex-wrap items-center gap-3 text-body font-medium text-danger-ink"
-          >
-            <span>
-              <span aria-hidden="true">! </span>
-              {copy.loadError}
-            </span>
-            <Button size="sm" variant="outline" onClick={() => void reload()}>
-              {copy.retry}
-            </Button>
-          </p>
-        ) : null}
       </div>
+      {loadFailed ? (
+        <p
+          role="alert"
+          className="flex flex-wrap items-center gap-3 text-body font-medium text-danger-ink"
+        >
+          <span>
+            <span aria-hidden="true">! </span>
+            {copy.loadError}
+          </span>
+          <Button size="sm" variant="outline" onClick={() => void reload()}>
+            {copy.retry}
+          </Button>
+        </p>
+      ) : null}
 
       <div className="grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-[minmax(0,1fr)_22rem]">
         <div className="flex min-w-0 flex-col gap-6">
@@ -400,13 +407,25 @@ export function ReservationsScreen({
           slug={slug}
           window={window}
           onClose={() => setDialog(null)}
-          onSubmit={(input: StaffBookingInput) =>
-            viaDialog(async () => {
+          onSubmit={async (input: StaffBookingInput) => {
+            const failure = await viaDialog(async () => {
               const res = await createStaffBooking(slug, input);
-              if (res.ok) setSelectedId(res.data.id);
+              if (res.ok) {
+                // show the booking's own day (perform reloads it next) with the booking selected
+                dayRef.current = localDayString(Date.parse(res.data.starts_at), snap.timezone);
+                setSelectedId(res.data.id);
+              }
               return res;
-            })
-          }
+            });
+            if (failure === null) {
+              const label = formatDayLabel(dayRef.current);
+              setNotice((n) => ({
+                ...n,
+                text: [copy.form.created(label), n?.text].filter(Boolean).join(" "),
+              }));
+            }
+            return failure;
+          }}
         />
       ) : null}
       {dialog?.kind === "settings" && canManage ? (

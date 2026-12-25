@@ -121,7 +121,8 @@ describe("ProfileForm", () => {
       ),
     );
     a.profile.mockResolvedValueOnce({ ok: false, error: "demo_locked", detail: "profile" });
-    fireEvent.click(screen.getByRole("button", { name: "Save profile" }));
+    // The button says "Saving…" until the action settles, a moment after the result line shows.
+    fireEvent.click(await screen.findByRole("button", { name: "Save profile" }));
     await waitFor(() => expect(screen.getByRole("alert").textContent).toContain("demo restaurant"));
   });
 

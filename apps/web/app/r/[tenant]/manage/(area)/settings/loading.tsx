@@ -35,7 +35,10 @@ export default function Loading() {
         {Array.from({ length: 7 }, (_, i) => (
           <div key={i} className="grid gap-3 sm:grid-cols-[9rem_1fr]">
             <Skeleton.Line width={60} />
-            <Skeleton.Block radius="lg" className="h-11 w-40" />
+            <div className="space-y-3">
+              <Skeleton.Block radius="lg" className="h-11 w-40" />
+              <Skeleton.Block radius="pill" className="h-11 w-28" />
+            </div>
           </div>
         ))}
         <Skeleton.Block radius="pill" className="h-12 w-44" />

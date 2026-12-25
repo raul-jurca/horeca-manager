@@ -155,8 +155,9 @@ from the focus rule above (a 2px gap, then a 2px `focus` ring) and applies only 
 `:focus-visible`. The gap defaults to `canvas`. Inside a card, set
 `[--focus-gap:var(--hm-surface)]` on the element.
 
-Not wired into `globals.css` yet: the `table-*` states and the `space-*` scale. Add
-them to `globals.css` with the first screen that needs them. Until then, Tailwind's default 4px spacing (`p-4` = `space-4`) matches
+The `table-*` states (`free`, `seated`, `reserved`, `bill`, `attention`) are wired too, light and dark, as `--hm-table-*`
+mapped to `--color-table-*` (`bg-table-free`, `text-table-seated`). Not wired yet: the `space-*` scale. Add it to
+`globals.css` with the first screen that needs it. Until then, Tailwind's default 4px spacing (`p-4` = `space-4`) matches
 the scale. `globals.css` also has radii the table above doesn't list
 (`field`, `ticket`, `card`, `dock`) and a `shadow-selected`.
 

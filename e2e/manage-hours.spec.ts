@@ -20,6 +20,7 @@ test.afterAll(async () => {
 });
 
 const status = (page: Page) => page.getByRole("status");
+const alert = (page: Page) => page.getByRole("alert");
 const day = (page: Page, name: string) => page.getByRole("group", { name, exact: true });
 const publicRow = (page: Page, name: string) =>
   page
@@ -95,7 +96,7 @@ test.describe("opening hours", () => {
     // The new period starts where the last one closes (14:00); move it back to overlap.
     await wed.getByLabel("Opens Wednesday, period 2").selectOption("12:00");
     await save(page).click();
-    await expect(status(page)).toContainText("These opening times overlap on Wednesday.");
+    await expect(alert(page).first()).toContainText("These opening times overlap on Wednesday.");
     await expect(wed.getByText(/overlap on Wednesday/)).toBeVisible();
     await expect(day(page, "Thursday").getByText(/overlap/)).toHaveCount(0);
     // Nothing was saved: the stored Wednesday is still 10:00-22:00.
@@ -117,7 +118,9 @@ test.describe("opening hours", () => {
     await day(page, "Sunday").getByLabel("Opens Sunday, period 1").selectOption("18:00");
     await day(page, "Sunday").getByLabel("Closes Sunday, period 1").selectOption("11:00");
     await save(page).click();
-    await expect(status(page)).toContainText(/These opening times overlap on (Sunday|Monday)\./);
+    await expect(alert(page).first()).toContainText(
+      /These opening times overlap on (Sunday|Monday)\./,
+    );
     expect(await storedRows(t.slug)).toContain("6 10:00-22:00");
   });
 

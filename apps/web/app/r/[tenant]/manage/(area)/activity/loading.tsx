@@ -17,7 +17,15 @@ export default function ActivityLoading() {
             </div>
           ))}
         </div>
-        <Skeleton.Block className="h-11 w-40" radius="pill" />
+        <div className="space-y-2">
+          <Skeleton.Line text="body-sm" width={20} className="min-w-24" />
+          <div className="flex flex-wrap gap-x-5 gap-y-2">
+            {Array.from({ length: 7 }, (_, i) => (
+              <Skeleton.Block key={i} radius="md" className="h-11 w-24" />
+            ))}
+          </div>
+        </div>
+        <Skeleton.Block className="h-12 w-40" radius="pill" />
       </Card>
       <div>
         <Skeleton.Line text="heading" width={25} className="mb-2" />

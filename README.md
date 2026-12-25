@@ -6,7 +6,7 @@ waiters, a kitchen display, online reservations and a queue that mixes online an
 guests. The plan decides which features a restaurant can use. It is a portfolio project
 and a learning project for Next.js and for agent-driven development. All data is fictional.
 
-Status: phase 5 of 13 (platform admin) is done. Phases 1 to 4 are done too. See
+Status: phase 8 of 13 (queue) is done. Phases 1 to 7 are done too. See
 [docs/ROADMAP.md](docs/ROADMAP.md).
 
 ## Live demo
@@ -32,7 +32,10 @@ local database (`barul-vechi` and the `e2e-*` tenants, from `supabase/seed-fixtu
 are test fixtures (never load that file into a real deployment, not even with `db push --include-seed`): they sign in with email and password and have no banner.
 
 The demo restaurant opens with a small sample floor: a seated table, a table with food ready,
-a table whose bill is part paid, and one bar stool. Reset the local data with `pnpm db:reset`.
+a table whose bill is part paid, and one bar stool. It also opens with a queue of five
+groups, one of them called for table S3. Visitors can join the demo queue from its join page
+(`/r/bistro/queue`). Their places expire 30 minutes after they join (or at closing, if that comes first), and joining works outside
+opening hours. The join page says "Demo: nothing is sent". Reset the local data with `pnpm db:reset`.
 The nightly reset (scheduled in phase 10) calls `createOrResetDemoTenant()` in
 `apps/web/lib/demo/reset.ts`. It is a server-only function, not a route. It creates the demo
 restaurant if the database has none, then resets it. On a production database, which runs no
@@ -103,7 +106,8 @@ Later phases (see [docs/ROADMAP.md](docs/ROADMAP.md)):
   [Accounts](#accounts-phase-6) and [Invites](#invites)
 - Phase 7 (done): online reservations with time slots, table assignment and no-shows. See
   [Reservations](#reservations-phase-7)
-- Phase 8: queue with live position and ETA, public queue screen, Web Push
+- Phase 8 (done): queue with live position and ETA, a public queue screen and optional
+  Web Push. See [Queue](#queue-phase-8)
 - Phase 9: `/manage` with password re-login, menu, tables editor, staff admin and stats
 - Phase 10: offline order queue (PWA), nightly demo reset, rate limiting, deploy
 - Phase 11 to 13: guest requests from table QR codes, floor and POS extras, and
@@ -510,6 +514,80 @@ only in `supabase/seed-fixtures.sql` (`e2e_res_insert` and `e2e_res_cleanup`, li
 `SUPABASE_SERVICE_ROLE_KEY` as for the POS tests, run `pnpm db:reset` after pulling, then
 `pnpm test:e2e --project=reservations`.
 
+## Queue (phase 8)
+
+Phase 8 is done (spec 005). A restaurant with the feature `queue` (Full plan) has a queue that
+mixes online guests and walk-ins. A guest sees the wait, joins from a phone and follows their
+place. Staff call the next group from `/pos/queue`. A screen at the entrance shows who is called.
+
+- **Public card.** The restaurant's page shows "Queue now": the wait for a party of 2, the
+  groups waiting and "Join the queue". It shows only while the restaurant is open and the queue
+  accepts guests.
+- **Join (`/r/<restaurant>/queue`).** The guest gives a first name (1 to 30 characters), a party
+  size (up to the largest party in the settings), an optional phone and, when there is more than
+  one area, an area preference. The phone is stored as E.164 and is for staff only. It is never
+  shown to guests or on the screen, and it is never used for messages. One phone can hold one
+  place at a time. Joining is refused when the restaurant is closed, the queue is not accepting,
+  or the queue is full (30 waiting by default).
+- **Live page (`/r/<restaurant>/queue/<token>`).** The guest sees the place, the estimate, the
+  groups ahead, the party and the time joined. The page refreshes by itself. When the group is
+  called, it says "Your table is ready" with the table label, in large text. The guest can leave
+  after a confirm step. The link is private, like a reservation's link: the token is random,
+  stored hashed, `noindex` and sent with no referrer. It keeps working after a plan downgrade.
+- **Entrance screen (`/r/<restaurant>/queue/screen`).** A landscape screen for a TV. It shows the
+  groups called, the next five groups with their estimates, the current wait and a QR code to the
+  join page. It shows only the first word of each name (at most 12 characters) and no phones. It
+  needs the feature.
+- **Staff (`/pos/queue`).** Owners, managers, hosts and waiters see the groups in order, with
+  each group's place, name, party, source, area, wait, estimate and phone (as a call link). They can:
+  - add a walk-in, with a preview of its place and a QR code to its live page;
+  - call a group, with an optional table that is free and fits;
+  - seat a called group at a free table. A seat by a role that may open orders also opens the
+    order with the party size. A host's seat opens no order;
+  - mark a no-show, at once with a confirm step, or once the call has timed out (10 minutes by
+    default, set in the settings);
+  - remove a group with a reason, or move it up or down one place.
+
+  Owners and managers change the settings on the same screen: accepting, the largest party, the
+  queue length, the average turn and the no-show timeout.
+
+- **One estimate.** Every estimate (the live page, the screen, the public card and `/pos/queue`)
+  comes from one pure function, `apps/web/lib/domain/queue/eta.ts`. It runs on the server for the
+  first render and in the browser while polling. The database stores no estimate. The browser
+  uses the server's time, never its own clock.
+- **Updates.** The live page polls every 10 seconds and the entrance screen every 5 seconds, by
+  calling the database with the public (anon) key. They pause while the tab is hidden, refresh
+  when the tab is shown again, and back off to 30 seconds after errors. The public pages have no
+  public Realtime channel. Staff screens use private Realtime (`tenant:<id>:queue`), which sends
+  ids and statuses only.
+- **Web Push (optional).** "Notify me when it's my turn" asks the browser for permission. A call
+  then sends a notification to that browser only: "Your table at <restaurant> is ready". The
+  notification opens the restaurant's queue page. Push needs the three VAPID variables (see
+  [Optional: Web Push](#optional-web-push)). Without them the switch is hidden. The live page
+  still shows the call. On iPhone, Safari sends push only to an installed web app. That comes
+  with the PWA work in phase 10.
+- **Expiry.** An entry belongs to the opening-hours row it joined in. A row from 18:00 to 02:00
+  ends at 02:00, and the entry closes then. Reads only report the closed state. The next write
+  stores it.
+
+Routes:
+
+- `/r/<restaurant>`: the public card
+- `/r/<restaurant>/queue`: join
+- `/r/<restaurant>/queue/<token>`: the live page
+- `/r/<restaurant>/queue/screen`: the entrance screen
+- `/r/<restaurant>/pos/queue`: the staff list (also on the restaurant's subdomain)
+- `/sw.js`: the service worker, on every host
+
+### Run the queue tests locally
+
+The Playwright tests are in the `queue` project (desktop) and `queue-tablet` (10-inch tablet, touch).
+They run one at a time on the `e2e-queue` fixture restaurant, which only they use. The
+fixture's accounts are `owner@e2e-queue.test`, `manager@e2e-queue.test`, `host@e2e-queue.test` and
+`waiter@e2e-queue.test`, all with the password `Password@123!`. The tests need no service role key. Run
+`pnpm db:reset` after pulling, then `pnpm test:e2e --project=queue`. The unit tests for the ETA, the
+polling and the push payload run with `pnpm test`.
+
 ## Architecture
 
 ```mermaid
@@ -534,6 +612,10 @@ flowchart LR
   actions --> auth
   db -. "trigger sends ids and statuses" .-> rt
   rt -. "reload signal" .-> browser
+  push["Push service<br/>Web Push, VAPID keys"]
+  browser -. "queue polling with the anon key" .-> db
+  actions -. "after(): deliver a queue call" .-> push
+  push -. "notification to the guest's browser" .-> browser
 ```
 
 - A subdomain (`bistro.example.com`) and a path (`localhost:3000/r/bistro`) both reach
@@ -549,6 +631,10 @@ flowchart LR
 - The table map is drawn from data: table shapes and sizes, and map elements. The
   geometry is pure code with tests. Stools are tables, so they take orders
   ([ADR 0007](docs/adr/0007-pos-table-shapes-and-map-elements.md)).
+- The queue's guest pages and entrance screen poll the database from the browser, through
+  the public functions, not through a route. This keeps the number of server invocations flat
+  (spec 005, AC 5a). Queue push goes through the same outbox and `deliver` as reservation
+  messages ([ADR 0012](docs/adr/0012-notification-outbox-and-deliver.md), "Queue push").
 
 ## Tech stack
 
@@ -562,6 +648,8 @@ flowchart LR
   `supabase test db` for the RLS tests
 - **pnpm workspaces** and **Turborepo**
 - **qrcode**: the menu QR code, made on the server with no third-party call
+- **web-push**: VAPID signing and payload encryption for the queue's optional Web Push
+  (server only)
 - **Vercel** (Hobby) and **Supabase** (Free) for deploy (phase 10)
 
 ## How this was built with AI agents
@@ -648,6 +736,9 @@ Open:
   signing in as the manager, `http://localhost:3000/r/bistro/manage/qr` shows the QR code
 - `http://localhost:3000/r/bistro/pos`: the POS table map. Sign in first as
   `waiter@bistro.demo` (see the POS demo accounts)
+- `http://localhost:3000/r/bistro/queue`: the queue's join page. `http://localhost:3000/r/bistro/queue/screen`
+  is the entrance screen. `http://localhost:3000/r/bistro/pos/queue` is the staff list: sign in
+  first as `host@bistro.demo`
 - `http://localhost:3000/admin`: the platform admin sign-in. Use `admin@platform.test`
   (see [Platform admin](#platform-admin))
 
@@ -690,7 +781,8 @@ All scripts are in the root `package.json`.
   viewports. The platform admin and invite tests run in their own `admin` project, desktop
   only, and need the service role key too (see "Run the POS tests locally"). The reservation
   tests run in their own `reservations` and `reservations-tablet` projects, one worker each
-  (see "Run the reservation tests locally"). The config starts its own dev server. Needs `supabase start` and
+  (see "Run the reservation tests locally"). The queue tests run in the `queue` and
+  `queue-tablet` projects (see "Run the queue tests locally"). The config starts its own dev server. Needs `supabase start` and
   `pnpm db:reset`. The first run may need `pnpm exec playwright install chromium`.
   If port 3000 is busy, run `E2E_PORT=3111 pnpm test:e2e`. The POS tests need the service
   role key (see "Run the POS tests locally"). The account tests also read Mailpit
@@ -718,6 +810,30 @@ not a request path. Use the local key only (see "Run the POS tests locally").
 `NEXT_PUBLIC_SITE_URL` must also be set in the Vercel project. A value that is not an
 origin (for example one with a path or a trailing slash) makes the pages, the sitemap and
 the QR code fail in every environment. CI sets it to `http://localhost:3000` for its build and tests.
+
+### Optional: Web Push
+
+Web Push for the queue (spec 005) needs three server-only variables. They are optional. Push is
+off unless all three are set, and nothing else depends on them. CI sets none of them.
+
+| Variable            | Purpose                                                                                                                     |
+| ------------------- | --------------------------------------------------------------------------------------------------------------------------- |
+| `VAPID_PUBLIC_KEY`  | The public key of the VAPID pair. The browser gets it as a prop from a Server Component, not from a `NEXT_PUBLIC_` variable |
+| `VAPID_PRIVATE_KEY` | The private key of the pair. Only `deliver` uses it, and it never reaches the browser                                       |
+| `VAPID_SUBJECT`     | A contact for the push services: a `mailto:` address or an `https` URL                                                      |
+
+Make one key pair per deployment:
+
+```bash
+pnpm --filter web exec web-push generate-vapid-keys
+```
+
+Copy the two keys and a `VAPID_SUBJECT` into `apps/web/.env.local`, or into the Vercel project
+for a hosted site. The subject can be `mailto:you@example.com` (use your own address). Keep the
+pair once it is set: a new pair breaks every subscription made with the old one.
+
+Without all three, "Notify me" is hidden on the join page and nothing is sent. A queue call still
+shows on the live page.
 
 ## Production architecture (not built)
 
@@ -748,6 +864,19 @@ Each one is **not part of this repository**.
 - **Cache refresh.** Server Actions use `updateTag`. Route Handlers use
   `revalidateTag(tag, { expire: 0 })`. The one-argument form is deprecated
   ([ADR 0005](docs/adr/0005-public-page-caching-and-seo.md)).
+
+### Launch notes for the queue (#117)
+
+Two items for the hosted launch, tracked in issue #117:
+
+- **Set the VAPID keys on the hosted site.** Add `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` and
+  `VAPID_SUBJECT` to the Vercel project, as set out in
+  [Optional: Web Push](#optional-web-push). Without them, "Notify me" stays hidden on the hosted
+  join page.
+- **Measure the polling load on the hosted plan.** The live page polls every 10 seconds and the
+  entrance screen every 5 seconds, and both call the database with the anon key. Measure the
+  database calls and the Supabase and Vercel usage during a busy evening on the Free and Hobby
+  plans. Add the numbers to #117.
 
 ## License
 

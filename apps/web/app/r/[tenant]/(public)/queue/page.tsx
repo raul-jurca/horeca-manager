@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { connection } from "next/server";
 import { JoinForm } from "@/components/queue/JoinForm";
 import { isDemoTenant } from "@/lib/auth/demo";
 import { queueCopy } from "@/lib/copy/queue";
@@ -45,6 +46,9 @@ export async function generateMetadata({
 }
 
 export default async function QueueJoinPage({ params }: PageProps<"/r/[tenant]/queue">) {
+  // Request-time data (spec AC 5a): stop the build and dev prerenders here, so the aborted fetch of that pass is
+  // never read as a failed load (supabase-js returns an abort as an error value, which this page would throw).
+  await connection();
   const { tenant: slug } = await params;
   const [profile, tenant, snapshot] = await Promise.all([
     getTenantProfile({ slug }),

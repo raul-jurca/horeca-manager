@@ -13,6 +13,9 @@ const ADMIN_FILES = /(^|\/)admin(\.[\w-]+)?\.(spec|setup|teardown)\.ts$/;
 // (desktop, then tablet viewport), so two of them never book at once; they run alongside the other projects, on
 // tables no other spec uses (Sala mare 4, 6 and 7, and G5).
 const RESERVATIONS_FILES = /(^|\/)reservations([.-][\w-]+)?\.spec\.ts$/;
+// Queue specs (spec 005) run on e2e-queue, which only they use (and read barul-vechi's two groups): one worker per
+// project, desktop and then the 10" tablet, so two of them never change the queue at once.
+const QUEUE_FILES = /(^|\/)queue([.-][\w-]+)?\.spec\.ts$/;
 const LAST_FILES = /(demo-switch|sample-floor-guard)\.spec\.ts$|sample-floor\.setup\.ts$/;
 
 export default defineConfig({
@@ -25,14 +28,14 @@ export default defineConfig({
   projects: [
     {
       name: "desktop",
-      testIgnore: [POS_FILES, LAST_FILES, ADMIN_FILES, RESERVATIONS_FILES],
+      testIgnore: [POS_FILES, LAST_FILES, ADMIN_FILES, RESERVATIONS_FILES, QUEUE_FILES],
       dependencies: ["sample-floor-setup"],
       use: { ...devices["Desktop Chrome"] },
     },
     // 10" tablet (1280x800), touch. Chromium only: CI installs just Chromium.
     {
       name: "tablet",
-      testIgnore: [POS_FILES, LAST_FILES, ADMIN_FILES, RESERVATIONS_FILES],
+      testIgnore: [POS_FILES, LAST_FILES, ADMIN_FILES, RESERVATIONS_FILES, QUEUE_FILES],
       dependencies: ["sample-floor-setup"],
       use: {
         ...devices["Desktop Chrome"],
@@ -85,6 +88,27 @@ export default defineConfig({
         isMobile: false,
       },
     },
+    // Queue (spec 005): one worker, desktop and then the 10" tablet.
+    {
+      name: "queue",
+      testMatch: QUEUE_FILES,
+      fullyParallel: false,
+      workers: 1,
+      use: { ...devices["Desktop Chrome"] },
+    },
+    {
+      name: "queue-tablet",
+      testMatch: QUEUE_FILES,
+      fullyParallel: false,
+      workers: 1,
+      dependencies: ["queue"],
+      use: {
+        ...devices["Desktop Chrome"],
+        viewport: { width: 1280, height: 800 },
+        hasTouch: true,
+        isMobile: false,
+      },
+    },
     // Records the demo tenant's sample orders before anything runs.
     { name: "sample-floor-setup", testMatch: /sample-floor\.setup\.ts$/ },
     // The demo plan switch: one worker, after every other project, restores Full.
@@ -93,7 +117,7 @@ export default defineConfig({
       testMatch: /demo-switch\.spec\.ts$/,
       fullyParallel: false,
       workers: 1,
-      dependencies: ["desktop", "tablet", "pos", "reservations-tablet"],
+      dependencies: ["desktop", "tablet", "pos", "reservations-tablet", "queue-tablet"],
       use: { ...devices["Desktop Chrome"] },
     },
     // Last: the sample orders are unchanged.

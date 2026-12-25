@@ -87,8 +87,10 @@ describe("seeded layouts", () => {
         "Main room",
         "Main room",
         "Main room",
+        "Sala",
         "Sala mare",
         "Salon",
+        "Terasa",
         "Terasă",
       ].sort(),
     );

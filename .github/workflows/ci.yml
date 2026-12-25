@@ -1,16 +1,11 @@
 name: CI
 
 on:
-  # owner 2026-12-25: PR checks off to save time; CI runs on main only.
-  # Before merging, run locally what the change touches (CONTRIBUTING.md, "Merging").
-  push:
-    branches: [main]
-    # Docs-only merges don't run the suite.
-    paths-ignore:
-      - "docs/**"
-      - "**/*.md"
+  # owner 2026-12-25: CI no longer runs on pull requests or on merges to main, to save time.
+  # Run the full suite by hand (Actions > CI > Run workflow) when needed; the merge rule is in
+  # CONTRIBUTING.md.
+  workflow_dispatch:
 
-# Every merge to main gets its own complete run: runs queue, none is cancelled.
 concurrency:
   group: ci-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: false

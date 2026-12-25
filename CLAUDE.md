@@ -150,12 +150,13 @@ for the demo.
 - Agents open pull requests. The **tech lead merges** a PR into `main` once the
   local checks for what it touches have passed and the reviews required by the
   definition of done have passed (product owner decisions, 2026-12-18 and
-  2026-12-25); the product owner may also merge. CI no longer runs on pull
-  requests, only on `main`: follow the merge rule in `CONTRIBUTING.md` (local
-  checks before merging, then watch the `main` run; a red `main` is fixed before
-  the next merge). Merge with `gh pr merge <n> -R raul-jurca/horeca-manager --squash`
-  (the guard hook allows only this shape). When a pipeline fails, the tech lead
-  fixes it, directly or through an implementer, until it is green.
+  2026-12-25); the product owner may also merge. CI runs only by hand
+  (`workflow_dispatch`), not on pull requests or merges: follow the merge rule in
+  `CONTRIBUTING.md` (local checks before merging, listed in the PR; the full suite
+  once at the end of each phase, fixed before the next phase starts). Merge with
+  `gh pr merge <n> -R raul-jurca/horeca-manager --squash` (the guard hook allows
+  only this shape). When a check fails, the tech lead fixes it, directly or
+  through an implementer, until it is green.
   Never push to `main`.
 - A pull request changes **at most 50 files**. A larger PR is allowed only when
   splitting it would leave `main` broken; the PR description must say why.

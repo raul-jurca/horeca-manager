@@ -5,10 +5,12 @@ applies since CI stopped running on pull requests.
 
 ## Merging
 
-Since 2026-12-25 (owner decision), CI runs only on pushes to `main`, not on pull requests. Docs-only
-merges (`docs/**`, `*.md`) don't run it. Nothing checks a pull request before it merges, so:
+Since 2026-12-25 (owner decision), CI does not run on pull requests or on merges to `main`. The
+full suite runs only by hand (`workflow_dispatch`: Actions > CI > Run workflow). Nothing checks a
+pull request automatically, so:
 
-1. **Before merging, run locally what the change touches:**
+1. **Bring the branch up to date with `main`** first, so the checks test what will land.
+2. **Before merging, run locally what the change touches:**
    - `pnpm typecheck`, `pnpm lint`, `pnpm test` and `pnpm format:check`, always;
    - the affected pgTAP files (`pnpm db:test`) when SQL changed;
    - the affected Playwright specs, desktop and tablet, in CI mode:
@@ -20,6 +22,6 @@ merges (`docs/**`, `*.md`) don't run it. Nothing checks a pull request before it
 
    List what ran, and its result, in the pull request.
 
-2. **Bring the branch up to date with `main`** before those runs, so they test what will land.
-3. **After every merge, watch the `main` CI run.** If `main` goes red, fixing it comes before the next
-   merge.
+3. **At the end of each phase,** run the full suite once, locally or by dispatching the workflow:
+   format, lint, typecheck, unit, build, `pnpm db:test` and the whole Playwright suite. Fix
+   anything red before the next phase starts.

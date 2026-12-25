@@ -73,8 +73,11 @@ amendment 2 is approved. 009a shipped in 003c1.
   - `/%61dmin` is gated;
   - `admin.<root>` redirects with 308.
 
-  Global setup resets `e2e-format` to RON through the admin UI or the database seed,
-  never with the service role in CI.
+  Setup, teardown and each admin test reset `e2e-format` to the seeded format (RON,
+  "lei") with the service-role client, as `pos-setup` already does. CI already exports
+  `SUPABASE_SERVICE_ROLE_KEY` to the e2e job, so no new env var is needed. The helper
+  refuses any Supabase URL that isn't local. The admin UI can't restore "lei", because
+  `set_tenant_currency` resets the symbol to the ISO code.
 - **A5 · docs-writer.** ADR 0010 "platform role versus tenant roles", the README
   (admin area, first-admin SQL, env var) and the ROADMAP.
 

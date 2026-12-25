@@ -7,6 +7,8 @@ const POS_FILES = /(^|\/)pos([.-][\w-]+)?\.(spec|setup)\.ts$/;
 // The demo plan switch changes bistro's plan, and the sample floor guard checks the end state, so they run
 // alone after everything else (a deliberate deviation from the spec's wording: bistro staff specs stay in
 // `desktop`/`tablet`/`pos`, all of which assume Full, and nothing changes the plan until they have finished) (projects `demo-switch`, then `sample-floor-guard`).
+// Platform admin specs change e2e-format's currency: only the `admin` project (own setup and teardown) runs them.
+const ADMIN_FILES = /(^|\/)admin(\.[\w-]+)?\.(spec|setup|teardown)\.ts$/;
 const LAST_FILES = /(demo-switch|sample-floor-guard)\.spec\.ts$|sample-floor\.setup\.ts$/;
 
 export default defineConfig({
@@ -19,14 +21,14 @@ export default defineConfig({
   projects: [
     {
       name: "desktop",
-      testIgnore: [POS_FILES, LAST_FILES],
+      testIgnore: [POS_FILES, LAST_FILES, ADMIN_FILES],
       dependencies: ["sample-floor-setup"],
       use: { ...devices["Desktop Chrome"] },
     },
     // 10" tablet (1280x800), touch. Chromium only: CI installs just Chromium.
     {
       name: "tablet",
-      testIgnore: [POS_FILES, LAST_FILES],
+      testIgnore: [POS_FILES, LAST_FILES, ADMIN_FILES],
       dependencies: ["sample-floor-setup"],
       use: {
         ...devices["Desktop Chrome"],
@@ -44,6 +46,18 @@ export default defineConfig({
       testMatch: /(^|\/)pos(-[\w-]+)?\.spec\.ts$/,
       fullyParallel: false,
       dependencies: ["pos-setup", "sample-floor-setup"],
+      use: { ...devices["Desktop Chrome"] },
+    },
+    // Resets e2e-format to RON before the `admin` project and again after it (teardown).
+    { name: "admin-setup", testMatch: /admin\.setup\.ts$/, teardown: "admin-teardown" },
+    { name: "admin-teardown", testMatch: /admin\.teardown\.ts$/ },
+    // Platform admin (spec 009). Not fullyParallel: the tests of the file run in order. No other spec uses
+    // the e2e-format tenant, so the project runs in parallel with the others.
+    {
+      name: "admin",
+      testMatch: /admin\.spec\.ts$/,
+      fullyParallel: false,
+      dependencies: ["admin-setup"],
       use: { ...devices["Desktop Chrome"] },
     },
     // Records the demo tenant's sample orders before anything runs.

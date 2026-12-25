@@ -16,7 +16,9 @@ import {
   type AdminTenantDetail,
   type AdminTenantRow,
 } from "@repo/shared";
+import type { AdminContext } from "@/lib/auth/admin-types";
 import { createClient } from "@/lib/supabase/server";
+import { adminRpc } from "./admin-rpc";
 import { pageOffset } from "./list-params";
 
 /** The columns of `tenants` any signed-in user may read (no `created_at`). Never `select *`: it is denied. */
@@ -39,10 +41,8 @@ export type AdminTenantPage = { rows: AdminTenantRow[]; total: number; page: num
  * Call `requireAdmin()` first; this is the data read, not the guard.
  */
 export const getAdminTenants = cache(
-  async (search: string, page: number): Promise<AdminTenantPage> => {
-    const { data, error } = await (
-      await createClient()
-    ).rpc("admin_list_tenants", {
+  async (ctx: AdminContext, search: string, page: number): Promise<AdminTenantPage> => {
+    const { data, error } = await adminRpc(ctx, "admin_list_tenants", {
       p_search: search || undefined,
       p_limit: ADMIN_LIST_PAGE_SIZE,
       p_offset: pageOffset(page),
@@ -74,34 +74,34 @@ export const getAdminTenant = cache(async (id: string): Promise<AdminTenantDetai
 });
 
 /** The restaurant's owner invites with their computed state, newest first. */
-export const getAdminInvites = cache(async (tenantId: string): Promise<AdminInviteRow[]> => {
-  const { data, error } = await (
-    await createClient()
-  ).rpc("admin_list_invites", {
-    p_tenant_id: idSchema.parse(tenantId),
-  });
-  if (error) fail("invites", error);
-  return adminInviteRowSchema.array().parse(data);
-});
+export const getAdminInvites = cache(
+  async (ctx: AdminContext, tenantId: string): Promise<AdminInviteRow[]> => {
+    const { data, error } = await adminRpc(ctx, "admin_list_invites", {
+      p_tenant_id: idSchema.parse(tenantId),
+    });
+    if (error) fail("invites", error);
+    return adminInviteRowSchema.array().parse(data);
+  },
+);
 
 /** The last 20 admin actions on the restaurant, newest first. */
-export const getAdminAudit = cache(async (tenantId: string): Promise<AdminAuditRow[]> => {
-  const { data, error } = await (
-    await createClient()
-  ).rpc("admin_tenant_audit", {
-    p_tenant_id: idSchema.parse(tenantId),
-  });
-  if (error) fail("audit log", error);
-  return adminAuditRowSchema.array().parse(data);
-});
+export const getAdminAudit = cache(
+  async (ctx: AdminContext, tenantId: string): Promise<AdminAuditRow[]> => {
+    const { data, error } = await adminRpc(ctx, "admin_tenant_audit", {
+      p_tenant_id: idSchema.parse(tenantId),
+    });
+    if (error) fail("audit log", error);
+    return adminAuditRowSchema.array().parse(data);
+  },
+);
 
 /** Every plan with its limits next to the restaurant's current staff and area counts. */
-export const getAdminPlanUsage = cache(async (tenantId: string): Promise<AdminPlanUsageRow[]> => {
-  const { data, error } = await (
-    await createClient()
-  ).rpc("admin_plan_usage", {
-    p_tenant_id: idSchema.parse(tenantId),
-  });
-  if (error) fail("plan usage", error);
-  return adminPlanUsageRowSchema.array().parse(data);
-});
+export const getAdminPlanUsage = cache(
+  async (ctx: AdminContext, tenantId: string): Promise<AdminPlanUsageRow[]> => {
+    const { data, error } = await adminRpc(ctx, "admin_plan_usage", {
+      p_tenant_id: idSchema.parse(tenantId),
+    });
+    if (error) fail("plan usage", error);
+    return adminPlanUsageRowSchema.array().parse(data);
+  },
+);

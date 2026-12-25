@@ -2,7 +2,6 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import {
   ADMIN_ERROR_CODES,
-  ADMIN_INVITE_ERROR_CODES,
   INVITE_ERROR_CODES,
   INVITE_MAX_SENDS_PER_HOUR,
   INVITE_VALID_DAYS,
@@ -82,10 +81,7 @@ describe("set_tenant_currency input", () => {
 
 describe("admin error codes (parity with private.admin_raise)", () => {
   it("each code and SQLSTATE appears in the migration", () => {
-    for (const [message, state] of Object.entries({
-      ...ADMIN_ERROR_CODES,
-      ...ADMIN_INVITE_ERROR_CODES,
-    }))
+    for (const [message, state] of Object.entries(ADMIN_ERROR_CODES))
       expect(sql3).toContain(`when '${message}' then '${state}'`);
   });
   it("the amendment 2 codes are declared in the later migration", () => {
@@ -107,14 +103,11 @@ describe("admin error codes (parity with private.admin_raise)", () => {
       );
   });
   it("the spec 010 codes are declared in the latest migration", () => {
-    for (const [m, state] of Object.entries(ADMIN_INVITE_ERROR_CODES))
-      expect(sql3).toContain(`when '${m}' then '${state}'`);
+    for (const m of ["invite_rate_limited", "invite_demo_account"] as const)
+      expect(sql3).toContain(`when '${m}' then '${ADMIN_ERROR_CODES[m]}'`);
   });
   it("the SQLSTATEs are all distinct", () => {
-    const states = [
-      ...Object.values(ADMIN_ERROR_CODES),
-      ...Object.values(ADMIN_INVITE_ERROR_CODES),
-    ];
+    const states = Object.values(ADMIN_ERROR_CODES);
     expect(new Set(states).size).toBe(states.length);
   });
 });

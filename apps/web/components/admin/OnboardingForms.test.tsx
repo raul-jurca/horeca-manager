@@ -10,6 +10,7 @@ const a = vi.hoisted(() => ({
   inviteOwner: vi.fn(),
   revokeInvite: vi.fn(),
   reissueInvite: vi.fn(),
+  sendInvite: vi.fn(),
   setTenantPlan: vi.fn(),
   refresh: vi.fn(),
 }));
@@ -20,6 +21,7 @@ vi.mock("@/app/admin/tenants/actions", () => ({
   inviteOwner: (i: unknown) => a.inviteOwner(i),
   revokeInvite: (i: unknown) => a.revokeInvite(i),
   reissueInvite: (i: unknown) => a.reissueInvite(i),
+  sendInvite: (i: unknown) => a.sendInvite(i),
   setTenantPlan: (i: unknown) => a.setTenantPlan(i),
 }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: a.refresh }) }));
@@ -313,9 +315,14 @@ describe("InvitesSection", () => {
     expect(within(items[2]!).getByText("Accepted")).toBeTruthy();
     expect(within(items[3]!).getByText("Expired")).toBeTruthy();
     expect(within(items[4]!).getByText("Revoked")).toBeTruthy();
-    // revoke + re-issue on open ones, re-issue only on expired, nothing on closed ones
-    expect(within(items[0]!).getAllByRole("button")).toHaveLength(2);
-    expect(within(items[1]!).getAllByRole("button")).toHaveLength(2);
+    // Send/Resend + revoke + re-issue on open ones, re-issue only on expired, nothing on closed ones
+    const names = (li: HTMLElement) =>
+      within(li)
+        .getAllByRole("button")
+        .map((b) => b.textContent);
+    expect(names(items[0]!)).toEqual(["Send", "Re-issue", "Revoke"]);
+    expect(names(items[1]!)).toEqual(["Resend", "Re-issue", "Revoke"]);
+    expect(within(items[1]!).getByText("Sent 1 Jan 2027")).toBeTruthy();
     expect(within(items[2]!).queryAllByRole("button")).toHaveLength(0);
     expect(
       within(items[3]!)
@@ -323,6 +330,51 @@ describe("InvitesSection", () => {
         .map((b) => b.textContent),
     ).toEqual(["Re-issue"]);
     expect(within(items[4]!).queryAllByRole("button")).toHaveLength(0);
+  });
+
+  it("sends an invite by id, announces the expiry date and refreshes", async () => {
+    a.sendInvite.mockResolvedValue({
+      ok: true,
+      data: { email: "owner@run-xyz.test", expires_at: "2027-01-08T00:00:00+00:00" },
+    });
+    render(<InvitesSection tenantId={T} invites={[invite({})]} />);
+    fireEvent.click(screen.getByRole("button", { name: "Send invite to owner@run-xyz.test" }));
+    await screen.findByText("Invite sent to owner@run-xyz.test. It is valid until 8 Jan 2027.");
+    expect(a.sendInvite).toHaveBeenCalledWith({
+      invite_id: "20000000-0000-4000-8000-000000000001",
+    });
+    expect(a.refresh).toHaveBeenCalled();
+  });
+
+  it("names the button Resend for a sent invite", () => {
+    render(
+      <InvitesSection
+        tenantId={T}
+        invites={[
+          invite({
+            state: "open_sent",
+            sent_at: "2027-01-01T00:00:00+00:00",
+            expires_at: "2027-01-08T00:00:00+00:00",
+          }),
+        ]}
+      />,
+    );
+    expect(
+      screen.getByRole("button", { name: "Resend invite to owner@run-xyz.test" }),
+    ).toBeTruthy();
+  });
+
+  it.each([
+    ["invite_rate_limited", "5 times in the last hour"],
+    ["email_failed", "could not be sent"],
+    ["invite_demo_account", "demo account"],
+  ] as const)("shows the %s error as an alert", async (error, text) => {
+    a.sendInvite.mockResolvedValue({ ok: false, error });
+    render(<InvitesSection tenantId={T} invites={[invite({})]} />);
+    fireEvent.click(screen.getByRole("button", { name: /Send invite to/ }));
+    const alert = await screen.findByRole("alert");
+    expect(alert.textContent).toContain("Error:");
+    expect(alert.textContent).toContain(text);
   });
 
   it("invites an owner, clears the field, announces it and refreshes", async () => {
@@ -388,6 +440,38 @@ describe("AuditList", () => {
   it("shows an empty state", () => {
     render(<AuditList rows={[]} />);
     expect(screen.getByText("No activity yet.")).toBeTruthy();
+  });
+
+  it("labels accept and promotion as the invitee, everything else as a platform admin", () => {
+    render(
+      <AuditList
+        rows={[
+          row({
+            id: "30000000-0000-4000-8000-000000000011",
+            action: "send_invite",
+            details: { email: "o@x.test" },
+          }),
+          row({
+            id: "30000000-0000-4000-8000-000000000012",
+            action: "accept_invite",
+            details: { email: "o@x.test", user_id: "u" },
+          }),
+          row({
+            id: "30000000-0000-4000-8000-000000000013",
+            action: "promote_to_owner",
+            details: { role_from: "waiter", user_id: "u" },
+          }),
+        ]}
+      />,
+    );
+    const items = screen.getAllByRole("listitem").map((li) => li.textContent);
+    expect(items[0]).toContain("Invite sent: o@x.test");
+    expect(items[0]).toContain("by Platform admin");
+    expect(items[1]).toContain("Invite accepted");
+    expect(items[1]).toContain("by Invitee o@x.test");
+    expect(items[1]).not.toContain("Platform admin");
+    expect(items[2]).toContain("Member promoted to owner: waiter to owner");
+    expect(items[2]).toContain("by Invitee");
   });
 
   it("describes each action in words with its time, never raw JSON", () => {

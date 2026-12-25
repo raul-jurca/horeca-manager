@@ -6,6 +6,9 @@
  * - `not_found` / `open_orders`: from `set_tenant_currency` (AD001 / AD002).
  * - `slug_reserved`, `slug_taken`, `tenant_not_empty`, `invite_exists`, `invite_not_open`: from the
  *   onboarding functions (AD003 to AD007).
+ * - `invite_rate_limited` (AD008): the invite was sent 5 times in the last hour. `invite_demo_account`
+ *   (AD009): the email belongs to a demo-only account, which never becomes an owner.
+ * - `email_failed`: the invite is marked sent but Auth could not send the email; send it again.
  */
 export type AdminActionError =
   | "invalid_input"
@@ -20,6 +23,9 @@ export type AdminActionError =
   | "tenant_not_empty"
   | "invite_exists"
   | "invite_not_open"
+  | "invite_rate_limited"
+  | "invite_demo_account"
+  | "email_failed"
   | "unavailable";
 
 export type AdminActionResult<T = undefined> =

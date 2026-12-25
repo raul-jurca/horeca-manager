@@ -130,6 +130,10 @@ export const MAX_CURRENCY_SYMBOL_LENGTH = 8;
  * `tenant_not_empty` (`admin_delete_tenant`), `invite_exists` (an open, unexpired invite for the tenant and
  * email), `invite_not_open` (the invite is already accepted or revoked). `invalid_input` carries the field in
  * `detail`: name, slug, timezone, currency, plan_code, email, tenant_id, invite_id, limit or offset.
+ * Spec 010 (migration 20270101000000): `invite_rate_limited` (`admin_send_invite`: 5 sends of one invite in the
+ * last hour) and `invite_demo_account` (`admin_invite_owner`: the email belongs to a demo-only account). Every
+ * admin function takes the admin's user id first and is callable by the service role only; a non-admin id is
+ * `forbidden` (42501).
  */
 export const ADMIN_ERROR_CODES = {
   forbidden: "42501",
@@ -141,21 +145,10 @@ export const ADMIN_ERROR_CODES = {
   tenant_not_empty: "AD005",
   invite_exists: "AD006",
   invite_not_open: "AD007",
-} as const;
-export type AdminErrorCode = keyof typeof ADMIN_ERROR_CODES;
-
-/**
- * Spec 010 (migration 20270101000000) adds two codes to `private.admin_raise`: `invite_rate_limited`
- * (`admin_send_invite`: 5 sends of one invite in the last hour) and `invite_demo_account` (`admin_invite_owner`:
- * the email belongs to a demo-only account). Kept apart from `ADMIN_ERROR_CODES` until the app maps them
- * (task D2 merges the two). Every admin function now takes the admin's user id first and is callable by the
- * service role only; a non-admin id is `forbidden` (42501).
- */
-export const ADMIN_INVITE_ERROR_CODES = {
   invite_rate_limited: "AD008",
   invite_demo_account: "AD009",
 } as const;
-export type AdminInviteErrorCode = keyof typeof ADMIN_INVITE_ERROR_CODES;
+export type AdminErrorCode = keyof typeof ADMIN_ERROR_CODES;
 
 /**
  * Errors of `accept_invite` (`private.invite_raise`). The page shows one generic refusal; the codes stay distinct

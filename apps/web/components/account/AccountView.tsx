@@ -1,6 +1,7 @@
 import type { ComponentProps, ReactNode } from "react";
-import type { Theme } from "@repo/shared";
+import type { MyOpenInvite, Theme } from "@repo/shared";
 import { ACCOUNT_COPY } from "@/lib/copy/account";
+import { OpenInvites } from "@/components/invite/OpenInvites";
 import { Card, Input } from "@/components/ui";
 import { DisplayNameForm } from "./DisplayNameForm";
 import { PasswordForm } from "./PasswordForm";
@@ -30,6 +31,7 @@ export function AccountView({
   passwordAction,
   themeAction,
   tenantSlug,
+  invites = [],
 }: {
   email: string;
   locked: boolean;
@@ -38,10 +40,17 @@ export function AccountView({
   passwordAction: ComponentProps<typeof PasswordForm>["action"];
   themeAction: ComponentProps<typeof ThemeForm>["action"];
   tenantSlug?: string;
+  /** The user's open owner invites (restaurant account page only). */
+  invites?: readonly MyOpenInvite[];
 }) {
   return (
     <div className="space-y-5">
       <h1 className="text-title font-semibold text-ink">{ACCOUNT_COPY.title}</h1>
+      {invites.length > 0 ? (
+        <Card>
+          <OpenInvites invites={invites} />
+        </Card>
+      ) : null}
       <Section id="profile-heading" title={ACCOUNT_COPY.profile.title}>
         <Input
           id="account-email"

@@ -1,6 +1,9 @@
 import type { Metadata } from "next";
 import { connection } from "next/server";
+import { DemoPlanSwitch } from "@/components/staff/DemoPlanSwitch";
+import { PlanListener } from "@/components/staff/PlanListener";
 import { StaffHeader } from "@/components/staff/StaffHeader";
+import { isDemoTenant } from "@/lib/auth/demo";
 import { areaRoles } from "@/lib/domain/staff-areas";
 import { requireFeature } from "@/lib/plans/require-feature";
 
@@ -17,7 +20,7 @@ export default async function ManageLayout({
   // Supabase's session check reads Date.now(); wait for a real request first.
   await connection();
   const { tenant: slug } = await params;
-  const { tenant, displayName, role, features } = await requireFeature(
+  const { tenant, displayName, role, features, planCode } = await requireFeature(
     slug,
     "menu_admin",
     areaRoles("manage"),
@@ -27,6 +30,10 @@ export default async function ManageLayout({
   );
   return (
     <>
+      <PlanListener tenantId={tenant.id} />
+      {isDemoTenant(tenant) ? (
+        <DemoPlanSwitch tenantSlug={tenant.slug} currentPlan={planCode} />
+      ) : null}
       <StaffHeader
         tenantName={tenant.name}
         tenantSlug={tenant.slug}

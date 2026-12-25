@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
-import { idSchema, memberContextSchema, type Feature } from "@repo/shared";
+import { idSchema, memberContextSchema } from "@repo/shared";
 import { safeNext } from "@/lib/auth/safe-next";
 import { featuresForPath, loginNextFor, roleMayOpen, staffAreaOf } from "@/lib/domain/staff-areas";
 import { NOT_FOUND_PATH, decideRoute, resolveTenantRoute } from "@/lib/domain/tenant-host";
@@ -12,7 +12,12 @@ import { buildTenantHref } from "./tenant-path";
 
 /** Tenant-relative route handler that answers 403 with the access-denied document. */
 export const ACCESS_DENIED_SEGMENT = "access-denied";
-/** Tenant-relative route handler that answers 403 with the "Not in your plan" document (`?feature=<key>`). */
+/**
+ * Tenant-relative route handler that answers 403 with the "Not in your plan" document. The feature
+ * key is a PATH segment (`/not-in-plan/<key>`), not a query: a route handler reached through a
+ * rewrite sees the ORIGINAL request URL, so a rewritten `?feature=` never arrives (issue: locked
+ * /pos answered a plain 404 in `next dev`). Route params do follow the rewrite.
+ */
 export const NOT_IN_PLAN_SEGMENT = "not-in-plan";
 
 /**
@@ -108,7 +113,7 @@ export async function gateTenantRequest(
   }
   const locked = featuresForPath(relPath).find((f) => !ctx.data.features.includes(f));
   if (locked) {
-    return rewriteTo(request, init, `/r/${slug}/${NOT_IN_PLAN_SEGMENT}`, { feature: locked });
+    return rewriteTo(request, init, `/r/${slug}/${NOT_IN_PLAN_SEGMENT}/${locked}`);
   }
   return null;
 }
@@ -117,12 +122,10 @@ function rewriteTo(
   request: NextRequest,
   init: { request: { headers: Headers } },
   pathname: string,
-  query: { feature?: Feature } = {},
 ): NextResponse {
   const url = request.nextUrl.clone();
   url.pathname = pathname;
   url.search = "";
-  if (query.feature) url.searchParams.set("feature", query.feature);
   return NextResponse.rewrite(url, init);
 }
 

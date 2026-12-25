@@ -35,4 +35,32 @@ describe("notInPlanHtml", () => {
   it("escapes the link", () => {
     expect(notInPlanHtml({ feature: "pos", home: '"><script>' })).not.toContain("<script>");
   });
+
+  describe("demo plan switch form", () => {
+    const demoSwitch = { action: "/r/bistro/not-in-plan", currentPlan: "menu" as const };
+    it("is absent unless asked for, and needs no script", () => {
+      expect(notInPlanHtml({ feature: "pos", home: "/r/bistro" })).not.toContain("<form");
+      const html = notInPlanHtml({ feature: "pos", home: "/r/bistro", demoSwitch });
+      expect(html).toContain("Switch the demo plan");
+      expect(html).not.toContain("<script");
+    });
+    it("posts one button per plan, disabling and labelling the current one", () => {
+      const html = notInPlanHtml({ feature: "pos", home: "/r/bistro", demoSwitch });
+      expect(html).toContain('method="post" action="/r/bistro/not-in-plan"');
+      expect(html).toContain('<input type="hidden" name="feature" value="pos">');
+      expect(html).toContain('name="plan_code" value="menu" disabled>Menu (current)<');
+      expect(html).toContain('name="plan_code" value="service">Switch to Service<');
+      expect(html).toContain('name="plan_code" value="full">Switch to Full<');
+    });
+    it("escapes the return path and shows an error with a text prefix", () => {
+      const html = notInPlanHtml({
+        feature: "pos",
+        home: "/r/bistro",
+        demoSwitch: { ...demoSwitch, returnTo: '/pos?a="><script>', message: "Wait a moment" },
+      });
+      expect(html).not.toContain("<script");
+      expect(html).toContain('name="return_to" value="/pos?a=&#34;&#62;&#60;script&#62;"');
+      expect(html).toContain('role="alert">Error: Wait a moment</p>');
+    });
+  });
 });

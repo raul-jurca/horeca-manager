@@ -9,6 +9,9 @@ const m = vi.hoisted(() => ({
 
 vi.mock("server-only", () => ({}));
 vi.mock("next/cache", () => ({
+  revalidateTag: () => {
+    throw new Error("a Server Action must use updateTag");
+  },
   updateTag: (tag: string) => {
     m.calls.push(`updateTag:${tag}`);
     m.updateTag(tag);

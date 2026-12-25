@@ -9,8 +9,20 @@ export const PLAN_COPY = {
   lockedPlanLabel: "Lowest plan that includes it",
   notDemoTenant: "Plans can only be switched on the demo restaurant.",
   rateLimited: "Wait a moment before switching again",
+  /** The demo plan dropdown (spec 013 AC 15-16). */
+  switchLabel: "Demo plan",
+  switchPending: "Switching plan…",
+  switchDone: (plan: PlanCode) => `Plan switched to ${PLAN_NAMES[plan]}`,
+  switchFailed: "Could not switch the plan. Try again.",
+  /** Prefix of an error line, so it is not shown by colour alone. */
+  switchErrorPrefix: "Error:",
   /** Short form used inside a failed action: "Not in your plan (Service)". */
   actionLocked: (plan: PlanCode) => `Not in your plan (${PLAN_NAMES[plan]})`,
+  /** The "Switch the demo plan" form on the locked page (demo tenant, signed-in members only). */
+  lockedSwitchHeading: "Switch the demo plan",
+  lockedSwitchHint: "This is the demo restaurant, so any signed-in member may change its plan.",
+  lockedSwitchCurrent: (plan: PlanCode) => `Current plan: ${PLAN_NAMES[plan]}`,
+  lockedSwitchButton: (plan: PlanCode) => `Switch to ${PLAN_NAMES[plan]}`,
   /** Body of the locked page. */
   lockedBody: (feature: string, plan: PlanCode) =>
     `${feature} is included in the ${PLAN_NAMES[plan]} plan and above. Your restaurant is on a lower plan.`,

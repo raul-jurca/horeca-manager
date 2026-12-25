@@ -1,6 +1,6 @@
 import { expect, test, type Browser, type Page } from "@playwright/test";
 import { PASSWORD, emailLogin } from "./helpers";
-import { ADMIN_EMAIL, OWNER_EMAIL, adminSignIn } from "./admin-support";
+import { ADMIN_EMAIL, OWNER_EMAIL, adminSignIn, tenantRows } from "./admin-support";
 import { signedIn, localSupabaseUrl } from "./pos-support";
 import { clearMailTo, mailTo, waitForMailTo } from "./support/mailpit";
 import {
@@ -145,7 +145,7 @@ test.describe("a new owner accepts an invite", () => {
 
   test("the admin's list and the invite show the restaurant has an owner", async () => {
     await admin.goto(`/admin?q=${encodeURIComponent(slug)}`);
-    const card = admin.locator("main:visible").getByRole("article").filter({ hasText: name });
+    const card = tenantRows(admin).filter({ hasText: name });
     await expect(card).toContainText("Has owner");
     await admin.goto(detailsUrl);
     await expect(

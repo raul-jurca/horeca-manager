@@ -1,9 +1,10 @@
 "use client";
 
-import { useActionState, useState } from "react";
+import { useActionState, useMemo, useState } from "react";
 import { DISPLAY_NAME_MAX, PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH } from "@repo/shared";
 import { acceptInvite } from "@/app/invite/[id]/actions";
-import { AlertIcon, Button, Input } from "@/components/ui";
+import { Input, PendingButton } from "@/components/ui";
+import { FormNotice, notice } from "@/components/manage/FormNotice";
 import { DEFAULT_OWNER_NAME, INVITE_COPY, inviteErrorMessage } from "@/lib/copy/invite";
 import type { InviteResult } from "@/lib/invite/errors";
 
@@ -34,6 +35,10 @@ export function AcceptInviteForm({
   const [password, setPassword] = useState("");
   const [confirm, setConfirm] = useState("");
   const failed = !pending && state && !state.ok ? state : null;
+  const failure = useMemo(
+    () => (failed ? notice("error", failed.detail ?? inviteErrorMessage(failed.error)) : null),
+    [failed],
+  );
   return (
     <form action={action} className="space-y-4">
       <p className="text-body text-ink-muted">{c.body(restaurant)}</p>
@@ -77,20 +82,10 @@ export function AcceptInviteForm({
         hint={c.nameHint}
         required
       />
-      <div role="status" aria-live="polite" className="empty:hidden">
-        {failed ? (
-          <p className="flex items-start gap-2 rounded-field border border-danger bg-danger-soft p-3 text-body font-medium text-danger-ink">
-            <AlertIcon size={18} aria-hidden="true" className="mt-0.5 shrink-0" />
-            <span>
-              <span className="font-semibold">{INVITE_COPY.errorPrefix}</span>{" "}
-              {failed.detail ?? inviteErrorMessage(failed.error)}
-            </span>
-          </p>
-        ) : null}
-      </div>
-      <Button type="submit" size="block" loading={pending}>
-        {pending ? c.pending : c.submit}
-      </Button>
+      <FormNotice value={failure} okPrefix="" errorPrefix={INVITE_COPY.errorPrefix} />
+      <PendingButton type="submit" size="block" pending={pending} pendingLabel={c.pending}>
+        {c.submit}
+      </PendingButton>
     </form>
   );
 }

@@ -6,7 +6,7 @@ import { useActionState, useState } from "react";
 import { DEMO_ROLES } from "@repo/shared";
 import type { SignInError, SignInResult } from "@/lib/auth/types";
 import { ACCOUNT_COPY } from "@/lib/copy/account";
-import { Button, Input } from "@/components/ui";
+import { Button, Input, Notice, PendingButton } from "@/components/ui";
 import { demoSignIn, signIn } from "@/app/r/[tenant]/login/actions";
 
 type Props = {
@@ -50,13 +50,10 @@ export function LoginForm({ tenantSlug, tenantName, next, demo, forgotHref }: Pr
   return (
     <div className="space-y-6">
       {error ? (
-        <p
-          role="alert"
-          className="rounded-field border border-danger bg-danger-soft p-3 text-body font-medium text-danger-ink"
-        >
-          <span aria-hidden="true">⚠ </span>
+        <Notice tone="danger" label={ACCOUNT_COPY.errorPrefix}>
+          {" "}
           {messageFor(error, tenantName)}
-        </p>
+        </Notice>
       ) : null}
 
       <form action={formAction} className="space-y-4">
@@ -80,9 +77,15 @@ export function LoginForm({ tenantSlug, tenantName, next, demo, forgotHref }: Pr
           autoComplete="current-password"
           required
         />
-        <Button type="submit" size="block" disabled={busy}>
-          {pending ? "Signing in…" : "Sign in"}
-        </Button>
+        <PendingButton
+          type="submit"
+          size="block"
+          disabled={busy}
+          pending={pending}
+          pendingLabel="Signing in…"
+        >
+          Sign in
+        </PendingButton>
         <p className="text-center">
           <Link
             href={forgotHref}

@@ -4,7 +4,7 @@ import { useActionState } from "react";
 import { adminReauth } from "@/app/admin/actions";
 import type { AdminFormResult } from "@/lib/auth/admin-types";
 import { ADMIN_COPY } from "@/lib/copy/admin";
-import { Button, Input } from "@/components/ui";
+import { Input, PendingButton } from "@/components/ui";
 import { AdminError } from "./AdminError";
 
 /** Password confirmation for the signed-in admin. The email comes from the session, not the form. */
@@ -28,9 +28,9 @@ export function AdminReauthForm({ next }: { next?: string }) {
         required
         autoFocus
       />
-      <Button type="submit" size="block" loading={pending}>
-        {pending ? copy.pending : copy.submit}
-      </Button>
+      <PendingButton type="submit" size="block" pending={pending} pendingLabel={copy.pending}>
+        {copy.submit}
+      </PendingButton>
     </form>
   );
 }

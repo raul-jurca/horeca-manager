@@ -8,6 +8,7 @@ import {
   dropReauthCookie,
   formatCurrencies,
   resetFormatTenant,
+  tenantRows,
 } from "./admin-support";
 
 // Spec 009 AC 12. Serial: the currency change is shared state of e2e-format,
@@ -151,8 +152,7 @@ test.describe("platform admin", () => {
     baseURL,
   }) => {
     await adminSignIn(page);
-    const list = page.locator("main:visible");
-    const card = list.getByRole("article").filter({ hasText: "E2E Format" });
+    const card = tenantRows(page).filter({ hasText: "E2E Format" });
     await expect(card).toBeVisible();
     await card.getByRole("link", { name: "Details, E2E Format" }).click();
     await expect(page).toHaveURL(new RegExp(`${DETAILS}$`));

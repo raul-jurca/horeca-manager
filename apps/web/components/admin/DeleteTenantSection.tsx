@@ -4,7 +4,7 @@ import { useEffect, useRef, useState, useTransition } from "react";
 import { deleteTenant } from "@/app/admin/tenants/actions";
 import type { AdminActionError } from "@/lib/auth/admin-types";
 import { ADMIN_COPY } from "@/lib/copy/admin";
-import { Button } from "@/components/ui";
+import { Button, PendingButton } from "@/components/ui";
 import { AdminError } from "./AdminError";
 
 /**
@@ -60,9 +60,14 @@ export function DeleteTenantSection({
           </p>
           <p className="text-body text-danger-ink">{c.confirmBody}</p>
           <div className="flex flex-wrap gap-3">
-            <Button variant="danger" onClick={confirm} loading={pending}>
-              {pending ? c.pending : c.confirm}
-            </Button>
+            <PendingButton
+              variant="danger"
+              onClick={confirm}
+              pending={pending}
+              pendingLabel={c.pending}
+            >
+              {c.confirm}
+            </PendingButton>
             <Button
               data-cancel
               variant="outline"

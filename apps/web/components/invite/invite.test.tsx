@@ -50,14 +50,15 @@ describe("AcceptInviteForm", () => {
     expect(data.get("display_name")).toBe("Ana");
   });
 
-  it("shows an error as text with the Error: prefix in a live region", async () => {
+  it("shows an error as an alert with the Error: word and an icon", async () => {
     m.acceptInvite.mockResolvedValue({ ok: false, error: "invite_unusable" });
     render(form(false));
-    const region = screen.getByRole("status");
-    expect(region.textContent).toBe("");
+    expect(screen.queryByRole("alert")).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Accept invitation" }));
-    await waitFor(() => expect(region.textContent).toContain("Error:"));
-    expect(region.textContent).toContain("This invite can't be used");
+    const alert = await screen.findByRole("alert");
+    expect(alert.textContent).toContain("Error:");
+    expect(alert.textContent).toContain("This invite can't be used");
+    expect(alert.querySelector("svg")).not.toBeNull();
   });
 
   it("keeps the typed values and shows the set-a-password-first message on password_required", async () => {
@@ -69,7 +70,7 @@ describe("AcceptInviteForm", () => {
     fireEvent.change(screen.getByLabelText(/Display name/), { target: { value: "Ana" } });
     fireEvent.click(screen.getByRole("button", { name: "Accept invitation" }));
     await waitFor(() =>
-      expect(screen.getByRole("status").textContent).toContain("Set a password first"),
+      expect(screen.getByRole("alert").textContent).toContain("Set a password first"),
     );
     expect((screen.getByLabelText(/Display name/) as HTMLInputElement).value).toBe("Ana");
     expect((document.getElementById("invite-new-password") as HTMLInputElement).value).toBe(
@@ -89,7 +90,7 @@ describe("AcceptInviteForm", () => {
     }
     fireEvent.click(screen.getByRole("button", { name: "Accept invitation" }));
     await waitFor(() =>
-      expect(screen.getByRole("status").textContent).toContain("The passwords do not match"),
+      expect(screen.getByRole("alert").textContent).toContain("The passwords do not match"),
     );
   });
 });

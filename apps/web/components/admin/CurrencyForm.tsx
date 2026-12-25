@@ -11,10 +11,9 @@ import {
   normalizeCurrencyInput,
   previewMoney,
 } from "@/lib/domain/currency-preview";
-import { AlertIcon, Button, CheckIcon, Input } from "@/components/ui";
+import { Input, Notice, PendingButton } from "@/components/ui";
+import { FormNotice, notice, type FormNoticeValue } from "@/components/manage/FormNotice";
 import { AdminError } from "./AdminError";
-
-type Outcome = { ok: true; currency: string } | { ok: false; error: AdminActionError } | null;
 
 /**
  * Currency picker for one restaurant: an input with a datalist of ISO 4217 codes, a live preview in the
@@ -26,7 +25,8 @@ export function CurrencyForm({ tenant }: { tenant: AdminTenantDetail }) {
   const listId = useId();
   const warningId = useId();
   const [text, setText] = useState(tenant.currency);
-  const [outcome, setOutcome] = useState<Outcome>(null);
+  const [saved, setSaved] = useState<FormNoticeValue>(null);
+  const [error, setError] = useState<AdminActionError | null>(null);
   const [pending, startTransition] = useTransition();
   const c = ADMIN_COPY.currency;
 
@@ -40,14 +40,15 @@ export function CurrencyForm({ tenant }: { tenant: AdminTenantDetail }) {
   function save(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     if (!canSave) return;
-    setOutcome(null);
+    setSaved(null);
+    setError(null);
     startTransition(async () => {
       const result = await setTenantCurrency({ tenant_id: tenant.id, currency: code });
       if (result.ok) {
-        setOutcome({ ok: true, currency: result.data.currency });
+        setSaved(notice("ok", c.saved(result.data.currency)));
         router.refresh();
       } else {
-        setOutcome({ ok: false, error: result.error });
+        setError(result.error);
       }
     });
   }
@@ -58,15 +59,10 @@ export function CurrencyForm({ tenant }: { tenant: AdminTenantDetail }) {
         {c.heading}
       </h2>
 
-      <p
-        id={warningId}
-        className="flex items-start gap-2 rounded-field border border-warning bg-warning-soft p-3 text-body text-warning-ink"
-      >
-        <AlertIcon size={18} aria-hidden="true" className="mt-0.5 shrink-0" />
-        <span>
-          <span className="font-semibold">{c.warningLabel}</span> {c.warning}
-        </span>
-      </p>
+      <Notice id={warningId} tone="warning" label={c.warningLabel}>
+        {" "}
+        {c.warning}
+      </Notice>
 
       <form onSubmit={save} className="space-y-4" noValidate>
         <Input
@@ -79,7 +75,8 @@ export function CurrencyForm({ tenant }: { tenant: AdminTenantDetail }) {
           value={text}
           onChange={(e) => {
             setText(e.target.value);
-            setOutcome(null);
+            setSaved(null);
+            setError(null);
           }}
           maxLength={3}
           autoCapitalize="characters"
@@ -109,22 +106,23 @@ export function CurrencyForm({ tenant }: { tenant: AdminTenantDetail }) {
           <p className="text-body-sm text-ink-subtle">{c.previewNote}</p>
         </div>
 
-        <Button type="submit" disabled={!canSave} loading={pending} aria-describedby={warningId}>
-          {pending ? c.pending : c.submit}
-        </Button>
+        <PendingButton
+          type="submit"
+          disabled={!canSave}
+          pending={pending}
+          pendingLabel={c.pending}
+          aria-describedby={warningId}
+        >
+          {c.submit}
+        </PendingButton>
       </form>
 
-      <div role="status">
-        {outcome?.ok ? (
-          <p className="flex items-start gap-2 rounded-field border border-success bg-success-soft p-3 text-body font-medium text-success-ink">
-            <CheckIcon size={18} aria-hidden="true" className="mt-0.5 shrink-0" />
-            <span>{c.saved(outcome.currency)}</span>
-          </p>
-        ) : null}
-      </div>
-      {outcome && !outcome.ok ? (
-        <AdminError error={outcome.error} next={`/admin/tenants/${tenant.id}`} />
-      ) : null}
+      <FormNotice
+        value={saved}
+        okPrefix={ADMIN_COPY.successPrefix}
+        errorPrefix={ADMIN_COPY.errorPrefix}
+      />
+      {error ? <AdminError error={error} next={`/admin/tenants/${tenant.id}`} /> : null}
     </section>
   );
 }

@@ -19,7 +19,7 @@ import {
 import { adminTimezones } from "@/lib/admin/timezones";
 import { requireAdmin } from "@/lib/auth/require-admin";
 import { ADMIN_COPY } from "@/lib/copy/admin";
-import { Badge, Card } from "@/components/ui";
+import { Badge, Card, DescriptionList } from "@/components/ui";
 
 export const instant = false;
 
@@ -36,10 +36,10 @@ export default async function AdminTenantPage({ params }: PageProps<"/admin/tena
     getAdminPlanUsage(admin, tenant.id),
   ]);
   const d = ADMIN_COPY.details;
-  const rows: [string, string][] = [
-    [d.slug, tenant.slug],
-    [d.timezone, tenant.timezone],
-    [d.plan, PLAN_NAMES[tenant.plan_code]],
+  const facts = [
+    { key: "slug", term: d.slug, details: <span className="font-mono">{tenant.slug}</span> },
+    { key: "timezone", term: d.timezone, details: tenant.timezone },
+    { key: "plan", term: d.plan, details: PLAN_NAMES[tenant.plan_code] },
   ];
   return (
     <>
@@ -62,14 +62,7 @@ export default async function AdminTenantPage({ params }: PageProps<"/admin/tena
           <h2 id="details-heading" className="text-heading font-semibold text-ink">
             {d.heading}
           </h2>
-          <dl className="grid gap-x-6 gap-y-3 sm:grid-cols-3">
-            {rows.map(([term, value]) => (
-              <div key={term}>
-                <dt className="text-body-sm text-ink-muted">{term}</dt>
-                <dd className="text-body font-medium text-ink">{value}</dd>
-              </div>
-            ))}
-          </dl>
+          <DescriptionList items={facts} layout="inline" dense />
         </Card>
 
         <Card className="space-y-6">

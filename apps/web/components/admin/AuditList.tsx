@@ -2,6 +2,7 @@ import type { AdminAuditRow } from "@repo/shared";
 import { auditActorLabel } from "@/lib/admin/audit-actor";
 import { formatAdminDateTime } from "@/lib/admin/format-date";
 import { ADMIN_COPY } from "@/lib/copy/admin";
+import { EmptyState } from "@/components/ui";
 
 /** A readable line for the details of an audit row: only the fields that matter, never raw JSON. */
 function detailLine(row: AdminAuditRow): string | null {
@@ -39,7 +40,7 @@ export function AuditList({ rows }: { rows: AdminAuditRow[] }) {
       </h2>
       <p className="text-body-sm text-ink-muted">{c.intro}</p>
       {rows.length === 0 ? (
-        <p className="text-body text-ink-muted">{c.empty}</p>
+        <EmptyState compact as="p" title={c.empty} />
       ) : (
         <ol className="divide-y divide-line rounded-field border border-line">
           {rows.map((r) => {

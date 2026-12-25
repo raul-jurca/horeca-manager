@@ -9,6 +9,9 @@ export const FORMAT_ITEMS = [
   "e0000000-0000-0000-0093-000000000001",
   "e0000000-0000-0000-0093-000000000002",
 ];
+/** The restaurants of the `/admin` table, one row each (`getRowTestId` of `TenantList`). Header and empty state are not rows. */
+export const tenantRows = (page: Page) => page.locator('main:visible [data-testid^="tenant-row-"]');
+
 export const ADMIN_EMAIL = "admin@platform.test";
 export const OWNER_EMAIL = "owner@e2e-format.test";
 

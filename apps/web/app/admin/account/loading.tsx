@@ -1,9 +1,14 @@
-export default function AccountLoading() {
+import { AdminHeaderSkeleton } from "@/components/admin/AdminHeaderSkeleton";
+import { AccountSkeleton } from "@/components/account/AccountSkeleton";
+
+/** `/admin/account`: the header bar, then the account sections in the page's narrow column. */
+export default function AdminAccountLoading() {
   return (
-    <div role="status" aria-label="Loading" className="space-y-4">
-      <div className="h-8 w-40 animate-pulse rounded-md bg-surface-sunken" />
-      <div className="h-40 animate-pulse rounded-card bg-surface-sunken" />
-      <div className="h-64 animate-pulse rounded-card bg-surface-sunken" />
-    </div>
+    <>
+      <AdminHeaderSkeleton />
+      <main className="mx-auto w-full max-w-2xl flex-1 px-5 py-6 sm:px-8">
+        <AccountSkeleton />
+      </main>
+    </>
   );
 }

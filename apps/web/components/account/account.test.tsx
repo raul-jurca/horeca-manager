@@ -17,8 +17,8 @@ vi.mock("@/app/r/[tenant]/account/actions", () => ({ updateDisplayName: m.update
 import { AccountView } from "./AccountView";
 import { DisplayNameForm } from "./DisplayNameForm";
 import { ForgotPasswordForm } from "./ForgotPasswordForm";
-import { Notice } from "./Notice";
 import { PasswordForm } from "./PasswordForm";
+import { ResultNotice } from "./ResultNotice";
 import { ResetPasswordForm } from "./ResetPasswordForm";
 import { ThemeApplier } from "./ThemeApplier";
 import { ThemeForm } from "./ThemeForm";
@@ -31,27 +31,31 @@ const themeNoop = vi.fn(async () => ({
   data: { theme: "dark" as const, persisted: true },
 }));
 
-describe("Notice", () => {
-  it("always renders a polite live region; errors say 'Error:' in text with an icon", () => {
-    const { rerender } = render(<Notice outcome={null} successText="Saved" />);
-    const region = screen.getByRole("status");
-    expect(region.getAttribute("aria-live")).toBe("polite");
-    expect(region.textContent).toBe("");
-    rerender(<Notice outcome={{ ok: false, error: "wrong_password" }} successText="Saved" />);
-    expect(screen.getByRole("status").textContent).toContain("Error: Incorrect email or password.");
-    expect(screen.getByRole("status").querySelector("svg")).not.toBeNull();
-    rerender(<Notice outcome={{ ok: true }} successText="Saved" />);
+describe("ResultNotice", () => {
+  it("renders nothing while there is no result; an error is an alert with the 'Error:' word and an icon", () => {
+    const { rerender, container } = render(<ResultNotice outcome={null} successText="Saved" />);
+    expect(screen.queryByRole("status")).toBeNull();
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(container.textContent).toBe("");
+    rerender(<ResultNotice outcome={{ ok: false, error: "wrong_password" }} successText="Saved" />);
+    const alert = screen.getByRole("alert");
+    expect(alert.textContent).toContain("Error: Incorrect email or password.");
+    expect(alert.querySelector("svg")).not.toBeNull();
+  });
+
+  it("a success is a polite status with the 'Done:' word", () => {
+    render(<ResultNotice outcome={{ ok: true }} successText="Saved" />);
     expect(screen.getByRole("status").textContent).toContain("Done: Saved");
   });
 
   it("shows our own detail text in place of the generic one", () => {
     render(
-      <Notice
+      <ResultNotice
         outcome={{ ok: false, error: "invalid_input", detail: "The passwords do not match" }}
         successText=""
       />,
     );
-    expect(screen.getByRole("status").textContent).toContain("The passwords do not match");
+    expect(screen.getByRole("alert").textContent).toContain("The passwords do not match");
   });
 });
 
@@ -91,7 +95,7 @@ describe("PasswordForm", () => {
     });
     fireEvent.click(screen.getByRole("button", { name: "Change password" }));
     await waitFor(() =>
-      expect(screen.getByRole("status").textContent).toContain("Incorrect email or password."),
+      expect(screen.getByRole("alert").textContent).toContain("Incorrect email or password."),
     );
   });
 });

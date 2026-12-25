@@ -318,3 +318,27 @@ next group from, and no screen to show who is called.
   recommendation is applied: the phone is optional, stored, and visible to staff only.
   Notifications go by Web Push and the live page, with no SMS. If the owner answers
   differently, AC 3 and AC 9 change and the rest holds.
+
+## Amendment 1 (spec 006, 2026-12-25)
+
+Approved 2026-12-25.
+
+- **Open periods (AC 12).** Opening-hours rows that touch (one closes exactly when the next
+  opens, also across midnight and from Sunday to Monday) form one continuous open period. An
+  entry expires at the end of the open period it joined in, not of its row.
+- **Stored end.** `queue_entries` stores that end at join (`service_ends_at`), and expiry
+  reads it. Nothing references `opening_hours` ids, because spec 006 replaces the week with
+  new rows on every save. The demo's 30-minute rule is unchanged.
+- **No end.** If touching rows cover the whole week, the period has no end, and
+  `service_ends_at = joined_at + 12 hours`. The period search stops after 7 days (Vitest and
+  pgTAP).
+- **Test.** On an all-day restaurant (00:00–12:00 and 12:00–00:00), an entry doesn't expire
+  at 12:00 or at 00:00 (Vitest and pgTAP).
+- **Archived tables.** A table with `archived_at` set is excluded from `queue_eta_inputs`,
+  `queue_free_tables`, Call and Seat (refused as `table_unavailable`).
+- **Tables in use.** Spec 006 refuses deleting or moving a table with a `called` entry on it,
+  or with an entry seated on it in the current open period (MG006).
+- **Timezone.** Spec 006 refuses a timezone change while entries are `waiting` or `called`.
+- **Roles.** Queue reads and writers stay limited to owner, manager, host and waiter; the new
+  `kitchen` role and turned-off members are refused.
+- **Settings UI.** The queue settings form stays in `/pos/queue`; `/manage` only links to it.

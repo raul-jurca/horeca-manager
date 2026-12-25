@@ -105,7 +105,7 @@ describe("ManageExit", () => {
     at("/manage");
     render(<ManageExit tenantSlug="bistro" />);
     expect(m.manageRevoke).toHaveBeenCalledWith(
-      MANAGE_STAY_URL,
+      `${MANAGE_STAY_URL}?tenant=bistro`,
       expect.objectContaining({ method: "POST" }),
     );
   });
@@ -114,7 +114,9 @@ describe("ManageExit", () => {
     at("/manage");
     const { rerender } = render(<ManageExit tenantSlug="bistro" />);
     const stays = () =>
-      m.manageRevoke.mock.calls.filter((c) => (c as unknown[])[0] === MANAGE_STAY_URL);
+      m.manageRevoke.mock.calls.filter((c) =>
+        String((c as unknown[])[0]).startsWith(MANAGE_STAY_URL),
+      );
     expect(stays()).toHaveLength(1);
     at("/manage/qr");
     rerender(<ManageExit tenantSlug="bistro" />);
@@ -124,7 +126,9 @@ describe("ManageExit", () => {
   });
 
   const stays = () =>
-    m.manageRevoke.mock.calls.filter((c) => (c as unknown[])[0] === MANAGE_STAY_URL);
+    m.manageRevoke.mock.calls.filter((c) =>
+      String((c as unknown[])[0]).startsWith(MANAGE_STAY_URL),
+    );
   const flush = () => vi.advanceTimersByTimeAsync(0);
 
   it("M1: a 401 from stay replaces the page with the unlock page, next included", async () => {
@@ -193,7 +197,7 @@ describe("ManageExit", () => {
   it("L1: the revoke is sent only after a slow stay has settled, so it is the last request", async () => {
     let finish: (r: Response) => void = () => {};
     m.manageRevoke.mockImplementation((url: unknown) =>
-      url === MANAGE_STAY_URL
+      String(url).startsWith(MANAGE_STAY_URL)
         ? new Promise<Response>((r) => (finish = r))
         : Promise.resolve(new Response(null, { status: 204 })),
     );
@@ -210,7 +214,7 @@ describe("ManageExit", () => {
 
   it("L1: a stay that fails does not block the revoke", async () => {
     m.manageRevoke.mockImplementation(async (url: unknown) => {
-      if (url === MANAGE_STAY_URL) throw new Error("offline");
+      if (String(url).startsWith(MANAGE_STAY_URL)) throw new Error("offline");
       return new Response(null, { status: 204 });
     });
     at("/manage/qr");
@@ -375,7 +379,7 @@ describe("ManageExit", () => {
     it("a hung stay (aborted by the timeout) does not block the revoke forever", async () => {
       at("/manage/qr");
       m.manageRevoke.mockImplementation((url: unknown, init?: unknown) =>
-        url === MANAGE_STAY_URL
+        String(url).startsWith(MANAGE_STAY_URL)
           ? new Promise<Response>((_r, reject) =>
               (init as RequestInit).signal!.addEventListener("abort", () => reject(new Error("a"))),
             )

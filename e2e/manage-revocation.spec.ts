@@ -116,6 +116,11 @@ test.describe("/manage token revocation", () => {
     await expect(page.getByRole("button", { name: "Close now" })).toHaveCount(0);
   });
 
+  test("an unlocked /manage document is not stored (no-store)", async ({ page }) => {
+    const res = await page.goto("/r/bistro/manage");
+    expect(res?.headers()["cache-control"]).toContain("no-store");
+  });
+
   test("staff areas cannot be framed, in path and subdomain form (L5)", async ({ page }) => {
     const want = { "content-security-policy": "frame-ancestors 'none'", "x-frame-options": "DENY" };
     for (const [path, host] of [
@@ -123,6 +128,8 @@ test.describe("/manage token revocation", () => {
       ["/r/bistro/pos", undefined],
       ["/r/bistro/account", undefined],
       ["/r/bistro/login", undefined],
+      ["/forgot-password", undefined],
+      ["/auth/%72eset", undefined],
       ["/r/bistro/%6Danage/unlock", undefined],
       ["/manage/unlock", "bistro.localhost"],
       ["/pos", "bistro.localhost"],

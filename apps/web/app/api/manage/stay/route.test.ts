@@ -9,11 +9,18 @@ import {
 } from "@/lib/auth/reauth-token-core";
 
 const m = vi.hoisted(() => ({
+  ids: {
+    bistro: "11111111-1111-4111-8111-111111111111",
+    other: "22222222-2222-4222-8222-222222222222",
+  } as Record<string, string>,
   claims: { sub: "55555555-5555-4555-8555-555555555555", session_id: "sess-1" } as Record<
     string,
     unknown
   > | null,
   throws: false,
+}));
+vi.mock("@/lib/tenant/proxy-tenant", () => ({
+  lookupTenantId: async (slug: string) => m.ids[slug] ?? null,
 }));
 vi.mock("@/lib/supabase/server", () => ({
   createClient: async () => ({
@@ -39,9 +46,9 @@ const SID = "sess-1";
 const NAME = REAUTH_COOKIES.manage.name;
 const manage = { sub: USER, scope: "manage", tid: TENANT, sid: SID } as const;
 
-const call = (headers: Record<string, string>, token?: string) =>
+const call = (headers: Record<string, string>, token?: string, query = "?tenant=bistro") =>
   POST(
-    new NextRequest("http://localhost:3113/api/manage/stay", {
+    new NextRequest(`http://localhost:3113/api/manage/stay${query}`, {
       method: "POST",
       headers: {
         host: "localhost:3113",
@@ -98,6 +105,15 @@ describe("POST /api/manage/stay", () => {
     expect((await call(SAME, token)).status).toBe(401);
     m.throws = true;
     expect((await call(SAME, token)).status).toBe(401);
+  });
+
+  it("answers 401 when the page's tenant is not the token's, unknown, malformed or missing", async () => {
+    const token = signReauthToken(manage);
+    for (const q of ["?tenant=other", "?tenant=nobody", "?tenant=BAD%20SLUG", "?tenant=", ""]) {
+      const res = await call(SAME, token, q);
+      expect(res.status, q).toBe(401);
+      expect(res.cookies.get(NAME), q).toBeUndefined();
+    }
   });
 
   it("never caches the answer", async () => {

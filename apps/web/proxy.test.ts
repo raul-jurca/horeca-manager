@@ -111,6 +111,12 @@ describe("proxy: staff areas and password pages are never framed", () => {
     ["account", "bistro.localhost:3000", "/account"],
     ["admin", "localhost:3000", "/admin/tenants"],
     ["login", "localhost:3000", "/r/bistro/login"],
+    ["root-host forgot-password", "localhost:3000", "/forgot-password"],
+    ["root-host login", "localhost:3000", "/login"],
+    ["encoded auth reset", "localhost:3000", "/auth/%72eset"],
+    ["encoded first segment", "localhost:3000", "/%61uth/reset"],
+    ["auth reset .rsc", "bistro.localhost:3000", "/auth/reset.rsc"],
+    ["encoded invite", "localhost:3000", "/invite/%30b9f2c1e-4d3a-4f5b-8c7d-1e2f3a4b5c6d"],
     ["auth reset (platform path)", "bistro.localhost:3000", "/auth/reset"],
     ["invite (platform path)", "localhost:3000", "/invite/0b9f2c1e-4d3a-4f5b-8c7d-1e2f3a4b5c6d"],
   ])("sends frame-ancestors 'none' and DENY: %s", async (_n, host, path) => {
@@ -131,5 +137,22 @@ describe("proxy: staff areas and password pages are never framed", () => {
       const res = await proxy(req("localhost:3000", path));
       expect(res.headers.get("x-frame-options"), path).toBeNull();
     }
+  });
+});
+
+describe("proxy: /manage documents are not stored", () => {
+  it.each([
+    ["path form", "localhost:3000", "/r/bistro/manage/qr"],
+    ["subdomain form", "bistro.localhost:3000", "/manage"],
+    ["unlock page", "localhost:3000", "/r/bistro/manage/unlock"],
+    ["encoded spelling", "localhost:3000", "/r/bistro/%6Danage"],
+  ])("sends Cache-Control: no-store: %s", async (_n, host, path) => {
+    const res = await proxy(req(host, path));
+    expect(res.headers.get("cache-control")).toBe("no-store");
+  });
+
+  it("leaves the cache headers of other pages alone", async () => {
+    const res = await proxy(req("localhost:3000", "/r/bistro/menu"));
+    expect(res.headers.get("cache-control")).toBeNull();
   });
 });

@@ -8,7 +8,11 @@ import {
   isQueueScreenRequest,
 } from "@/lib/routing/private-link";
 import { gateTenantRequest } from "@/lib/routing/gate-tenant";
-import { applyNoFramingHeaders, isNoFramingRequest } from "@/lib/routing/no-framing";
+import {
+  applyNoFramingHeaders,
+  isManageRequest,
+  isNoFramingRequest,
+} from "@/lib/routing/no-framing";
 import {
   shouldRevokeManage,
   revokeManageCookie,
@@ -57,6 +61,7 @@ export async function proxy(request: NextRequest) {
   // The private links (`/book/<token>`, `/queue/<token>`): no Referer, no indexing, no caching (specs 004 AC 7,
   // 005 AC 4). The queue's entrance screen is public but not indexed.
   if (noFraming) applyNoFramingHeaders(response);
+  if (isManageRequest(where)) response.headers.set("cache-control", "no-store");
   if (isPrivateLinkRequest(where)) applyPrivateLinkHeaders(response);
   else if (isQueueScreenRequest(where)) applyNoindexHeaders(response);
   return response;

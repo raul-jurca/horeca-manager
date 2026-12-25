@@ -9,7 +9,7 @@ import {
   upsertItemAction,
 } from "@/app/r/[tenant]/manage/menu/actions";
 import { MENU_COPY as C, settingsErrorText } from "@/lib/copy/manage-settings";
-import { filterItems, neighbourIndex } from "@/lib/domain/menu-admin";
+import { featuredToggleInput, filterItems, neighbourIndex } from "@/lib/domain/menu-admin";
 import { formatMoney } from "@/lib/format/money";
 import type { MenuAdminCategory, MenuAdminPageData } from "@/lib/manage/menu";
 import {
@@ -21,9 +21,11 @@ import {
   Card,
   CheckIcon,
   Input,
+  StarIcon,
   cn,
 } from "@/components/ui";
 import { FormNotice, notice, type FormNoticeValue } from "../FormNotice";
+import { CategoryTabs } from "./CategoryTabs";
 import { CategoryFormDialog, DeleteCategoryDialog } from "./CategoryDialogs";
 import { DeleteItemDialog, ItemFormDialog } from "./ItemDialogs";
 
@@ -49,7 +51,7 @@ export function MenuAdminView({ data }: { data: MenuAdminPageData }) {
   const [result, setResult] = useState<FormNoticeValue>(null);
   const [moveStatus, setMoveStatus] = useState("");
   const [busy, start] = useTransition();
-  const focusAfter = useRef<string | null>(null);
+  const focusAfter = useRef<string[]>([]);
 
   // The chosen category can disappear (deleted here or elsewhere): fall back to "All".
   const category = categories.find((c) => c.id === selected) ?? null;
@@ -59,12 +61,19 @@ export function MenuAdminView({ data }: { data: MenuAdminPageData }) {
 
   // Keep the keyboard on the button that was pressed after a move re-ordered the list.
   useEffect(() => {
-    const key = focusAfter.current;
-    if (!key) return;
-    focusAfter.current = null;
-    const el = document.querySelector<HTMLElement>(`[data-focus-key="${key}"]:not(:disabled)`);
-    el?.focus();
-  }, [items, categories]);
+    // While a move is still pending its buttons are disabled; wait for the settled page.
+    if (busy) return;
+    const keys = focusAfter.current;
+    focusAfter.current = [];
+    // The pressed button first; when the move put the item at an end it is disabled, so the other one.
+    for (const key of keys) {
+      const el = document.querySelector<HTMLElement>(`[data-focus-key="${key}"]:not(:disabled)`);
+      if (el) {
+        el.focus();
+        return;
+      }
+    }
+  }, [items, categories, busy]);
 
   function done(text: string) {
     setDialog(null);
@@ -80,15 +89,18 @@ export function MenuAdminView({ data }: { data: MenuAdminPageData }) {
       router.refresh();
   }
 
-  function moveCategory(c: MenuAdminCategory, dir: "up" | "down") {
-    const to = neighbourIndex(categories, c.id, dir);
-    if (to === null) return;
+  /** Move a category to a 0-based place: one call, from the buttons (a neighbour) or from a drop (any place). */
+  function moveCategory(c: MenuAdminCategory, to: number, pressed?: "up" | "down") {
     setResult(null);
     start(async () => {
       const res = await moveCategoryAction(slug, { category_id: c.id, to_index: to });
       if (res.ok) {
-        focusAfter.current = `cat-${dir}-${c.id}`;
-        setMoveStatus(C.categories.moved(c.name));
+        if (pressed)
+          focusAfter.current = [
+            `cat-${pressed}-${c.id}`,
+            `cat-${pressed === "up" ? "down" : "up"}-${c.id}`,
+          ];
+        setMoveStatus(C.categories.moved(c.name, to + 1, categories.length));
         router.refresh();
       } else fail(res.error, res);
     });
@@ -102,8 +114,11 @@ export function MenuAdminView({ data }: { data: MenuAdminPageData }) {
     start(async () => {
       const res = await moveItemAction(slug, { item_id: item.id, to_index: to });
       if (res.ok) {
-        focusAfter.current = `item-${dir}-${item.id}`;
-        setMoveStatus(C.items.moved(item.name));
+        focusAfter.current = [
+          `item-${dir}-${item.id}`,
+          `item-${dir === "up" ? "down" : "up"}-${item.id}`,
+        ];
+        setMoveStatus(C.items.moved(item.name, to + 1, siblings.length));
         router.refresh();
       } else fail(res.error, res);
     });
@@ -112,19 +127,9 @@ export function MenuAdminView({ data }: { data: MenuAdminPageData }) {
   function toggleFeatured(item: MenuItem) {
     setResult(null);
     start(async () => {
-      const res = await upsertItemAction(slug, {
-        item_id: item.id,
-        category_id: item.category_id,
-        name: item.name,
-        description: item.description,
-        price_minor: item.price_minor,
-        allergens: item.allergens,
-        dietary: item.dietary,
-        available: null,
-        featured: !item.featured,
-      });
+      const res = await upsertItemAction(slug, featuredToggleInput(item));
       if (res.ok) {
-        focusAfter.current = `star-${item.id}`;
+        focusAfter.current = [`star-${item.id}`];
         setMoveStatus(
           res.data.featured ? C.items.recommendedOn(item.name) : C.items.recommendedOff(item.name),
         );
@@ -170,20 +175,14 @@ export function MenuAdminView({ data }: { data: MenuAdminPageData }) {
           <p className="text-body text-ink-muted">{C.categories.empty}</p>
         ) : (
           <>
-            <div role="group" aria-label={C.categories.filter} className="flex flex-wrap gap-2">
-              <TabButton active={category === null} onClick={() => setSelected(null)}>
-                {C.categories.all} <span className="tabular-nums">{total}</span>
-              </TabButton>
-              {categories.map((c) => (
-                <TabButton
-                  key={c.id}
-                  active={c.id === category?.id}
-                  onClick={() => setSelected(c.id)}
-                >
-                  {c.name} <span className="tabular-nums">{c.item_count}</span>
-                </TabButton>
-              ))}
-            </div>
+            <CategoryTabs
+              categories={categories}
+              selectedId={category?.id ?? null}
+              total={total}
+              disabled={busy}
+              onSelect={setSelected}
+              onMove={(c, to) => moveCategory(c, to)}
+            />
             {category ? (
               <div className="flex flex-wrap items-center gap-2 rounded-lg bg-canvas p-3">
                 <p className="mr-auto text-body font-medium text-ink">
@@ -198,7 +197,7 @@ export function MenuAdminView({ data }: { data: MenuAdminPageData }) {
                   disabled={busy || catIndex === 0}
                   aria-label={C.categories.moveUp(category.name)}
                   data-focus-key={`cat-up-${category.id}`}
-                  onClick={() => moveCategory(category, "up")}
+                  onClick={() => moveCategory(category, catIndex - 1, "up")}
                 >
                   <ArrowUpIcon size={18} aria-hidden="true" />
                 </Button>
@@ -208,7 +207,7 @@ export function MenuAdminView({ data }: { data: MenuAdminPageData }) {
                   disabled={busy || catIndex === categories.length - 1}
                   aria-label={C.categories.moveDown(category.name)}
                   data-focus-key={`cat-down-${category.id}`}
-                  onClick={() => moveCategory(category, "down")}
+                  onClick={() => moveCategory(category, catIndex + 1, "down")}
                 >
                   <ArrowDownIcon size={18} aria-hidden="true" />
                 </Button>
@@ -294,7 +293,11 @@ export function MenuAdminView({ data }: { data: MenuAdminPageData }) {
                     onClick={() => toggleFeatured(item)}
                     className="focus-ring inline-flex min-h-11 items-center gap-1.5 rounded-pill border border-line-strong px-3 text-body-sm font-medium text-ink hover:bg-surface-sunken disabled:opacity-50"
                   >
-                    <StarIcon filled={item.featured} />
+                    <StarIcon
+                      size={20}
+                      filled={item.featured}
+                      className={item.featured ? "text-accent-ink" : "text-ink-muted"}
+                    />
                     <span aria-hidden="true">
                       {item.featured ? C.items.recommended : C.items.recommend}
                     </span>
@@ -382,51 +385,5 @@ export function MenuAdminView({ data }: { data: MenuAdminPageData }) {
         />
       ) : null}
     </div>
-  );
-}
-
-function TabButton({
-  active,
-  onClick,
-  children,
-}: {
-  active: boolean;
-  onClick: () => void;
-  children: React.ReactNode;
-}) {
-  return (
-    <button
-      type="button"
-      aria-pressed={active}
-      onClick={onClick}
-      className={cn(
-        "focus-ring inline-flex min-h-11 items-center gap-1.5 rounded-pill border px-4 text-body font-medium",
-        active
-          ? "border-brand bg-brand-soft text-brand-ink"
-          : "border-line-strong bg-surface text-ink hover:bg-surface-sunken",
-      )}
-    >
-      {active ? <CheckIcon size={16} aria-hidden="true" /> : null}
-      {children}
-    </button>
-  );
-}
-
-function StarIcon({ filled }: { filled: boolean }) {
-  return (
-    <svg
-      width="20"
-      height="20"
-      viewBox="0 0 24 24"
-      aria-hidden="true"
-      fill={filled ? "currentColor" : "none"}
-      stroke="currentColor"
-      strokeWidth="1.75"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      className={filled ? "text-accent-ink" : "text-ink-muted"}
-    >
-      <path d="m12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z" />
-    </svg>
   );
 }

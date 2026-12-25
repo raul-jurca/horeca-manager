@@ -3,8 +3,7 @@
 import { useId, useState, useTransition } from "react";
 import type { Station } from "@repo/shared";
 import { deleteCategoryAction, upsertCategoryAction } from "@/app/r/[tenant]/manage/menu/actions";
-import { MENU_COPY as C } from "@/lib/copy/manage-settings";
-import { settingsErrorText } from "@/lib/copy/manage-settings";
+import { MENU_COPY as C, settingsErrorText } from "@/lib/copy/manage-settings";
 import type { MenuAdminCategory } from "@/lib/manage/menu";
 import { Button, Input, Label, Modal } from "@/components/ui";
 import { FormNotice, notice, type FormNoticeValue } from "../FormNotice";

@@ -32,11 +32,7 @@ export function FormNotice({
     if (id !== undefined) ref.current?.focus();
   }, [id]);
   return (
-    <div
-      role={value?.tone === "error" ? "alert" : "status"}
-      aria-live="polite"
-      className="empty:hidden"
-    >
+    <div role="status" aria-live="polite" className="empty:hidden">
       {value ? (
         <p
           ref={ref}

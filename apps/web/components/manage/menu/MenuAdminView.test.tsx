@@ -179,6 +179,32 @@ describe("MenuAdminView reorder", () => {
     );
   });
 
+  it("moves a category by dragging, with one action call and the new position announced", async () => {
+    a.moveCategory.mockResolvedValue({ ok: true, data: [] });
+    HTMLElement.prototype.setPointerCapture = vi.fn();
+    render(<MenuAdminView data={data()} />);
+    const handles = data().categories.map((c) =>
+      document.querySelector<HTMLElement>(`[data-drag-handle="${c.id}"]`)!,
+    );
+    handles.forEach((h, i) => {
+      h.parentElement!.getBoundingClientRect = () =>
+        ({ left: i * 100, right: i * 100 + 90, top: 0, bottom: 44 }) as DOMRect;
+    });
+    const at = (x: number) => ({
+      clientX: x,
+      clientY: 20,
+      pointerId: 1,
+      pointerType: "touch",
+      button: 0,
+    });
+    fireEvent.pointerDown(handles[0]!, at(10));
+    fireEvent.pointerMove(handles[0]!, at(250));
+    fireEvent.pointerUp(handles[0]!, at(250));
+    await waitFor(() => expect(a.moveCategory).toHaveBeenCalledTimes(1));
+    expect(a.moveCategory).toHaveBeenCalledWith("bistro", { category_id: id(1), to_index: 2 });
+    expect(await screen.findByText("Starters moved to position 3 of 3.")).toBeTruthy();
+  });
+
   it("offers item order only inside one category", async () => {
     a.moveItem.mockResolvedValue({ ok: true, data: [] });
     render(<MenuAdminView data={data()} />);
@@ -189,6 +215,41 @@ describe("MenuAdminView reorder", () => {
     await waitFor(() =>
       expect(a.moveItem).toHaveBeenCalledWith("bistro", { item_id: id(2), to_index: 0 }),
     );
+  });
+});
+
+describe("MenuAdminView focus after a move", () => {
+  it("moves focus to the other button when the pressed one becomes disabled", async () => {
+    a.moveCategory.mockResolvedValue({ ok: true, data: [] });
+    const first = data();
+    const { rerender } = render(<MenuAdminView data={first} />);
+    fireEvent.click(screen.getByRole("button", { name: "Drinks 1" }));
+    const up = screen.getByRole("button", { name: "Move Drinks up" });
+    up.focus();
+    fireEvent.click(up);
+    await waitFor(() => expect(a.moveCategory).toHaveBeenCalled());
+    // The server put Drinks first: its up button is now disabled.
+    const [starters, drinks, desserts] = first.categories;
+    rerender(<MenuAdminView data={{ ...first, categories: [drinks!, starters!, desserts!] }} />);
+    await waitFor(() =>
+      expect(document.activeElement).toBe(screen.getByRole("button", { name: "Move Drinks down" })),
+    );
+  });
+});
+
+describe("MenuAdminView item form field errors", () => {
+  it("marks the field the server names and focuses it", async () => {
+    a.upsertItem.mockResolvedValue({ ok: false, error: "invalid_input", detail: "description" });
+    render(<MenuAdminView data={data()} />);
+    fireEvent.click(screen.getByRole("button", { name: "New item" }));
+    const dialog = screen.getByRole("dialog");
+    fireEvent.change(within(dialog).getByLabelText(/^Name/), { target: { value: "Soup" } });
+    fireEvent.change(within(dialog).getByLabelText(/^Price/), { target: { value: "5" } });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Save item" }));
+    const description = within(dialog).getByLabelText("Description");
+    await waitFor(() => expect(description.getAttribute("aria-invalid")).toBe("true"));
+    expect(within(dialog).getByText(/Up to 1000 characters/)).toBeTruthy();
+    await waitFor(() => expect(document.activeElement).toBe(description));
   });
 });
 
@@ -254,7 +315,9 @@ describe("MenuAdminView item form", () => {
     fireEvent.change(within(dialog).getByLabelText(/^Name/), { target: { value: "Soup" } });
     fireEvent.change(within(dialog).getByLabelText(/^Price/), { target: { value: "5" } });
     fireEvent.click(within(dialog).getByRole("button", { name: "Save item" }));
-    expect((await within(dialog).findByRole("alert")).textContent).toContain("We could not save");
+    await waitFor(() =>
+      expect(within(dialog).getByRole("status").textContent).toContain("We could not save"),
+    );
     expect(screen.getByRole("dialog")).toBeTruthy();
   });
 });
@@ -292,7 +355,9 @@ describe("MenuAdminView delete", () => {
     render(<MenuAdminView data={data()} />);
     const dialog = startDelete("Tartar");
     fireEvent.click(within(dialog).getByRole("button", { name: "Delete" }));
-    expect((await within(dialog).findByRole("alert")).textContent).toContain("no longer exists");
+    await waitFor(() =>
+      expect(within(dialog).getByRole("status").textContent).toContain("no longer exists"),
+    );
   });
 
   it("explains category_not_empty", async () => {
@@ -302,8 +367,10 @@ describe("MenuAdminView delete", () => {
     fireEvent.click(screen.getByRole("button", { name: "Delete" }));
     const dialog = screen.getByRole("dialog");
     fireEvent.click(within(dialog).getByRole("button", { name: "Delete" }));
-    expect((await within(dialog).findByRole("alert")).textContent).toContain(
-      "Move or delete its items first.",
+    await waitFor(() =>
+      expect(within(dialog).getByRole("status").textContent).toContain(
+        "Move or delete its items first.",
+      ),
     );
   });
 

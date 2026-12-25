@@ -103,7 +103,8 @@ describe("ProfileForm", () => {
     });
     renderProfile("owner");
     fireEvent.click(screen.getByRole("button", { name: "Save profile" }));
-    const alert = await screen.findByRole("alert");
+    const alert = screen.getByRole("status");
+    await waitFor(() => expect(alert.textContent).toContain("an order is open"));
     expect(alert.textContent).toContain("an order is open");
     expect(alert.textContent).toContain("a reservation is waiting or booked");
     expect(alert.textContent).toContain(
@@ -115,12 +116,16 @@ describe("ProfileForm", () => {
     a.profile.mockResolvedValueOnce({ ok: false, error: "owner_only", detail: "country" });
     renderProfile("owner");
     fireEvent.click(screen.getByRole("button", { name: "Save profile" }));
-    expect((await screen.findByRole("alert")).textContent).toContain(
-      "Only an owner can change the country",
+    await waitFor(() =>
+      expect(screen.getByRole("status").textContent).toContain(
+        "Only an owner can change the country",
+      ),
     );
     a.profile.mockResolvedValueOnce({ ok: false, error: "demo_locked", detail: "profile" });
     fireEvent.click(screen.getByRole("button", { name: "Save profile" }));
-    await waitFor(() => expect(screen.getByRole("alert").textContent).toContain("demo restaurant"));
+    await waitFor(() =>
+      expect(screen.getByRole("status").textContent).toContain("demo restaurant"),
+    );
   });
 
   it("marks the phone field on an invalid_input about it", async () => {
@@ -129,6 +134,22 @@ describe("ProfileForm", () => {
     fireEvent.click(screen.getByRole("button", { name: "Save profile" }));
     const phone = await screen.findByLabelText(/^Phone/);
     await waitFor(() => expect(phone.getAttribute("aria-invalid")).toBe("true"));
+  });
+
+  it.each([
+    ["description", "Description", /Up to 500 characters/],
+    ["address", /^Address/, /Up to 200 characters/],
+    ["name", /Restaurant name/, /Type a name/],
+    ["timezone", "Timezone", /Choose a timezone/],
+    ["country", "Country", /Choose a country/],
+  ] as const)("marks and focuses the %s field the server names", async (detail, label, text) => {
+    a.profile.mockResolvedValue({ ok: false, error: "invalid_input", detail });
+    renderProfile("owner");
+    fireEvent.click(screen.getByRole("button", { name: "Save profile" }));
+    const field = screen.getByLabelText(label);
+    await waitFor(() => expect(field.getAttribute("aria-invalid")).toBe("true"));
+    expect(screen.getByText(text)).toBeTruthy();
+    await waitFor(() => expect(document.activeElement).toBe(field));
   });
 
   it("makes the text read-only on the demo restaurant, with a note", () => {
@@ -305,8 +326,8 @@ describe("MoneyForm", () => {
     a.money.mockResolvedValue({ ok: false, error: "invalid_input", detail: "symbol" });
     render(<MoneyForm slug="bistro" money={DEFAULT_MONEY_FORMAT} />);
     fireEvent.click(screen.getByRole("button", { name: "Save format" }));
-    expect((await screen.findByRole("alert")).textContent).toContain(
-      "Check the highlighted fields",
+    await waitFor(() =>
+      expect(screen.getByRole("status").textContent).toContain("Check the highlighted fields"),
     );
   });
 });

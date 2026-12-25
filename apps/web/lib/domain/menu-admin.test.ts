@@ -1,6 +1,12 @@
 import { describe, expect, it } from "vitest";
 import { DEFAULT_MONEY_FORMAT } from "@repo/shared";
-import { filterItems, neighbourIndex, priceInputText } from "./menu-admin";
+import {
+  dropIndexAt,
+  featuredToggleInput,
+  filterItems,
+  neighbourIndex,
+  priceInputText,
+} from "./menu-admin";
 
 const items = [
   { id: "1", name: "Salată cu burrata", category_id: "a" },
@@ -34,5 +40,42 @@ describe("neighbourIndex", () => {
     expect(neighbourIndex(items, "1", "up")).toBeNull();
     expect(neighbourIndex(items, "3", "down")).toBeNull();
     expect(neighbourIndex(items, "x", "up")).toBeNull();
+  });
+});
+
+describe("dropIndexAt", () => {
+  const boxes = [
+    { left: 0, top: 0, right: 100, bottom: 40 },
+    { left: 110, top: 0, right: 210, bottom: 40 },
+    { left: 0, top: 50, right: 100, bottom: 90 },
+  ];
+  it("is the box under the pointer", () => {
+    expect(dropIndexAt(boxes, 150, 20, 0)).toBe(1);
+    expect(dropIndexAt(boxes, 50, 70, 0)).toBe(2);
+  });
+  it("is the nearest box in a gap or outside the row", () => {
+    expect(dropIndexAt(boxes, 105, 20, 0)).toBe(0);
+    expect(dropIndexAt(boxes, 400, 20, 0)).toBe(1);
+    expect(dropIndexAt(boxes, 50, 500, 0)).toBe(2);
+  });
+  it("answers the fallback without boxes", () => {
+    expect(dropIndexAt([], 1, 1, 3)).toBe(3);
+  });
+});
+
+describe("featuredToggleInput", () => {
+  it("flips the star and leaves availability alone", () => {
+    const input = featuredToggleInput({
+      id: "i",
+      category_id: "c",
+      name: "N",
+      description: null,
+      price_minor: 5,
+      allergens: [],
+      dietary: [],
+      featured: false,
+      available: false,
+    } as never);
+    expect(input).toMatchObject({ item_id: "i", featured: true, available: null, price_minor: 5 });
   });
 });

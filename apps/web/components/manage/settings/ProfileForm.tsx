@@ -1,11 +1,11 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useId, useState, useTransition } from "react";
+import { useEffect, useId, useState, useTransition } from "react";
 import type { ManageProfile, TenantRole } from "@repo/shared";
 import { updateProfileAction } from "@/app/r/[tenant]/manage/settings/actions";
 import { SETTINGS_COPY as C, settingsErrorText } from "@/lib/copy/manage-settings";
-import { Button, Card, Input, Label } from "@/components/ui";
+import { Button, Card, FieldError, Input, Label } from "@/components/ui";
 import { FormNotice, notice, type FormNoticeValue } from "../FormNotice";
 import { selectClass } from "../staff/select-class";
 
@@ -39,11 +39,21 @@ export function ProfileForm({
   const [timezone, setTimezone] = useState(profile.timezone);
   const [country, setCountry] = useState<string>(profile.country);
   const [result, setResult] = useState<FormNoticeValue>(null);
-  const [fieldError, setFieldError] = useState<string | null>(null);
+  const [fieldError, setFieldError] = useState<{ field: string; id: number } | null>(null);
   const [pending, start] = useTransition();
   const dial = countries.find((c) => c.code === country)?.dialCode;
   const countryChanged = country !== profile.country;
   const canSave = !isDemo || isOwner;
+
+  // The first field the server named takes focus (after the result line, which also focuses itself).
+  useEffect(() => {
+    if (fieldError) document.getElementById(`${uid}-${fieldError.field}`)?.focus();
+  }, [fieldError, uid]);
+  const fieldText = (f: string) => (fieldError?.field === f ? C.profile.fieldErrors[f] : undefined);
+  const aria = (f: string) =>
+    fieldError?.field === f
+      ? { "aria-invalid": true as const, "aria-describedby": `${uid}-${f}-error` }
+      : {};
 
   function submit(e: React.FormEvent) {
     e.preventDefault();
@@ -62,7 +72,8 @@ export function ProfileForm({
         router.refresh();
         return;
       }
-      if (res.error === "invalid_input" && res.detail) setFieldError(res.detail);
+      if (res.error === "invalid_input" && res.detail && C.profile.fieldErrors[res.detail])
+        setFieldError({ field: res.detail, id: Date.now() });
       setResult(notice("error", settingsErrorText(res.error, res)));
       if (res.error === "reauth_required" || res.error === "signed_out") router.refresh();
     });
@@ -89,7 +100,7 @@ export function ProfileForm({
             disabled={textLocked}
             required
             maxLength={120}
-            error={fieldError === "name" ? settingsErrorText("invalid_input") : undefined}
+            error={fieldText("name")}
           />
         </div>
         <div className="flex flex-col gap-1.5 sm:col-span-2">
@@ -101,8 +112,10 @@ export function ProfileForm({
             disabled={textLocked}
             maxLength={500}
             rows={3}
+            {...aria("description")}
             className="rounded-field border border-line-strong bg-surface px-4 py-3 text-base text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-ink disabled:opacity-50"
           />
+          <FieldError id={`${uid}-description-error`}>{fieldText("description")}</FieldError>
         </div>
         <Input
           id={`${uid}-address`}
@@ -112,6 +125,7 @@ export function ProfileForm({
           disabled={textLocked}
           maxLength={200}
           autoComplete="street-address"
+          error={fieldText("address")}
         />
         <Input
           id={`${uid}-phone`}
@@ -122,7 +136,7 @@ export function ProfileForm({
           onChange={(e) => setPhone(e.target.value)}
           disabled={textLocked}
           maxLength={40}
-          error={fieldError === "phone" ? settingsErrorText("invalid_input") : undefined}
+          error={fieldText("phone")}
         />
 
         {isOwner ? (
@@ -133,6 +147,7 @@ export function ProfileForm({
                 id={`${uid}-timezone`}
                 value={timezone}
                 onChange={(e) => setTimezone(e.target.value)}
+                {...aria("timezone")}
                 className={selectClass}
               >
                 {timezones.includes(timezone) ? null : <option value={timezone}>{timezone}</option>}
@@ -142,6 +157,7 @@ export function ProfileForm({
                   </option>
                 ))}
               </select>
+              <FieldError id={`${uid}-timezone-error`}>{fieldText("timezone")}</FieldError>
             </div>
             <div className="flex flex-col gap-1.5">
               <Label htmlFor={`${uid}-country`}>{C.profile.country}</Label>
@@ -149,7 +165,9 @@ export function ProfileForm({
                 id={`${uid}-country`}
                 value={country}
                 onChange={(e) => setCountry(e.target.value)}
-                aria-describedby={countryChanged ? `${uid}-country-hint` : undefined}
+                {...(fieldError?.field === "country"
+                  ? aria("country")
+                  : { "aria-describedby": countryChanged ? `${uid}-country-hint` : undefined })}
                 className={selectClass}
               >
                 {countries.map((c) => (
@@ -158,6 +176,7 @@ export function ProfileForm({
                   </option>
                 ))}
               </select>
+              <FieldError id={`${uid}-country-error`}>{fieldText("country")}</FieldError>
               {countryChanged && dial ? (
                 <p id={`${uid}-country-hint`} className="text-body-sm text-ink-muted">
                   {C.profile.countryChange(dial)}

@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useState, useTransition } from "react";
+import { useEffect, useId, useState, useTransition } from "react";
 import {
   ALLERGENS,
   DIETARY,
@@ -15,7 +15,7 @@ import { MENU_COPY as C, settingsErrorText } from "@/lib/copy/manage-settings";
 import { priceInputText } from "@/lib/domain/menu-admin";
 import { formatMoney, parseMoneyInput } from "@/lib/format/money";
 import type { MenuAdminCategory } from "@/lib/manage/menu";
-import { Button, Input, Label, Modal } from "@/components/ui";
+import { Button, FieldError, Input, Label, Modal } from "@/components/ui";
 import { FormNotice, notice, type FormNoticeValue } from "../FormNotice";
 import { selectClass } from "../staff/select-class";
 
@@ -50,9 +50,19 @@ export function ItemFormDialog({
   const [featured, setFeatured] = useState(item?.featured ?? false);
   const [allergens, setAllergens] = useState<AllergenCode[]>(item?.allergens ?? []);
   const [dietary, setDietary] = useState<DietaryCode[]>(item?.dietary ?? []);
-  const [errors, setErrors] = useState<{ name?: string; price?: string }>({});
+  const [errors, setErrors] = useState<{
+    name?: string;
+    price?: string;
+    description?: string;
+    category?: string;
+  }>({});
   const [result, setResult] = useState<FormNoticeValue>(null);
   const [pending, start] = useTransition();
+  const [focusField, setFocusField] = useState<{ field: string; id: number } | null>(null);
+  // After the result line (a child, whose effect runs first), the field the server named takes focus.
+  useEffect(() => {
+    if (focusField) document.getElementById(`${uid}-${focusField.field}`)?.focus();
+  }, [focusField, uid]);
   const example = priceInputText(1400, format);
 
   const toggle = <T,>(list: T[], v: T, on: boolean) =>
@@ -84,8 +94,23 @@ export function ItemFormDialog({
         onSaved(res.data.name, item === null);
         return;
       }
-      if (res.error === "invalid_input" && res.detail === "price_minor")
-        setErrors({ price: C.items.priceInvalid(example) });
+      if (res.error === "invalid_input") {
+        const named: Record<
+          string,
+          { name?: string; price?: string; description?: string; category?: string }
+        > = {
+          price_minor: { price: C.items.priceInvalid(example) },
+          name: { name: C.items.nameRequired },
+          description: { description: C.items.descriptionInvalid },
+          category_id: { category: C.items.categoryInvalid },
+        };
+        const next = named[res.detail ?? ""];
+        if (next) {
+          setErrors(next);
+          const field = Object.keys(next)[0]!;
+          setFocusField({ field, id: Date.now() });
+        }
+      }
       setResult(notice("error", settingsErrorText(res.error, res)));
     });
   }
@@ -107,11 +132,14 @@ export function ItemFormDialog({
           <textarea
             id={`${uid}-description`}
             value={description}
+            aria-invalid={errors.description ? true : undefined}
+            aria-describedby={errors.description ? `${uid}-description-error` : undefined}
             onChange={(e) => setDescription(e.target.value)}
             maxLength={1000}
             rows={3}
             className="rounded-field border border-line-strong bg-surface px-4 py-3 text-base text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-ink"
           />
+          <FieldError id={`${uid}-description-error`}>{errors.description}</FieldError>
         </div>
         <div className="grid gap-4 sm:grid-cols-2">
           <Input
@@ -131,6 +159,8 @@ export function ItemFormDialog({
             <select
               id={`${uid}-category`}
               value={categoryId}
+              aria-invalid={errors.category ? true : undefined}
+              aria-describedby={errors.category ? `${uid}-category-error` : undefined}
               onChange={(e) => setCategoryId(e.target.value)}
               className={selectClass}
             >
@@ -140,6 +170,7 @@ export function ItemFormDialog({
                 </option>
               ))}
             </select>
+            <FieldError id={`${uid}-category-error`}>{errors.category}</FieldError>
           </div>
         </div>
         <div className="space-y-1">

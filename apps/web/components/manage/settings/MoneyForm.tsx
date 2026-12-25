@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useId, useMemo, useState, useTransition } from "react";
+import { useEffect, useId, useMemo, useState, useTransition } from "react";
 import type { MoneyDisplayInput, TenantMoneyFormat } from "@repo/shared";
 import { updateMoneyDisplayAction } from "@/app/r/[tenant]/manage/settings/actions";
 import { SETTINGS_COPY as C, settingsErrorText } from "@/lib/copy/manage-settings";
@@ -31,6 +31,9 @@ export function MoneyForm({ slug, money }: { slug: string; money: TenantMoneyFor
   const [result, setResult] = useState<FormNoticeValue>(null);
   const [pending, start] = useTransition();
   const [symbolError, setSymbolError] = useState(false);
+  useEffect(() => {
+    if (symbolError) document.getElementById(`${uid}-symbol`)?.focus();
+  }, [symbolError, uid]);
   const same = decimal === thousands;
   const proposed: MoneyDisplayInput = {
     symbol: symbol.trim(),
@@ -65,6 +68,7 @@ export function MoneyForm({ slug, money }: { slug: string; money: TenantMoneyFor
         router.refresh();
         return;
       }
+      if (res.error === "invalid_input" && res.detail === "symbol") setSymbolError(true);
       setResult(notice("error", settingsErrorText(res.error, res)));
       if (res.error === "reauth_required" || res.error === "signed_out") router.refresh();
     });

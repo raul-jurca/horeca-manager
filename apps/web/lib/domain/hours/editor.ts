@@ -80,3 +80,48 @@ export function setAllDay(day: EditorDay, allDay: boolean): EditorDay {
     periods: day.allDay ? [{ opens_at: "12:00", closes_at: "23:00" }] : day.periods,
   };
 }
+
+/** The 15-minute grid the editor offers, "00:00" to "23:45". */
+export const TIME_OPTIONS: readonly string[] = Array.from({ length: 96 }, (_, i) => {
+  const h = String(Math.floor(i / 4)).padStart(2, "0");
+  const m = String((i % 4) * 15).padStart(2, "0");
+  return `${h}:${m}`;
+});
+
+/** Closing at or before opening (but not the same time) means the period ends after midnight. */
+export function isOvernight(p: EditorPeriod): boolean {
+  return p.closes_at <= p.opens_at && p.closes_at !== p.opens_at;
+}
+
+/** A period that cannot be saved: it opens and closes at the same time. */
+export function hasEmptyPeriod(day: EditorDay): boolean {
+  return !day.allDay && day.periods.some((p) => p.opens_at === p.closes_at);
+}
+
+/**
+ * Adds a period to a day: two hours after the last closing time (when that stays the same day), else 18:00-22:00.
+ * A closed day gets 12:00-22:00.
+ */
+export function addPeriod(day: EditorDay): EditorDay {
+  const last = day.periods[day.periods.length - 1];
+  let next: EditorPeriod = { opens_at: "12:00", closes_at: "22:00" };
+  if (last) {
+    next =
+      last.closes_at > last.opens_at && last.closes_at < "20:00"
+        ? { opens_at: last.closes_at, closes_at: "22:00" }
+        : { opens_at: "18:00", closes_at: "22:00" };
+  }
+  return { ...day, allDay: false, periods: [...day.periods, next] };
+}
+
+export function removePeriod(day: EditorDay, index: number): EditorDay {
+  return { ...day, periods: day.periods.filter((_, i) => i !== index) };
+}
+
+export function updatePeriod(
+  day: EditorDay,
+  index: number,
+  patch: Partial<EditorPeriod>,
+): EditorDay {
+  return { ...day, periods: day.periods.map((p, i) => (i === index ? { ...p, ...patch } : p)) };
+}

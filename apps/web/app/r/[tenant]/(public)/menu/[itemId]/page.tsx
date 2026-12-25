@@ -8,6 +8,7 @@ import { canonicalUrl } from "@/lib/seo/canonical";
 import { robotsFor } from "@/lib/seo/robots";
 import { categoryAnchor } from "@/components/public/MenuSection";
 import { ItemLabels } from "@/components/public/ItemLabels";
+import { RecommendedBadge } from "@/components/public/RecommendedBadge";
 import { Price } from "@/components/public/Price";
 import { PLACEHOLDER_ITEM, PLACEHOLDER_TENANT } from "../../static-params";
 
@@ -73,6 +74,7 @@ export default async function MenuItemPage({ params }: PageProps<"/r/[tenant]/me
               format={format}
               className={`text-heading ${item.available ? "text-ink" : "text-ink-muted"}`}
             />
+            {item.featured ? <RecommendedBadge /> : null}
             {item.available ? null : (
               <span className="rounded-sm border border-line-strong px-2 py-0.5 text-label font-medium text-ink-muted">
                 Sold out

@@ -1,6 +1,18 @@
 import { replaceHoursInputSchema } from "@repo/shared";
 import { describe, expect, it } from "vitest";
-import { ALL_DAY_ROWS, editorFromRows, isAllDay, rowsFromEditor, setAllDay } from "./editor";
+import {
+  ALL_DAY_ROWS,
+  TIME_OPTIONS,
+  addPeriod,
+  editorFromRows,
+  hasEmptyPeriod,
+  isAllDay,
+  isOvernight,
+  removePeriod,
+  rowsFromEditor,
+  setAllDay,
+  updatePeriod,
+} from "./editor";
 
 const r = (weekday: number, opens_at: string, closes_at: string) => ({
   weekday,
@@ -95,5 +107,47 @@ describe("setAllDay", () => {
       { opens_at: "12:00", closes_at: "23:00" },
     ]);
     expect(setAllDay(day, false)).toEqual(day);
+  });
+});
+
+describe("editor helpers for the UI", () => {
+  it("offers the 96 quarter-hours", () => {
+    expect(TIME_OPTIONS).toHaveLength(96);
+    expect(TIME_OPTIONS[0]).toBe("00:00");
+    expect(TIME_OPTIONS[95]).toBe("23:45");
+  });
+
+  it("knows an overnight period", () => {
+    expect(isOvernight({ opens_at: "18:00", closes_at: "02:00" })).toBe(true);
+    expect(isOvernight({ opens_at: "12:00", closes_at: "00:00" })).toBe(true);
+    expect(isOvernight({ opens_at: "09:00", closes_at: "17:00" })).toBe(false);
+  });
+
+  it("adds a period after the last one, or a default one on a closed day", () => {
+    const closed = { weekday: 0, allDay: false, periods: [] };
+    expect(addPeriod(closed).periods).toEqual([{ opens_at: "12:00", closes_at: "22:00" }]);
+    const one = { weekday: 0, allDay: false, periods: [{ opens_at: "09:00", closes_at: "14:00" }] };
+    expect(addPeriod(one).periods[1]).toEqual({ opens_at: "14:00", closes_at: "22:00" });
+    const late = {
+      weekday: 0,
+      allDay: false,
+      periods: [{ opens_at: "12:00", closes_at: "23:00" }],
+    };
+    expect(addPeriod(late).periods[1]).toEqual({ opens_at: "18:00", closes_at: "22:00" });
+  });
+
+  it("removes and updates a period, and flags an empty one", () => {
+    const day = {
+      weekday: 1,
+      allDay: false,
+      periods: [
+        { opens_at: "09:00", closes_at: "12:00" },
+        { opens_at: "13:00", closes_at: "13:00" },
+      ],
+    };
+    expect(hasEmptyPeriod(day)).toBe(true);
+    expect(hasEmptyPeriod(updatePeriod(day, 1, { closes_at: "17:00" }))).toBe(false);
+    expect(removePeriod(day, 0).periods).toEqual([{ opens_at: "13:00", closes_at: "13:00" }]);
+    expect(removePeriod(removePeriod(day, 0), 0).periods).toEqual([]);
   });
 });

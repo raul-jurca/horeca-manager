@@ -15,6 +15,12 @@ describe("manageNavFor", () => {
     ]);
   });
 
+  it("adds Tables only with tables_admin, after Menu", () => {
+    expect(paths(["menu_admin"])).not.toContain("/manage/tables");
+    const withTables = paths(["menu_admin", "tables_admin"]);
+    expect(withTables.indexOf("/manage/tables")).toBe(withTables.indexOf("/manage/menu") + 1);
+  });
+
   it("adds the reservation settings only with the reservations feature", () => {
     expect(paths(["menu_admin", "pos", "reservations"])).toContain("/pos/reservations");
     expect(paths(["menu_admin", "pos", "reservations"])).not.toContain("/pos/queue");
@@ -26,7 +32,7 @@ describe("manageNavFor", () => {
   });
 
   it("keeps the configured order", () => {
-    const all: Feature[] = ["menu_admin", "pos", "reservations", "queue"];
+    const all: Feature[] = ["menu_admin", "tables_admin", "pos", "reservations", "queue"];
     expect(paths(all)).toEqual(MANAGE_NAV.map((e) => e.path));
   });
 

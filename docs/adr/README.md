@@ -20,3 +20,4 @@ and are not rewritten. A new decision that replaces an old one gets a new number
 | [0012](0012-notification-outbox-and-deliver.md) | The notification outbox and `deliver` (service role) | Accepted |
 | [0013](0013-manage-token-and-revocation.md) | The /manage re-auth token and its revocation | Accepted |
 | [0014](0014-turned-off-members.md) | Turned-off members are enforced in `is_member` and `has_role` | Accepted |
+| [0015](0015-settings-and-menu-writes-through-definers.md) | Settings and menu writes only through definer functions; used items are archived | Accepted |

@@ -31,11 +31,11 @@ export async function createClient() {
 }
 
 /**
- * A client for work scheduled with `after()`. Next refuses `cookies()` (and the store it returned) once the response
+ * A client for work that outlives the render (a not awaited call). Next refuses `cookies()` (and the store it returned) once the response
  * is on its way, so the cookies are read NOW, into a snapshot the client reads from later, and nothing is written
- * back (a refreshed session is the proxy's job). Call it before `after()`, never inside the callback.
+ * back (a refreshed session is the proxy's job). Call it during the render, never inside a later callback. Not for `after()` itself: see `touchMemberSeen`.
  * (Renamed from `createDetachedClient`: "detached" suggested it was safe anywhere.)
- * Only for read-mostly calls inside after(); never in actions or route handlers.
+ * Only for read-mostly calls; never in actions or route handlers.
  */
 export async function createAfterResponseClient() {
   const snapshot = (await cookies()).getAll();

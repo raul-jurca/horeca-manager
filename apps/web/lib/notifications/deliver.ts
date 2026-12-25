@@ -39,6 +39,7 @@ const claimedRow = z.object({
 });
 const reservationRow = z.object({
   id: idSchema,
+  tenant_id: idSchema,
   starts_at: z.string(),
   party: z.number().int(),
   name: z.string(),
@@ -96,7 +97,10 @@ export async function deliver(
     const reservationIds = [...new Set(claimed.map((r) => r.reservation_id))];
     const tenantIds = [...new Set(claimed.map((r) => r.tenant_id))];
     const [reservations, tenants] = await Promise.all([
-      db.from("reservations").select("id,starts_at,party,name,note").in("id", reservationIds),
+      db
+        .from("reservations")
+        .select("id,tenant_id,starts_at,party,name,note")
+        .in("id", reservationIds),
       db.from("tenants").select("id,name,phone,timezone,is_demo").in("id", tenantIds),
     ]);
     const resById = new Map(
@@ -131,7 +135,7 @@ export async function deliver(
       const reservation = resById.get(row.reservation_id);
       const tenant = tenantById.get(row.tenant_id);
       try {
-        if (!reservation || !tenant) {
+        if (!reservation || !tenant || reservation.tenant_id !== row.tenant_id) {
           summary.failed += 1;
           await finish(row.id, { status: "failed", last_error: "reservation or tenant not found" });
           continue;

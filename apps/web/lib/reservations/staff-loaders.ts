@@ -63,6 +63,7 @@ const messageRow = notificationSchema.pick({
   attempts: true,
   last_error: true,
   created_at: true,
+  updated_at: true,
 });
 const MESSAGE_LIMIT = 100;
 
@@ -107,7 +108,7 @@ export async function getStaffDay(slug: string, day?: string): Promise<StaffDayS
       .order("starts_at"),
     supabase
       .from("notifications")
-      .select("id,reservation_id,channel,template,status,attempts,last_error,created_at")
+      .select("id,reservation_id,channel,template,status,attempts,last_error,created_at,updated_at")
       .eq("tenant_id", tenant.id)
       .in("status", ["queued", "sending", "held", "failed"])
       .order("created_at")
@@ -146,7 +147,10 @@ export async function getStaffDay(slug: string, day?: string): Promise<StaffDayS
   const nowMs = now.getTime();
   const messageRows: MessageRow[] = messages.map((m) => ({
     ...m,
-    status: displayOutboxStatus({ status: m.status, created_at: m.created_at }, nowMs),
+    status: displayOutboxStatus(
+      { status: m.status, created_at: m.created_at, updated_at: m.updated_at },
+      nowMs,
+    ),
     reservation: related.get(m.reservation_id) ?? null,
   }));
 
@@ -225,7 +229,10 @@ export async function getReservedBadges(slug: string): Promise<ReservedBadge[]> 
   }
   const supabase = await createClient();
   const settings = await supabase.rpc("reservation_get_settings", { p_tenant_id: tenant.id });
-  if (settings.error) return [];
+  if (settings.error) {
+    console.error("reserved badges: settings read failed");
+    return [];
+  }
   const parsed = reservationSettingsSchema.safeParse(settings.data);
   if (!parsed.success) return [];
   const now = Date.now();
@@ -238,7 +245,10 @@ export async function getReservedBadges(slug: string): Promise<ReservedBadge[]> 
     .not("table_id", "is", null)
     .lte("starts_at", horizon)
     .gt("ends_at", new Date(now).toISOString());
-  if (error) return [];
+  if (error) {
+    console.error("reserved badges: read failed");
+    return [];
+  }
   const rows = z
     .array(z.object({ table_id: idSchema.nullable(), starts_at: z.string(), ends_at: z.string() }))
     .safeParse(data);

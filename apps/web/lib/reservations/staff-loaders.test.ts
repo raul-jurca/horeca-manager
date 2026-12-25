@@ -92,6 +92,7 @@ describe("getStaffDay", () => {
           attempts: 1,
           last_error: null,
           created_at: ago(6),
+          updated_at: ago(6),
         },
         {
           id: "b1b1b1b1-b1b1-41b1-81b1-b1b1b1b1b1b1",
@@ -102,6 +103,7 @@ describe("getStaffDay", () => {
           attempts: 1,
           last_error: null,
           created_at: ago(1),
+          updated_at: ago(1),
         },
         {
           id: "c1c1c1c1-c1c1-41c1-81c1-c1c1c1c1c1c1",
@@ -112,6 +114,7 @@ describe("getStaffDay", () => {
           attempts: 1,
           last_error: null,
           created_at: ago(1000),
+          updated_at: ago(1000),
         },
       ],
     };

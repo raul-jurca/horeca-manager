@@ -84,7 +84,7 @@ beforeEach(() => {
   h.failUpdate = false;
   h.db.notifications = [notification()];
   h.db.reservations = [
-    { id: R1, starts_at: "2027-01-10T18:00:00Z", party: 4, name: "Ana", note: null },
+    { id: R1, tenant_id: T1, starts_at: "2027-01-10T18:00:00Z", party: 4, name: "Ana", note: null },
   ];
   h.db.tenants = [
     { id: T1, name: "Bistro", phone: "+40211234567", timezone: "Europe/Bucharest", is_demo: false },
@@ -173,6 +173,7 @@ describe("deliver", () => {
   });
 
   it("holds every row of a demo tenant before any adapter runs, whatever the channel", async () => {
+    h.db.reservations[0]!.tenant_id = T_DEMO;
     h.db.notifications = [
       notification({ tenant_id: T_DEMO }),
       notification({ id: N2, tenant_id: T_DEMO, channel: "phone" }),
@@ -187,10 +188,18 @@ describe("deliver", () => {
   });
 
   it("re-holds a demo row that was moved back to queued", async () => {
+    h.db.reservations[0]!.tenant_id = T_DEMO;
     h.db.notifications = [notification({ tenant_id: T_DEMO, status: "held" })];
     h.db.notifications[0]!.status = "queued";
     await deliver([N1]);
     expect(h.db.notifications[0]?.status).toBe("held");
+    expect(adapters.email).not.toHaveBeenCalled();
+  });
+
+  it("fails a row whose reservation belongs to another tenant", async () => {
+    h.db.reservations[0]!.tenant_id = T_DEMO;
+    await deliver([N1]);
+    expect(h.db.notifications[0]?.status).toBe("failed");
     expect(adapters.email).not.toHaveBeenCalled();
   });
 

@@ -8,6 +8,7 @@ import type {
   ReservationErrorCode,
   ReservationLookup,
   ReservationSettings,
+  TenantRole,
 } from "@repo/shared";
 
 /** Codes a client may see: the database codes (RS001-RS010, 42501, 22023), the plan guard, and `internal`. */
@@ -77,7 +78,7 @@ export type TableOption = { id: string; label: string; seats: number };
 export type StaffDaySnapshot = {
   tenantId: string;
   timezone: string;
-  role: string;
+  role: TenantRole;
   /** Local day shown, `YYYY-MM-DD`. */
   day: string;
   serverTime: string;

@@ -30,13 +30,15 @@ export function icsText(s: string): string {
     .replace(/\n/g, "\\n");
 }
 
+const ENCODER = new TextEncoder();
+
 /** Fold a content line at 75 octets with CRLF + space. */
 function fold(line: string): string {
   const out: string[] = [];
   let current = "";
   let bytes = 0;
   for (const ch of line) {
-    const size = new TextEncoder().encode(ch).length;
+    const size = ENCODER.encode(ch).length;
     if (bytes + size > (out.length === 0 ? 75 : 74)) {
       out.push(current);
       current = "";

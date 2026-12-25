@@ -47,7 +47,7 @@ export type SettingsActionFailure = {
 export type SettingsActionResult<T = undefined> = { ok: true; data: T } | SettingsActionFailure;
 
 /** The only `detail` values the database puts on these errors (field names, a weekday); anything else is dropped. */
-const DETAILS = new Set([
+export const DETAILS = new Set([
   "name",
   "description",
   "address",
@@ -80,6 +80,12 @@ const DETAILS = new Set([
   "5",
   "6",
 ]);
+
+/** The top-level field a Zod issue names, when it is one of the known fields (the UI highlights it). */
+export function fieldOfIssue(issue: { path: PropertyKey[] } | undefined): string | undefined {
+  const top = issue?.path[0];
+  return typeof top === "string" && DETAILS.has(top) ? top : undefined;
+}
 
 /** A PostgREST error of a `manage_*` call -> the action failure. `details` is the database's `detail`. */
 export function mapSettingsRpcError(

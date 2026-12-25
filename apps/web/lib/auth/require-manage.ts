@@ -129,6 +129,19 @@ export async function requireManage(
   return { ok: true, data: access.data };
 }
 
+/** The safe, loggable parts of a thrown value: no message of ours can hold a token, but never log the object whole. */
+export function describeError(error: unknown): Record<string, unknown> {
+  if (typeof error !== "object" || error === null) return { value: typeof error };
+  const e = error as { name?: unknown; message?: unknown; code?: unknown; status?: unknown };
+  const pick = (v: unknown) => (typeof v === "string" || typeof v === "number" ? v : undefined);
+  return {
+    name: pick(e.name),
+    message: pick(e.message),
+    code: pick(e.code),
+    status: pick(e.status),
+  };
+}
+
 /**
  * Guard for `/manage` pages: the same order, as redirects. Signed out -> login, not an owner or manager,
  * or the feature missing -> 403 (`requireFeature`), no valid token -> `/manage/unlock?next=<next>`.
@@ -144,12 +157,20 @@ export async function requireManagePage(
   const next = safeManageNext(opts.next ?? "/manage") ?? "/manage";
   const gate = await requireFeature(slug, need, MANAGE_ROLES, { next });
   let valid = false;
+  let stage = "session";
   try {
     const sessionId = await currentSessionId(await createClient());
+    stage = "token";
     valid =
       sessionId !== null && (await hasValidManageToken(gate.user.id, gate.tenant.id, sessionId));
-  } catch {
-    throw new Error("Could not verify the manage token"); // the error boundary shows it
+  } catch (cause) {
+    // Log what threw (name, message, code, status only: never the token or a cookie value), then let the error
+    // boundary show the generic message. `stage` is the call that was running: `session` (cookie client + `getClaims`) or `token` (the cookie and its signature).
+    console.error("requireManagePage: could not verify the manage token", {
+      stage,
+      ...describeError(cause),
+    });
+    throw new Error("Could not verify the manage token", { cause });
   }
   if (!valid) {
     const query = next === "/manage" ? "" : `?next=${encodeURIComponent(next)}`;

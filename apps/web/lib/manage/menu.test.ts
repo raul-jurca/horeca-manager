@@ -210,7 +210,7 @@ describe("categories", () => {
     ["a bad station", { category_id: null, name: "A", station: "patio" }],
     ["a category id that is not a uuid", { category_id: "abc", name: "A", station: "bar" }],
   ])("invalid input (%s) is refused", async (_n, bad) => {
-    await expect(upsertCategory("bistro", bad)).resolves.toEqual({
+    await expect(upsertCategory("bistro", bad)).resolves.toMatchObject({
       ok: false,
       error: "invalid_input",
     });
@@ -286,7 +286,10 @@ describe("items", () => {
     ["a description of 1001 characters", { ...itemInput, description: "x".repeat(1001) }],
     ["no category", { ...itemInput, category_id: undefined }],
   ])("invalid input (%s) is refused before the database", async (_n, bad) => {
-    await expect(upsertItem("bistro", bad)).resolves.toEqual({ ok: false, error: "invalid_input" });
+    await expect(upsertItem("bistro", bad)).resolves.toMatchObject({
+      ok: false,
+      error: "invalid_input",
+    });
     expect(m.rpc).not.toHaveBeenCalled();
   });
 
@@ -435,5 +438,34 @@ describe("loadMenuAdminPage", () => {
   ])("a failed or malformed read (%s) fails the load", async (table, answer) => {
     m.tables[table] = answer;
     await expect(loadMenuAdminPage("bistro")).resolves.toEqual({ ok: false, error: "unavailable" });
+  });
+});
+
+describe("a refused menu input names its field", () => {
+  it.each([
+    [
+      "category name",
+      () => upsertCategory("bistro", { category_id: null, name: " ", station: "bar" }),
+      "name",
+    ],
+    [
+      "category station",
+      () => upsertCategory("bistro", { category_id: null, name: "A", station: "patio" }),
+      "station",
+    ],
+    ["item price", () => upsertItem("bistro", { ...itemInput, price_minor: -1 }), "price_minor"],
+    [
+      "item allergens",
+      () => upsertItem("bistro", { ...itemInput, allergens: ["unicorn"] }),
+      "allergens",
+    ],
+    [
+      "item category",
+      () => upsertItem("bistro", { ...itemInput, category_id: undefined }),
+      "category_id",
+    ],
+    ["move index", () => moveItem("bistro", { item_id: I1, to_index: -1 }), "to_index"],
+  ])("%s", async (_n, call, detail) => {
+    await expect(call()).resolves.toEqual({ ok: false, error: "invalid_input", detail });
   });
 });

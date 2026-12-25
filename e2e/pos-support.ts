@@ -427,6 +427,7 @@ export async function sampleFloor() {
       .from("orders")
       .select("id,table_id,status,guest_count,bill_requested_at")
       .eq("tenant_id", TENANT_ID.bistro)
+      .eq("status", "open") // the closed, paid orders of the stats seed (006d) sit on other tables and on S2 too
       .in("table_id", [...label.keys()]),
     "sample orders",
   ) as {

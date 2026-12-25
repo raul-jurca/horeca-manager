@@ -1,5 +1,6 @@
 import type { CSSProperties } from "react";
-import { AlertIcon, CheckIcon, ReceiptIcon, UserIcon, cn } from "@/components/ui";
+import { AlertIcon, CheckIcon, ClockIcon, ReceiptIcon, UserIcon, cn } from "@/components/ui";
+import { reservationsCopy } from "@/lib/copy/reservations";
 import { posCopy } from "@/lib/copy/pos";
 import { tableDensity, type TableBox } from "@/lib/domain/map-geometry";
 import { TABLE_STATE_LABELS, type TableState } from "@/lib/domain/table-state";
@@ -29,6 +30,7 @@ export function TableShape({
   box,
   state,
   elapsed,
+  reservedAt = null,
   selected,
   onSelect,
 }: {
@@ -36,6 +38,8 @@ export function TableShape({
   box: TableBox;
   state: TableState;
   elapsed: string | null;
+  /** "20:30" when a booking on this table starts within the booking length (spec 004 AC 11). */
+  reservedAt?: string | null;
   selected: boolean;
   onSelect: (tableId: string) => void;
 }) {
@@ -84,6 +88,7 @@ export function TableShape({
             <Icon size={12} className="shrink-0" />
             <span className="sr-only">
               {stateWord}, {posCopy.seats(table.seats)}
+              {reservedAt ? `, ${reservationsCopy.staff.reservedBadge(reservedAt)}` : ""}
             </span>
           </>
         ) : (
@@ -98,6 +103,24 @@ export function TableShape({
               <Icon size={14} className="shrink-0" />
               <span className={cn("truncate text-body-sm", !wide && "sr-only")}>{stateWord}</span>
             </span>
+            {reservedAt ? (
+              <span
+                data-testid="reserved-badge"
+                className="tn flex items-center gap-1 truncate rounded-sm bg-info-soft px-1 text-body-sm font-medium text-info-ink"
+              >
+                <ClockIcon size={12} className="shrink-0" />
+                {wide ? (
+                  reservationsCopy.staff.reservedBadge(reservedAt)
+                ) : (
+                  <>
+                    <span aria-hidden="true">{reservedAt}</span>
+                    <span className="sr-only">
+                      {reservationsCopy.staff.reservedBadge(reservedAt)}
+                    </span>
+                  </>
+                )}
+              </span>
+            ) : null}
             {order ? (
               <span className="tn truncate text-body-sm text-ink-muted">
                 {wide ? (

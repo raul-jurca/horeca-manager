@@ -8,6 +8,7 @@ const m = vi.hoisted(() => ({
   after: vi.fn(),
   deliver: vi.fn(),
   getStaffDay: vi.fn(),
+  getReservedBadges: vi.fn(),
 }));
 
 vi.mock("server-only", () => ({}));
@@ -17,6 +18,7 @@ vi.mock("@/lib/auth/require-member", () => ({ requireMember: m.requireMember }))
 vi.mock("@/lib/notifications/deliver", () => ({ deliver: m.deliver }));
 vi.mock("@/lib/reservations/staff-loaders", () => ({
   getStaffDay: m.getStaffDay,
+  getReservedBadges: m.getReservedBadges,
   getStaffAvailability: vi.fn(),
   getFreeTables: vi.fn(),
 }));
@@ -31,6 +33,7 @@ vi.mock("@/lib/supabase/server", () => ({
 }));
 
 import {
+  getReservedBadgesAction,
   assignReservationTable,
   cancelReservation,
   changeReservation,
@@ -393,5 +396,19 @@ describe("updateReservationSettings", () => {
     m.requireMember.mockRejectedValue(new Error("403"));
     await expect(updateReservationSettings("bistro", input)).rejects.toThrow();
     expect(m.rpc).not.toHaveBeenCalled();
+  });
+});
+
+describe("getReservedBadgesAction", () => {
+  it("returns the loader's badges, and its empty list without the feature or role", async () => {
+    m.getReservedBadges.mockResolvedValueOnce([
+      { tableId: "t1", startsAt: "2026-12-25T18:30:00Z" },
+    ]);
+    expect(await getReservedBadgesAction("bistro")).toEqual([
+      { tableId: "t1", startsAt: "2026-12-25T18:30:00Z" },
+    ]);
+    m.getReservedBadges.mockResolvedValueOnce([]);
+    expect(await getReservedBadgesAction("bistro")).toEqual([]);
+    expect(m.getReservedBadges).toHaveBeenCalledWith("bistro");
   });
 });

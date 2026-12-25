@@ -1,0 +1,196 @@
+import Link from "next/link";
+import { useEffect, useRef } from "react";
+import { Button, CloseIcon, buttonClasses } from "@/components/ui";
+import { reservationsCopy } from "@/lib/copy/reservations";
+import {
+  formatClock,
+  formatWhen,
+  noShowAllowed,
+  noShowOpensAt,
+  staffActionsFor,
+  type StaffAction,
+} from "@/lib/domain/reservations/staff-view";
+import type { StaffReservationRow } from "@/lib/reservations/types";
+import { BookingStatus } from "./StatusBadges";
+
+const copy = reservationsCopy.staff;
+
+export type PanelError = { code: string; message: string };
+
+/**
+ * The selected booking: phone (tap to call), note, source, table, and the actions its status allows.
+ * A side panel on tablets (lg and up), a bottom sheet on phones and portrait tablets, like the table
+ * summary of the map. Every button is disabled while a write is pending (no double submit); No-show
+ * stays focusable before start + 15 minutes and explains itself.
+ */
+export function DetailPanel({
+  row,
+  tableLabel,
+  timeZone,
+  nowMs,
+  busy,
+  error,
+  tableHref,
+  onAction,
+  onClose,
+}: {
+  row: StaffReservationRow | null;
+  tableLabel: string | null;
+  timeZone: string;
+  /** Server time, for the no-show window. */
+  nowMs: number;
+  busy: boolean;
+  error: PanelError | null;
+  /** The order screen of the booking's table, when the role may open it. */
+  tableHref: string | null;
+  onAction: (action: StaffAction) => void;
+  onClose: () => void;
+}) {
+  const panel = useRef<HTMLElement>(null);
+  // A disabled button drops focus to the page when a write starts; hand it back to the panel when it ends.
+  useEffect(() => {
+    if (!busy && document.activeElement === document.body) panel.current?.focus();
+  }, [busy]);
+  const base =
+    "rounded-t-card border-t border-line bg-surface-raised p-4 shadow-lg lg:sticky lg:top-4 lg:self-start lg:rounded-card lg:border lg:shadow-none";
+  if (!row) {
+    return (
+      <aside aria-label={copy.detail.label} className={`${base} hidden lg:block`}>
+        <p className="text-body text-ink-muted">{copy.detail.selectPrompt}</p>
+      </aside>
+    );
+  }
+  const actions = staffActionsFor(row.status);
+  const has = (a: StaffAction) => actions.includes(a);
+  const noShowOpen = noShowAllowed(row.starts_at, nowMs);
+  // After "table still occupied" the way forward is another table: Change table becomes the main action.
+  const occupied = error?.code === "table_occupied";
+  const noShowHint = `no-show-hint-${row.id}`;
+  return (
+    <aside
+      ref={panel}
+      tabIndex={-1}
+      aria-label={copy.detail.label}
+      data-testid="detail-panel"
+      className={`${base} focus:outline-none fixed inset-x-0 bottom-0 z-30 max-h-[65dvh] overflow-y-auto lg:max-h-none`}
+    >
+      <div className="flex items-start justify-between gap-3">
+        <div className="min-w-0">
+          <h2 className="truncate text-title font-semibold text-ink">{row.name}</h2>
+          <p className="tn text-body-sm text-ink-muted">
+            {formatWhen(row.starts_at, timeZone)} · {copy.party(row.party)}
+          </p>
+        </div>
+        <div className="flex items-center gap-2">
+          <BookingStatus status={row.status} />
+          <Button
+            variant="ghost"
+            size="icon"
+            aria-label={copy.detail.close}
+            className="lg:hidden"
+            onClick={onClose}
+          >
+            <CloseIcon />
+          </Button>
+        </div>
+      </div>
+
+      <dl className="mt-3 grid grid-cols-[6rem_minmax(0,1fr)] gap-x-3 gap-y-2 text-body">
+        <dt className="text-ink-muted">{copy.detail.phone}</dt>
+        <dd>
+          <a
+            href={`tel:${row.phone}`}
+            aria-label={copy.detail.callGuest(row.phone)}
+            className="tn inline-flex min-h-11 items-center font-medium text-brand-ink underline focus-ring"
+          >
+            {row.phone}
+          </a>
+        </dd>
+        <dt className="text-ink-muted">{copy.detail.table}</dt>
+        <dd className="tn">{tableLabel ?? copy.noTable}</dd>
+        <dt className="text-ink-muted">{copy.detail.source}</dt>
+        <dd>{row.source === "online" ? copy.detail.sourceOnline : copy.detail.sourceStaff}</dd>
+        <dt className="text-ink-muted">{copy.detail.note}</dt>
+        <dd className="break-words">
+          {row.note ?? <span className="text-ink-muted">{copy.detail.noNote}</span>}
+        </dd>
+      </dl>
+
+      {error ? (
+        <div role="alert" className="mt-3 text-body font-medium text-danger-ink">
+          <p>
+            <span aria-hidden="true">! </span>
+            {error.message}
+          </p>
+        </div>
+      ) : null}
+
+      {actions.length > 0 ? (
+        <div className="mt-4 flex flex-wrap gap-2">
+          {has("confirm") ? (
+            <Button disabled={busy} onClick={() => onAction("confirm")}>
+              {copy.confirm}
+            </Button>
+          ) : null}
+          {has("arrived") ? (
+            <Button
+              variant={occupied ? "outline" : "primary"}
+              disabled={busy}
+              onClick={() => onAction("arrived")}
+            >
+              {copy.arrived}
+            </Button>
+          ) : null}
+          {has("change_table") ? (
+            <Button
+              variant={occupied ? "primary" : "outline"}
+              disabled={busy}
+              onClick={() => onAction("change_table")}
+            >
+              {row.table_id ? copy.changeTable : copy.detail.assignTable}
+            </Button>
+          ) : null}
+          {has("change_time") ? (
+            <Button variant="outline" disabled={busy} onClick={() => onAction("change_time")}>
+              {copy.changeTime}
+            </Button>
+          ) : null}
+          {has("no_show") ? (
+            <Button
+              variant="outline"
+              disabled={busy}
+              aria-describedby={noShowOpen ? undefined : noShowHint}
+              data-too-early={noShowOpen ? undefined : "true"}
+              className={noShowOpen ? undefined : "text-ink-muted"}
+              onClick={() => onAction("no_show")}
+            >
+              {copy.noShow}
+            </Button>
+          ) : null}
+          {has("decline") ? (
+            <Button variant="outline" disabled={busy} onClick={() => onAction("decline")}>
+              {copy.decline}
+            </Button>
+          ) : null}
+          {has("cancel") ? (
+            <Button variant="outline" disabled={busy} onClick={() => onAction("cancel")}>
+              {copy.cancel}
+            </Button>
+          ) : null}
+        </div>
+      ) : null}
+      {has("no_show") && !noShowOpen ? (
+        <p id={noShowHint} className="mt-2 text-body-sm text-ink-muted">
+          {copy.detail.noShowFrom(
+            formatClock(new Date(noShowOpensAt(row.starts_at)).toISOString(), timeZone),
+          )}
+        </p>
+      ) : null}
+      {row.status === "seated" && tableHref ? (
+        <Link href={tableHref} className={buttonClasses({ variant: "outline", className: "mt-4" })}>
+          {copy.detail.openTable}
+        </Link>
+      ) : null}
+    </aside>
+  );
+}

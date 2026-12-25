@@ -7,6 +7,7 @@ import { tenantHref } from "@/lib/routing/tenant-path.server";
 import {
   Badge,
   Button,
+  CalendarIcon,
   ChefIcon,
   GridIcon,
   ListIcon,
@@ -50,6 +51,8 @@ export async function StaffHeader({
     { path: "/pos/orders", label: "Orders", icon: <ReceiptIcon />, show: true },
     { path: "/pos/kitchen", label: "Kitchen", icon: <ChefIcon />, show: true },
     { path: "/pos/bar", label: "Bar", icon: <ChefIcon />, show: true },
+    // Shown only with the `reservations` feature (the filter below reads it from the route map).
+    { path: "/pos/reservations", label: "Reservations", icon: <CalendarIcon />, show: true },
     { path: "/manage", label: "Manage", icon: <ListIcon />, show: roleMayOpen("manage", role) },
     {
       path: "/manage/qr",

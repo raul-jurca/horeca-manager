@@ -34,7 +34,12 @@ function make(over: Partial<PosMapTable> = {}): PosMapTable {
 function renderShape(
   table: PosMapTable,
   state: TableState,
-  extra: { elapsed?: string | null; selected?: boolean; onSelect?: (id: string) => void } = {},
+  extra: {
+    elapsed?: string | null;
+    selected?: boolean;
+    reservedAt?: string | null;
+    onSelect?: (id: string) => void;
+  } = {},
   viewport = { width: 880, height: 616 },
 ) {
   const [box] = computeMapLayout(
@@ -47,6 +52,7 @@ function renderShape(
       box={box!}
       state={state}
       elapsed={extra.elapsed ?? null}
+      reservedAt={extra.reservedAt ?? null}
       selected={extra.selected ?? false}
       onSelect={extra.onSelect ?? (() => {})}
     />,
@@ -97,6 +103,38 @@ describe("TableShape", () => {
     // visually just "3 · 5 min": the word sits in an sr-only span
     const hidden = [...button.querySelectorAll(".sr-only")].map((e) => e.textContent);
     expect(hidden).toEqual(["Seated", " guests"]);
+  });
+
+  describe("reserved badge (spec 004 AC 11)", () => {
+    it("spells out 'Reserved 20:30' as text with a clock icon on a wide tile", () => {
+      renderShape(make({ label: "S6", seats: 8, shape: "rectangle", width: 4 }), "free", {
+        reservedAt: "20:30",
+      });
+      const badge = screen.getByTestId("reserved-badge");
+      expect(badge.textContent).toBe("Reserved 20:30");
+      expect(badge.querySelector("svg")).not.toBeNull();
+      expect(screen.getByRole("button").textContent).toContain("Free");
+    });
+
+    it("shows the time with a clock on a narrow tile, the word 'Reserved' kept for screen readers", () => {
+      renderShape(make({ seats: 2 }), "free", { reservedAt: "20:30" });
+      const badge = screen.getByTestId("reserved-badge");
+      expect(badge.querySelector("span[aria-hidden]")?.textContent).toBe("20:30");
+      expect(badge.querySelector(".sr-only")?.textContent).toBe("Reserved 20:30");
+    });
+
+    it("is in the accessible text of a stool", () => {
+      renderShape(make({ shape: "stool", width: 1, height: 1, seats: 1, label: "B3" }), "free", {
+        reservedAt: "20:30",
+      });
+      expect(screen.getByRole("button").textContent).toContain("Reserved 20:30");
+    });
+
+    it("shows nothing without a booking", () => {
+      renderShape(make(), "free");
+      expect(screen.queryByTestId("reserved-badge")).toBeNull();
+      expect(screen.getByRole("button").textContent).not.toContain("Reserved");
+    });
   });
 
   it("shows no guests line for a free table", () => {

@@ -68,7 +68,27 @@ describe("StaffHeader", () => {
 
   it("service or full plan: manager sees everything", async () => {
     await setup("manager", [...FULL, "reservations", "queue"]);
-    expect(names()).toEqual(["POS", "Orders", "Kitchen", "Bar", "Manage", "QR code"]);
+    expect(names()).toEqual([
+      "POS",
+      "Orders",
+      "Kitchen",
+      "Bar",
+      "Reservations",
+      "Manage",
+      "QR code",
+    ]);
+  });
+
+  it("shows Reservations only with the reservations feature", async () => {
+    await setup("waiter", FULL);
+    expect(screen.queryByRole("link", { name: "Reservations" })).toBeNull();
+  });
+
+  it("links to the reservations screen for a host", async () => {
+    await setup("host", [...FULL, "reservations"]);
+    expect(screen.getByRole("link", { name: "Reservations" }).getAttribute("href")).toBe(
+      "/r/bistro/pos/reservations",
+    );
   });
 
   it("kds-only: stations only", async () => {

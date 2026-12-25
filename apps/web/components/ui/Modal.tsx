@@ -79,7 +79,7 @@ export function Modal({
         aria-labelledby={titleId}
         tabIndex={-1}
         onKeyDown={onKeyDown}
-        className="w-full max-w-lg rounded-card bg-surface-raised p-6 text-ink shadow-lg focus:outline-none"
+        className="max-h-[92dvh] w-full max-w-lg overflow-y-auto rounded-card bg-surface-raised p-6 text-ink shadow-lg focus:outline-none"
       >
         <div className="mb-4 flex items-start justify-between gap-4">
           <h2 id={titleId} className="font-serif text-3xl leading-9">

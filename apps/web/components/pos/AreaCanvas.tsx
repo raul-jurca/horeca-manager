@@ -55,11 +55,14 @@ export function AreaCanvas({
   selectedId,
   onSelect,
   elapsedLabel,
+  reservedAt,
 }: {
   area: PosMapArea;
   selectedId: string | null;
   onSelect: (id: string) => void;
   elapsedLabel: (t: PosMapTable) => string | null;
+  /** Table id -> "HH:MM" of a booking starting soon on it. Absent without the reservations feature. */
+  reservedAt?: Readonly<Record<string, string>>;
 }) {
   const holder = useRef<HTMLDivElement>(null);
   const [viewport, setViewport] = useState<Size>(MAP_VIEWPORT_TABLET);
@@ -129,6 +132,7 @@ export function AreaCanvas({
             box={boxes.get(t.id)!}
             state={stateOfMapTable(t)}
             elapsed={elapsedLabel(t)}
+            reservedAt={reservedAt?.[t.id] ?? null}
             selected={t.id === selectedId}
             onSelect={onSelect}
           />

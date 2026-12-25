@@ -1,0 +1,181 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+const m = vi.hoisted(() => ({
+  resetForEmail: vi.fn(),
+  hasRecoverySession: vi.fn(),
+  loadMyTenants: vi.fn(),
+  rpc: vi.fn(),
+  updateUser: vi.fn(),
+  signOut: vi.fn(),
+  issueReauthToken: vi.fn(),
+  tenantHref: vi.fn(),
+  redirect: vi.fn((url: string) => {
+    throw new Error(`REDIRECT:${url}`);
+  }),
+}));
+
+vi.mock("server-only", () => ({}));
+vi.mock("next/navigation", () => ({ redirect: m.redirect }));
+vi.mock("@/lib/supabase/mailer", () => ({
+  createMailerClient: () => ({ auth: { resetPasswordForEmail: m.resetForEmail } }),
+}));
+vi.mock("@/lib/auth/recovery-check", () => ({ hasRecoverySession: m.hasRecoverySession }));
+vi.mock("@/lib/auth/reauth-token", () => ({ issueReauthToken: m.issueReauthToken }));
+vi.mock("@/lib/routing/tenant-path.server", () => ({ tenantHref: m.tenantHref }));
+vi.mock("@/lib/account/memberships", async (orig) => ({
+  ...(await orig<typeof import("@/lib/account/memberships")>()),
+  loadMyTenants: m.loadMyTenants,
+}));
+vi.mock("@/lib/supabase/server", () => ({
+  createClient: async () => ({
+    rpc: m.rpc,
+    auth: { updateUser: m.updateUser, signOut: m.signOut },
+  }),
+}));
+
+import { requestPasswordReset, resetPassword } from "./actions";
+
+const form = (o: Record<string, string>) => {
+  const f = new FormData();
+  for (const [k, v] of Object.entries(o)) f.set(k, v);
+  return f;
+};
+const real = (slug = "bar") => ({ slug, name: slug.toUpperCase(), is_demo: false, role: "waiter" });
+const set = { new_password: "new-password-12", confirm_password: "new-password-12" };
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  vi.spyOn(console, "error").mockImplementation(() => {});
+  m.resetForEmail.mockResolvedValue({ error: null });
+  m.hasRecoverySession.mockResolvedValue({ userId: "u1" });
+  m.loadMyTenants.mockResolvedValue([real()]);
+  m.rpc.mockResolvedValue({ data: false, error: null });
+  m.updateUser.mockResolvedValue({ error: null });
+  m.signOut.mockResolvedValue({ error: null });
+  m.tenantHref.mockImplementation(async (slug: string, path: string) => `/r/${slug}${path}`);
+});
+
+describe("requestPasswordReset", () => {
+  it("sends the mail with the cookie-less mailer and answers neutrally", async () => {
+    const res = await requestPasswordReset(null, form({ email: "ana@bar.test", tenant: "bar" }));
+    expect(res).toEqual({ ok: true, data: undefined });
+    expect(m.resetForEmail).toHaveBeenCalledWith("ana@bar.test", {
+      redirectTo: expect.stringMatching(/\/auth\/reset$/),
+    });
+  });
+
+  it("sends nothing for a demo account and gives the SAME answer", async () => {
+    const real = await requestPasswordReset(null, form({ email: "ana@bar.test" }));
+    const demo = await requestPasswordReset(null, form({ email: "Waiter@Bistro.DEMO" }));
+    expect(demo).toEqual(real);
+    expect(m.resetForEmail).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    [
+      "an Auth error (unknown email, rate limit)",
+      () =>
+        m.resetForEmail.mockResolvedValue({
+          error: { status: 429, code: "over_email_send_rate_limit" },
+        }),
+    ],
+    ["a thrown error", () => m.resetForEmail.mockRejectedValue(new Error("network"))],
+  ])("still answers neutrally on %s", async (_n, arrange) => {
+    arrange();
+    expect(await requestPasswordReset(null, form({ email: "nobody@bar.test" }))).toEqual({
+      ok: true,
+      data: undefined,
+    });
+  });
+
+  it.each([
+    ["not an email", "nope"],
+    ["empty", ""],
+    ["too long", `${"a".repeat(320)}@x.test`],
+  ])("refuses %s without sending", async (_n, email) => {
+    expect(await requestPasswordReset(null, form({ email }))).toEqual({
+      ok: false,
+      error: "invalid_input",
+    });
+    expect(m.resetForEmail).not.toHaveBeenCalled();
+  });
+
+  it("refuses a malformed tenant slug", async () => {
+    expect(await requestPasswordReset(null, form({ email: "a@b.test", tenant: "WWW" }))).toEqual({
+      ok: false,
+      error: "invalid_input",
+    });
+  });
+});
+
+describe("resetPassword", () => {
+  it("needs a session from an emailed link", async () => {
+    m.hasRecoverySession.mockResolvedValue(null);
+    expect(await resetPassword(null, form(set))).toEqual({ ok: false, error: "link_expired" });
+    expect(m.updateUser).not.toHaveBeenCalled();
+  });
+
+  it("a demo-only account is refused before Auth is called", async () => {
+    m.loadMyTenants.mockResolvedValue([{ ...real("bistro"), is_demo: true }]);
+    expect(await resetPassword(null, form(set))).toEqual({
+      ok: false,
+      error: "demo_account_locked",
+    });
+    expect(m.updateUser).not.toHaveBeenCalled();
+  });
+
+  it("unreadable memberships stop the reset", async () => {
+    m.loadMyTenants.mockResolvedValue(null);
+    expect(await resetPassword(null, form(set))).toEqual({ ok: false, error: "unavailable" });
+    expect(m.updateUser).not.toHaveBeenCalled();
+  });
+
+  it("two different passwords are refused with our own message", async () => {
+    const res = await resetPassword(null, form({ ...set, confirm_password: "other-password-1" }));
+    expect(res).toMatchObject({
+      ok: false,
+      error: "invalid_input",
+      detail: "The passwords do not match",
+    });
+    expect(m.updateUser).not.toHaveBeenCalled();
+  });
+
+  it("one restaurant: sets the password (no current one), ends other sessions, goes to its /pos", async () => {
+    await expect(resetPassword(null, form(set))).rejects.toThrow("REDIRECT:/r/bar/pos");
+    expect(m.updateUser).toHaveBeenCalledWith({ password: "new-password-12" });
+    expect(m.signOut).toHaveBeenCalledWith({ scope: "others" });
+  });
+
+  it("several restaurants: returns a chooser instead of redirecting", async () => {
+    m.loadMyTenants.mockResolvedValue([real("bar"), real("cafe")]);
+    expect(await resetPassword(null, form(set))).toEqual({
+      ok: true,
+      data: {
+        kind: "tenants",
+        tenants: [
+          { name: "BAR", href: "/r/bar/pos" },
+          { name: "CAFE", href: "/r/cafe/pos" },
+        ],
+      },
+    });
+    expect(m.redirect).not.toHaveBeenCalled();
+  });
+
+  it("a platform admin goes to /admin with a fresh re-auth token", async () => {
+    m.rpc.mockResolvedValue({ data: true, error: null });
+    m.loadMyTenants.mockResolvedValue([]);
+    await expect(resetPassword(null, form(set))).rejects.toThrow("REDIRECT:/admin");
+    expect(m.issueReauthToken).toHaveBeenCalledWith("admin", "u1");
+  });
+
+  it("no restaurant and not an admin goes to the start page", async () => {
+    m.loadMyTenants.mockResolvedValue([]);
+    await expect(resetPassword(null, form(set))).rejects.toThrow("REDIRECT:/");
+  });
+
+  it("an Auth refusal comes back as a code and no redirect", async () => {
+    m.updateUser.mockResolvedValue({ error: { status: 422, code: "weak_password" } });
+    expect(await resetPassword(null, form(set))).toEqual({ ok: false, error: "weak_password" });
+    expect(m.redirect).not.toHaveBeenCalled();
+  });
+});

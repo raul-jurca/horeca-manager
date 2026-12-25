@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
 import { connection } from "next/server";
+import { Suspense } from "react";
+import { ThemeSetting } from "@/components/account/ThemeSetting";
 import { DemoPlanSwitch } from "@/components/staff/DemoPlanSwitch";
 import { PlanListener } from "@/components/staff/PlanListener";
 import { StaffHeader } from "@/components/staff/StaffHeader";
@@ -30,6 +32,9 @@ export default async function ManageLayout({
   );
   return (
     <>
+      <Suspense fallback={null}>
+        <ThemeSetting />
+      </Suspense>
       <PlanListener tenantId={tenant.id} />
       {isDemoTenant(tenant) ? (
         <DemoPlanSwitch tenantSlug={tenant.slug} currentPlan={planCode} />

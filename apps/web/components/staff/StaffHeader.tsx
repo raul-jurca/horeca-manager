@@ -1,4 +1,6 @@
+import Link from "next/link";
 import type { Feature, TenantRole } from "@repo/shared";
+import { ACCOUNT_COPY } from "@/lib/copy/account";
 import { signOut } from "@/app/r/[tenant]/login/actions";
 import { featuresForPath, roleMayOpen } from "@/lib/domain/staff-areas";
 import { tenantHref } from "@/lib/routing/tenant-path.server";
@@ -20,7 +22,8 @@ import { StaffNavLinks } from "./StaffNavLinks";
  * Server Component. Props:
  * - `tenantName`: restaurant display name.
  * - `tenantSlug`: tenant slug, sent as hidden `tenant` to the sign-out action.
- * - `displayName`: the member's display name (amendment 1), shown with the role.
+ * - `displayName`: the member's display name (amendment 1), shown with the role. The chip links to
+ *   "My account" (spec 010 AC 1).
  * - `role`: the user's role at this tenant, shown as a text badge.
  * - `features`: the plan's feature keys; a link shows only when the plan has the feature its
  *   route needs (`featuresForPath`, the same map the proxy uses). Convenience only: the
@@ -62,18 +65,23 @@ export async function StaffHeader({
       icon: c.icon,
     })),
   );
+  const accountHref = await tenantHref(tenantSlug, "/account");
   return (
     <TopBar
       title={tenantName}
       nav={<StaffNavLinks items={items} />}
       actions={
         <>
-          <p className="flex min-h-11 items-center gap-2 text-body-sm text-ink-muted">
+          <Link
+            href={accountHref}
+            aria-label={ACCOUNT_COPY.links.accountOf(displayName)}
+            className="flex min-h-11 items-center gap-2 rounded-pill px-2 text-body-sm text-ink-muted hover:bg-surface-sunken focus-ring"
+          >
             <Badge tone="brand" icon={<UserIcon size={14} />}>
               {role}
             </Badge>
             <span className="max-w-[16rem] truncate">{displayName}</span>
-          </p>
+          </Link>
           <form action={signOut}>
             <input type="hidden" name="tenant" value={tenantSlug} />
             <Button type="submit" variant="outline" size="sm">

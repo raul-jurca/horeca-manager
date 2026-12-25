@@ -8,6 +8,10 @@ describe("staffAreaOf", () => {
     ["/manage/menu/3", "manage"],
     ["/pos", "pos"],
     ["/pos/tables", "pos"],
+    ["/account", "account"],
+    ["/account/", "account"],
+    ["/%61ccount", "account"],
+    ["/account.rsc", "account"],
     ["//manage", "manage"],
     ["/./manage", "manage"],
     ["/%6Danage", "manage"],
@@ -24,10 +28,18 @@ describe("staffAreaOf", () => {
     ["/pos%5C..%5Cmenu", "pos"],
   ])("%s -> %s", (path, area) => expect(staffAreaOf(path)).toBe(area));
 
-  it.each(["/", "/login", "/menu", "/managed", "/posts", "/Manage", "/x/manage", "/__proto__"])(
-    "%s is public",
-    (path) => expect(staffAreaOf(path)).toBeNull(),
-  );
+  it.each([
+    "/",
+    "/login",
+    "/menu",
+    "/managed",
+    "/posts",
+    "/accounts",
+    "/forgot-password",
+    "/Manage",
+    "/x/manage",
+    "/__proto__",
+  ])("%s is public", (path) => expect(staffAreaOf(path)).toBeNull());
 
   it("does not throw on malformed escapes", () => {
     expect(staffAreaOf("/%E0%A4%A")).toBeNull();
@@ -71,7 +83,7 @@ describe("featuresForPath", () => {
     ["/manage/qr/svg", ["menu_admin"]],
   ])("%s needs %j", (path, features) => expect(featuresForPath(path)).toEqual(features));
 
-  it.each(["/", "/login", "/menu", "/menu/abc", "/managed", "/kitchen"])(
+  it.each(["/", "/login", "/menu", "/menu/abc", "/managed", "/kitchen", "/account", "/account/x"])(
     "%s needs no feature",
     (path) => expect(featuresForPath(path)).toEqual([]),
   );

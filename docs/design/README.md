@@ -187,6 +187,82 @@ components (render props) → `ui` primitives → `lib/domain` for the rules. Co
 | `DescriptionList` | Label and value pairs (a bill summary, a record's details). |
 | `LinkTabs` | Tabs whose state lives in the URL (`?tab=`); `aria-current="page"`. |
 | `Tabs` | Tabs that switch content in place; arrow keys, `aria-selected`, optional panels. |
+| `Skeleton.Line/Block/Circle`, `CardSkeleton`, `DataTableSkeleton`, `ListRowsSkeleton`, `StatBlockSkeleton`, `TableMapSkeleton`, `KdsTicketSkeleton` | Loading placeholders. Always inside a `LoadingRegion`; see "Loading". |
+| `LoadingRegion` | The wrapper of a placeholder: `aria-busy`, one hidden status label, delayed fade-in, "Try again" after 10 s. |
 | `Modal` | A blocking dialog with focus trap and Escape. |
 | `TopBar`, `StaffNav` | The page header and the staff navigation. |
 | `icons` | Decorative 24px stroke icons; pass `aria-label` to make one meaningful. |
+
+## Loading
+
+Spec 014. A placeholder shows that content is coming and keeps the page from jumping when it
+arrives. It is built only from tokens (`skeleton`, `skeleton-duration`, `skeleton-delay`, radius and
+type tokens), never a raw colour.
+
+**Where a skeleton appears**
+
+- Every `loading.tsx` shows a skeleton shaped like the page. A `/manage` page whose shape differs
+  from the `manage/(area)` one has its own `loading.tsx`.
+- A Suspense boundary that streams its own section uses a composed skeleton as its fallback.
+- **One placeholder per route.** If a route has a `loading.tsx` and the page also wraps its content in an
+  outer `<Suspense>`, either both render the same composed skeleton inside the same wrapper element
+  (React then keeps the DOM and the animation), or the page drops the outer Suspense. A skeleton never
+  disappears and comes back during one navigation. Inner boundaries are only for sections that stream alone.
+- A composed skeleton uses the same layout primitives as its real component, so the same props give the
+  same rows and columns and the same size. There is one per real component: `CardSkeleton`,
+  `DataTableSkeleton` (takes `DataTableColumnLayout[]` and `rows`), `ListRowsSkeleton`,
+  `StatBlockSkeleton`, `TableMapSkeleton`, `KdsTicketSkeleton`. A status pill has none; use a pill-sized
+  `Skeleton.Block`.
+
+**Where it does not**
+
+- A pending form submit or POS action: the button shows its pending label ("Saving…"), stays disabled and
+  keeps its width; the item being changed shows its pending state.
+- "Load 50 more": 3 `DataTableSkeleton` rows (`showHeader={false}`) below the list; the rows already there stay.
+- Stats "Refresh": the numbers stay, with "Updating…" next to "Up to HH:MM".
+- Polling and Realtime refreshes (POS, kitchen and bar display, queue, TV screen) update in place and never
+  show a skeleton. A refresh is a client state update, or `router.refresh()` inside a transition. It never
+  changes the key of a Suspense boundary or its parent, never remounts it, and a handler never calls
+  `router.push` or `router.replace` to the same URL. Moving to another table is a navigation and may show one.
+- A failed refresh or an offline device keeps the current content (offline wording belongs to spec 007).
+- An error goes to the route's `error.tsx`.
+
+**Motion**
+
+- A pulse (opacity), not a shimmer: `skeleton-duration` 1.6 s, `ease-in-out`, infinite.
+- The skeleton fades in after `skeleton-delay` (150 ms), so a faster load shows nothing. There is no minimum
+  time on screen; real content is never held back.
+- The appearance and the pulse are separate animations (`.skeleton-appear` on the wrapper,
+  `.skeleton-pulse` on each shape). Under `prefers-reduced-motion: reduce` the pulse is off and the
+  appearance is a step with no fade that still waits 150 ms.
+- It is hidden with opacity only, never `display` or `visibility`, so it keeps its box.
+- It reserves the final width and height. Layout shift is 0.1 or less on the public menu, the POS table
+  map and the `/manage` stats page.
+
+**Accessibility**
+
+- `LoadingRegion` sets `aria-busy="true"` and renders one visually hidden `role="status"` label,
+  "Loading <what>…". Every shape is `aria-hidden`. `aria-busy` goes when the content replaces the region.
+- After 10 s the label becomes "Still loading…" and a "Try again" button appears. It reloads the document
+  (`location.reload()`), because `router.refresh()` does not restart a pending navigation. The timer is a
+  small client component and is cleared on unmount. `LoadingRegion` itself is a server component.
+- A skeleton never imitates a status colour. `TableMapSkeleton` tiles are neutral: no state colour, icon or word.
+
+**Reference example** (a table on `surface`, in a `loading.tsx`)
+
+```tsx
+import { DataTableSkeleton, LoadingRegion, Skeleton } from "@/components/ui";
+import { ordersColumns } from "@/components/orders/columns"; // the same layout the real table uses
+
+export default function Loading() {
+  return (
+    <LoadingRegion what="orders" className="space-y-4">
+      <Skeleton.Line text="title" width={30} />
+      <DataTableSkeleton columns={ordersColumns} rows={6} />
+    </LoadingRegion>
+  );
+}
+```
+
+**Don't place skeletons on `surface-sunken` panels.** The `skeleton` token equals `surface-sunken`, so a
+shape on one would be invisible. Put skeletons on `surface` or `canvas`.

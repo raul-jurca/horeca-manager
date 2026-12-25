@@ -4,7 +4,7 @@ import { allowedActions, canTransition, type LineAction } from "./line-status";
 
 // Expected rules, written out from the SQL (not derived from the implementation):
 // pos_set_line_status: owner/manager/waiter; sent->preparing, sent|preparing->ready,
-//   sent|preparing|ready->served.
+//   sent|preparing|ready->served. Kitchen: preparing and ready only (the station transitions).
 // pos_void_line: owner/manager; sent|preparing|ready->voided.
 const STATUS_RULES: [LineStatus, LineStatus][] = [
   ["sent", "preparing"],
@@ -20,6 +20,8 @@ const has = (list: readonly [LineStatus, LineStatus][], f: LineStatus, t: LineSt
 
 function expected(from: LineStatus, to: LineStatus, role: TenantRole): boolean {
   if (to === "voided") return (role === "owner" || role === "manager") && VOID_FROM.includes(from);
+  if (role === "kitchen")
+    return (to === "preparing" || to === "ready") && has(STATUS_RULES, from, to);
   return role !== "host" && has(STATUS_RULES, from, to);
 }
 
@@ -75,8 +77,12 @@ describe("allowedActions", () => {
         expect(actions.includes("ready")).toBe(canTransition(status, "ready", role));
         expect(actions.includes("served")).toBe(canTransition(status, "served", role));
         expect(actions.includes("void")).toBe(canTransition(status, "voided", role));
-        expect(actions.includes("edit")).toBe(status === "draft" && role !== "host");
-        expect(actions.includes("remove")).toBe(status === "draft" && role !== "host");
+        expect(actions.includes("edit")).toBe(
+          status === "draft" && role !== "host" && role !== "kitchen",
+        );
+        expect(actions.includes("remove")).toBe(
+          status === "draft" && role !== "host" && role !== "kitchen",
+        );
       }
     }
   });

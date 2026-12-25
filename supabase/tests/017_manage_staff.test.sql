@@ -256,12 +256,12 @@ select is(pg_temp.try($$select * from public.accept_invite('17aa0000-0000-0000-0
 reset role;
 
 select pg_temp.as_user('os');
-select is((select invitable_roles from public.manage_staff_summary(pg_temp.t('S'))), array['manager', 'host', 'waiter'], 'Service: manager, host and waiter are offered to an owner');
+select is((select invitable_roles from public.manage_staff_summary(pg_temp.t('S'))), array['manager', 'host', 'waiter', 'kitchen'], 'Service: manager, host, waiter and kitchen are offered to an owner');
 select is(pg_temp.try($$select * from public.manage_invite_staff(pg_temp.t('S'), 'sh@st.local', 'host')$$), 'ok', 'Service: inviting a host works');
 select is(pg_temp.try($$select * from public.manage_invite_staff(pg_temp.t('S'), 'sw@st.local', 'waiter')$$), 'ok', 'Service: inviting a waiter works');
 reset role;
 select pg_temp.as_user('ms');
-select is((select invitable_roles from public.manage_staff_summary(pg_temp.t('S'))), array['host', 'waiter'], 'a manager is offered host and waiter only');
+select is((select invitable_roles from public.manage_staff_summary(pg_temp.t('S'))), array['host', 'waiter', 'kitchen'], 'a manager is offered host, waiter and kitchen only');
 reset role;
 
 -- the gate also checks the feature menu_admin first

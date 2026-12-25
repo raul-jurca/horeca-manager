@@ -9,6 +9,7 @@ import {
   MEMBER_SEEN_MIN_AGE_MINUTES,
   ROLE_PLAN_FEATURE,
   STAFF_INVITE_ROLES,
+  TENANT_ROLES,
   inviteStaffInputSchema,
   memberNameSchema,
   removeMemberInputSchema,
@@ -23,7 +24,7 @@ import {
 } from "./index";
 
 // Every migration from this part on, in order: a later part may `create or replace` one of the functions below
-// (006k adds kitchen), so each parity check reads the LAST definition.
+// (006k added kitchen), so each parity check reads the LAST definition.
 const migrationsDir = new URL("../../../supabase/migrations/", import.meta.url);
 const sql = readdirSync(migrationsDir)
   .filter((f) => f >= "20270105000000" && f.endsWith(".sql"))
@@ -75,6 +76,18 @@ describe("staff roles (parity with private.is_staff_role and friends)", () => {
     const body = latest("is_staff_role");
     const roles = [...body.matchAll(/'([a-z]+)'/g)].map((m) => m[1]);
     expect(roles).toEqual([...INVITE_ROLES]);
+  });
+  it("TENANT_ROLES is the enum: every migration that adds a value, and INVITE_ROLES", () => {
+    const added = [...sql.matchAll(/alter type public\.tenant_role add value '([a-z]+)'/g)].map(
+      (m) => m[1],
+    );
+    expect(added).toEqual(["kitchen"]);
+    expect([...TENANT_ROLES].sort()).toEqual([...INVITE_ROLES].sort());
+  });
+  it("kitchen is a staff role that needs kds and that a manager manages", () => {
+    expect(INVITE_ROLES).toContain("kitchen");
+    expect(ROLE_PLAN_FEATURE.kitchen).toBe("kds");
+    expect(MANAGER_MANAGED_ROLES).toContain("kitchen");
   });
   it("STAFF_INVITE_ROLES is INVITE_ROLES without owner", () => {
     expect([...STAFF_INVITE_ROLES]).toEqual(INVITE_ROLES.filter((r) => r !== "owner"));

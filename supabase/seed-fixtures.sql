@@ -171,7 +171,7 @@ on conflict do nothing;
 
 
 insert into public.tenant_members (tenant_id, user_id, role, display_name) values
-  ('10000000-0000-0000-0000-000000000002', '11111111-0000-0000-0000-000000000007', 'waiter', 'Radu Ionescu')
+  ('10000000-0000-0000-0000-000000000002', '11111111-0000-0000-0000-000000000007', 'kitchen', 'Radu Ionescu')
 on conflict do nothing;
 
 

@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { RESERVATION_ERROR_CODES } from "@repo/shared";
+import { HONEYPOT_FIELD } from "@/lib/reservations/honeypot";
 
 const m = vi.hoisted(() => ({ rpc: vi.fn(), after: vi.fn(), deliver: vi.fn() }));
 
@@ -90,14 +91,17 @@ describe("createGuestBooking", () => {
   });
 
   it("rejects a filled honeypot without touching the database", async () => {
-    const res = await createGuestBooking("bistro", { ...input, website: "http://spam.test" });
+    const res = await createGuestBooking("bistro", {
+      ...input,
+      [HONEYPOT_FIELD]: "http://spam.test",
+    });
     expect(res).toMatchObject({ ok: false, error: { code: "invalid_input" } });
     expect(m.rpc).not.toHaveBeenCalled();
     expect(m.after).not.toHaveBeenCalled();
   });
 
   it("accepts an empty or whitespace honeypot", async () => {
-    expect(await createGuestBooking("bistro", { ...input, website: "  " })).toMatchObject({
+    expect(await createGuestBooking("bistro", { ...input, [HONEYPOT_FIELD]: "  " })).toMatchObject({
       ok: true,
     });
   });

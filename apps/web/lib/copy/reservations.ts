@@ -37,8 +37,6 @@ export const reservationsCopy = {
     bigParty: (n: number) => `For more than ${n} guests, please call`,
     callUs: (phone: string) => `Call ${phone}`,
     demoNotice: "Demo: nothing is sent, don't enter real details",
-    requestedNotice: (channel: "email" | "phone") =>
-      `We'll confirm by ${channel === "email" ? "email" : "phone"}`,
     back: "Back to the restaurant",
     loadingTimes: "Loading times",
     timesAvailable: (n: number) => `${n} ${n === 1 ? "time" : "times"} available`,

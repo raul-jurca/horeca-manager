@@ -194,7 +194,7 @@ describe("BookingForm submit", () => {
     await waitFor(() => expect(push).toHaveBeenCalledWith(`/r/bistro/book/${"a".repeat(32)}`));
     expect(createGuestBooking).toHaveBeenCalledWith(
       "bistro",
-      expect.objectContaining({ party: 2, channel: "email", website: "" }),
+      expect.objectContaining({ party: 2, channel: "email", hm_extra_info: "" }),
     );
   });
 

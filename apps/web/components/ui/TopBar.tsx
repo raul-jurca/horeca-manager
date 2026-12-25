@@ -2,7 +2,13 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { cn } from "./cn";
 
-export type StaffNavItem = { href: string; label: string; icon?: ReactNode };
+export type StaffNavItem = {
+  href: string;
+  label: string;
+  icon?: ReactNode;
+  /** `false` turns the link prefetch off (default: Next.js decides). */
+  prefetch?: boolean;
+};
 
 /**
  * Pill navigation for staff screens. Server Component: the caller passes the
@@ -29,6 +35,7 @@ export function StaffNav({
             <li key={item.href}>
               <Link
                 href={item.href}
+                prefetch={item.prefetch}
                 aria-current={active ? "page" : undefined}
                 className={cn(
                   "inline-flex min-h-11 items-center gap-2 rounded-pill px-4 text-body font-medium",

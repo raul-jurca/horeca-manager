@@ -27,6 +27,7 @@ export async function ManageShell({
       label: e.label,
       icon: MANAGE_NAV_ICONS[e.icon],
       note: e.leavesAdmin ? "Leaves Admin and locks it" : undefined,
+      prefetch: e.leavesAdmin ? false : undefined,
     })),
   );
   const copy = MANAGE_COPY.shell;

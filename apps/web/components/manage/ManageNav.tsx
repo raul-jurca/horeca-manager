@@ -5,7 +5,14 @@ import { usePathname } from "next/navigation";
 import type { ReactNode } from "react";
 import { cn } from "@/components/ui";
 
-export type ManageNavItem = { href: string; label: string; icon: ReactNode; note?: string };
+export type ManageNavItem = {
+  href: string;
+  label: string;
+  icon: ReactNode;
+  note?: string;
+  /** `false` for a link out of `/manage` (see `StaffHeader`: a prefetch there would revoke the manage token). */
+  prefetch?: boolean;
+};
 
 /**
  * Admin navigation. Client-only for the pathname (the visible path is `/r/bistro/manage/qr` or `/manage/qr`
@@ -26,6 +33,7 @@ export function ManageNav({ items, label }: { items: ManageNavItem[]; label: str
             <li key={item.href} className="shrink-0">
               <Link
                 href={item.href}
+                prefetch={item.prefetch}
                 aria-current={active ? "page" : undefined}
                 className={cn(
                   "flex min-h-11 items-center gap-3 rounded-lg px-4 text-body font-medium focus-ring",

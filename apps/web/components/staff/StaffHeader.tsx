@@ -27,6 +27,9 @@ import { StaffNavLinks } from "./StaffNavLinks";
  * - `displayName`: the member's display name (amendment 1), shown with the role. The chip links to
  *   "My account" (spec 010 AC 1).
  * - `role`: the user's role at this tenant, shown as a text badge.
+ * - `inManage`: the header is shown on a `/manage` page. Then no link out of `/manage` is prefetched: in a
+ *   production build the proxy cannot tell a prefetch from a real navigation (Next.js strips the prefetch headers
+ *   before it), so a prefetched `/pos` page would revoke the manage token (spec 006 AC 3).
  * - `features`: the plan's feature keys; a link shows only when the plan has the feature its
  *   route needs (`featuresForPath`, the same map the proxy uses). Convenience only: the
  *   proxy and `requireFeature` are the guards.
@@ -40,12 +43,14 @@ export async function StaffHeader({
   displayName,
   role,
   features,
+  inManage = false,
 }: {
   tenantName: string;
   tenantSlug: string;
   displayName: string;
   role: TenantRole;
   features: readonly Feature[];
+  inManage?: boolean;
 }) {
   const candidates = [
     { path: "/pos", label: "POS", icon: <GridIcon />, show: true },
@@ -69,6 +74,7 @@ export async function StaffHeader({
       href: await tenantHref(tenantSlug, c.path),
       label: c.label,
       icon: c.icon,
+      prefetch: inManage && !c.path.startsWith("/manage") ? false : undefined,
     })),
   );
   const accountHref = await tenantHref(tenantSlug, "/account");
@@ -80,6 +86,7 @@ export async function StaffHeader({
         <>
           <Link
             href={accountHref}
+            prefetch={inManage ? false : undefined}
             aria-label={ACCOUNT_COPY.links.accountOf(displayName)}
             className="flex min-h-11 items-center gap-2 rounded-pill px-2 text-body-sm text-ink-muted hover:bg-surface-sunken focus-ring"
           >

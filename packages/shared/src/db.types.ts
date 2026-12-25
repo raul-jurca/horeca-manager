@@ -539,6 +539,26 @@ isOneToOne: false
       referencedColumns: ["tenant_id","id"]
     }
                   ]
+                },"tenant_activity": {
+                  Row: {
+                    "action": string,"actor_kind": string,"actor_name": string | null,"actor_role": string | null,"actor_user_id": string | null,"entity": string,"entity_id": string | null,"id": number,"occurred_at": string,"order_id": string | null,"summary": NonNullable<Json>,"table_id": string | null,"table_label": string | null,"tenant_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "action": string,"actor_kind": string,"actor_name"?: string | null,"actor_role"?: string | null,"actor_user_id"?: string | null,"entity": string,"entity_id"?: string | null,"id"?: never,"occurred_at"?: string,"order_id"?: string | null,"summary"?: NonNullable<Json>,"table_id"?: string | null,"table_label"?: string | null,"tenant_id": string
+                  }
+                  Update: {
+                    "action"?: string,"actor_kind"?: string,"actor_name"?: string | null,"actor_role"?: string | null,"actor_user_id"?: string | null,"entity"?: string,"entity_id"?: string | null,"id"?: never,"occurred_at"?: string,"order_id"?: string | null,"summary"?: NonNullable<Json>,"table_id"?: string | null,"table_label"?: string | null,"tenant_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "tenant_activity_tenant_id_fkey"
+      columns: ["tenant_id"]
+isOneToOne: false
+      referencedRelation: "tenants"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"tenant_invites": {
                   Row: {
                     "accepted_at": string | null,"created_at": string,"email": string,"expires_at": string | null,"id": string,"invited_by": string | null,"revoked_at": string | null,"role": string,"sent_at": string | null,"tenant_id": string,"updated_at": string
@@ -801,6 +821,12 @@ isOneToOne: false
 "is_platform_admin":
 { Args: Record<PropertyKey, never>; Returns: boolean
                            },
+"manage_activity_actors":
+{ Args: { "p_tenant_id": string }; Returns: Json
+                           },
+"manage_activity_feed":
+{ Args: { "p_actor_user_id"?: string,"p_cursor_at"?: string,"p_cursor_id"?: string,"p_cursor_source"?: string,"p_from"?: string,"p_groups"?: (string)[],"p_order_number"?: number,"p_table_id"?: string,"p_tenant_id": string,"p_to"?: string }; Returns: Json
+                           },
 "manage_close_my_sessions":
 { Args: { "p_all"?: boolean }; Returns: undefined
                            },
@@ -952,6 +978,9 @@ isOneToOne: false
       } },
 "manage_open_session":
 { Args: { "p_password": string,"p_tenant_id": string }; Returns: boolean
+                           },
+"manage_order_timeline":
+{ Args: { "p_order_id": string,"p_tenant_id": string }; Returns: Json
                            },
 "manage_publish_public_page_menu":
 { Args: { "p_item_ids": (string)[],"p_shown": boolean,"p_tenant_id": string,"p_title": string }; Returns: Json

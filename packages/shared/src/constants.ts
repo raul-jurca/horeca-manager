@@ -209,7 +209,7 @@ export const MEMBER_SEEN_MIN_AGE_MINUTES = 5;
 /**
  * Errors raised by the manage functions (`private.manage_raise`, migration 20270105000000): `message` is the code,
  * `code` the SQLSTATE; `detail` is noted per code. MG001 to MG009 are the spec's list (the later parts raise them);
- * MG010 to MG014 are the staff functions' own. MG015 and MG016 are reserved for the activity log (006f).
+ * MG010 to MG014 are the staff functions' own. MG015 and MG016 are the activity log's (006f, migration 20270112000100).
  * MG017 is the manage session gate (issue #167, migration 20270108000000).
  *   forbidden: not allowed; `detail` is role_rule (Q-Z), self, owner_invite or owner_role.
  *   invalid_input: `detail` is email, role, name, member_id, invite_id, active or already_member.
@@ -221,6 +221,10 @@ export const MEMBER_SEEN_MIN_AGE_MINUTES = 5;
  *   reauth_required (MG017, detail `reauth`): the caller has no live manage session for this restaurant (never opened,
  *   idle for 10 minutes, older than 8 hours, closed, or the membership changed). Open one with `manage_open_session`.
  *   The app maps it to the guard error `reauth_required` (`ManageAccessError`).
+ *   activity_invalid_filter (MG015): `manage_activity_feed` refused a filter or the cursor; `detail` is range (from not
+ *   before to, or more than 12 months apart), groups (unknown or empty), order_number (below 1) or cursor (partial, bad
+ *   source or id). The UI says "Those filters aren't valid" and resets to the defaults.
+ *   activity_order_not_found (MG016): `manage_order_timeline` found no such order in the tenant (404).
  * `feature_not_in_plan` (PL001, detail: the feature key) and `limit_reached` (PL002, detail `max_staff`) come from
  * `PLAN_ERROR_CODES`.
  */
@@ -241,6 +245,8 @@ export const MANAGE_ERROR_CODES = {
   invite_not_open: "MG012",
   invite_rate_limited: "MG013",
   demo_locked: "MG014",
+  activity_invalid_filter: "MG015",
+  activity_order_not_found: "MG016",
   reauth_required: "MG017",
 } as const;
 export type ManageErrorCode = keyof typeof MANAGE_ERROR_CODES;
@@ -629,3 +635,115 @@ export const PUBLIC_PAGE_MENU_DEFAULT_TITLE = "From the menu";
 export const STATS_RANGE_MAX_DAYS = 31;
 /** Items listed under "top items" (spec 006 AC 30). */
 export const STATS_TOP_ITEMS = 5;
+
+/**
+ * The activity log (spec 006 amendment 1, part 006f; migrations 20270112000000 to 20270112000200).
+ * Filter groups of `manage_activity_feed`, all shown by default. `orders`, `lines`, `kitchen`, `payments` and `tables`
+ * (tables, areas and map elements) are actions of `tenant_activity`; `bookings` and `queue` are the reservation and
+ * queue events, present on the Full plan only. `ACTIVITY_GROUP_ACTIONS` is the same mapping as the database's.
+ */
+export const ACTION_GROUPS = [
+  "orders",
+  "lines",
+  "kitchen",
+  "payments",
+  "tables",
+  "bookings",
+  "queue",
+] as const;
+export type ActionGroup = (typeof ACTION_GROUPS)[number];
+
+/** Actions written to `tenant_activity` (its check constraint). `order_moved` is reserved for spec 011. */
+export const ACTIVITY_ACTIONS = [
+  "order_opened",
+  "guests_changed",
+  "bill_requested",
+  "bill_request_cleared",
+  "split_set",
+  "split_cleared",
+  "order_closed",
+  "order_cancelled",
+  "order_moved",
+  "lines_added",
+  "line_changed",
+  "line_removed",
+  "lines_sent",
+  "lines_status",
+  "ticket_bumped",
+  "ticket_recalled",
+  "line_voided",
+  "payment_recorded",
+  "payment_voided",
+  "table_created",
+  "table_renamed",
+  "table_moved",
+  "table_resized",
+  "seats_changed",
+  "table_archived",
+  "table_deleted",
+  "area_created",
+  "area_renamed",
+  "area_resized",
+  "area_deleted",
+  "element_added",
+  "element_moved",
+  "element_removed",
+] as const;
+export type ActivityAction = (typeof ACTIVITY_ACTIONS)[number];
+
+export const ACTIVITY_GROUP_ACTIONS = {
+  orders: [
+    "order_opened",
+    "guests_changed",
+    "bill_requested",
+    "bill_request_cleared",
+    "split_set",
+    "split_cleared",
+    "order_closed",
+    "order_cancelled",
+    "order_moved",
+  ],
+  lines: ["lines_added", "line_changed", "line_removed", "lines_sent", "line_voided"],
+  kitchen: ["lines_status", "ticket_bumped", "ticket_recalled"],
+  payments: ["payment_recorded", "payment_voided"],
+  tables: [
+    "table_created",
+    "table_renamed",
+    "table_moved",
+    "table_resized",
+    "seats_changed",
+    "table_archived",
+    "table_deleted",
+    "area_created",
+    "area_renamed",
+    "area_resized",
+    "area_deleted",
+    "element_added",
+    "element_moved",
+    "element_removed",
+  ],
+} as const satisfies Record<string, readonly ActivityAction[]>;
+
+/** Where a feed row comes from. `reservation` and `queue` rows keep the action names of their own event tables. */
+export const ACTIVITY_SOURCES = ["activity", "reservation", "queue"] as const;
+export type ActivitySource = (typeof ACTIVITY_SOURCES)[number];
+export const ACTIVITY_ACTOR_KINDS = ["member", "admin", "system", "guest"] as const;
+export type ActivityActorKind = (typeof ACTIVITY_ACTOR_KINDS)[number];
+export const ACTIVITY_ENTITIES = [
+  "order",
+  "order_line",
+  "payment",
+  "table",
+  "area",
+  "map_element",
+  "reservation",
+  "queue_entry",
+] as const;
+export type ActivityEntity = (typeof ACTIVITY_ENTITIES)[number];
+/** The label of an admin row (there is no admin profile with a name). */
+export const ACTIVITY_ADMIN_LABEL = "Platform admin";
+/** Rows per page, and the longest range and age the feed accepts or returns, in months. */
+export const ACTIVITY_PAGE_SIZE = 50;
+export const ACTIVITY_WINDOW_MONTHS = 12;
+/** The longest cursor id the function accepts (a uuid is 36, a padded activity id 19). */
+export const ACTIVITY_CURSOR_ID_MAX = 64;

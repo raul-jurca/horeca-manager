@@ -311,6 +311,17 @@ and F2–F5 follow in an app PR.
     without the triggers (`explain analyze` or `clock_timestamp()` over 50 runs on the local
     stack) and record the median and p95 overhead in this plan before the PR.
   - `pnpm db:types`.
+  - **Measured overhead** (F1, 2026-12-25; local Supabase stack, Postgres 17, 400 runs each way, alternating on/off per
+    run in one session, as the demo waiter through `pos_*`; the triggers off means `disable trigger` on all 17):
+
+    | What | Triggers off (median / p95) | Triggers on (median / p95) | Overhead (median / p95) |
+    | --- | --- | --- | --- |
+    | `pos_send_order`, 20 draft lines, 2 stations | 1.43 / 1.85 ms | 2.22 / 2.75 ms | **+0.79 / +0.90 ms** |
+    | 20 × `pos_add_line` (20 calls, one statement each) | 3.95 / 4.58 ms | 8.04 / 9.21 ms | **+4.08 / +4.63 ms** (about 0.2 ms a call) |
+
+    Both stay under the ~5 ms median limit of the risk below, so the batching is not revisited. The send is one
+    statement, so it writes two rows (one per station); each `pos_add_line` is its own statement, so 20 adds write 20
+    rows. The script is a `DO` block over `clock_timestamp()`, rolled back at the end.
 - **F2 · backend.**
   - Zod schemas in `packages/shared`: filters (table, order number, staff id, groups, range
     ≤ 12 months) and the opaque cursor (U21); `ACTION_GROUPS` constant (Orders, Lines,

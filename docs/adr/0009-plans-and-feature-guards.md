@@ -22,6 +22,10 @@ seconds. The demo visitor switches plans live ([ADR 0008](0008-demo-tenant.md)).
      is rewritten to `/r/<slug>/not-in-plan/<feature>` with status 403. The feature is a
      path segment, not a query string. A route handler behind a rewrite sees the original
      URL, so a rewritten `?feature=` was lost and the page answered 404.
+     A Server Action POST (`Next-Action` header) skips only this feature rewrite, so the
+     action's own guard returns the "Not in your plan" result instead of unparseable 403
+     HTML. The header is client-controlled and grants nothing: the auth and role gates still
+     run, and every action re-checks membership, role and feature on the server.
   2. **Server.** `requireFeature` runs in every gated layout, page and route handler.
      `requireFeatureResult` is for Server Actions. It returns the locked feature as a
      value, so an action already in flight can show "Not in your plan (Service)".

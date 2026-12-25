@@ -103,7 +103,7 @@ test("an action started before the refresh is refused (not just hidden), and Ful
   try {
     const { waiter, orderId } = await addLineAfterDowngrade(browser, baseURL, table);
     // Refused: an error shows, no line was added.
-    await expect(waiter.getByRole("alert")).toBeVisible();
+    await expect(waiter.locator("p[role=alert]")).toBeVisible();
     await expect(lineRow(waiter, ITEMS.bistro.b.name)).toHaveCount(0);
     expect(await orderLines(orderId)).toEqual([ITEMS.bistro.a.name]);
     // Downgrades never delete data: the order is still open, and Full brings it back as it was.
@@ -118,17 +118,12 @@ test("an action started before the refresh is refused (not just hidden), and Ful
   }
 });
 
-// DEFECT (reported to the tech lead): spec 013 AC 11 says an action in flight shows "Not in your plan
-// (Service)". The proxy answers the Server Action POST with the locked page's 403 HTML first, so the client
-// shows "Something went wrong. Try again." `test.fail` keeps this green while the defect exists and turns
-// red when it is fixed: then drop the `test.fail` line.
 test("the refused action says 'Not in your plan (Service)'", async ({ browser, baseURL }) => {
-  test.fail();
   const table = bistroTable(2);
   await cleanTables([table]);
   try {
     const { waiter } = await addLineAfterDowngrade(browser, baseURL, table);
-    await expect(waiter.getByRole("alert")).toContainText("Not in your plan (Service)", {
+    await expect(waiter.locator("p[role=alert]")).toContainText("Not in your plan (Service)", {
       timeout: 5_000,
     });
   } finally {

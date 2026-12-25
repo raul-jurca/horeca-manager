@@ -1,6 +1,6 @@
 # Roadmap change 2026-12-26: automatic erasure of guest contact data (spec 007 scope)
 
-Author: tech lead, from the product owner's request of 2026-12-26 · Status: owner scope, to be
+Author: tech lead, from the product owner's request of 2026-12-26 · Status: owner scope, defaults confirmed 2026-12-26, to be
 written into spec 007 (phase 11, launch preparation) when it is drafted
 
 The owner asked for this directly and through the owner's agent. Phase 9b continues and is not
@@ -43,9 +43,9 @@ kept after the visit (GDPR data minimisation and storage limitation).
    - that the restaurant is the controller and the platform the processor;
    - how to ask for earlier deletion.
 
-## Open owner choices
+## Owner choices (confirmed 2026-12-26)
 
-The defaults above apply unless the owner decides otherwise:
+- **Timing:** 24 hours after the visit ends, or after a cancel, decline or no-show.
+- **Name:** erased too, keeping only the initials. The queue follows the same rule.
 
-- **Timing:** 24 hours after the visit.
-- **Name:** erased too, kept as initials.
+No questions are open.

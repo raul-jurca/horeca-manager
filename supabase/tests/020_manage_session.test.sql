@@ -61,6 +61,9 @@ exception when others then
   s := sqlstate;
   return s || '/' || m || '/' || coalesce(d, '');
 end $$;
+-- the Supabase Auth sessions behind the JWTs: three per user (devices 1 to 3)
+insert into auth.sessions (id, user_id)
+select pg_temp.sid(i.k, n), i.id from ids i, generate_series(1, 3) n where i.k !~ '^t_';
 -- the session row, as a word: none | live | revoked
 create function pg_temp.state(p_k text, p_t text, p_n int default 1) returns text language sql security definer as $$
   select coalesce((select case when revoked_at is not null then 'revoked' else 'live' end from private.manage_sessions
@@ -176,6 +179,34 @@ select pg_temp.as_user('mx');
 select is((select public.manage_open_session('20000000-0000-0000-0000-000000000002', 'Right-pass-1')), true, 'the same session opens tenant B with its own password check');
 select is((select (public.manage_get_profile('20000000-0000-0000-0000-000000000002')).slug), 'sess-b', 'and works on B');
 reset role;
+
+-- ================================================================== the Supabase Auth session behind the JWT
+-- (a JWT stays valid for up to an hour after sign-out; its manage session must not)
+select pg_temp.as_user('mx', 1);
+select is(pg_temp.try($$select public.manage_get_profile('20000000-0000-0000-0000-000000000001')$$), 'ok', 'mx device 1 is live in A');
+reset role;
+update auth.sessions set not_after = now() - interval '1 second' where id = pg_temp.sid('mx', 1);
+select pg_temp.as_user('mx', 1);
+select is((select count(*)::int from calls where pg_temp.try(sql) not like 'MG017/%'), 0, 'the Auth session has expired: every definer is MG017 though the manage row is live');
+select is((select public.manage_touch_session('20000000-0000-0000-0000-000000000001')), false, 'touch is false');
+select is(pg_temp.try($$select public.manage_open_session('20000000-0000-0000-0000-000000000001', 'Right-pass-1')$$), '42501/forbidden/session', 'and the password cannot open a session on it');
+reset role;
+update auth.sessions set not_after = null where id = pg_temp.sid('mx', 1);
+select pg_temp.as_user('mx', 1);
+select is(pg_temp.try($$select public.manage_get_profile('20000000-0000-0000-0000-000000000001')$$), 'ok', 'not_after null again: allowed');
+reset role;
+delete from auth.sessions where id = pg_temp.sid('mx', 1);
+select pg_temp.as_user('mx', 1);
+select is((select count(*)::int from calls where pg_temp.try(sql) not like 'MG017/%'), 0, 'the Auth session is gone (sign-out anywhere): every definer is MG017');
+select is(pg_temp.try($$select public.manage_open_session('20000000-0000-0000-0000-000000000001', 'Right-pass-1')$$), '42501/forbidden/session', 'and no new session opens');
+reset role;
+insert into auth.sessions (id, user_id) values (pg_temp.sid('mx', 1), pg_temp.u('mx'));
+-- an Auth session of another user does not count
+update auth.sessions set user_id = pg_temp.u('dd') where id = pg_temp.sid('mx', 1);
+select pg_temp.as_user('mx', 1);
+select is(pg_temp.try($$select public.manage_get_profile('20000000-0000-0000-0000-000000000001')$$), 'MG017/reauth_required/reauth', 'an Auth session that belongs to someone else does not count');
+reset role;
+update auth.sessions set user_id = pg_temp.u('mx') where id = pg_temp.sid('mx', 1);
 
 -- ================================================================== who may open
 select pg_temp.as_user('ha');

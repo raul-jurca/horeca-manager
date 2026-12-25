@@ -30,8 +30,9 @@ insert into public.menu_items (id, tenant_id, category_id, name, price_minor) va
   ('aaaaaaaa-0000-0000-0000-0000000000e2', 'aaaaaaaa-0000-0000-0000-000000000001', 'aaaaaaaa-0000-0000-0000-0000000000c1', 'Soup', 1500);
 
 -- a live manage session (issue #167): one fixed JWT session id per user, opened in every tenant the user belongs to
-create function pg_temp.sid(p_user uuid) returns uuid language sql immutable as $$ select ('5e550000' || substr(p_user::text, 9))::uuid $$;
+create function pg_temp.sid(p_user uuid) returns uuid language sql immutable as $$ select md5(p_user::text)::uuid $$;
 create function pg_temp.open_manage_session(p_user uuid) returns uuid language sql security definer as $$
+  insert into auth.sessions (id, user_id) values (pg_temp.sid(p_user), p_user) on conflict (id) do nothing;
   insert into private.manage_sessions (user_id, tenant_id, session_id)
   select m.user_id, m.tenant_id, pg_temp.sid(p_user) from public.tenant_members m where m.user_id = p_user
   on conflict (user_id, tenant_id, session_id) do update set issued_at = now(), last_seen_at = now(), revoked_at = null;

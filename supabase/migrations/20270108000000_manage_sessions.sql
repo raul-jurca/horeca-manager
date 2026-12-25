@@ -21,8 +21,9 @@
 --                                  sessions in that tenant (every path: manage_*, admin_*, demo reset, SQL).
 --
 -- Not covered by design: reads that never go through a definer (a page's own RLS select of public menu data).
--- A JWT stays valid until it expires (up to an hour) after a Supabase sign-out, so sign-out must close the manage
--- sessions BEFORE it ends the Auth session (manage_close_my_sessions).
+-- A JWT stays valid until it expires (up to an hour) after a Supabase sign-out; the gate therefore also requires the
+-- Auth session (auth.sessions) to exist and be unexpired, so a sign-out anywhere ends the manage session at once.
+-- manage_close_my_sessions is still the app's explicit step on sign-out (it also covers a session id that is gone).
 --
 -- ERROR CODE added: reauth_required MG017 (detail `reauth`). MG015 and MG016 stay reserved for 006f.
 
@@ -100,6 +101,15 @@ begin
 end $$;
 revoke all on function private.manage_access(uuid, text) from public, anon, authenticated;
 
+-- The Supabase Auth session behind a JWT still exists and has not expired. A JWT stays valid for up to an hour after
+-- a sign-out (here or on another device), a global sign-out or a password change; its manage session must not.
+create function private.auth_session_alive(p_user_id uuid, p_session_id uuid) returns boolean
+language sql stable security definer set search_path = '' as $$
+  select exists (select 1 from auth.sessions a
+                 where a.id = p_session_id and a.user_id = p_user_id and (a.not_after is null or a.not_after > now()));
+$$;
+revoke all on function private.auth_session_alive(uuid, uuid) from public, anon, authenticated;
+
 -- Slides the caller's live session: not revoked, last seen within 10 minutes, issued within 8 hours. True when it
 -- slid. One atomic update, so the check and the slide cannot race.
 create function private.manage_session_slide(p_tenant_id uuid) returns boolean
@@ -111,7 +121,8 @@ begin
   where s.user_id = (select auth.uid()) and s.tenant_id = p_tenant_id and s.session_id = v_sid
     and s.revoked_at is null
     and s.last_seen_at > now() - interval '10 minutes'
-    and s.issued_at > now() - interval '8 hours';
+    and s.issued_at > now() - interval '8 hours'
+    and private.auth_session_alive(s.user_id, s.session_id);
   return found;
 end $$;
 revoke all on function private.manage_session_slide(uuid) from public, anon, authenticated;
@@ -144,7 +155,13 @@ declare
   v_sid uuid := private.jwt_session_id();
 begin
   perform private.manage_access(p_tenant_id);       -- 42501 / PL001 before any attempt is counted
-  if v_uid is null or v_sid is null then perform private.manage_raise('forbidden', 'session'); end if;
+  if v_uid is null or v_sid is null or not private.auth_session_alive(v_uid, v_sid) then
+    perform private.manage_raise('forbidden', 'session');
+  end if;
+  -- Lock the membership (shared) so a turn-off or demotion cannot slip between this check and the insert below:
+  -- its trigger then runs after this transaction and revokes the new row too. Same order as the trigger (member, session).
+  perform 1 from public.tenant_members m
+  where m.tenant_id = p_tenant_id and m.user_id = v_uid and m.active for share;
   if not private.verify_my_password(p_password) then return false; end if;  -- PW001 after 5 wrong in 15 min
   delete from private.manage_sessions where issued_at < now() - interval '8 hours';
   insert into private.manage_sessions (user_id, tenant_id, session_id, issued_at, last_seen_at, revoked_at)

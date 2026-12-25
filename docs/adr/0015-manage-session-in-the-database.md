@@ -40,10 +40,17 @@ own JWT could call them directly and skip the password check (issue #167).
 
 ## Consequences
 
-- A signed-out Supabase session keeps a valid JWT until it expires (up to an hour). Sign-out must call
-  `manage_close_my_sessions` before it ends the Auth session; otherwise the manage session lives until its idle limit.
+- A JWT stays valid for up to an hour after a sign-out, a global sign-out or a password change. The gate
+  therefore also needs the Auth session behind the JWT (`auth.sessions`, same user, not expired), so a sign-out
+  anywhere ends the manage session at once. `manage_close_my_sessions` is still the app's explicit step on sign-out.
+- Opening takes a shared lock on the membership row, so a turn-off or demotion cannot slip in between the role
+  check and the insert (the trigger then revokes the new row as well).
 - A page that only renders, with no definer call, does not slide the database session. `ManageExit`'s stay call
   does, through `manage_touch_session`.
-- Two staff writers that act on each other at the same moment can deadlock on a session row and a membership
-  row. Postgres aborts one; the retry works.
+- Deadlock: a staff writer slides its session row in the first `manage_require`, then waits for the staff lock. If
+  an owner holds that lock and turns the same member off, the trigger waits for the row. Postgres aborts one of them
+  (40P01) and a retry works. A non-sliding first check in the staff writers would remove it; left for when they are next edited.
+- The demo's one-click logins share one account per role, so "close all sessions" of one visitor ends the others' (demo only).
 - Reads that never go through a definer (a page's own select on public menu data) are not gated by the session.
+- Not covered: direct writes to `areas` and `dining_tables` by an owner or manager (RLS policies of the schema
+  migration). They need their own `manage_*` definers (006c) before the gate covers the floor.

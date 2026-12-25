@@ -1,10 +1,11 @@
 import { expect, test, type Page } from "@playwright/test";
 import { PASSWORD, PORT, emailLogin, root } from "./helpers";
 import {
-  ADMIN_EMAIL,
   FORMAT_SLUG,
   FORMAT_TENANT_ID,
   OWNER_EMAIL,
+  adminSignIn,
+  dropReauthCookie,
   formatCurrencies,
   resetFormatTenant,
 } from "./admin-support";
@@ -14,33 +15,6 @@ import {
 
 const DETAILS = `/admin/tenants/${FORMAT_TENANT_ID}`;
 const ITEM = "e0000000-0000-0000-0093-000000000001";
-
-/** Sign in as the platform admin and confirm the password; ends on the tenant list. */
-async function adminSignIn(page: Page, next = "/admin") {
-  await page.goto(`/admin/login?next=${encodeURIComponent(next)}`);
-  await page.getByLabel("Email").fill(ADMIN_EMAIL);
-  await page.getByLabel("Password").fill(PASSWORD);
-  await page.getByRole("button", { name: "Sign in", exact: true }).click();
-  // Sign-in lands on the re-auth page (no manage token yet) or straight on the area.
-  await page.waitForURL(/\/admin(\/reauth.*|\/tenants\/.*)?$/);
-  if (page.url().includes("/admin/reauth")) {
-    await page.getByLabel("Password").fill(PASSWORD);
-    await page.getByRole("button", { name: "Confirm" }).click();
-    await page.waitForURL((u) => !u.pathname.startsWith("/admin/reauth"));
-  }
-}
-
-/**
- * Remove the manage token from the browser. The gate slides the cookie forward on EVERY passing admin
- * request, including the router's RSC prefetches that start right after a page loads. A response that
- * lands after a plain clearCookies() would put the token back (seen in CI, where the server is slower),
- * so wait until the page has no request in flight first.
- */
-async function dropReauthCookie(page: Page) {
-  await page.waitForLoadState("networkidle");
-  await page.context().clearCookies({ name: "hm_admin" });
-  expect((await page.context().cookies()).some((c) => c.name === "hm_admin")).toBe(false);
-}
 
 async function jsonLd(page: Page): Promise<Record<string, unknown>[]> {
   const bodies = await page.locator('script[type="application/ld+json"]').allTextContents();

@@ -3,6 +3,9 @@ import {
   IDLE_TIMEOUT_MS,
   MAX_AGE_MS,
   idleTimeoutMs,
+  LEAVE_GRACE_MS,
+  shortenManageToken,
+  slideManageToken,
   reauthCookieOptions,
   reauthSecret,
   signReauthToken,
@@ -241,5 +244,53 @@ describe("idleTimeoutMs", () => {
     const token = signReauthToken(manage, opts(T0));
     expect(verifyReauthToken(token, manage, opts(T0 + 2001))).toBeNull();
     expect(verifyReauthToken(token, manage, opts(T0 + 2000))).not.toBeNull();
+  });
+});
+
+describe("shortenManageToken", () => {
+  const manage = { sub: USER, scope: "manage", tid: TENANT } as const;
+
+  it("keeps the user, tenant and issue time, and lets it idle out after the grace", () => {
+    const token = signReauthToken(manage, opts(T0));
+    const short = shortenManageToken(token, opts(T0 + 60_000))!;
+    const v = verifyReauthToken(short, manage, opts(T0 + 60_000 + 10_000));
+    expect(v?.payload).toMatchObject({ sub: USER, tid: TENANT, iat: T0 });
+    expect(verifyReauthToken(short, manage, opts(T0 + 60_000 + LEAVE_GRACE_MS + 1_000))).toBeNull();
+  });
+
+  it("returns null for admin tokens, tampering, expiry and junk", () => {
+    expect(shortenManageToken(signReauthToken(admin, opts(T0)), opts(T0))).toBeNull();
+    const [body, sig] = signReauthToken(manage, opts(T0)).split(".") as [string, string];
+    expect(shortenManageToken(`${body}.${sig.slice(0, -2)}AA`, opts(T0))).toBeNull();
+    expect(
+      shortenManageToken(signReauthToken(manage, opts(T0)), opts(T0 + IDLE_TIMEOUT_MS + 1)),
+    ).toBeNull();
+    for (const bad of [undefined, null, "", "x", "a.b.c"])
+      expect(shortenManageToken(bad, opts(T0))).toBeNull();
+  });
+});
+
+describe("slideManageToken", () => {
+  const manage = { sub: USER, scope: "manage", tid: TENANT } as const;
+
+  it("undoes a shorten and keeps iat", () => {
+    const short = shortenManageToken(signReauthToken(manage, opts(T0)), opts(T0 + 60_000))!;
+    const slid = slideManageToken(short, opts(T0 + 61_000))!;
+    const v = verifyReauthToken(slid, manage, opts(T0 + 61_000 + IDLE_TIMEOUT_MS - 1_000));
+    expect(v?.payload).toMatchObject({ iat: T0, tid: TENANT });
+  });
+
+  it("cannot revive a lapsed token, an admin token or junk", () => {
+    const short = shortenManageToken(signReauthToken(manage, opts(T0)), opts(T0))!;
+    expect(slideManageToken(short, opts(T0 + LEAVE_GRACE_MS + 1_000))).toBeNull();
+    expect(slideManageToken(signReauthToken(admin, opts(T0)), opts(T0))).toBeNull();
+    expect(slideManageToken("junk", opts(T0))).toBeNull();
+    expect(slideManageToken(null, opts(T0))).toBeNull();
+  });
+
+  it("respects the 8-hour cap", () => {
+    expect(
+      slideManageToken(signReauthToken(manage, opts(T0)), opts(T0 + MAX_AGE_MS + 1)),
+    ).toBeNull();
   });
 });

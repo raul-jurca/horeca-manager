@@ -30,3 +30,31 @@ describe("isRealNavigation", () => {
     expect(isRealNavigation(req({ purpose: "navigate" }))).toBe(true);
   });
 });
+
+import { isTopLevelNavigation } from "./real-navigation";
+
+describe("isTopLevelNavigation", () => {
+  const doc = { "sec-fetch-mode": "navigate", "sec-fetch-dest": "document" };
+  it("is true only for navigate + document", () => {
+    expect(isTopLevelNavigation(req(doc))).toBe(true);
+    expect(isTopLevelNavigation(req({}))).toBe(false);
+    expect(isTopLevelNavigation(req({ "sec-fetch-mode": "navigate" }))).toBe(false);
+    expect(isTopLevelNavigation(req({ "sec-fetch-dest": "document" }))).toBe(false);
+    expect(isTopLevelNavigation(req({ "sec-fetch-mode": "cors", "sec-fetch-dest": "empty" }))).toBe(
+      false,
+    );
+    expect(isTopLevelNavigation(req({ ...doc, "sec-fetch-dest": "iframe" }))).toBe(false);
+  });
+
+  it("is false when any prefetch marker is present", () => {
+    const markers: Record<string, string>[] = [
+      { "next-router-prefetch": "1" },
+      { "next-router-segment-prefetch": "/x" },
+      { purpose: "prefetch" },
+      { "sec-purpose": "prefetch;prerender" },
+    ];
+    for (const h of markers) {
+      expect(isTopLevelNavigation(req({ ...doc, ...h }))).toBe(false);
+    }
+  });
+});

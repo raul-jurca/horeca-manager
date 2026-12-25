@@ -18,3 +18,25 @@ export function isRealNavigation(request: { headers: Pick<Headers, "get" | "has"
   }
   return true;
 }
+
+/**
+ * Is this request the browser loading a PAGE (a top-level document navigation)? Pure.
+ *
+ * Production Next.js strips its prefetch headers before the proxy sees a request, so `isRealNavigation` cannot
+ * tell a prefetch from a client-side navigation there (decision U16 of plan 006). What the browser itself
+ * sends cannot be removed by Next: `Sec-Fetch-Mode: navigate` with `Sec-Fetch-Dest: document` marks a real
+ * page load (typed URL, link click without client routing, reload, redirect). Client-side navigations and
+ * every prefetch are `fetch()` calls (`cors` mode, empty destination) and never match. A request that still
+ * carries a prefetch header or `Purpose` is excluded too (a browser's own prefetch can be a navigate request).
+ * A client without Fetch Metadata (older Safari) never matches: it is revoked by the client exit (the layout's
+ * `ManageExit`) or by the idle timeout instead. Both headers are set by the browser and cannot be forged by a
+ * page script; a user forging them only revokes their own token.
+ */
+export function isTopLevelNavigation(request: { headers: Pick<Headers, "get" | "has"> }): boolean {
+  const { headers } = request;
+  return (
+    headers.get("sec-fetch-mode") === "navigate" &&
+    headers.get("sec-fetch-dest") === "document" &&
+    isRealNavigation(request)
+  );
+}

@@ -164,3 +164,100 @@ export function reauthCookieOptions(scope: ReauthScope) {
     maxAge: idleTimeoutMs(scope) / 1000,
   };
 }
+
+type ManageClaims = { sub: string; tid: string; iat: number; last: number };
+
+/**
+ * A still-valid `manage` token's claims, checked without an expected user or tenant: signature, scope, a `tid`,
+ * and the idle and age limits. Only for the two helpers below, which can only weaken a token or slide one that
+ * is valid anyway; every use of the token still checks the user and the route's tenant.
+ */
+function validManageClaims(
+  token: string | undefined | null,
+  now: number,
+  secret: string,
+): ManageClaims | null {
+  if (!token || token.length > 1024) return null;
+  const parts = token.split(".");
+  if (parts.length !== 2) return null;
+  const [body, signature] = parts as [string, string];
+  const given = Buffer.from(signature, "base64url");
+  const wanted = mac(secret, body);
+  if (given.length !== wanted.length || !timingSafeEqual(given, wanted)) return null;
+  let p: Record<string, unknown>;
+  try {
+    const raw: unknown = JSON.parse(Buffer.from(body, "base64url").toString("utf8"));
+    if (typeof raw !== "object" || raw === null) return null;
+    p = raw as Record<string, unknown>;
+  } catch {
+    return null;
+  }
+  if (
+    p.scope !== "manage" ||
+    typeof p.sub !== "string" ||
+    typeof p.tid !== "string" ||
+    !p.tid ||
+    !Number.isFinite(p.iat) ||
+    !Number.isFinite(p.last)
+  ) {
+    return null;
+  }
+  const iat = p.iat as number;
+  const last = p.last as number;
+  if (last > now || iat > now || now - last > idleTimeoutMs("manage") || now - iat > MAX_AGE_MS) {
+    return null;
+  }
+  return { sub: p.sub, tid: p.tid, iat, last };
+}
+
+/** How long a manage token still lives after the page that held it was closed (`shortenManageToken`). */
+export const LEAVE_GRACE_MS = 20_000;
+
+/**
+ * The page that held the manage token is going away (`pagehide`, via the beacon route). Re-sign the token so it
+ * idles out `LEAVE_GRACE_MS` from now (never longer than it already had), instead of clearing it. Why not clear:
+ * `pagehide` also fires on a reload and on a full-page load between `/manage` pages. The new page then calls
+ * `slideManageToken` (the "stay" route) as soon as it runs, which stretches the token back to the full idle
+ * window. A closed tab has no new page: it locks after the grace. Returns null for anything not a valid manage
+ * token.
+ */
+export function shortenManageToken(
+  token: string | undefined | null,
+  opts: { now?: number; secret?: string } = {},
+): string | null {
+  const now = opts.now ?? Date.now();
+  const secret = opts.secret ?? reauthSecret();
+  const c = validManageClaims(token, now, secret);
+  if (!c) return null;
+  const idle = idleTimeoutMs("manage");
+  const grace = Math.min(LEAVE_GRACE_MS, idle / 2);
+  return signReauthToken(
+    {
+      sub: c.sub,
+      scope: "manage",
+      tid: c.tid,
+      iat: c.iat,
+      last: Math.min(c.last, now - idle + grace),
+    },
+    { now, secret },
+  );
+}
+
+/**
+ * A page of `/manage` is on screen: slide a still-valid token back to the full idle window (undoes a
+ * `shortenManageToken` that the previous page's `pagehide` sent during a reload). Keeps `iat`, so the 8-hour cap
+ * holds. Null for an invalid or already lapsed token: it cannot revive anything.
+ */
+export function slideManageToken(
+  token: string | undefined | null,
+  opts: { now?: number; secret?: string } = {},
+): string | null {
+  const now = opts.now ?? Date.now();
+  const secret = opts.secret ?? reauthSecret();
+  const c = validManageClaims(token, now, secret);
+  if (!c) return null;
+  return signReauthToken(
+    { sub: c.sub, scope: "manage", tid: c.tid, iat: c.iat, last: now },
+    { now, secret },
+  );
+}

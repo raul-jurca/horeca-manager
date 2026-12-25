@@ -3,7 +3,7 @@ import { REAUTH_COOKIES, reauthCookieOptions } from "@/lib/auth/reauth-token-cor
 import { managePageOf } from "@/lib/domain/manage-area";
 import { staffAreaOf } from "@/lib/domain/staff-areas";
 import { resolveTenantRoute } from "@/lib/domain/tenant-host";
-import { isRealNavigation } from "./real-navigation";
+import { isRealNavigation, isTopLevelNavigation } from "./real-navigation";
 
 /** A cookie the proxy writes on its final response (sliding or revoking the manage token). */
 export type CookieEffect = { name: string; value: string; options: object };
@@ -40,13 +40,15 @@ export function isUserNavigation(request: Pick<NextRequest, "method" | "headers"
 
 /**
  * Should the proxy clear `hm_manage` for this request? Yes when there is a cookie and the request is a
- * real navigation to a staff page OUTSIDE `/manage` (`/pos/**`, `/account`) of a tenant (spec 006 AC 3).
- * No for prefetches (partialPrefetching prefetches the `/pos` links in the manage header), for
- * non-navigations such as Server Action POSTs, and for public pages.
+ * top-level DOCUMENT navigation (`Sec-Fetch-Mode: navigate` + `Sec-Fetch-Dest: document`, see
+ * `isTopLevelNavigation`) to a staff page OUTSIDE `/manage` (`/pos/**`, `/account`) of a tenant (spec 006
+ * AC 3, decision U16). No for everything fetched by the router: client-side navigations and all
+ * prefetches (production strips Next's prefetch headers, so they cannot be told apart from each other),
+ * Server Action POSTs, and public pages. Client-side exits are revoked by `ManageExit` instead.
  */
 export function shouldRevokeManage(request: NextRequest, rootDomain: string): boolean {
   if (!request.cookies.has(REAUTH_COOKIES.manage.name)) return false;
-  if (!isUserNavigation(request)) return false;
+  if (!isUserNavigation(request) || !isTopLevelNavigation(request)) return false;
   const { pathname } = request.nextUrl;
   if (pathname === "/api" || pathname.startsWith("/api/")) return false;
   const route = resolveTenantRoute({

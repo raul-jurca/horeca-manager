@@ -1,4 +1,5 @@
 import { connection } from "next/server";
+import { ManageExit } from "@/components/manage/ManageExit";
 import { ManageShell } from "@/components/manage/ManageShell";
 import { areaRoles } from "@/lib/domain/staff-areas";
 import { requireFeature } from "@/lib/plans/require-feature";
@@ -19,8 +20,11 @@ export default async function ManageAreaLayout({
     next: "/manage",
   });
   return (
-    <ManageShell tenantSlug={tenant.slug} features={features}>
-      {children}
-    </ManageShell>
+    <>
+      <ManageExit tenantSlug={tenant.slug} />
+      <ManageShell tenantSlug={tenant.slug} features={features}>
+        {children}
+      </ManageShell>
+    </>
   );
 }

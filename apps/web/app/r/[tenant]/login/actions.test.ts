@@ -105,11 +105,26 @@ describe("signIn", () => {
     await expect(signIn(null, form(creds))).rejects.toThrow("REDIRECT:/r/bistro/pos");
   });
 
-  it("sends a manager and an owner to /manage", async () => {
+  it("a manage target goes straight to the unlock form with next, and a new session drops any old token", async () => {
     m.getMembership.mockResolvedValue({ user, role: "manager", displayName: "Andrei Popa" });
-    await expect(signIn(null, form(creds))).rejects.toThrow("REDIRECT:/r/bistro/manage");
+    await expect(signIn(null, form({ ...creds, next: "/manage/qr" }))).rejects.toThrow(
+      `REDIRECT:/r/bistro/manage/unlock?next=${encodeURIComponent("/manage/qr")}`,
+    );
+    expect(m.clearReauthToken).toHaveBeenCalledWith("manage");
+  });
+
+  it("a non-manage target is left alone", async () => {
+    m.getMembership.mockResolvedValue({ user, role: "manager", displayName: "Andrei Popa" });
+    await expect(signIn(null, form({ ...creds, next: "/pos" }))).rejects.toThrow(
+      "REDIRECT:/r/bistro/pos",
+    );
+  });
+
+  it("sends a manager and an owner to /manage (the unlock form)", async () => {
+    m.getMembership.mockResolvedValue({ user, role: "manager", displayName: "Andrei Popa" });
+    await expect(signIn(null, form(creds))).rejects.toThrow("REDIRECT:/r/bistro/manage/unlock");
     m.getMembership.mockResolvedValue({ user, role: "owner", displayName: "Andrei Popa" });
-    await expect(signIn(null, form(creds))).rejects.toThrow("REDIRECT:/r/bistro/manage");
+    await expect(signIn(null, form(creds))).rejects.toThrow("REDIRECT:/r/bistro/manage/unlock");
   });
 
   it("honours a safe next", async () => {
@@ -175,7 +190,7 @@ describe("demoSignIn", () => {
   it("sends the demo manager to /manage and works with useActionState args", async () => {
     m.getMembership.mockResolvedValue({ user, role: "manager", displayName: "Andrei Popa" });
     await expect(demoSignIn(null, form({ tenant: "bistro", role: "manager" }))).rejects.toThrow(
-      "REDIRECT:/r/bistro/manage",
+      "REDIRECT:/r/bistro/manage/unlock",
     );
   });
 

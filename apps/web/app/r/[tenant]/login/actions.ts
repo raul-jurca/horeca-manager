@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { demoSignInSchema, signInSchema, tenantSlugSchema, type TenantPublic } from "@repo/shared";
 import { clearReauthToken } from "@/lib/auth/reauth-token";
 import { demoCredentials, isDemoTenant } from "@/lib/auth/demo";
+import { MANAGE_BASE, MANAGE_UNLOCK_PATH, safeManageNext } from "@/lib/domain/manage-area";
 import { homePathForRole } from "@/lib/auth/roles";
 import { normalizeNext } from "@/lib/auth/safe-next";
 import type { SignInResult } from "@/lib/auth/types";
@@ -56,8 +57,17 @@ async function signInAndRedirect(
     return { ok: false, error: "not_a_member" };
   }
 
+  // A new session starts without a manage token, whatever an earlier one left in this browser.
+  await clearReauthToken("manage");
   const target = normalizeNext(next) ?? homePathForRole(membership.role);
-  redirect(await tenantHref(tenant.slug, target));
+  // A /manage target goes straight to the password form with `next`. Redirecting to /manage and letting the
+  // proxy 307 it would leave the address bar on /manage while the unlock form is on screen: the client
+  // follows a redirect of the action's own fetch without changing the URL.
+  const managePath = safeManageNext(target);
+  const destination = managePath
+    ? `${MANAGE_UNLOCK_PATH}${managePath === MANAGE_BASE ? "" : `?next=${encodeURIComponent(managePath)}`}`
+    : target;
+  redirect(await tenantHref(tenant.slug, destination));
 }
 
 /**

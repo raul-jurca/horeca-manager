@@ -45,3 +45,12 @@ export function safeManageNext(raw: string | null | undefined): string | null {
   const literal = pathOnly === MANAGE_BASE || pathOnly.startsWith(`${MANAGE_BASE}/`);
   return literal ? next : null;
 }
+
+/**
+ * Is a BROWSER pathname (`/manage/qr` on a subdomain, `/r/<slug>/manage/qr` in the path form) inside `/manage`
+ * of this tenant? Client use (`ManageExit`): a literal reading is enough, the server decides everything else.
+ */
+export function isManagePathname(pathname: string, slug: string): boolean {
+  const under = (base: string) => pathname === base || pathname.startsWith(`${base}/`);
+  return under(MANAGE_BASE) || under(`/r/${slug}${MANAGE_BASE}`);
+}

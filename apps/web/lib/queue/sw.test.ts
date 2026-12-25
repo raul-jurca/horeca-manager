@@ -130,6 +130,12 @@ describe("sw.js", () => {
         ]),
       ).toEqual({ focus: live, open: null });
     });
+    it("does not focus another restaurant's queue page", () => {
+      const { helpers } = loadWorker();
+      expect(
+        helpers.chooseTarget("/r/b/queue", origin, ["https://site.test/r/other/queue/abc"]),
+      ).toEqual({ focus: null, open: "https://site.test/r/b/queue" });
+    });
     it("does not focus a queue-looking page on another origin", () => {
       const { helpers } = loadWorker();
       expect(

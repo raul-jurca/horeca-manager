@@ -11,7 +11,6 @@ import {
 } from "@repo/shared";
 import { z } from "zod";
 import { createServiceClient } from "@/lib/supabase/service";
-import { canonicalUrl } from "@/lib/seo/canonical";
 import { ADAPTERS } from "./adapters";
 import { pushAdapter } from "./adapters/push";
 import { renderPushPayload } from "./push-payload";
@@ -211,18 +210,15 @@ export async function deliver(
       ) {
         return fail("subscription not allowed");
       }
-      let url: string;
-      try {
-        url = canonicalUrl(tenant.slug, "/queue");
-      } catch {
-        return fail("site url not configured");
-      }
+      // a path, resolved by the worker against the origin the guest subscribed on (path or subdomain form)
+      const url = `/r/${tenant.slug}/queue`;
       const payload = renderPushPayload({
         template: "queue_called",
         params: row.params,
         restaurant: tenant.name,
         url,
       });
+      // no retry: a transient failure (5xx, timeout) is `failed`; the push is stale after its 10 minute TTL anyway
       const result = await pushAdapter(sub, payload, vapid);
       if (result.outcome === "sent") {
         await finish(row.id, { status: "sent", sent_at: new Date().toISOString() });

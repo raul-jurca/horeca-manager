@@ -46,5 +46,5 @@ export const config = {
   // through routeRequest so `/r/<other>/x.png` cannot bypass the /r guard. `/sw.js` is the one file that must
   // answer on every host (a tenant subdomain would rewrite it to `/r/<slug>/sw.js`, a 404): it is a public
   // static file with no tenant data.
-  matcher: ["/((?!_next/|favicon\.ico$|sw\\.js$).*)"],
+  matcher: ["/((?!_next/|favicon\\.ico$|sw\\.js$).*)"],
 };

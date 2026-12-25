@@ -32,16 +32,18 @@ function parsePayload(data) {
 
 /**
  * Where a click goes. `url` from the payload counts only when it is on `origin`. An open window of this origin
- * that shows a queue page (`/queue`, under the restaurant's route or subdomain) is focused first; otherwise
+ * on the target's path or below it (the restaurant's live page) is focused first; otherwise
  * `url` is opened, or this origin's home when it is not same-origin. Pure.
  * @returns {{ focus: string|null, open: string|null }} the window url to focus, or the url to open.
  */
 function chooseTarget(url, origin, windowUrls) {
   var target = null;
+  var targetPath = null;
   try {
     var parsed = new URL(url, origin);
     if (parsed.origin === origin && (parsed.protocol === "https:" || parsed.protocol === "http:")) {
       target = parsed.href;
+      targetPath = parsed.pathname.replace(/\/+$/, "");
     }
   } catch {
     target = null;
@@ -49,7 +51,12 @@ function chooseTarget(url, origin, windowUrls) {
   for (var i = 0; i < windowUrls.length; i++) {
     try {
       var w = new URL(windowUrls[i]);
-      if (w.origin === origin && /(^|\/)queue(\/|$)/.test(w.pathname)) {
+      // the same restaurant's queue page: the target's path itself or anything below it (the live page)
+      if (
+        targetPath !== null &&
+        w.origin === origin &&
+        (w.pathname === targetPath || w.pathname.indexOf(targetPath + "/") === 0)
+      ) {
         return { focus: windowUrls[i], open: null };
       }
     } catch {

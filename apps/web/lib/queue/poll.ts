@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createAnonBrowserClient } from "@/lib/supabase/anon-browser";
 import {
+  QueuePollError,
   pollLive,
   pollScreen,
   pollStatus,
@@ -23,6 +24,11 @@ export type PollResult<T> = {
   data: T | null;
   /** The latest poll failed: `data` is the last good state, shown as stale. */
   error: boolean;
+  /**
+   * Set when the server gave a final answer (`not_found`: the link is gone; `feature_not_in_plan`): polling has
+   * stopped, because asking again cannot change it. `data` is still the last good state.
+   */
+  terminal: "not_found" | "feature_not_in_plan" | null;
   /** Poll now (a "retry" button). */
   refresh: () => void;
 };
@@ -38,11 +44,18 @@ export type PollResult<T> = {
  */
 export function usePoll<T>(
   fetcher: () => Promise<T>,
-  opts: { intervalMs: number; initialData?: T | null; enabled?: boolean },
+  opts: {
+    intervalMs: number;
+    initialData?: T | null;
+    enabled?: boolean;
+    /** Change it to restart polling for another subject; callers should also `key` the component, as `data` is kept. */
+    resetKey?: string;
+  },
 ): PollResult<T> {
-  const { intervalMs, enabled = true } = opts;
+  const { intervalMs, enabled = true, resetKey } = opts;
   const [data, setData] = useState<T | null>(opts.initialData ?? null);
   const [error, setError] = useState(false);
+  const [terminal, setTerminal] = useState<PollResult<T>["terminal"]>(null);
   const fetcherRef = useRef(fetcher);
   const runNow = useRef<() => void>(() => {});
   const hadInitial = useRef(opts.initialData != null);
@@ -76,8 +89,15 @@ export function usePoll<T>(
         failures = 0;
         setData(next);
         setError(false);
-      } catch {
+      } catch (e) {
         if (cancelled) return;
+        const code = e instanceof QueuePollError ? e.error.code : null;
+        if (code === "not_found" || code === "feature_not_in_plan") {
+          cancelled = true; // a final answer: stop, keep the last good state
+          setTerminal(code);
+          setError(true);
+          return;
+        }
         failures += 1;
         setError(true);
       } finally {
@@ -103,10 +123,10 @@ export function usePoll<T>(
       document.removeEventListener("visibilitychange", onVisibility);
       window.removeEventListener("focus", onFocus);
     };
-  }, [intervalMs, enabled]);
+  }, [intervalMs, enabled, resetKey]);
 
   const refresh = useCallback(() => runNow.current(), []);
-  return { data, error, refresh };
+  return { data, error, terminal, refresh };
 }
 
 function useClient(): RpcClient {
@@ -123,6 +143,7 @@ export function useQueueLive(opts: {
   const client = useClient();
   const { slug, token } = opts;
   return usePoll(() => pollLive(client, slug, token), {
+    resetKey: `${slug}/${token}`,
     intervalMs: opts.intervalMs ?? QUEUE_LIVE_POLL_MS,
     initialData: opts.initialData,
   });
@@ -137,6 +158,7 @@ export function useQueueScreen(opts: {
   const client = useClient();
   const { slug } = opts;
   return usePoll(() => pollScreen(client, slug), {
+    resetKey: slug,
     intervalMs: opts.intervalMs ?? QUEUE_SCREEN_POLL_MS,
     initialData: opts.initialData,
   });
@@ -151,6 +173,7 @@ export function useQueueStatus(opts: {
   const client = useClient();
   const { slug } = opts;
   return usePoll(() => pollStatus(client, slug), {
+    resetKey: slug,
     intervalMs: opts.intervalMs ?? QUEUE_STATUS_POLL_MS,
     initialData: opts.initialData,
   });

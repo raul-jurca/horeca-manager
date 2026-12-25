@@ -1,3 +1,4 @@
+import "server-only";
 import { sendNotification, WebPushError } from "web-push";
 import type { AdapterResult } from "./types";
 import type { VapidDetails } from "../vapid";
@@ -25,23 +26,31 @@ export async function pushAdapter(
   vapid: VapidDetails,
 ): Promise<PushResult> {
   try {
-    await sendNotification(
-      {
-        endpoint: subscription.endpoint,
-        keys: { p256dh: subscription.p256dh, auth: subscription.auth },
-      },
-      JSON.stringify(payload),
-      {
-        vapidDetails: {
-          subject: vapid.subject,
-          publicKey: vapid.publicKey,
-          privateKey: vapid.privateKey,
+    // `timeout` of web-push is a socket idle timeout: a hard total limit bounds a slow-drip host too
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const total = new Promise<never>((_, reject) => {
+      timer = setTimeout(() => reject(new Error("Socket timeout")), PUSH_TIMEOUT_MS);
+    });
+    await Promise.race([
+      sendNotification(
+        {
+          endpoint: subscription.endpoint,
+          keys: { p256dh: subscription.p256dh, auth: subscription.auth },
         },
-        timeout: PUSH_TIMEOUT_MS,
-        TTL: PUSH_TTL_SECONDS,
-        urgency: "high",
-      },
-    );
+        JSON.stringify(payload),
+        {
+          vapidDetails: {
+            subject: vapid.subject,
+            publicKey: vapid.publicKey,
+            privateKey: vapid.privateKey,
+          },
+          timeout: PUSH_TIMEOUT_MS,
+          TTL: PUSH_TTL_SECONDS,
+          urgency: "high",
+        },
+      ),
+      total,
+    ]).finally(() => clearTimeout(timer));
     return { outcome: "sent" };
   } catch (e) {
     if (e instanceof WebPushError || (typeof e === "object" && e !== null && "statusCode" in e)) {

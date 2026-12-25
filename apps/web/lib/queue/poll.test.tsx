@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { act, renderHook } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { QueuePollError } from "./poll-fetch";
 import { usePoll } from "./poll";
 
 function setHidden(hidden: boolean) {
@@ -143,5 +144,28 @@ describe("usePoll", () => {
     renderHook(() => usePoll(fetcher, { intervalMs: 5_000, enabled: false }));
     await tick(30_000);
     expect(fetcher).not.toHaveBeenCalled();
+  });
+
+  it("stops for good on a final answer (not_found) and keeps the last good state", async () => {
+    const gone = new QueuePollError({ code: "not_found", message: "Not found." });
+    const fetcher = vi.fn().mockResolvedValueOnce("good").mockRejectedValue(gone);
+    const { result } = renderHook(() => usePoll(fetcher, { intervalMs: 5_000 }));
+    await flush();
+    await tick(5_000);
+    expect(result.current).toMatchObject({ data: "good", error: true, terminal: "not_found" });
+    await tick(120_000);
+    act(() => void window.dispatchEvent(new Event("focus")));
+    await flush();
+    expect(fetcher).toHaveBeenCalledTimes(2);
+  });
+
+  it("keeps polling on a transient QueuePollError", async () => {
+    const down = new QueuePollError({ code: "internal", message: "x" });
+    const fetcher = vi.fn().mockRejectedValue(down);
+    const { result } = renderHook(() => usePoll(fetcher, { intervalMs: 5_000 }));
+    await flush();
+    await tick(10_000);
+    expect(result.current.terminal).toBeNull();
+    expect(fetcher.mock.calls.length).toBeGreaterThan(1);
   });
 });

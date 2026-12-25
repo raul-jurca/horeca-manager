@@ -17,8 +17,11 @@ export function queueError(code: QueueActionErrorCode, detail?: string | null): 
     if (feature.success) message = PLAN_COPY.actionLocked(lowestPlanFor(feature.data));
   }
   if (code === "table_occupied" && detail) message = queueCopy.staff.tableOccupied(detail);
-  const precise = detail ? queueCopy.errorDetails[code]?.[detail] : undefined;
-  if (precise) message = precise;
+  const group: Record<string, string> | undefined = Object.hasOwn(queueCopy.errorDetails, code)
+    ? queueCopy.errorDetails[code]
+    : undefined;
+  const precise = detail && group && Object.hasOwn(group, detail) ? group[detail] : undefined;
+  if (typeof precise === "string") message = precise;
   return detail ? { code, message, detail } : { code, message };
 }
 

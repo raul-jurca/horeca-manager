@@ -173,7 +173,7 @@ describe("deliver: queue push rows", () => {
     expect(payload).toEqual({
       title: "Your table at Bistro is ready",
       body: "Table 12. Please come in.",
-      url: "https://site.test/r/bistro/queue",
+      url: "/r/bistro/queue",
     });
     expect(vapid).toEqual({
       subject: VAPID.VAPID_SUBJECT,
@@ -316,7 +316,7 @@ describe("deliver: the demo tenant", () => {
     h.db.queue_entry_secrets = [secret({ tenant_id: T_DEMO })];
     expect(await deliver([N1])).toMatchObject({ sent: 1, held: 0 });
     expect(mocks.push).toHaveBeenCalledTimes(1);
-    expect(mocks.push.mock.calls[0]![1].url).toBe("https://site.test/r/demo/queue");
+    expect(mocks.push.mock.calls[0]![1].url).toBe("/r/demo/queue");
   });
 
   it("still holds email and phone rows of the demo tenant before any adapter", async () => {

@@ -59,6 +59,10 @@ describe("mapQueueError", () => {
 });
 
 describe("queueError", () => {
+  it("ignores a detail that names an inherited property", () => {
+    expect(queueError("queue_closed", "constructor").message).toBe(queueCopy.errors.queue_closed);
+    expect(queueError("not_found", "__proto__").message).toBe(queueCopy.errors.not_found);
+  });
   it("omits the detail when there is none", () => {
     expect(queueError("not_found")).toEqual({ code: "not_found", message: "Not found." });
   });

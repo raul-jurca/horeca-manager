@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+vi.mock("server-only", () => ({}));
 const w = vi.hoisted(() => {
   class WebPushError extends Error {
     constructor(
@@ -72,6 +73,15 @@ describe("pushAdapter", () => {
       outcome: "failed",
       error: "push timed out",
     });
+  });
+
+  it("fails after 5 s in total even if the push service never answers", async () => {
+    vi.useFakeTimers();
+    w.sendNotification.mockReturnValue(new Promise(() => {}));
+    const p = pushAdapter(sub, payload, vapid);
+    await vi.advanceTimersByTimeAsync(5_000);
+    expect(await p).toEqual({ outcome: "failed", error: "push timed out" });
+    vi.useRealTimers();
   });
 
   it("fails on a network error without echoing its text (it can name the host)", async () => {

@@ -11,6 +11,7 @@ import {
   ChefIcon,
   GridIcon,
   ListIcon,
+  QueueIcon,
   ReceiptIcon,
   TopBar,
   UserIcon,
@@ -53,6 +54,8 @@ export async function StaffHeader({
     { path: "/pos/bar", label: "Bar", icon: <ChefIcon />, show: true },
     // Shown only with the `reservations` feature (the filter below reads it from the route map).
     { path: "/pos/reservations", label: "Reservations", icon: <CalendarIcon />, show: true },
+    // Shown only with the `queue` feature. Every role (owner, manager, host, waiter) may open it.
+    { path: "/pos/queue", label: "Queue", icon: <QueueIcon />, show: true },
     { path: "/manage", label: "Manage", icon: <ListIcon />, show: roleMayOpen("manage", role) },
     {
       path: "/manage/qr",

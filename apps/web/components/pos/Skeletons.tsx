@@ -78,3 +78,20 @@ export function ReservationsSkeleton() {
     </div>
   );
 }
+
+export function QueueSkeleton() {
+  return (
+    <div role="status" aria-busy="true" aria-live="polite" className="flex flex-col gap-4">
+      <h1 className="text-title font-semibold text-ink">Queue</h1>
+      <div aria-hidden="true" className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_24rem]">
+        <div className="flex flex-col gap-2.5">
+          {Array.from({ length: 5 }, (_, i) => (
+            <span key={i} className="h-20 animate-pulse rounded-card bg-line" />
+          ))}
+        </div>
+        <span className="h-96 animate-pulse rounded-card bg-line" />
+      </div>
+      <p className="text-body text-ink-muted">Loading the queue…</p>
+    </div>
+  );
+}

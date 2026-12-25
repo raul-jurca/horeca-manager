@@ -42,6 +42,7 @@
 --   invite_not_sent        IV006     the admin has not sent it yet
 --   invite_expired         IV007     past expires_at
 --   invite_demo            IV008     a demo restaurant, or the caller is a demo-only account
+--   invite_password_required IV009   the caller has no password yet (a new user sets one first, spec 010 AC 10)
 --
 -- Checks run in this order: session, input, verified email, invite exists, email matches, then the invite's state.
 -- A stranger therefore learns nothing about the state of an invite that is not theirs.
@@ -89,6 +90,7 @@ begin
         when 'invite_not_sent' then 'IV006'
         when 'invite_expired' then 'IV007'
         when 'invite_demo' then 'IV008'
+        when 'invite_password_required' then 'IV009'
         end,
       hint = case p_code when 'forbidden' then 'Not allowed' when 'invalid_input' then 'invalid input'
         else 'This invitation cannot be used' end,
@@ -520,6 +522,20 @@ language sql stable security definer set search_path = '' as $$
 $$;
 revoke all on function private.my_verified_email() from public, anon, authenticated;
 
+create function private.has_password(p_user_id uuid) returns boolean
+language sql stable security definer set search_path = '' as $$
+  select coalesce((select u.encrypted_password <> '' from auth.users u where u.id = p_user_id), false);
+$$;
+revoke all on function private.has_password(uuid) from public, anon, authenticated;
+
+-- Does the caller have a password? The invite page asks this to know whether to show "set a password" first.
+create function public.my_has_password() returns boolean
+language sql stable security definer set search_path = '' as $$
+  select private.has_password((select auth.uid()));
+$$;
+revoke all on function public.my_has_password() from public, anon;
+grant execute on function public.my_has_password() to authenticated;
+
 create function public.my_open_invites()
 returns table (id uuid, tenant_name text, tenant_slug text, expires_at timestamptz)
 language plpgsql stable security definer set search_path = '' as $$
@@ -577,6 +593,8 @@ begin
   if v_inv.sent_at is null then perform private.invite_raise('invite_not_sent'); end if;
   if v_inv.expires_at < now() then perform private.invite_raise('invite_expired'); end if;
   if v_tenant.is_demo or private.is_demo_only_account(v_uid) then perform private.invite_raise('invite_demo'); end if;
+  -- an invited user arrives through an email link with no password: they must set one before owning a restaurant
+  if not private.has_password(v_uid) then perform private.invite_raise('invite_password_required'); end if;
 
   select m.role into v_role from public.tenant_members m
   where m.tenant_id = v_inv.tenant_id and m.user_id = v_uid for update;

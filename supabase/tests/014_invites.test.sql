@@ -21,6 +21,8 @@ insert into auth.users (id, instance_id, aud, role, email, email_confirmed_at) v
   ('00000000-0000-0000-0000-00000000010b', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'mgr-b@inv.local', now()),
   ('00000000-0000-0000-0000-00000000010c', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'twice@inv.local', now());
 insert into private.platform_admins (user_id) values ('00000000-0000-0000-0000-0000000000f1');
+-- accept_invite needs a password on the account (IV009): give every fixture user one
+update auth.users set encrypted_password = extensions.crypt('Right-pass-1', extensions.gen_salt('bf')) where email ilike '%@inv.local';
 insert into public.tenants (id, slug, name, plan_code, is_demo) values
   ('aaaaaaaa-0000-0000-0000-000000000021', 'inv-a', 'Inv A', 'full', false),
   ('bbbbbbbb-0000-0000-0000-000000000021', 'inv-b', 'Inv B', 'full', false),
@@ -315,6 +317,33 @@ select lives_ok(format($$select public.admin_delete_tenant(pg_temp.who(), %L)$$,
 reset role; select pg_temp.act_auth('00000000-0000-0000-0000-00000000010c');
 select throws_ok(format($$select * from public.accept_invite(%L, 'Late')$$, (select v from ctx where k = 'gone_i')), 'IV002', 'invite_not_found', 'accept after the restaurant is deleted: invite_not_found');
 reset role;
+
+-- ================================================================== passwords (IV009)
+-- invited users arrive with no password: encrypted_password is null or empty
+insert into auth.users (id, instance_id, aud, role, email, email_confirmed_at, encrypted_password) values
+  ('00000000-0000-0000-0000-000000000111', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'nopw@inv.local', now(), ''),
+  ('00000000-0000-0000-0000-000000000112', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'nullpw@inv.local', now(), null),
+  ('00000000-0000-0000-0000-000000000113', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'haspw@inv.local', now(), extensions.crypt('Right-pass-1', extensions.gen_salt('bf')));
+insert into public.tenant_invites (id, tenant_id, email, sent_at, expires_at) values
+  ('11111111-0000-0000-0000-000000000111', 'cccccccc-0000-0000-0000-000000000021', 'nopw@inv.local', now(), now() + interval '7 days'),
+  ('11111111-0000-0000-0000-000000000112', 'cccccccc-0000-0000-0000-000000000021', 'nullpw@inv.local', now(), now() + interval '7 days'),
+  ('11111111-0000-0000-0000-000000000113', 'cccccccc-0000-0000-0000-000000000021', 'haspw@inv.local', now(), now() + interval '7 days');
+select pg_temp.act_auth('00000000-0000-0000-0000-000000000111');
+select is(public.my_has_password(), false, 'my_has_password: false for an empty password');
+select throws_ok($$select * from public.accept_invite('11111111-0000-0000-0000-000000000111', 'No Pw')$$, 'IV009', 'invite_password_required', 'accept: refused without a password (empty)');
+reset role; select pg_temp.act_auth('00000000-0000-0000-0000-000000000112');
+select is(public.my_has_password(), false, 'my_has_password: false for a null password');
+select throws_ok($$select * from public.accept_invite('11111111-0000-0000-0000-000000000112', 'Null Pw')$$, 'IV009', 'invite_password_required', 'accept: refused without a password (null)');
+reset role;
+select is(pg_temp.member_rows('cccccccc-0000-0000-0000-000000000021', '00000000-0000-0000-0000-000000000111'), 0, 'the refusal wrote no member row');
+select is(pg_temp.accepted('11111111-0000-0000-0000-000000000111'), false, 'and did not accept the invite');
+select pg_temp.act_auth('00000000-0000-0000-0000-000000000113');
+select is(public.my_has_password(), true, 'my_has_password: true with a password (and only about the caller)');
+select lives_ok($$select * from public.accept_invite('11111111-0000-0000-0000-000000000113', 'Has Pw')$$, 'accept: fine once the user has a password');
+reset role; set local role anon;
+select throws_ok($$select public.my_has_password()$$, '42501', null, 'my_has_password: anon is refused');
+reset role;
+select ok(not has_function_privilege('authenticated', 'private.has_password(uuid)', 'execute'), 'the private helper is not callable by clients');
 
 -- ================================================================== my_open_invites
 -- fresh invites for the isolation checks (the earlier ones were consumed)

@@ -15,6 +15,8 @@ describe("adminPageOf", () => {
     ["/admin/login", "login"],
     ["/admin/login/", "login"],
     ["/admin/reauth", "reauth"],
+    ["/admin/forgot-password", "login"],
+    ["/admin/account", "area"],
     ["//admin", "area"],
     ["/./admin", "area"],
     ["/foo/../admin", "area"],
@@ -63,6 +65,8 @@ describe("isAdminReturnPath", () => {
     expect(isAdminReturnPath("/admin")).toBe(true);
     expect(isAdminReturnPath("/admin/tenants/x?y=1")).toBe(true);
     expect(isAdminReturnPath("/admin/login")).toBe(false);
+    expect(isAdminReturnPath("/admin/forgot-password")).toBe(false);
+    expect(isAdminReturnPath("/admin/account")).toBe(true);
     expect(isAdminReturnPath("/admin/reauth?next=/admin")).toBe(false);
     expect(isAdminReturnPath("/r/bistro/manage")).toBe(false);
     expect(isAdminReturnPath("/")).toBe(false);

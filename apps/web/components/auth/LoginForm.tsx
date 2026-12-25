@@ -1,8 +1,10 @@
 "use client";
 
+import Link from "next/link";
 import { useActionState, useState } from "react";
 import { DEMO_ROLES } from "@repo/shared";
 import type { SignInError, SignInResult } from "@/lib/auth/types";
+import { ACCOUNT_COPY } from "@/lib/copy/account";
 import { Button, Input } from "@/components/ui";
 import { demoSignIn, signIn } from "@/app/r/[tenant]/login/actions";
 
@@ -12,6 +14,8 @@ type Props = {
   /** Raw `?next=` value; the server action sanitises it. */
   next?: string;
   demo: boolean;
+  /** URL of this restaurant's forgot-password page (the server builds it for the path or subdomain form). */
+  forgotHref: string;
 };
 
 function messageFor(error: SignInError, tenantName: string): string {
@@ -29,7 +33,7 @@ function messageFor(error: SignInError, tenantName: string): string {
   }
 }
 
-export function LoginForm({ tenantSlug, tenantName, next, demo }: Props) {
+export function LoginForm({ tenantSlug, tenantName, next, demo, forgotHref }: Props) {
   const [state, formAction, pending] = useActionState<SignInResult | null, FormData>(signIn, null);
   const [demoState, demoAction, demoPending] = useActionState<SignInResult | null, FormData>(
     demoSignIn,
@@ -76,6 +80,14 @@ export function LoginForm({ tenantSlug, tenantName, next, demo }: Props) {
         <Button type="submit" size="block" disabled={busy}>
           {pending ? "Signing in…" : "Sign in"}
         </Button>
+        <p className="text-center">
+          <Link
+            href={forgotHref}
+            className="inline-flex min-h-11 items-center rounded-md px-2 text-body font-medium text-brand-ink underline focus-ring"
+          >
+            {ACCOUNT_COPY.links.forgotPassword}
+          </Link>
+        </p>
       </form>
 
       {demo ? (

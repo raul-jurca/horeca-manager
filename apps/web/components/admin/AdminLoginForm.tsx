@@ -1,8 +1,10 @@
 "use client";
 
+import Link from "next/link";
 import { useActionState, useState } from "react";
 import { adminSignIn } from "@/app/admin/actions";
 import type { AdminFormResult } from "@/lib/auth/admin-types";
+import { ACCOUNT_COPY } from "@/lib/copy/account";
 import { ADMIN_COPY } from "@/lib/copy/admin";
 import { Button, Input } from "@/components/ui";
 import { AdminError } from "./AdminError";
@@ -42,6 +44,14 @@ export function AdminLoginForm({ next }: { next?: string }) {
       <Button type="submit" size="block" loading={pending}>
         {pending ? copy.pending : copy.submit}
       </Button>
+      <p className="text-center">
+        <Link
+          href="/admin/forgot-password"
+          className="inline-flex min-h-11 items-center rounded-md px-2 text-body font-medium text-brand-ink underline focus-ring"
+        >
+          {ACCOUNT_COPY.links.forgotPassword}
+        </Link>
+      </p>
     </form>
   );
 }

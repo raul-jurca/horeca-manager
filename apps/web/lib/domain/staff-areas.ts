@@ -7,7 +7,7 @@ import { canonicalPath } from "./tenant-host";
  * Single source of truth for the role policy. `proxy.ts` uses it to answer
  * 307/403 before any page renders, and each area's layout passes the same
  * roles to `requireMember`, which stays the server-side authority.
- * `roles: null` means every member of the tenant.
+ * `roles: null` means every member of the tenant. `feature: null` means no plan feature is needed.
  *
  * `feature` is the plan feature the area needs (spec 013); `routes` overrides it per
  * first sub-segment (`/pos/kitchen` needs `kds`, not `pos`). The proxy and
@@ -21,11 +21,13 @@ export const STAFF_AREAS = {
   // `/manage/qr` is listed although it equals the default, so the map names every gated route.
   manage: { roles: ["owner", "manager"], feature: "menu_admin", routes: { qr: "menu_admin" } },
   pos: { roles: null, feature: "pos", routes: { kitchen: "kds", bar: "kds" } },
+  // "My account" (spec 010 AC 1): every member, on every plan, so no feature.
+  account: { roles: null, feature: null, routes: {} },
 } as const satisfies Record<
   string,
   {
     roles: readonly TenantRole[] | null;
-    feature: Feature;
+    feature: Feature | null;
     routes: Readonly<Record<string, Feature>>;
   }
 >;
@@ -117,7 +119,8 @@ export function featuresForPath(relPath: string): Feature[] {
     const sub = bareSegment(segments[1] ?? "");
     const config = STAFF_AREAS[area];
     const routes: Readonly<Record<string, Feature>> = config.routes;
-    out.add(Object.hasOwn(routes, sub) ? (routes[sub] as Feature) : config.feature);
+    const feature = Object.hasOwn(routes, sub) ? (routes[sub] as Feature) : config.feature;
+    if (feature) out.add(feature);
   }
   return [...out];
 }

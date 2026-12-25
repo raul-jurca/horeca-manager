@@ -24,6 +24,15 @@ describe("mapSettingsRpcError", () => {
     expect(mapSettingsRpcError(error)).toEqual(expected);
   });
 
+  it("drops a detail that is not a known field or weekday", () => {
+    expect(mapSettingsRpcError(e("22023", "secret internal value"))).toEqual({
+      ok: false,
+      error: "invalid_input",
+    });
+    expect(mapSettingsRpcError(e("MG001", "9"))).toEqual({ ok: false, error: "hours_overlap" });
+    expect(mapSettingsRpcError(e("42501", "profile"))).toEqual({ ok: false, error: "forbidden" });
+  });
+
   it("MG008 lists what blocks the timezone change, dropping unknown words", () => {
     expect(mapSettingsRpcError(e("MG008", "orders,reservations,queue"))).toEqual({
       ok: false,

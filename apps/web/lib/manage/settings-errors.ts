@@ -46,11 +46,46 @@ export type SettingsActionFailure = {
 };
 export type SettingsActionResult<T = undefined> = { ok: true; data: T } | SettingsActionFailure;
 
+/** The only `detail` values the database puts on these errors (field names, a weekday); anything else is dropped. */
+const DETAILS = new Set([
+  "name",
+  "description",
+  "address",
+  "phone",
+  "timezone",
+  "country",
+  "symbol",
+  "position",
+  "space",
+  "decimal_separator",
+  "thousands_separator",
+  "separators",
+  "rows",
+  "weekday",
+  "opens_at",
+  "closes_at",
+  "station",
+  "category_id",
+  "price_minor",
+  "allergens",
+  "dietary",
+  "to_index",
+  "profile",
+  "0",
+  "1",
+  "2",
+  "3",
+  "4",
+  "5",
+  "6",
+]);
+
 /** A PostgREST error of a `manage_*` call -> the action failure. `details` is the database's `detail`. */
 export function mapSettingsRpcError(
   error: { code?: string; details?: string | null } | null | undefined,
 ): SettingsActionFailure {
-  const detail = error?.details ? error.details : undefined;
+  const detail = error?.details && DETAILS.has(error.details) ? error.details : undefined;
+  const rawDetail = error?.details ?? "";
   switch (error?.code) {
     case MANAGE_ERROR_CODES.forbidden:
       return detail === "timezone" || detail === "country"
@@ -61,7 +96,7 @@ export function mapSettingsRpcError(
     case MANAGE_ERROR_CODES.hours_overlap:
       return { ok: false, error: "hours_overlap", ...(detail ? { detail } : {}) };
     case MANAGE_ERROR_CODES.timezone_blocked: {
-      const blockers = (detail ?? "")
+      const blockers = rawDetail
         .split(",")
         .filter((b): b is TimezoneBlocker => (TIMEZONE_BLOCKERS as readonly string[]).includes(b));
       return { ok: false, error: "timezone_blocked", blockers };

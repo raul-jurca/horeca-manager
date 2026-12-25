@@ -28,7 +28,8 @@ export const menuTags = (ctx: ManageContext) => [`tenant:${ctx.tenant.id}:menu`]
  * The one path of every `/manage` settings and menu write (spec 006 AC 6-13): `requireManage` first (session, active
  * owner or manager, `menu_admin`, manage token; the proxy does not protect Server Actions), then the Zod parse of
  * the input, then one definer call through the user's own client (RLS and `auth.uid()` apply; the tenant id is the
- * one the ROUTE slug resolved to, never the client's), then `updateTag` for the tags of that writer, only on success.
+ * one the ROUTE slug resolved to, never the client's), then `updateTag` for the tags of that writer as soon as the call succeeded (the write is committed even when the
+ * answer is malformed).
  */
 export async function runManage<S extends z.ZodType, T>(opts: {
   slug: string;
@@ -45,8 +46,9 @@ export async function runManage<S extends z.ZodType, T>(opts: {
   const guarded: Guarded = { ctx: g.data, supabase: await createClient() };
   const { data, error } = await opts.call(guarded, parsed.data);
   if (error) return mapSettingsRpcError(error as { code?: string; details?: string | null });
+  // The write has committed: the caches go stale whatever the shape of the answer, so drop the tags first.
+  for (const tag of opts.tags(g.data)) updateTag(tag);
   const out = opts.shape(data);
   if (out === null) return { ok: false, error: "unavailable" };
-  for (const tag of opts.tags(g.data)) updateTag(tag);
   return { ok: true, data: out };
 }

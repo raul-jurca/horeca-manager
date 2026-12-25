@@ -198,6 +198,7 @@ export async function loadMenuAdminPage(
   if (!cats.success || !its.success) return { ok: false, error: "unavailable" };
 
   const rank = new Map(cats.data.map((c, i) => [c.id, i]));
+  // defence in depth: the query and the select policy already leave archived items out
   const live = its.data.filter((i) => i.archived_at === null && rank.has(i.category_id));
   const ordered = [...live].sort(
     (a, b) => rank.get(a.category_id)! - rank.get(b.category_id)! || a.sort_order - b.sort_order,

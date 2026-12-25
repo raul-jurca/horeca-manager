@@ -200,13 +200,13 @@ describe("updateProfile", () => {
     expect(m.updateTag).not.toHaveBeenCalled();
   });
 
-  it("a malformed answer is unavailable and drops no tag", async () => {
+  it("a malformed answer is unavailable, but the write has committed, so the tags are dropped", async () => {
     m.rpc.mockResolvedValue({ data: { id: "x" }, error: null });
     await expect(updateProfile("bistro", profileInput)).resolves.toEqual({
       ok: false,
       error: "unavailable",
     });
-    expect(m.updateTag).not.toHaveBeenCalled();
+    expect(m.updateTag).toHaveBeenCalledTimes(2);
   });
 });
 

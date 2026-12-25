@@ -60,6 +60,8 @@ const row = (over: object = {}) => ({
   plan_code: "full",
   is_demo: false,
   created_at: "2026-12-01T00:00:00Z",
+  owner_state: "has_owner",
+  total_count: 1,
   currency: "RON",
   currency_symbol: "RON",
   symbol_position: "suffix",

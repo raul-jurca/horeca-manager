@@ -126,12 +126,21 @@ export const MAX_CURRENCY_SYMBOL_LENGTH = 8;
  * Errors raised by the platform admin functions (`private.admin_raise`, migration 20261229000000):
  * `message` is the code, `code` the SQLSTATE. `invalid_input` carries `detail` = `tenant_id` or `currency`.
  * `open_orders`: the tenant has an open order, so its currency cannot change yet.
+ * Amendment 2 (migration 20261230000000): `slug_reserved`, `slug_taken` (`admin_create_tenant`),
+ * `tenant_not_empty` (`admin_delete_tenant`), `invite_exists` (an open, unexpired invite for the tenant and
+ * email), `invite_not_open` (the invite is already accepted or revoked). `invalid_input` carries the field in
+ * `detail`: name, slug, timezone, currency, plan_code, email, tenant_id, invite_id, limit or offset.
  */
 export const ADMIN_ERROR_CODES = {
   forbidden: "42501",
   invalid_input: "22023",
   not_found: "AD001",
   open_orders: "AD002",
+  slug_reserved: "AD003",
+  slug_taken: "AD004",
+  tenant_not_empty: "AD005",
+  invite_exists: "AD006",
+  invite_not_open: "AD007",
 } as const;
 export type AdminErrorCode = keyof typeof ADMIN_ERROR_CODES;
 
@@ -143,3 +152,47 @@ export const ISO_4217_CODES: readonly string[] =
   "AED AFN ALL AMD AOA ARS AUD AWG AZN BAM BBD BDT BHD BIF BMD BND BOB BRL BSD BTN BWP BYN BZD CAD CDF CHF CLP CNY COP CRC CUP CVE CZK DJF DKK DOP DZD EGP ERN ETB EUR FJD FKP GBP GEL GHS GIP GMD GNF GTQ GYD HKD HNL HTG HUF IDR ILS INR IQD IRR ISK JMD JOD JPY KES KGS KHR KMF KPW KRW KWD KYD KZT LAK LBP LKR LRD LSL LYD MAD MDL MGA MKD MMK MNT MOP MRU MUR MVR MWK MXN MYR MZN NAD NGN NIO NOK NPR NZD OMR PAB PEN PGK PHP PKR PLN PYG QAR RON RSD RUB RWF SAR SBD SCR SDG SEK SGD SHP SLE SOS SRD SSP STN SVC SYP SZL THB TJS TMT TND TOP TRY TTD TWD TZS UAH UGX USD UYU UZS VED VES VND VUV WST XAF XCD XCG XOF XPF YER ZAR ZMW ZWG".split(
     " ",
   );
+
+/**
+ * Slugs `admin_create_tenant` refuses (`private.is_reserved_slug`), plus any slug starting with
+ * `RESERVED_SLUG_PREFIX`. A superset of `RESERVED_SUBDOMAINS`: `demo` and the prefix are here only, because
+ * `tenant-host.ts` must keep resolving `demo.<root>` and `e2e-*.<root>`. A test compares this with the migration.
+ */
+export const RESERVED_TENANT_SLUGS = [
+  "www",
+  "dashboard",
+  "api",
+  "admin",
+  "app",
+  "r",
+  "auth",
+  "login",
+  "demo",
+] as const;
+export const RESERVED_SLUG_PREFIX = "e2e-";
+
+/** Same rule as `private.is_reserved_slug`. The database stays the authority (`slug_reserved`). */
+export function isReservedTenantSlug(slug: string): boolean {
+  return (
+    (RESERVED_TENANT_SLUGS as readonly string[]).includes(slug) ||
+    slug.startsWith(RESERVED_SLUG_PREFIX)
+  );
+}
+
+/** The state `admin_list_invites` computes for each invite. `open_unsent` has no expiry until spec 010 sends it. */
+export const INVITE_STATES = [
+  "open_unsent",
+  "open_sent",
+  "accepted",
+  "expired",
+  "revoked",
+] as const;
+export type InviteState = (typeof INVITE_STATES)[number];
+
+/** `admin_list_tenants().owner_state`. */
+export const OWNER_STATES = ["has_owner", "invite_open", "no_owner"] as const;
+export type OwnerState = (typeof OWNER_STATES)[number];
+
+/** Page size of the admin tenant list (`admin_list_tenants` default and the upper bound it accepts). */
+export const ADMIN_LIST_PAGE_SIZE = 50;
+export const ADMIN_LIST_MAX_LIMIT = 200;

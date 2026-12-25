@@ -432,3 +432,12 @@ insert into public.payments (id, tenant_id, order_id, amount_minor, tip_minor, k
   ('b2000000-0000-0000-0093-000000000001', '10000000-0000-0000-0000-000000000093', 'b0000000-0000-0000-0093-000000000001',
    123450, 0, 'amount', 'cash', gen_random_uuid(), '11111111-0000-0000-0000-000000000095', now() - interval '2 hours')
 on conflict do nothing;
+
+-- Owner invites (spec 009 amendment 2): barul-vechi has no owner member yet, so it shows "Invite open" in /admin.
+-- One invite not sent yet (no expiry until spec 010 sends it), one revoked. Fictional addresses.
+insert into public.tenant_invites (tenant_id, email, role, created_at, revoked_at) values
+  ('10000000-0000-0000-0000-000000000002', 'old.owner@barul-vechi.demo', 'owner', now() - interval '10 days', now() - interval '9 days')
+on conflict do nothing;
+insert into public.tenant_invites (tenant_id, email, role) values
+  ('10000000-0000-0000-0000-000000000002', 'owner@barul-vechi.demo', 'owner')
+on conflict do nothing;

@@ -672,6 +672,57 @@ export type Database = {
         };
         Relationships: [];
       };
+      tenant_invites: {
+        Row: {
+          accepted_at: string | null;
+          created_at: string;
+          email: string;
+          expires_at: string | null;
+          id: string;
+          invited_by: string | null;
+          revoked_at: string | null;
+          role: string;
+          sent_at: string | null;
+          tenant_id: string;
+          updated_at: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          accepted_at?: string | null;
+          created_at?: string;
+          email: string;
+          expires_at?: string | null;
+          id?: string;
+          invited_by?: string | null;
+          revoked_at?: string | null;
+          role?: string;
+          sent_at?: string | null;
+          tenant_id: string;
+          updated_at?: string;
+        };
+        Update: {
+          accepted_at?: string | null;
+          created_at?: string;
+          email?: string;
+          expires_at?: string | null;
+          id?: string;
+          invited_by?: string | null;
+          revoked_at?: string | null;
+          role?: string;
+          sent_at?: string | null;
+          tenant_id?: string;
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "tenant_invites_tenant_id_fkey";
+            columns: ["tenant_id"];
+            isOneToOne: false;
+            referencedRelation: "tenants";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       tenant_members: {
         Row: {
           created_at: string;
@@ -788,8 +839,82 @@ export type Database = {
       [_ in never]: never;
     };
     Functions: {
+      admin_create_tenant: {
+        Args: {
+          p_currency: string;
+          p_name: string;
+          p_plan_code: string;
+          p_slug: string;
+          p_timezone: string;
+        };
+        Returns: {
+          address: string | null;
+          created_at: string;
+          currency: string;
+          currency_symbol: string;
+          decimal_separator: string;
+          description: string | null;
+          id: string;
+          is_demo: boolean;
+          name: string;
+          og_image_url: string | null;
+          phone: string | null;
+          plan_code: string;
+          slug: string;
+          symbol_position: string;
+          symbol_space: boolean;
+          thousands_separator: string;
+          timezone: string;
+          updated_at: string;
+        };
+        SetofOptions: {
+          from: "*";
+          to: "tenants";
+          isOneToOne: true;
+          isSetofReturn: false;
+        };
+      };
+      admin_delete_tenant: { Args: { p_tenant_id: string }; Returns: undefined };
+      admin_invite_owner: {
+        Args: { p_email: string; p_tenant_id: string };
+        Returns: {
+          accepted_at: string | null;
+          created_at: string;
+          email: string;
+          expires_at: string | null;
+          id: string;
+          invited_by: string | null;
+          revoked_at: string | null;
+          role: string;
+          sent_at: string | null;
+          tenant_id: string;
+          updated_at: string;
+        };
+        SetofOptions: {
+          from: "*";
+          to: "tenant_invites";
+          isOneToOne: true;
+          isSetofReturn: false;
+        };
+      };
+      admin_list_invites: {
+        Args: { p_tenant_id: string };
+        Returns: {
+          accepted_at: string;
+          created_at: string;
+          email: string;
+          expires_at: string;
+          id: string;
+          invited_by: string;
+          revoked_at: string;
+          role: string;
+          sent_at: string;
+          state: string;
+          tenant_id: string;
+        }[];
+      };
       admin_list_tenants: {
-        Args: Record<PropertyKey, never>;
+        Args: { p_limit?: number; p_offset?: number; p_search?: string };
         Returns: {
           created_at: string;
           currency: string;
@@ -798,13 +923,116 @@ export type Database = {
           id: string;
           is_demo: boolean;
           name: string;
+          owner_state: string;
           plan_code: string;
           slug: string;
           symbol_position: string;
           symbol_space: boolean;
           thousands_separator: string;
           timezone: string;
+          total_count: number;
         }[];
+      };
+      admin_plan_usage: {
+        Args: { p_tenant_id: string };
+        Returns: {
+          area_count: number;
+          is_current: boolean;
+          max_areas: number;
+          max_staff: number;
+          plan_code: string;
+          plan_name: string;
+          sort_order: number;
+          staff_count: number;
+        }[];
+      };
+      admin_reissue_invite: {
+        Args: { p_invite_id: string };
+        Returns: {
+          accepted_at: string | null;
+          created_at: string;
+          email: string;
+          expires_at: string | null;
+          id: string;
+          invited_by: string | null;
+          revoked_at: string | null;
+          role: string;
+          sent_at: string | null;
+          tenant_id: string;
+          updated_at: string;
+        };
+        SetofOptions: {
+          from: "*";
+          to: "tenant_invites";
+          isOneToOne: true;
+          isSetofReturn: false;
+        };
+      };
+      admin_revoke_invite: {
+        Args: { p_invite_id: string };
+        Returns: {
+          accepted_at: string | null;
+          created_at: string;
+          email: string;
+          expires_at: string | null;
+          id: string;
+          invited_by: string | null;
+          revoked_at: string | null;
+          role: string;
+          sent_at: string | null;
+          tenant_id: string;
+          updated_at: string;
+        };
+        SetofOptions: {
+          from: "*";
+          to: "tenant_invites";
+          isOneToOne: true;
+          isSetofReturn: false;
+        };
+      };
+      admin_set_tenant_plan: {
+        Args: { p_plan_code: string; p_tenant_id: string };
+        Returns: string;
+      };
+      admin_tenant_audit: {
+        Args: { p_tenant_id: string };
+        Returns: {
+          action: string;
+          admin_user_id: string;
+          at: string;
+          details: Json;
+          id: string;
+          tenant_id: string;
+        }[];
+      };
+      admin_update_tenant: {
+        Args: { p_name: string; p_tenant_id: string; p_timezone: string };
+        Returns: {
+          address: string | null;
+          created_at: string;
+          currency: string;
+          currency_symbol: string;
+          decimal_separator: string;
+          description: string | null;
+          id: string;
+          is_demo: boolean;
+          name: string;
+          og_image_url: string | null;
+          phone: string | null;
+          plan_code: string;
+          slug: string;
+          symbol_position: string;
+          symbol_space: boolean;
+          thousands_separator: string;
+          timezone: string;
+          updated_at: string;
+        };
+        SetofOptions: {
+          from: "*";
+          to: "tenants";
+          isOneToOne: true;
+          isSetofReturn: false;
+        };
       };
       demo_create_or_reset: { Args: Record<PropertyKey, never>; Returns: string };
       is_platform_admin: { Args: Record<PropertyKey, never>; Returns: boolean };

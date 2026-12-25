@@ -7,7 +7,7 @@ guests. The plan decides which features a restaurant can use. It is a portfolio 
 and a learning project for Next.js and for agent-driven development. All data is fictional.
 
 Status: phase 4 of 13 (product tenancy and plans, done). Phase 3
-(POS) is done. See [docs/ROADMAP.md](docs/ROADMAP.md).
+(POS) is done. Phase 5 (platform admin) is in progress. See [docs/ROADMAP.md](docs/ROADMAP.md).
 
 ## Live demo
 
@@ -97,7 +97,7 @@ Phase 4 (product tenancy and plans, done; see [Plans](#plans)):
 
 Later phases (see [docs/ROADMAP.md](docs/ROADMAP.md)):
 
-- Phase 5: platform admin, tenant list and currency
+- Phase 5 (in progress): platform admin, tenant list and currency. See [Platform admin](#platform-admin)
 - Phase 6: accounts: profile, password change and invites
 - Phase 7: online reservations with time slots, table assignment and no-shows
 - Phase 8: queue with live position and ETA, public queue screen, Web Push
@@ -124,6 +124,56 @@ are managed (phases 5 and 9).
 - The demo restaurant's plan dropdown switches its plan. Other restaurants have no dropdown.
 - Plans are data: the tiers are rows in the migration and seed, not code. See
   [ADR 0009](docs/adr/0009-plans-and-feature-guards.md).
+
+## Platform admin
+
+The platform admin runs the platform, not a restaurant. An admin is not a member of any
+restaurant, so the role cannot read a restaurant's orders, payments, reservations or queue
+entries. The design is in [ADR 0010](docs/adr/0010-platform-role-vs-tenant-roles.md).
+
+Phase 5 is in progress (spec 009, amendments 1 and 2). Today the admin:
+
+- sees every restaurant: name, slug, timezone, plan and money format (read-only);
+- sets a restaurant's currency. The menu is relabelled and no price is converted. The change
+  is refused while the restaurant has an open order. The symbol resets to the currency code.
+  The owner or manager then sets the symbol and the separators in `/manage` (phase 9).
+
+Next (spec 009 amendment 2): create restaurants, invite owners, assign plans, and an audit log.
+
+### Reach it locally
+
+Run `pnpm db:reset` so the fixture admin exists, then `pnpm dev`, and open
+`http://localhost:3000/admin`. Sign in as `admin@platform.test` with `Password@123!`. The
+area is on the root host only. `http://admin.localhost:3000` redirects to
+`http://localhost:3000/admin`. After sign-in the area stays open until 10 minutes pass
+without use, and then it asks for the password again.
+
+The fixture admin comes from `supabase/seed-fixtures.sql`. Local and CI databases get it.
+Production never does.
+
+### Add the first admin in production
+
+Only the project owner does this, once, after the first deploy. No screen or route creates
+admins.
+
+1. In the Supabase dashboard, under Authentication, create the user with the owner's email
+   and a password.
+2. In the Supabase SQL editor, run the statement below with the owner's email in place of
+   `<email>`.
+
+   ```sql
+   insert into private.platform_admins (user_id)
+   select id from auth.users where email = '<email>';
+   ```
+
+   If the statement inserts no row, the user does not exist yet. Create the user first.
+   Running it a second time fails on the primary key. That is harmless.
+
+3. Open `https://<your root domain>/admin` and sign in.
+
+> **Warning.** Never load `supabase/seed-fixtures.sql` into a hosted database, and never run
+> `supabase db push --include-seed`. The fixture adds `admin@platform.test` with a known
+> password.
 
 ## Public page and QR menu
 
@@ -230,8 +280,8 @@ Realtime, bills, splits, tips, the sold-out switch and the open orders list.
 - **Money format.** Each restaurant stores its currency, currency symbol and position, and its
   decimal and thousands separators. The default is RON, written as "lei" after the amount,
   with a comma for decimals and a dot for thousands. The POS shows amounts in the
-  restaurant's format. No screen changes it yet. The platform admin sets the currency in phase 5, and
-  the owner's display settings come later, in `/manage`.
+  restaurant's format. The platform admin sets the currency (see [Platform admin](#platform-admin)). The
+  owner's display settings come later, in `/manage` (phase 9).
 
 ### POS demo accounts
 
@@ -413,6 +463,8 @@ Open:
   signing in as the manager, `http://localhost:3000/r/bistro/manage/qr` shows the QR code
 - `http://localhost:3000/r/bistro/pos`: the POS table map. Sign in first as
   `waiter@bistro.demo` (see the POS demo accounts)
+- `http://localhost:3000/admin`: the platform admin sign-in. Use `admin@platform.test`
+  (see [Platform admin](#platform-admin))
 
 If port 3000 is busy, run `pnpm --filter web exec next dev --port 3111` and set
 `ROOT_DOMAIN=localhost:3111` in `apps/web/.env.local`.
@@ -468,6 +520,7 @@ server only.
 | `SUPABASE_SERVICE_ROLE_KEY`     | no, server only | no                 | Bypasses RLS. The app does not read it in any request path. Only the demo reset job (`lib/demo/reset.ts`) uses it. Never add a `NEXT_PUBLIC_` prefix                      |
 | `ROOT_DOMAIN`                   | no              | for subdomains     | Root domain for tenant subdomains, for example `localhost:3000` or `example.com`. When it is unset in production, subdomains are off and the `/r/<slug>` form still works |
 | `NEXT_PUBLIC_SITE_URL`          | yes             | yes, in production | Public origin for canonical URLs, sitemap, robots.txt, JSON-LD and QR codes. Origin only, for example `https://example.com`. Unset in dev: `http://localhost:3000`        |
+| `REAUTH_TOKEN_SECRET`           | no, server only | yes, in production | Signs the re-auth tokens of `/admin` and later `/manage`. At least 32 bytes, e.g. `openssl rand -base64 48`. Dev uses a fixed value if unset                              |
 | `E2E_PORT`                      | no              | no, tests only     | Port for Playwright and its dev server. Default `3000`                                                                                                                    |
 
 `SUPABASE_SERVICE_ROLE_KEY` is also read by the POS end-to-end cleanup. That is test code,

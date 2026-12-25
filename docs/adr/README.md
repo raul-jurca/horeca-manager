@@ -15,3 +15,4 @@ and are not rewritten. A new decision that replaces an old one gets a new number
 | [0007](0007-pos-table-shapes-and-map-elements.md) | POS table shapes and map elements | Accepted |
 | [0008](0008-demo-tenant.md) | The demo tenant | Accepted |
 | [0009](0009-plans-and-feature-guards.md) | Plans and feature guards in the database, server and proxy | Accepted |
+| [0010](0010-platform-role-vs-tenant-roles.md) | The platform role is separate from tenant roles | Accepted |

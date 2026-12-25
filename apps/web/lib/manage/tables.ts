@@ -31,7 +31,14 @@ import {
 import { requireManagePage } from "@/lib/auth/require-manage";
 import { createClient } from "@/lib/supabase/server";
 import { first, nullable, runManage } from "./run";
-import { fieldOfTablesIssue, mapTablesRpcError, type TablesActionResult } from "./tables-errors";
+import {
+  TABLES_ACTION_ERRORS,
+  fieldOfTablesIssue,
+  mapTablesRpcError,
+  type TableHolderRef,
+  type TablesActionError,
+  type TablesActionResult,
+} from "./tables-errors";
 
 /**
  * The logic of `/manage/tables` (spec 006 AC 14-20), called by the Server Actions in
@@ -47,18 +54,36 @@ const feature = "tables_admin" as const;
 const errors = { map: mapTablesRpcError, field: fieldOfTablesIssue };
 const noTags = () => [];
 
-// One cast: `runManage` is shared with the settings area and types its guard failures loosely; the tables failure
-// type lists the same guard keys.
-const run = <S extends z.ZodType, T>(
+/**
+ * `runManage` types its failures loosely (the settings keys); a failure here is narrowed by value: a key this area
+ * does not know becomes `unavailable`, and only a string `detail` and a checked `holder` are kept.
+ */
+function toTablesResult<T>(
+  r: { ok: true; data: T } | { ok: false; error: string; detail?: unknown; holder?: unknown },
+): TablesActionResult<T> {
+  if (r.ok) return r;
+  if (!(TABLES_ACTION_ERRORS as readonly string[]).includes(r.error)) {
+    return { ok: false, error: "unavailable" };
+  }
+  const holder = r.holder as TableHolderRef | undefined;
+  return {
+    ok: false,
+    error: r.error as TablesActionError,
+    ...(typeof r.detail === "string" ? { detail: r.detail } : {}),
+    ...(holder ? { holder } : {}),
+  };
+}
+
+const run = async <S extends z.ZodType, T>(
   slug: string,
   schema: S,
   input: unknown,
   call: Parameters<typeof runManage<S, T>>[0]["call"],
   shape: (d: unknown) => T | null,
-) =>
-  runManage({ slug, feature, errors, schema, input, call, shape, tags: noTags }) as Promise<
-    TablesActionResult<T>
-  >;
+): Promise<TablesActionResult<T>> =>
+  toTablesResult(
+    await runManage({ slug, feature, errors, schema, input, call, shape, tags: noTags }),
+  );
 
 const one =
   <T>(schema: z.ZodType<T>) =>

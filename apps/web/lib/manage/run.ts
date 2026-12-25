@@ -26,6 +26,22 @@ export const hoursTags = (ctx: ManageContext) => [`tenant:${ctx.tenant.id}:hours
 export const menuTags = (ctx: ManageContext) => [`tenant:${ctx.tenant.id}:menu`];
 
 /**
+ * Settings and menu (`menu_admin`, the settings error mapping) or another area: then BOTH `feature` and `errors` are
+ * required, so an area with its own errors can never run behind the weaker default feature gate.
+ */
+export type ManageArea<F extends { ok: false; error: string }> =
+  | { feature?: undefined; errors?: undefined }
+  | {
+      /** The plan feature the guard needs. */
+      feature: FeatureNeed;
+      /** The area's error mapping and field names. */
+      errors: {
+        map: (e: { code?: string; details?: string | null }) => F;
+        field: (issue: { path: PropertyKey[] } | undefined) => string | undefined;
+      };
+    };
+
+/**
  * The one path of every `/manage` settings and menu write (spec 006 AC 6-13): `requireManage` first (session, active
  * owner or manager, `menu_admin`, manage token; the proxy does not protect Server Actions), then the Zod parse of
  * the input, then one definer call through the user's own client (RLS and `auth.uid()` apply; the tenant id is the
@@ -36,21 +52,16 @@ export async function runManage<
   S extends z.ZodType,
   T,
   F extends { ok: false; error: string } = SettingsActionFailure,
->(opts: {
-  slug: string;
-  /** The plan feature the guard needs; default `menu_admin` (every plan). */
-  feature?: FeatureNeed;
-  /** Another area's error mapping and field names (default: settings and menu). */
-  errors?: {
-    map: (e: { code?: string; details?: string | null }) => F;
-    field: (issue: { path: PropertyKey[] } | undefined) => string | undefined;
-  };
-  schema: S;
-  input: unknown;
-  call: (g: Guarded, args: z.infer<S>) => PromiseLike<{ data: unknown; error: unknown }>;
-  shape: (data: unknown) => T | null;
-  tags: (ctx: ManageContext) => string[];
-}): Promise<{ ok: true; data: T } | F | SettingsActionFailure> {
+>(
+  opts: {
+    slug: string;
+    schema: S;
+    input: unknown;
+    call: (g: Guarded, args: z.infer<S>) => PromiseLike<{ data: unknown; error: unknown }>;
+    shape: (data: unknown) => T | null;
+    tags: (ctx: ManageContext) => string[];
+  } & ManageArea<F>,
+): Promise<{ ok: true; data: T } | F | SettingsActionFailure> {
   const g = await requireManage(opts.slug, opts.feature ?? "menu_admin");
   if (!g.ok) return g;
   const parsed = opts.schema.safeParse(opts.input);

@@ -232,6 +232,16 @@ describe("every tables writer", () => {
   }
 });
 
+describe("failures are narrowed by value", () => {
+  it("a guard key this area does not know becomes unavailable", async () => {
+    m.requireManage.mockResolvedValue({ ok: false, error: "something_new" });
+    await expect(deleteArea("bistro", { area_id: A1 })).resolves.toEqual({
+      ok: false,
+      error: "unavailable",
+    });
+  });
+});
+
 describe("areas", () => {
   it("sends null for create, the route tenant, never a client tenant_id", async () => {
     m.rpc.mockResolvedValue({ data: area(A1, "Hall", 0), error: null });

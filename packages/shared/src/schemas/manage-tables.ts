@@ -34,11 +34,14 @@ type Functions = Database["public"]["Functions"];
 // A control or bidirectional-override character (private.manage_text_ok).
 const NO_CONTROL = /^[^\p{Cc}\u061c\u200b-\u200f\u2028-\u202e\u2066-\u2069\ufeff]*$/u;
 
-/** The `updated_at` that was read, passed back verbatim (microseconds and offset kept). */
-export const versionSchema = z.iso.datetime({ offset: true, precision: -1 }).or(
-  // PostgREST writes timestamptz as "2026-12-25T16:16:11.144545+00:00"; `precision: -1` allows any digits
-  z.string().regex(/^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}:\d{2}(\.\d{1,6})?(Z|[+-]\d{2}(:?\d{2})?)$/),
-);
+/**
+ * The `updated_at` that was read, passed back verbatim. One shape only: what PostgREST (`T`, `+00:00`) or Postgres
+ * (space, `+00`) writes for a timestamptz: seconds, at most 6 fractional digits (microseconds), an offset. A date
+ * without a time, a missing offset or a 7th fractional digit is refused (the database would round it and answer MG005).
+ */
+export const versionSchema = z
+  .string()
+  .regex(/^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}:\d{2}(\.\d{1,6})?(Z|[+-]\d{2}(:?\d{2})?)$/);
 
 const areaName = z
   .string()

@@ -33,12 +33,25 @@ describe("slugFromName", () => {
 });
 
 describe("inviteActions", () => {
-  it("open invites can be revoked and re-issued, an expired one only re-issued, closed ones neither", () => {
-    expect(inviteActions("open_unsent")).toEqual({ revoke: true, reissue: true });
-    expect(inviteActions("open_sent")).toEqual({ revoke: true, reissue: true });
-    expect(inviteActions("expired")).toEqual({ revoke: false, reissue: true });
-    expect(inviteActions("accepted")).toEqual({ revoke: false, reissue: false });
-    expect(inviteActions("revoked")).toEqual({ revoke: false, reissue: false });
+  const none = { send: false, resend: false, revoke: false, reissue: false };
+  it("an unsent invite can be sent, a sent one resent, both revoked and re-issued", () => {
+    expect(inviteActions("open_unsent")).toEqual({
+      ...none,
+      send: true,
+      revoke: true,
+      reissue: true,
+    });
+    expect(inviteActions("open_sent")).toEqual({
+      ...none,
+      resend: true,
+      revoke: true,
+      reissue: true,
+    });
+  });
+  it("an expired one can only be re-issued, closed ones nothing", () => {
+    expect(inviteActions("expired")).toEqual({ ...none, reissue: true });
+    expect(inviteActions("accepted")).toEqual(none);
+    expect(inviteActions("revoked")).toEqual(none);
   });
 });
 

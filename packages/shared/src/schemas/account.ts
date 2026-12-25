@@ -89,3 +89,36 @@ export const forgotPasswordInputSchema = z.object({
   tenant: tenantSlugSchema.optional(),
 });
 export type ForgotPasswordInput = z.infer<typeof forgotPasswordInputSchema>;
+
+// ------------------------------------------------------------------ invites (spec 010 AC 9 and 10)
+
+/**
+ * Input of the accept action: the invite id from the URL and the display name the new owner typed (prefilled
+ * with "Owner"). `accept_invite` re-checks both and the caller's verified email.
+ */
+export const acceptInviteInputSchema = z.object({
+  invite_id: z.guid(),
+  display_name: accountDisplayNameSchema,
+});
+export type AcceptInviteInput = z.infer<typeof acceptInviteInputSchema>;
+
+/** What `accept_invite` returns: where the new owner lands. The role is always owner. */
+export const acceptInviteResultSchema = z.object({
+  tenant_slug: tenantSlugSchema,
+  tenant_name: z.string(),
+  member_role: z.literal("owner"),
+}) satisfies z.ZodType<
+  Omit<Database["public"]["Functions"]["accept_invite"]["Returns"][number], "member_role"> & {
+    member_role: "owner";
+  }
+>;
+export type AcceptInviteResult = z.infer<typeof acceptInviteResultSchema>;
+
+/** One row of `my_open_invites()`: an open, sent, unexpired invite for the caller's verified email. */
+export const myOpenInviteSchema = z.object({
+  id: z.guid(),
+  tenant_name: z.string(),
+  tenant_slug: tenantSlugSchema,
+  expires_at: z.iso.datetime({ offset: true }),
+}) satisfies z.ZodType<Database["public"]["Functions"]["my_open_invites"]["Returns"][number]>;
+export type MyOpenInvite = z.infer<typeof myOpenInviteSchema>;

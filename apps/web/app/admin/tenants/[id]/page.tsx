@@ -31,9 +31,9 @@ export default async function AdminTenantPage({ params }: PageProps<"/admin/tena
   const admin = await requireAdmin({ next: `/admin/tenants/${encodeURIComponent(id)}` });
   const tenant = await getAdminTenant(id);
   const [invites, audit, usage] = await Promise.all([
-    getAdminInvites(tenant.id),
-    getAdminAudit(tenant.id),
-    getAdminPlanUsage(tenant.id),
+    getAdminInvites(admin, tenant.id),
+    getAdminAudit(admin, tenant.id),
+    getAdminPlanUsage(admin, tenant.id),
   ]);
   const d = ADMIN_COPY.details;
   const rows: [string, string][] = [

@@ -861,8 +861,17 @@ export type Database = {
       [_ in never]: never;
     };
     Functions: {
+      accept_invite: {
+        Args: { p_display_name: string; p_invite_id: string };
+        Returns: {
+          member_role: string;
+          tenant_name: string;
+          tenant_slug: string;
+        }[];
+      };
       admin_create_tenant: {
         Args: {
+          p_admin_user_id: string;
           p_currency: string;
           p_name: string;
           p_plan_code: string;
@@ -896,9 +905,12 @@ export type Database = {
           isSetofReturn: false;
         };
       };
-      admin_delete_tenant: { Args: { p_tenant_id: string }; Returns: undefined };
+      admin_delete_tenant: {
+        Args: { p_admin_user_id: string; p_tenant_id: string };
+        Returns: undefined;
+      };
       admin_invite_owner: {
-        Args: { p_email: string; p_tenant_id: string };
+        Args: { p_admin_user_id: string; p_email: string; p_tenant_id: string };
         Returns: {
           accepted_at: string | null;
           created_at: string;
@@ -920,7 +932,7 @@ export type Database = {
         };
       };
       admin_list_invites: {
-        Args: { p_tenant_id: string };
+        Args: { p_admin_user_id: string; p_tenant_id: string };
         Returns: {
           accepted_at: string;
           created_at: string;
@@ -936,7 +948,7 @@ export type Database = {
         }[];
       };
       admin_list_tenants: {
-        Args: { p_limit?: number; p_offset?: number; p_search?: string };
+        Args: { p_admin_user_id: string; p_limit?: number; p_offset?: number; p_search?: string };
         Returns: {
           created_at: string;
           currency: string;
@@ -956,7 +968,7 @@ export type Database = {
         }[];
       };
       admin_plan_usage: {
-        Args: { p_tenant_id: string };
+        Args: { p_admin_user_id: string; p_tenant_id: string };
         Returns: {
           area_count: number;
           is_current: boolean;
@@ -969,7 +981,7 @@ export type Database = {
         }[];
       };
       admin_reissue_invite: {
-        Args: { p_invite_id: string };
+        Args: { p_admin_user_id: string; p_invite_id: string };
         Returns: {
           accepted_at: string | null;
           created_at: string;
@@ -991,7 +1003,7 @@ export type Database = {
         };
       };
       admin_revoke_invite: {
-        Args: { p_invite_id: string };
+        Args: { p_admin_user_id: string; p_invite_id: string };
         Returns: {
           accepted_at: string | null;
           created_at: string;
@@ -1012,12 +1024,23 @@ export type Database = {
           isSetofReturn: false;
         };
       };
+      admin_send_invite: {
+        Args: { p_admin_user_id: string; p_invite_id: string };
+        Returns: {
+          email: string;
+          expires_at: string;
+          id: string;
+          sent_at: string;
+          tenant_name: string;
+          tenant_slug: string;
+        }[];
+      };
       admin_set_tenant_plan: {
-        Args: { p_plan_code: string; p_tenant_id: string };
+        Args: { p_admin_user_id: string; p_plan_code: string; p_tenant_id: string };
         Returns: string;
       };
       admin_tenant_audit: {
-        Args: { p_tenant_id: string };
+        Args: { p_admin_user_id: string; p_tenant_id: string };
         Returns: {
           action: string;
           admin_user_id: string;
@@ -1028,7 +1051,7 @@ export type Database = {
         }[];
       };
       admin_update_tenant: {
-        Args: { p_name: string; p_tenant_id: string; p_timezone: string };
+        Args: { p_admin_user_id: string; p_name: string; p_tenant_id: string; p_timezone: string };
         Returns: {
           address: string | null;
           created_at: string;
@@ -1057,6 +1080,7 @@ export type Database = {
         };
       };
       demo_create_or_reset: { Args: Record<PropertyKey, never>; Returns: string };
+      e2e_drop_tenant: { Args: { p_slug: string }; Returns: undefined };
       is_platform_admin: { Args: Record<PropertyKey, never>; Returns: boolean };
       member_context: {
         Args: { p_tenant_id: string };
@@ -1065,6 +1089,16 @@ export type Database = {
           features: string[];
           plan_code: string;
           role: Database["public"]["Enums"]["tenant_role"];
+        }[];
+      };
+      my_has_password: { Args: Record<PropertyKey, never>; Returns: boolean };
+      my_open_invites: {
+        Args: Record<PropertyKey, never>;
+        Returns: {
+          expires_at: string;
+          id: string;
+          tenant_name: string;
+          tenant_slug: string;
         }[];
       };
       notify_demo_plan: { Args: { p_tenant_id: string }; Returns: undefined };
@@ -1667,7 +1701,7 @@ export type Database = {
         };
       };
       set_tenant_currency: {
-        Args: { p_currency: string; p_tenant_id: string };
+        Args: { p_admin_user_id: string; p_currency: string; p_tenant_id: string };
         Returns: {
           currency: string;
           currency_symbol: string;

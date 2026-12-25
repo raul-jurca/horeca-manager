@@ -2,6 +2,9 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import {
   ADMIN_ERROR_CODES,
+  INVITE_ERROR_CODES,
+  INVITE_MAX_SENDS_PER_HOUR,
+  INVITE_VALID_DAYS,
   INVITE_STATES,
   ISO_4217_CODES,
   OWNER_STATES,
@@ -17,6 +20,7 @@ import {
   adminInviteRowSchema,
   adminListTenantsInputSchema,
   adminPlanUsageRowSchema,
+  adminSendInviteResultSchema,
   adminSetTenantPlanInputSchema,
   adminTenantResultSchema,
   adminTenantRowSchema,
@@ -34,6 +38,10 @@ const sql = readFileSync(
 );
 const sql2 = readFileSync(
   new URL("../../../supabase/migrations/20261230000000_admin_onboarding.sql", import.meta.url),
+  "utf8",
+);
+const sql3 = readFileSync(
+  new URL("../../../supabase/migrations/20270101000000_invites.sql", import.meta.url),
   "utf8",
 );
 const tenantId = "10000000-0000-0000-0000-000000000093";
@@ -74,7 +82,7 @@ describe("set_tenant_currency input", () => {
 describe("admin error codes (parity with private.admin_raise)", () => {
   it("each code and SQLSTATE appears in the migration", () => {
     for (const [message, state] of Object.entries(ADMIN_ERROR_CODES))
-      expect(sql + sql2).toContain(`when '${message}' then '${state}'`);
+      expect(sql3).toContain(`when '${message}' then '${state}'`);
   });
   it("the amendment 2 codes are declared in the later migration", () => {
     for (const m of [
@@ -87,6 +95,16 @@ describe("admin error codes (parity with private.admin_raise)", () => {
       expect(sql2).toContain(
         `when '${m}' then '${ADMIN_ERROR_CODES[m as keyof typeof ADMIN_ERROR_CODES]}'`,
       );
+  });
+  it("the earlier migrations still declare the codes they introduced", () => {
+    for (const m of ["forbidden", "invalid_input", "not_found", "open_orders"])
+      expect(sql).toContain(
+        `when '${m}' then '${ADMIN_ERROR_CODES[m as keyof typeof ADMIN_ERROR_CODES]}'`,
+      );
+  });
+  it("the spec 010 codes are declared in the latest migration", () => {
+    for (const m of ["invite_rate_limited", "invite_demo_account"] as const)
+      expect(sql3).toContain(`when '${m}' then '${ADMIN_ERROR_CODES[m]}'`);
   });
   it("the SQLSTATEs are all distinct", () => {
     const states = Object.values(ADMIN_ERROR_CODES);
@@ -319,5 +337,33 @@ describe("admin row schemas", () => {
     };
     expect(adminTenantResultSchema.safeParse(t).success).toBe(true);
     expect(adminTenantResultSchema.safeParse({ ...t, is_demo: "no" }).success).toBe(false);
+  });
+});
+
+describe("invite errors and sending (parity with 20270101000000_invites.sql)", () => {
+  it("each accept_invite code and SQLSTATE appears in private.invite_raise", () => {
+    for (const [message, state] of Object.entries(INVITE_ERROR_CODES))
+      expect(sql3).toContain(`when '${message}' then '${state}'`);
+  });
+  it("the SQLSTATEs are all distinct", () => {
+    const states = Object.values(INVITE_ERROR_CODES);
+    expect(new Set(states).size).toBe(states.length);
+  });
+  it("the send window and limit match the function", () => {
+    expect(sql3).toContain(`expires_at = now() + interval '${INVITE_VALID_DAYS} days'`);
+    expect(sql3).toContain("a.at > now() - interval '1 hour'");
+    expect(sql3).toContain(`if v_sends >= ${INVITE_MAX_SENDS_PER_HOUR} then`);
+  });
+  it("a send result carries what the email needs", () => {
+    const row = {
+      id: id2,
+      email: "owner@example.com",
+      tenant_slug: "casa-noua",
+      tenant_name: "Casa Noua",
+      sent_at: ts,
+      expires_at: "2027-01-06T10:00:00.123456+00:00",
+    };
+    expect(adminSendInviteResultSchema.safeParse(row).success).toBe(true);
+    expect(adminSendInviteResultSchema.safeParse({ ...row, expires_at: null }).success).toBe(false);
   });
 });

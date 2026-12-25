@@ -8,6 +8,8 @@ const m = vi.hoisted(() => ({
   calls: [] as string[],
   rpc: vi.fn(),
   slugRead: vi.fn(),
+  invite: vi.fn(),
+  otp: vi.fn(),
   guard: vi.fn(),
   redirect: vi.fn((url: string) => {
     throw new Error(`REDIRECT:${url}`);
@@ -24,14 +26,23 @@ vi.mock("next/cache", () => ({
 vi.mock("next/navigation", () => ({ redirect: m.redirect }));
 vi.mock("@/lib/supabase/server", () => ({
   createClient: async () => ({
-    rpc: (name: string, args?: unknown) => {
-      m.calls.push(`rpc:${name}`);
-      return m.rpc(name, args);
-    },
     from: () => ({
       select: () => ({ eq: () => ({ maybeSingle: () => m.slugRead() }) }),
     }),
   }),
+}));
+vi.mock("@/lib/supabase/service", () => ({
+  // adminRpc calls the service client; the arguments must carry the admin id from the guard.
+  createServiceClient: () => ({
+    auth: { admin: { inviteUserByEmail: m.invite } },
+    rpc: (name: string, args?: unknown) => {
+      m.calls.push(`rpc:${name}`);
+      return m.rpc(name, args);
+    },
+  }),
+}));
+vi.mock("@/lib/supabase/mailer", () => ({
+  createMailerClient: () => ({ auth: { signInWithOtp: m.otp } }),
 }));
 vi.mock("@/lib/auth/require-admin", () => ({ requireAdminResult: m.guard }));
 
@@ -41,6 +52,7 @@ import {
   inviteOwner,
   reissueInvite,
   revokeInvite,
+  sendInvite,
   setTenantPlan,
   updateTenant,
 } from "./actions";
@@ -102,6 +114,7 @@ describe("every onboarding action", () => {
     ["inviteOwner", inviteOwner, { tenant_id: T, email: "a@b.co" }],
     ["revokeInvite", revokeInvite, { invite_id: INVITE }],
     ["reissueInvite", reissueInvite, { invite_id: INVITE }],
+    ["sendInvite", sendInvite, { invite_id: INVITE }],
     ["setTenantPlan", setTenantPlan, { tenant_id: T, plan_code: "service" }],
   ];
 
@@ -140,6 +153,7 @@ describe("createTenant", () => {
   it("creates, drops tenants and the slug's tag, then redirects to the new details", async () => {
     await expect(createTenant(createInput)).rejects.toThrow(`REDIRECT:/admin/tenants/${T}`);
     expect(m.rpc).toHaveBeenCalledWith("admin_create_tenant", {
+      p_admin_user_id: USER,
       p_name: "Run Xyz",
       p_slug: "run-xyz",
       p_timezone: "Europe/Bucharest",
@@ -207,6 +221,7 @@ describe("updateTenant", () => {
     const res = await updateTenant({ tenant_id: T, name: " Run Xyz 2 ", timezone: "UTC" });
     expect(res).toEqual({ ok: true, data: { name: "Run Xyz", timezone: "Europe/Bucharest" } });
     expect(m.rpc).toHaveBeenCalledWith("admin_update_tenant", {
+      p_admin_user_id: USER,
       p_tenant_id: T,
       p_name: "Run Xyz 2",
       p_timezone: "UTC",
@@ -222,6 +237,7 @@ describe("updateTenant", () => {
   it("ignores a slug sent by the client", async () => {
     await updateTenant({ tenant_id: T, name: "A", timezone: "UTC", slug: "other" });
     expect(m.rpc).toHaveBeenCalledWith("admin_update_tenant", {
+      p_admin_user_id: USER,
       p_tenant_id: T,
       p_name: "A",
       p_timezone: "UTC",
@@ -240,7 +256,10 @@ describe("deleteTenant", () => {
   it("reads the slug first, deletes, drops tags and redirects to the list", async () => {
     m.rpc.mockResolvedValue({ data: null, error: null });
     await expect(deleteTenant({ tenant_id: T })).rejects.toThrow("REDIRECT:/admin");
-    expect(m.rpc).toHaveBeenCalledWith("admin_delete_tenant", { p_tenant_id: T });
+    expect(m.rpc).toHaveBeenCalledWith("admin_delete_tenant", {
+      p_admin_user_id: USER,
+      p_tenant_id: T,
+    });
     expect(m.calls).toEqual([
       "rpc:admin_delete_tenant",
       "updateTag:tenants",
@@ -274,6 +293,7 @@ describe("inviteOwner, revokeInvite, reissueInvite", () => {
     const res = await inviteOwner({ tenant_id: T, email: "  Owner@Run-Xyz.test " });
     expect(res).toEqual({ ok: true, data: inviteRow });
     expect(m.rpc).toHaveBeenCalledWith("admin_invite_owner", {
+      p_admin_user_id: USER,
       p_tenant_id: T,
       p_email: "owner@run-xyz.test",
     });
@@ -291,9 +311,15 @@ describe("inviteOwner, revokeInvite, reissueInvite", () => {
 
   it("revoke and re-issue call their own function with the invite id", async () => {
     expect(await revokeInvite({ invite_id: INVITE })).toEqual({ ok: true, data: inviteRow });
-    expect(m.rpc).toHaveBeenLastCalledWith("admin_revoke_invite", { p_invite_id: INVITE });
+    expect(m.rpc).toHaveBeenLastCalledWith("admin_revoke_invite", {
+      p_admin_user_id: USER,
+      p_invite_id: INVITE,
+    });
     expect(await reissueInvite({ invite_id: INVITE })).toEqual({ ok: true, data: inviteRow });
-    expect(m.rpc).toHaveBeenLastCalledWith("admin_reissue_invite", { p_invite_id: INVITE });
+    expect(m.rpc).toHaveBeenLastCalledWith("admin_reissue_invite", {
+      p_admin_user_id: USER,
+      p_invite_id: INVITE,
+    });
   });
 
   it.each([
@@ -315,6 +341,7 @@ describe("setTenantPlan", () => {
       data: { plan_code: "service" },
     });
     expect(m.rpc).toHaveBeenCalledWith("admin_set_tenant_plan", {
+      p_admin_user_id: USER,
       p_tenant_id: T,
       p_plan_code: "service",
     });
@@ -341,5 +368,91 @@ describe("setTenantPlan", () => {
       error: "not_found",
     });
     expect(m.rpc).not.toHaveBeenCalled();
+  });
+});
+
+describe("sendInvite", () => {
+  const sent = {
+    id: INVITE,
+    email: "owner@run-xyz.test",
+    tenant_slug: "run-xyz",
+    tenant_name: "Run Xyz",
+    sent_at: ts,
+    expires_at: "2027-01-06T10:00:00+00:00",
+  };
+  const redirectTo = `http://localhost:3000/invite/${INVITE}`;
+
+  beforeEach(() => {
+    m.rpc.mockResolvedValue({ data: [sent], error: null });
+    m.invite.mockResolvedValue({ data: {}, error: null });
+    m.otp.mockResolvedValue({ data: {}, error: null });
+  });
+
+  it("marks the invite sent with the admin's id, then invites a new person by email", async () => {
+    expect(await sendInvite({ invite_id: INVITE })).toEqual({
+      ok: true,
+      data: { email: "owner@run-xyz.test", expires_at: sent.expires_at },
+    });
+    expect(m.rpc).toHaveBeenCalledWith("admin_send_invite", {
+      p_admin_user_id: USER,
+      p_invite_id: INVITE,
+    });
+    expect(m.invite).toHaveBeenCalledWith("owner@run-xyz.test", { redirectTo });
+    expect(m.otp).not.toHaveBeenCalled();
+  });
+
+  it.each(["email_exists", "user_already_exists"])(
+    "falls back to a sign-in link without creating a user on %s",
+    async (code) => {
+      m.invite.mockResolvedValue({ data: { user: null }, error: { status: 422, code } });
+      expect((await sendInvite({ invite_id: INVITE })).ok).toBe(true);
+      expect(m.otp).toHaveBeenCalledWith({
+        email: "owner@run-xyz.test",
+        options: { shouldCreateUser: false, emailRedirectTo: redirectTo },
+      });
+    },
+  );
+
+  it("sends no email when the database refuses (rate limit, demo account, closed invite)", async () => {
+    for (const [code, error] of [
+      ["AD008", "invite_rate_limited"],
+      ["AD009", "invite_demo_account"],
+      ["AD007", "invite_not_open"],
+    ] as const) {
+      m.rpc.mockResolvedValue(dbError(code));
+      expect(await sendInvite({ invite_id: INVITE })).toEqual({ ok: false, error });
+    }
+    expect(m.invite).not.toHaveBeenCalled();
+    expect(m.otp).not.toHaveBeenCalled();
+  });
+
+  it("reports email_failed, so the admin can resend, when Auth fails", async () => {
+    m.invite.mockResolvedValue({
+      data: { user: null },
+      error: { status: 500, code: "unexpected_failure" },
+    });
+    expect(await sendInvite({ invite_id: INVITE })).toEqual({ ok: false, error: "email_failed" });
+    expect(m.otp).not.toHaveBeenCalled();
+
+    m.invite.mockRejectedValue(new Error("network"));
+    expect(await sendInvite({ invite_id: INVITE })).toEqual({ ok: false, error: "email_failed" });
+  });
+
+  it("reports email_failed when the fallback sign-in link also fails", async () => {
+    m.invite.mockResolvedValue({
+      data: { user: null },
+      error: { status: 422, code: "email_exists" },
+    });
+    m.otp.mockResolvedValue({
+      data: {},
+      error: { status: 429, code: "over_email_send_rate_limit" },
+    });
+    expect(await sendInvite({ invite_id: INVITE })).toEqual({ ok: false, error: "email_failed" });
+  });
+
+  it("a malformed database row is not a success and sends nothing", async () => {
+    m.rpc.mockResolvedValue({ data: [{ id: INVITE }], error: null });
+    expect(await sendInvite({ invite_id: INVITE })).toEqual({ ok: false, error: "unavailable" });
+    expect(m.invite).not.toHaveBeenCalled();
   });
 });

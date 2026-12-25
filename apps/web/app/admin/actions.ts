@@ -9,6 +9,7 @@ import {
   adminSignInSchema,
   type SetTenantCurrencyResult,
 } from "@repo/shared";
+import { adminRpc } from "@/lib/admin/admin-rpc";
 import { mapAdminRpcError } from "@/lib/admin/errors";
 import { getTenantSlug } from "@/lib/admin/tenant-slug";
 import { ADMIN_HOME, safeAdminNext } from "@/lib/auth/admin-next";
@@ -128,8 +129,7 @@ export async function setTenantCurrency(
   const tenant = await getTenantSlug(tenant_id);
   if (!tenant.ok) return tenant;
 
-  const supabase = await createClient();
-  const changed = await supabase.rpc("set_tenant_currency", {
+  const changed = await adminRpc(guard.data, "set_tenant_currency", {
     p_tenant_id: tenant_id,
     p_currency: currency,
   });

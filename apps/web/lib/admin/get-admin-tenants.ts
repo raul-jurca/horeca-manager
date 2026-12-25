@@ -16,7 +16,9 @@ import {
   type AdminTenantDetail,
   type AdminTenantRow,
 } from "@repo/shared";
+import type { AdminContext } from "@/lib/auth/admin-types";
 import { createClient } from "@/lib/supabase/server";
+import { adminRpc } from "./admin-rpc";
 import { pageOffset } from "./list-params";
 
 /** The columns of `tenants` any signed-in user may read (no `created_at`). Never `select *`: it is denied. */
@@ -35,23 +37,23 @@ export type AdminTenantPage = { rows: AdminTenantRow[]; total: number; page: num
 /**
  * One page of restaurants, oldest first, 50 per page, filtered by a search on name or slug
  * (`admin_list_tenants(search, limit, offset)`, platform admin only: it raises 42501 for anyone else).
- * Never cached across requests: the answer depends on the caller and the page must show a change at once.
+ * Never cached (not even per request): the answer depends on the caller and the page must show a change at once.
  * Call `requireAdmin()` first; this is the data read, not the guard.
  */
-export const getAdminTenants = cache(
-  async (search: string, page: number): Promise<AdminTenantPage> => {
-    const { data, error } = await (
-      await createClient()
-    ).rpc("admin_list_tenants", {
-      p_search: search || undefined,
-      p_limit: ADMIN_LIST_PAGE_SIZE,
-      p_offset: pageOffset(page),
-    });
-    if (error) fail("tenants", error);
-    const rows = adminTenantRowSchema.array().parse(data);
-    return { rows, total: rows[0]?.total_count ?? 0, page };
-  },
-);
+export const getAdminTenants = async (
+  ctx: AdminContext,
+  search: string,
+  page: number,
+): Promise<AdminTenantPage> => {
+  const { data, error } = await adminRpc(ctx, "admin_list_tenants", {
+    p_search: search || undefined,
+    p_limit: ADMIN_LIST_PAGE_SIZE,
+    p_offset: pageOffset(page),
+  });
+  if (error) fail("tenants", error);
+  const rows = adminTenantRowSchema.array().parse(data);
+  return { rows, total: rows[0]?.total_count ?? 0, page };
+};
 
 /**
  * One restaurant by id, read straight from `tenants` (a platform admin reads every tenant's public
@@ -74,34 +76,37 @@ export const getAdminTenant = cache(async (id: string): Promise<AdminTenantDetai
 });
 
 /** The restaurant's owner invites with their computed state, newest first. */
-export const getAdminInvites = cache(async (tenantId: string): Promise<AdminInviteRow[]> => {
-  const { data, error } = await (
-    await createClient()
-  ).rpc("admin_list_invites", {
+export const getAdminInvites = async (
+  ctx: AdminContext,
+  tenantId: string,
+): Promise<AdminInviteRow[]> => {
+  const { data, error } = await adminRpc(ctx, "admin_list_invites", {
     p_tenant_id: idSchema.parse(tenantId),
   });
   if (error) fail("invites", error);
   return adminInviteRowSchema.array().parse(data);
-});
+};
 
 /** The last 20 admin actions on the restaurant, newest first. */
-export const getAdminAudit = cache(async (tenantId: string): Promise<AdminAuditRow[]> => {
-  const { data, error } = await (
-    await createClient()
-  ).rpc("admin_tenant_audit", {
+export const getAdminAudit = async (
+  ctx: AdminContext,
+  tenantId: string,
+): Promise<AdminAuditRow[]> => {
+  const { data, error } = await adminRpc(ctx, "admin_tenant_audit", {
     p_tenant_id: idSchema.parse(tenantId),
   });
   if (error) fail("audit log", error);
   return adminAuditRowSchema.array().parse(data);
-});
+};
 
 /** Every plan with its limits next to the restaurant's current staff and area counts. */
-export const getAdminPlanUsage = cache(async (tenantId: string): Promise<AdminPlanUsageRow[]> => {
-  const { data, error } = await (
-    await createClient()
-  ).rpc("admin_plan_usage", {
+export const getAdminPlanUsage = async (
+  ctx: AdminContext,
+  tenantId: string,
+): Promise<AdminPlanUsageRow[]> => {
+  const { data, error } = await adminRpc(ctx, "admin_plan_usage", {
     p_tenant_id: idSchema.parse(tenantId),
   });
   if (error) fail("plan usage", error);
   return adminPlanUsageRowSchema.array().parse(data);
-});
+};

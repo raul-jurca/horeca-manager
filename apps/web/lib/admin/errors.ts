@@ -22,6 +22,10 @@ export function mapAdminRpcError(code: string | undefined): AdminActionError {
       return "invite_exists";
     case ADMIN_ERROR_CODES.invite_not_open:
       return "invite_not_open";
+    case ADMIN_ERROR_CODES.invite_rate_limited:
+      return "invite_rate_limited";
+    case ADMIN_ERROR_CODES.invite_demo_account:
+      return "invite_demo_account";
     default:
       return "unavailable";
   }

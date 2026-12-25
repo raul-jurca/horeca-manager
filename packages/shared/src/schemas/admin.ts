@@ -225,3 +225,17 @@ export const adminAuditRowSchema = z.object({
   }
 >;
 export type AdminAuditRow = z.infer<typeof adminAuditRowSchema>;
+
+/**
+ * What `admin_send_invite(admin, invite)` returns: what the invite email needs. `sent_at` and `expires_at` are
+ * set by the database (now, and 7 days later).
+ */
+export const adminSendInviteResultSchema = z.object({
+  id: idSchema,
+  email: z.string(),
+  tenant_slug: tenantSlugSchema,
+  tenant_name: z.string(),
+  sent_at: timestampSchema,
+  expires_at: timestampSchema,
+}) satisfies z.ZodType<Functions["admin_send_invite"]["Returns"][number]>;
+export type AdminSendInviteResult = z.infer<typeof adminSendInviteResultSchema>;

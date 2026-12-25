@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
 import { NOT_FOUND_PATH, decideRoute } from "@/lib/domain/tenant-host";
-import { isAuthPath } from "./auth-path";
+import { isPlatformPath } from "./auth-path";
 
 const DEFAULT_ROOT_DOMAIN = "localhost:3000";
 
@@ -35,7 +35,7 @@ export function routeRequest(
   const init = { request: { headers: requestHeaders } };
   const { pathname } = request.nextUrl;
   if (pathname === "/api" || pathname.startsWith("/api/")) return NextResponse.next(init);
-  if (isAuthPath(pathname)) return NextResponse.next(init);
+  if (isPlatformPath(pathname)) return NextResponse.next(init);
 
   const decision = decideRoute({
     host: request.headers.get("host"),

@@ -20,7 +20,7 @@ export default async function AdminHomePage({ searchParams }: PageProps<"/admin"
   await connection();
   const params = parseAdminListParams(await searchParams);
   const admin = await requireAdmin({ next: adminListHref(params) });
-  const { rows, total, page } = await getAdminTenants(params.search, params.page);
+  const { rows, total, page } = await getAdminTenants(admin, params.search, params.page);
   // A page past the end (a stale link, a search that now matches less) goes back to the first page.
   if (rows.length === 0 && page > 1) redirect(adminListHref({ search: params.search, page: 1 }));
   return (

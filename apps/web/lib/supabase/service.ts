@@ -3,8 +3,9 @@ import { createClient as createSupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@repo/shared";
 
 /**
- * Service-role client: bypasses RLS. Only for jobs that truly need it (today: the demo reset in
- * `lib/demo/reset.ts`), never in a request path and never with data that came from a client. The key is
+ * Service-role client: bypasses RLS. Only for jobs that truly need it: the demo reset (`lib/demo/reset.ts`)
+ * and, behind `requireAdminResult()` / `requireAdmin()` only (spec 010 AC 11), `lib/admin/admin-rpc.ts` and
+ * the invite email (`auth.admin.inviteUserByEmail`). Never with data that came from a client. The key is
  * server-only (no NEXT_PUBLIC_ prefix); this file imports `server-only` so a client bundle cannot pull it in.
  */
 export function createServiceClient() {

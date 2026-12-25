@@ -31,16 +31,26 @@ export function slugFromName(name: string): string {
     .replace(/-+$/g, "");
 }
 
-/** What an admin can do with an invite in each state (the database refuses the rest with `invite_not_open`). */
-export function inviteActions(state: InviteState): { revoke: boolean; reissue: boolean } {
+/**
+ * What an admin can do with an invite in each state (the database refuses the rest with `invite_not_open`).
+ * `send`: first send of an open invite that was never sent. `resend`: an open invite that was sent (the
+ * database allows 5 sends per invite per hour). An expired invite is re-issued, not resent.
+ */
+export function inviteActions(state: InviteState): {
+  send: boolean;
+  resend: boolean;
+  revoke: boolean;
+  reissue: boolean;
+} {
   switch (state) {
     case "open_unsent":
+      return { send: true, resend: false, revoke: true, reissue: true };
     case "open_sent":
-      return { revoke: true, reissue: true };
+      return { send: false, resend: true, revoke: true, reissue: true };
     case "expired":
-      return { revoke: false, reissue: true };
+      return { send: false, resend: false, revoke: false, reissue: true };
     default:
-      return { revoke: false, reissue: false };
+      return { send: false, resend: false, revoke: false, reissue: false };
   }
 }
 

@@ -3,7 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { adminInviteOwnerInputSchema, type AdminInviteRow, type InviteState } from "@repo/shared";
-import { inviteOwner, reissueInvite, revokeInvite } from "@/app/admin/tenants/actions";
+import { inviteOwner, reissueInvite, revokeInvite, sendInvite } from "@/app/admin/tenants/actions";
 import { formatAdminDate } from "@/lib/admin/format-date";
 import type { AdminActionError } from "@/lib/auth/admin-types";
 import { ADMIN_COPY } from "@/lib/copy/admin";
@@ -44,8 +44,8 @@ function stateLabel(invite: AdminInviteRow): string {
 
 /**
  * Owner invites of one restaurant (spec 009 amendment 2, AC 14): the list with each invite's state as
- * text and an icon, the invite form, and revoke / re-issue. Phase 5 only stores invites; sending and
- * accepting come with spec 010.
+ * text and an icon, the invite form, send / resend (spec 010 AC 9) and revoke / re-issue. Errors, including
+ * the hourly send limit and a failed email, show in the alert line under the list.
  */
 export function InvitesSection({
   tenantId,
@@ -120,10 +120,35 @@ export function InvitesSection({
                       {stateLabel(i)}
                     </Badge>
                     <span>{c.created(formatAdminDate(i.created_at))}</span>
+                    {i.sent_at ? <span>{c.sentDate(formatAdminDate(i.sent_at))}</span> : null}
                   </p>
                 </div>
-                {actions.revoke || actions.reissue ? (
+                {actions.send || actions.resend || actions.revoke || actions.reissue ? (
                   <div className="flex flex-wrap gap-2">
+                    {actions.send || actions.resend ? (
+                      <Button
+                        variant="primary"
+                        size="sm"
+                        disabled={pending}
+                        aria-label={actions.send ? c.sendFor(i.email) : c.resendFor(i.email)}
+                        onClick={() =>
+                          run(async () => {
+                            const res = await sendInvite({ invite_id: i.id });
+                            return res.ok
+                              ? {
+                                  ok: true,
+                                  message: c.sent(
+                                    res.data.email,
+                                    formatAdminDate(res.data.expires_at),
+                                  ),
+                                }
+                              : res;
+                          })
+                        }
+                      >
+                        {actions.send ? c.send : c.resend}
+                      </Button>
+                    ) : null}
                     {actions.reissue ? (
                       <Button
                         variant="outline"

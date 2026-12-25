@@ -205,7 +205,10 @@
     // Requires enable_refresh_token_rotation = true.
     "refresh_token_reuse_interval": 10,
     // Allow/disallow new user signups to your project. Existing users can still sign in.
-    "enable_signup": true,
+    // Spec 010: OFF. accept_invite trusts auth.users.email_confirmed_at as proof of owning the invited address;
+    // with sign-up open a stranger could register that address and accept the invite. Accounts are created by the
+    // admin API (inviteUserByEmail) or by seeds only. Set the same value in the hosted settings.
+    "enable_signup": false,
     // Allow/disallow anonymous sign-ins to your project.
     "enable_anonymous_sign_ins": false,
     // Allow/disallow testing manual linking of accounts
@@ -262,8 +265,9 @@
       // If enabled, a user will be required to confirm any email change on both the old, and new email
       // addresses. If disabled, only the new email is required to confirm.
       "double_confirm_changes": true,
-      // If enabled, users need to confirm their email address before signing in.
-      "enable_confirmations": false,
+      // If enabled, users need to confirm their email address before signing in. Spec 010: ON, so
+      // email_confirmed_at means the user really received a message at that address. Same in the hosted settings.
+      "enable_confirmations": true,
       // If enabled, users will need to reauthenticate or have logged in recently to change their password.
       "secure_password_change": false,
       // If enabled, users will need to provide their current password to change their password, unless

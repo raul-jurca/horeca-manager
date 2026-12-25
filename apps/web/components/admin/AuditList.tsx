@@ -1,4 +1,5 @@
 import type { AdminAuditRow } from "@repo/shared";
+import { auditActorLabel } from "@/lib/admin/audit-actor";
 import { formatAdminDateTime } from "@/lib/admin/format-date";
 import { ADMIN_COPY } from "@/lib/copy/admin";
 
@@ -14,7 +15,10 @@ function detailLine(row: AdminAuditRow): string | null {
       return str("name_from") && str("name_to") && str("name_from") !== str("name_to")
         ? `${str("name_from")} to ${str("name_to")}`
         : null;
+    case "promote_to_owner":
+      return str("role_from") ? `${str("role_from")} to owner` : null;
     case "invite_owner":
+    case "send_invite":
     case "revoke_invite":
     case "reissue_invite":
       return str("email");
@@ -50,6 +54,7 @@ export function AuditList({ rows }: { rows: AdminAuditRow[] }) {
                     {c.actions[r.action] ?? c.unknownAction(r.action)}
                   </span>
                   {detail ? <span className="text-ink-muted">: {detail}</span> : null}
+                  <span className="text-body-sm text-ink-muted"> (by {auditActorLabel(r)})</span>
                 </p>
                 <time dateTime={r.at} className="text-body-sm whitespace-nowrap text-ink-muted">
                   {formatAdminDateTime(r.at)}

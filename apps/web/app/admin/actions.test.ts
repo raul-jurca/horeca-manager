@@ -48,6 +48,15 @@ vi.mock("@/lib/auth/reauth-token", () => ({
   issueReauthToken: m.issue,
   clearReauthToken: m.clear,
 }));
+vi.mock("@/lib/supabase/service", () => ({
+  // adminRpc calls the service client; the arguments must carry the admin id from the guard.
+  createServiceClient: () => ({
+    rpc: (name: string, args?: unknown) => {
+      m.calls.push(`rpc:${name}`);
+      return m.rpc(name, args);
+    },
+  }),
+}));
 vi.mock("@/lib/auth/require-admin", () => ({ requireAdminResult: m.guard }));
 
 import { adminReauth, adminSignIn, adminSignOut, setTenantCurrency } from "./actions";
@@ -202,6 +211,7 @@ describe("setTenantCurrency", () => {
     const res = await setTenantCurrency({ tenant_id: TENANT, currency: "EUR" });
     expect(res).toEqual({ ok: true, data: eurFormat });
     expect(m.rpc).toHaveBeenCalledWith("set_tenant_currency", {
+      p_admin_user_id: USER,
       p_tenant_id: TENANT,
       p_currency: "EUR",
     });

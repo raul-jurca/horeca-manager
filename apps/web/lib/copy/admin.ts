@@ -43,6 +43,12 @@ export const ADMIN_COPY = {
       "This restaurant is not empty, so it cannot be deleted. It has staff, an accepted invite, or data such as areas, tables, hours or a menu.",
     invite_exists: "There is already an open invite for this email.",
     invite_not_open: "That invite is no longer open. Reload the page to see its state.",
+    invite_rate_limited:
+      "This invite was already sent 5 times in the last hour. Try again in a while.",
+    invite_demo_account:
+      "That email belongs to a demo account, which cannot become an owner. Use another email.",
+    email_failed:
+      "The invite was recorded but the email could not be sent. Use Resend to try again.",
     unavailable: "The service is not available right now. Try again in a moment.",
   } satisfies Record<AdminActionError, string>,
   loadError: {
@@ -162,7 +168,7 @@ export const ADMIN_COPY = {
   invites: {
     heading: "Owner invites",
     intro:
-      "An invite only stores the email for now: sending it and accepting it come with accounts. An invite never gives access by itself. A restaurant can have more than one owner.",
+      "Send an invite to email the owner a link. It is valid for 7 days, and the owner accepts it after signing in with that email. An invite never gives access by itself. A restaurant can have more than one owner.",
     email: "Owner email",
     emailInvalid: "Enter a valid email address.",
     submit: "Invite owner",
@@ -177,6 +183,12 @@ export const ADMIN_COPY = {
       revoked: "Revoked",
     },
     created: (date: string) => `Created ${date}`,
+    send: "Send",
+    resend: "Resend",
+    sendFor: (email: string) => `Send invite to ${email}`,
+    resendFor: (email: string) => `Resend invite to ${email}`,
+    sent: (email: string, date: string) => `Invite sent to ${email}. It is valid until ${date}.`,
+    sentDate: (date: string) => `Sent ${date}`,
     revoke: "Revoke",
     reissue: "Re-issue",
     revokeFor: (email: string) => `Revoke invite for ${email}`,
@@ -187,7 +199,8 @@ export const ADMIN_COPY = {
   },
   audit: {
     heading: "Activity",
-    intro: "The last 20 changes made by platform admins to this restaurant.",
+    intro:
+      "The last 20 changes to this restaurant: by platform admins, and invitees accepting an invite.",
     empty: "No activity yet.",
     actions: {
       create_tenant: "Restaurant created",
@@ -197,7 +210,14 @@ export const ADMIN_COPY = {
       invite_owner: "Owner invited",
       revoke_invite: "Invite revoked",
       reissue_invite: "Invite re-issued",
+      send_invite: "Invite sent",
+      accept_invite: "Invite accepted",
+      promote_to_owner: "Member promoted to owner",
     } as Record<string, string>,
+    /** Who did it. Accepting and promotion are done by the invitee, not by a platform admin. */
+    actorAdmin: "Platform admin",
+    actorInvitee: (who: string) => `Invitee ${who}`,
+    actorInviteeUnknown: "Invitee",
     unknownAction: (action: string) => `Change: ${action}`,
   },
   remove: {

@@ -45,6 +45,11 @@
   --hm-info-ink: #24519c;
   --hm-on-info: #ffffff;
   --hm-scrim: rgba(28, 25, 23, 0.48);
+  /* Skeleton (tokens.json: alias of surface-sunken) and its motion tokens. */
+  --hm-skeleton: #efece7;
+  --hm-skeleton-duration: 1.6s;
+  --hm-skeleton-easing: ease-in-out;
+  --hm-skeleton-delay: 150ms;
   /* Table map states (tokens.json: aliases of status and brand colours). */
   --hm-table-free: #2e7a58;
   --hm-table-seated: #8a1f3d;
@@ -89,6 +94,7 @@
   --hm-info-ink: #92b3ef;
   --hm-on-info: #0a1222;
   --hm-scrim: rgba(0, 0, 0, 0.64);
+  --hm-skeleton: #0a0908;
   --hm-table-free: #4fb487;
   --hm-table-seated: #be6577;
   --hm-table-reserved: #6f9ce8;
@@ -136,6 +142,7 @@
   --color-info-ink: var(--hm-info-ink);
   --color-on-info: var(--hm-on-info);
   --color-scrim: var(--hm-scrim);
+  --color-skeleton: var(--hm-skeleton);
   --color-table-free: var(--hm-table-free);
   --color-table-seated: var(--hm-table-seated);
   --color-table-reserved: var(--hm-table-reserved);
@@ -191,6 +198,47 @@ body {
 /* Tabular figures for prices, counts, timers. */
 .tn {
   font-variant-numeric: tabular-nums;
+}
+
+/*
+ * Loading skeletons (spec 014, design README "Loading").
+ * Two separate animations, so reduced motion can switch one off and keep the other:
+ *  - `skeleton-appear` sits on the wrapper of the whole skeleton (LoadingRegion). Opacity goes 0 -> 1
+ *    after `skeleton-delay`; `backwards` fill keeps it at 0 during the delay. The skeleton is hidden by
+ *    opacity only, never display or visibility, so it keeps its box and the page does not shift.
+ *  - `skeleton-pulse` sits on every shape and pulses opacity over `skeleton-duration`.
+ * Under reduced motion the pulse is off and the appearance is a step (no fade) that still waits the delay.
+ */
+@keyframes hm-skeleton-appear {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@keyframes hm-skeleton-pulse {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.45;
+  }
+}
+.skeleton-appear {
+  animation: hm-skeleton-appear 200ms ease-out var(--hm-skeleton-delay) backwards;
+}
+.skeleton-pulse {
+  animation: hm-skeleton-pulse var(--hm-skeleton-duration) var(--hm-skeleton-easing) infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .skeleton-appear {
+    animation: hm-skeleton-appear 1ms steps(1, jump-end) var(--hm-skeleton-delay) backwards;
+  }
+  .skeleton-pulse {
+    animation: none;
+  }
 }
 
 /*

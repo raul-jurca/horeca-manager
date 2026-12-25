@@ -62,10 +62,8 @@ test.describe("profile", () => {
     expect(row.data?.name).toBe(t.name);
   });
 
-  // DEFECT (filed in the B4 report): a value the Zod schema refuses (blank name, bad phone) comes back as
-  // invalid_input without a `detail`, so the form says "Check the highlighted fields" and highlights nothing. The
-  // database's own refusals (detail = field) do highlight. Remove `fixme` when the schema failure names the field.
-  test.fixme("a refused name or phone is highlighted with its message", async ({ page }) => {
+  // A value the Zod schema refuses names its field (first issue), so the form highlights it.
+  test("a refused name or phone is highlighted with its message", async ({ page }) => {
     const t = await tenantWith(cleanup);
     await openManagePage(page, t, "owner", settingsUrl(t), "Settings");
     await page.getByLabel("Restaurant name").fill("   ");

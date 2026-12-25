@@ -99,7 +99,12 @@ export function OrderPanel({
       ) : null}
 
       {lines.length === 0 ? (
-        <EmptyState title="No items yet." text="Tap an item on the menu to add it." as="p" />
+        <EmptyState
+          title="No items yet."
+          text="Tap an item on the menu to add it."
+          as="p"
+          compact
+        />
       ) : (
         <ul aria-label="Order lines">
           {lines.map((line) => (

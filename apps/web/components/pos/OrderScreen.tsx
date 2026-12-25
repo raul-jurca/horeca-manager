@@ -219,10 +219,14 @@ export function OrderScreen({
 
   async function confirmCancelOrder() {
     setCancelling(true);
-    const message = await run(
-      onOrder((id, v) => cancelOrder(slug, { order_id: id, expected_version: v })),
-    );
-    setCancelling(false);
+    let message: string | null;
+    try {
+      message = await run(
+        onOrder((id, v) => cancelOrder(slug, { order_id: id, expected_version: v })),
+      );
+    } finally {
+      setCancelling(false);
+    }
     setConfirmCancel(false);
     if (!message) router.push(mapHref);
   }

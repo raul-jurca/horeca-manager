@@ -258,7 +258,7 @@ export function BillScreen({
         </span>
       ),
     },
-    ...(stepperShown
+    ...(canWrite
       ? [
           {
             key: "units",
@@ -266,7 +266,7 @@ export function BillScreen({
             headerHidden: true,
             cell: (l: BillView["lines"][number]) => {
               const open = unpaidUnits(l, paidUnits.get(l.id) ?? 0);
-              if (open <= 0) return null;
+              if (!stepperShown || open <= 0) return null;
               const count = picked[l.id] ?? 0;
               return (
                 <span
@@ -401,7 +401,7 @@ export function BillScreen({
               rows={lines}
               getRowKey={(l) => l.id}
               getRowTestId={() => "bill-line"}
-              empty={<EmptyState title={BILL_COPY.noLines} as="p" />}
+              empty={<EmptyState title={BILL_COPY.noLines} as="p" compact />}
             />
           </div>
 
@@ -414,7 +414,7 @@ export function BillScreen({
               rows={payments}
               getRowKey={(p) => p.id}
               getRowTestId={() => "bill-payment"}
-              empty={<EmptyState title={BILL_COPY.noPayments} as="p" />}
+              empty={<EmptyState title={BILL_COPY.noPayments} as="p" compact />}
             />
           </div>
         </div>

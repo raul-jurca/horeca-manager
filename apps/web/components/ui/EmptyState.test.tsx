@@ -7,6 +7,12 @@ import { ListIcon } from "./icons";
 afterEach(cleanup);
 
 describe("EmptyState", () => {
+  it("compact uses less padding", () => {
+    const { container } = render(<EmptyState title="Nothing" compact />);
+    expect(container.firstElementChild?.className).toContain("py-4");
+    expect(container.firstElementChild?.className).not.toContain("py-10");
+  });
+
   it("renders a heading, text and action", () => {
     render(
       <EmptyState

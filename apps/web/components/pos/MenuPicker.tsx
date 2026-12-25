@@ -99,7 +99,7 @@ export function MenuPicker({
 
       {visible.length === 0 ? (
         <div role="status">
-          <EmptyState title="No items match." as="p" />
+          <EmptyState title="No items match." as="p" compact />
         </div>
       ) : (
         visible.map((c) => (

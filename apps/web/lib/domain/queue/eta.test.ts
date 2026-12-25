@@ -27,6 +27,12 @@ describe("estimateQueue case table", () => {
     );
   });
 
+  it("throws on a non-finite avg_turn_minutes", () => {
+    expect(() =>
+      estimateQueue({ tables: [], entries: [], avg_turn_minutes: Number.NaN }, NOW),
+    ).toThrow(RangeError);
+  });
+
   it("works across a DST change because it only uses instants", () => {
     // Bucharest DST ends 2026-10-25 04:00 local; now is 02:30 UTC, table frees 30 min later.
     const r = estimateQueue(

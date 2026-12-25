@@ -1,7 +1,7 @@
 /**
  * Web Push endpoint allowlist and key validators (spec 005 AC 9, plan 005 U4). Guards against SSRF:
  * `deliver` only ever calls a push service, never an arbitrary URL. SQL keeps its own copy of the
- * host list (the subscribe definer function); a parity test reads `PUSH_ALLOWED_HOSTS`.
+ * host list (the subscribe definer function); the pgTAP parity test hard-codes the same list and is kept in sync by hand against `PUSH_ALLOWED_HOSTS`.
  */
 
 /** Exact hosts, and `*.suffix` entries that match any subdomain (never the bare suffix). */
@@ -29,6 +29,7 @@ function hostAllowed(host: string): boolean {
 }
 
 export function isAllowedPushEndpoint(endpoint: string): boolean {
+  if (endpoint !== endpoint.trim()) return false;
   let url: URL;
   try {
     url = new URL(endpoint);
@@ -40,7 +41,7 @@ export function isAllowedPushEndpoint(endpoint: string): boolean {
   if (url.port !== "") return false; // the default port is normalised to ""
   // The raw authority must be the parsed host: rejects %-encoding and backslash tricks that the
   // URL parser silently normalises but a SQL copy of the check would not.
-  const raw = /^https:\/\/([^/?#]*)/i.exec(endpoint.trim())?.[1]?.replace(/:443$/, "");
+  const raw = /^https:\/\/([^/?#]*)/i.exec(endpoint)?.[1]?.replace(/:443$/, "");
   if (raw === undefined || raw.toLowerCase() !== url.hostname) return false;
   return hostAllowed(url.hostname);
 }

@@ -53,13 +53,18 @@ function roundUpMinutes(ms: number): number {
 /**
  * Greedy assignment in queue order. Each entry takes the earliest-free fitting table that matches
  * its area preference (ties: lowest index), and that table is then busy for another
- * `avg_turn_minutes`. Entries come back sorted by `position`.
+ * `avg_turn_minutes`. Entries come back sorted by `position` (positions must be unique). Table
+ * ties are broken by array index, so `queue_eta_inputs` must return tables in a deterministic
+ * order (plan 005 Q1: `order by capacity, id`) for every client to show the same number.
  */
 export function estimateQueue(
   inputs: Pick<QueueEtaInputs, "tables" | "entries" | "avg_turn_minutes">,
   now: Date | number | string,
 ): EntryEstimate[] {
   const nowMs = toMs(now);
+  if (!Number.isFinite(inputs.avg_turn_minutes)) {
+    throw new RangeError(`Invalid avg_turn_minutes: ${inputs.avg_turn_minutes}`);
+  }
   const turnMs = Math.max(1, inputs.avg_turn_minutes) * MINUTE_MS;
   const floorMs = nowMs + MIN_OCCUPIED_MINUTES * MINUTE_MS;
 

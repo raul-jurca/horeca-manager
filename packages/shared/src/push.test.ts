@@ -36,6 +36,11 @@ describe("isAllowedPushEndpoint", () => {
     ["not a url", "fcm.googleapis.com/x"],
     ["empty", ""],
     ["javascript", "javascript:alert(1)"],
+    ["leading space", " https://fcm.googleapis.com/x"],
+    ["trailing newline", "https://fcm.googleapis.com/x\n"],
+    ["embedded tab", "https://fcm.goog\tleapis.com/x"],
+    ["backslash", "https://fcm.googleapis.com\\@evil.com/"],
+    ["fullwidth dot", "https://fcm\u3002googleapis\u3002com/x"],
     ["encoded dot", "https://web%2Epush.apple.com/x"],
   ])("rejects %s", (_n, u) => expect(isAllowedPushEndpoint(u)).toBe(false));
 

@@ -1,7 +1,7 @@
 /**
  * Shared case table for the queue estimate of spec 005 AC 1. `eta.test.ts` runs every case against
- * `estimateQueue`. The pgTAP parity test of `queue_eta_inputs` (plan 005 Q1) builds the same
- * tables, reservations and entries and checks that `free_at` matches the `free_at` here. The
+ * `estimateQueue`. The pgTAP test of `queue_eta_inputs` (plan 005 Q1) copies these inputs by hand
+ * (pgTAP cannot import TS) and checks that `free_at` matches the `free_at` here. The
  * estimate itself exists only in TypeScript (no SQL copy), so these are the reference. When a rule
  * changes, change the case here first.
  *
@@ -23,7 +23,6 @@ export type EtaCase = {
 
 const AREA_A = "00000000-0000-4000-8000-00000000000a";
 const AREA_B = "00000000-0000-4000-8000-00000000000b";
-export const CASE_AREAS = { A: AREA_A, B: AREA_B } as const;
 
 const t = (capacity: number, area_id: string | null, free_at: string | null): EtaTable => ({
   capacity,
@@ -134,6 +133,14 @@ export const ETA_CASES: EtaCase[] = [
     tables: [t(2, null, "2026-12-25T18:10:01Z")],
     entries: [e(1, 2)],
     expected: [eta(1, 15)],
+  },
+  {
+    name: "a table booked in under 5 min is clamped to now + 5 like an occupied one",
+    now: NOW,
+    avg_turn_minutes: 60,
+    tables: [t(2, null, "2026-12-25T18:02:00Z")],
+    entries: [e(1, 2)],
+    expected: [eta(1, 5)],
   },
   {
     name: "empty queue",

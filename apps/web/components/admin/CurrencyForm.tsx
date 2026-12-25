@@ -93,7 +93,7 @@ export function CurrencyForm({ tenant }: { tenant: AdminTenantRow }) {
           ))}
         </datalist>
 
-        <div aria-live="polite" className="space-y-1">
+        <div className="space-y-1">
           <h3 className="text-body-sm font-medium text-ink">{c.previewHeading}</h3>
           {preview ? (
             <ul className="font-mono text-price tabular-nums text-ink">
@@ -104,7 +104,7 @@ export function CurrencyForm({ tenant }: { tenant: AdminTenantRow }) {
               ))}
             </ul>
           ) : (
-            <p className="text-body-sm text-ink-subtle">{c.invalid}</p>
+            <p className="text-body-sm text-ink-subtle">{c.previewEmpty}</p>
           )}
           <p className="text-body-sm text-ink-subtle">{c.previewNote}</p>
         </div>
@@ -114,19 +114,17 @@ export function CurrencyForm({ tenant }: { tenant: AdminTenantRow }) {
         </Button>
       </form>
 
-      <div aria-live="polite" aria-atomic="true">
+      <div role="status">
         {outcome?.ok ? (
-          <p
-            role="status"
-            className="flex items-start gap-2 rounded-field border border-success bg-success-soft p-3 text-body font-medium text-success-ink"
-          >
+          <p className="flex items-start gap-2 rounded-field border border-success bg-success-soft p-3 text-body font-medium text-success-ink">
             <CheckIcon size={18} aria-hidden="true" className="mt-0.5 shrink-0" />
             <span>{c.saved(outcome.currency)}</span>
           </p>
-        ) : outcome ? (
-          <AdminError error={outcome.error} next={`/admin/tenants/${tenant.id}`} />
         ) : null}
       </div>
+      {outcome && !outcome.ok ? (
+        <AdminError error={outcome.error} next={`/admin/tenants/${tenant.id}`} />
+      ) : null}
     </section>
   );
 }

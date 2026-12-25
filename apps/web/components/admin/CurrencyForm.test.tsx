@@ -31,7 +31,7 @@ describe("CurrencyForm", () => {
     expect(screen.getByText(/relabels the menu without converting prices/)).toBeTruthy();
     expect(screen.getByText(/refused while an order is open/)).toBeTruthy();
     expect((save() as HTMLButtonElement).disabled).toBe(true);
-    expect(screen.queryByRole("status")).toBeNull();
+    expect(screen.getByRole("status").textContent).toBe("");
   });
 
   it("offers ISO codes in a datalist", () => {

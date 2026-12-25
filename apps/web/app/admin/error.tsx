@@ -3,7 +3,7 @@
 import { ADMIN_COPY } from "@/lib/copy/admin";
 import { Button } from "@/components/ui";
 
-export default function AdminError({
+export default function AdminRouteError({
   reset,
 }: {
   error: Error & { digest?: string };

@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
 const adminSignIn = vi.fn();
@@ -30,6 +30,28 @@ describe("AdminLoginForm", () => {
     expect((container.querySelector('input[name="next"]') as HTMLInputElement).value).toBe(
       "/admin/tenants/x",
     );
+  });
+});
+
+describe("failed attempts", () => {
+  it("login shows the error and keeps the email", async () => {
+    adminSignIn.mockResolvedValue({ ok: false, error: "invalid_credentials" });
+    render(<AdminLoginForm />);
+    fireEvent.change(screen.getByLabelText(/Email/), { target: { value: "a@b.test" } });
+    fireEvent.change(screen.getByLabelText(/Password/), { target: { value: "x" } });
+    fireEvent.click(screen.getByRole("button", { name: "Sign in" }));
+    await waitFor(() =>
+      expect(screen.getByRole("alert").textContent).toContain("Wrong email or password."),
+    );
+    expect((screen.getByLabelText(/Email/) as HTMLInputElement).value).toBe("a@b.test");
+  });
+
+  it("reauth shows the error", async () => {
+    adminReauth.mockResolvedValue({ ok: false, error: "invalid_credentials" });
+    render(<AdminReauthForm />);
+    fireEvent.change(screen.getByLabelText(/Password/), { target: { value: "x" } });
+    fireEvent.click(screen.getByRole("button", { name: "Confirm" }));
+    await waitFor(() => expect(screen.getByRole("alert").textContent).toContain("Error:"));
   });
 });
 

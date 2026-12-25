@@ -105,6 +105,7 @@ export const ADMIN_COPY = {
     warningLabel: "Warning:",
     warning:
       "Changing the currency relabels the menu without converting prices. It is refused while an order is open.",
+    previewEmpty: "Enter a currency code to see a preview.",
     previewHeading: "Preview",
     previewNote:
       "With the restaurant's current separators and position, and the ISO code as the symbol.",

@@ -1,6 +1,6 @@
 import "server-only";
 import { after } from "next/server";
-import { createDetachedClient } from "@/lib/supabase/server";
+import { createAfterResponseClient } from "@/lib/supabase/server";
 
 /**
  * "Last active" (spec 006 AC 22): call `touch_member_seen` AFTER the response, from the staff layouts. The
@@ -12,7 +12,7 @@ import { createDetachedClient } from "@/lib/supabase/server";
  */
 export async function touchMemberSeen(tenantId: string): Promise<void> {
   try {
-    const supabase = await createDetachedClient();
+    const supabase = await createAfterResponseClient();
     after(async () => {
       try {
         await supabase.rpc("touch_member_seen", { p_tenant_id: tenantId });

@@ -6,6 +6,15 @@ import {
   signReauthToken,
   verifyReauthToken,
 } from "@/lib/auth/reauth-token-core";
+
+const m = vi.hoisted(() => ({ rpc: vi.fn(), throws: false }));
+vi.mock("@/lib/supabase/server", () => ({
+  createClient: async () => {
+    if (m.throws) throw new Error("cookies unavailable");
+    return { rpc: m.rpc };
+  },
+}));
+
 import { POST } from "./route";
 
 const USER = "55555555-5555-4555-8555-555555555555";
@@ -29,6 +38,9 @@ const SAME: Record<string, string> = { "sec-fetch-site": "same-origin" };
 
 beforeEach(() => {
   vi.unstubAllEnvs();
+  m.rpc.mockReset();
+  m.rpc.mockResolvedValue({ data: null, error: null });
+  m.throws = false;
 });
 
 describe("POST /api/manage/leave (pagehide beacon)", () => {
@@ -46,6 +58,22 @@ describe("POST /api/manage/leave (pagehide beacon)", () => {
     // ... and gone well before the normal 10 minutes.
     expect(verifyReauthToken(cookie.value, manage, { now: Date.now() + 60_000 })).toBeNull();
     expect(IDLE_TIMEOUT_MS).toBeGreaterThan(60_000);
+  });
+
+  it("shortens the database session too (it must not outlive the cookie), and never closes it", async () => {
+    await call(SAME, signReauthToken(manage));
+    expect(m.rpc).toHaveBeenCalledTimes(1);
+    expect(m.rpc).toHaveBeenCalledWith("manage_leave_session", { p_tenant_id: TENANT });
+  });
+
+  it("still answers 204 with the shortened cookie when the database call fails", async () => {
+    m.throws = true;
+    const res = await call(SAME, signReauthToken(manage));
+    expect(res.status).toBe(204);
+    expect(res.cookies.get(NAME)).toBeDefined();
+    m.throws = false;
+    m.rpc.mockRejectedValue(new Error("down"));
+    expect((await call(SAME, signReauthToken(manage))).status).toBe(204);
   });
 
   it("never extends a token that is already close to idling out", async () => {
@@ -66,6 +94,7 @@ describe("POST /api/manage/leave (pagehide beacon)", () => {
       expect(res.status).toBe(403);
       expect(res.cookies.get(NAME)).toBeUndefined();
     }
+    expect(m.rpc).not.toHaveBeenCalled();
   });
 
   it("accepts a same-origin Origin header when Fetch Metadata is missing", async () => {
@@ -82,6 +111,7 @@ describe("POST /api/manage/leave (pagehide beacon)", () => {
       expect(res.status).toBe(204);
       expect(res.cookies.get(NAME)).toBeUndefined();
     }
+    expect(m.rpc).not.toHaveBeenCalled();
   });
 
   it("is a quiet 204 when the signing secret is unusable in production", async () => {

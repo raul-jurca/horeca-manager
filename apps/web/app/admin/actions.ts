@@ -16,6 +16,7 @@ import { ADMIN_HOME, safeAdminNext } from "@/lib/auth/admin-next";
 import type { AdminActionError, AdminActionResult, AdminFormResult } from "@/lib/auth/admin-types";
 import { clearReauthToken, issueReauthToken } from "@/lib/auth/reauth-token";
 import { requireAdminResult } from "@/lib/auth/require-admin";
+import { signOutEndingManageSessions } from "@/lib/auth/sign-out";
 import { createClient } from "@/lib/supabase/server";
 
 /** Empty or missing form field -> undefined. */
@@ -106,7 +107,7 @@ export async function adminReauth(
 export async function adminSignOut(): Promise<void> {
   await clearReauthToken("admin");
   await clearReauthToken("manage");
-  await (await createClient()).auth.signOut({ scope: "local" });
+  await signOutEndingManageSessions(await createClient());
   redirect("/admin/login");
 }
 

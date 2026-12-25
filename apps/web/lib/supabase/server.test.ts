@@ -13,7 +13,7 @@ vi.mock("next/headers", () => ({ cookies: m.cookies }));
 vi.mock("@supabase/ssr", () => ({ createServerClient: m.create }));
 vi.mock("./env", () => ({ supabaseEnv: () => ({ url: "http://db", anonKey: "anon" }) }));
 
-import { createClient, createDetachedClient } from "./server";
+import { createClient, createAfterResponseClient } from "./server";
 
 const guard = () => {
   if (m.inAfter) throw new Error("Route used cookies() inside after() while rendering");
@@ -34,9 +34,9 @@ beforeEach(() => {
   m.create.mockReturnValue({});
 });
 
-describe("createDetachedClient (for after())", () => {
+describe("createAfterResponseClient (for after())", () => {
   it("reads cookies() once, up front, and serves that snapshot later without touching cookies() or the store", async () => {
-    await createDetachedClient();
+    await createAfterResponseClient();
     expect(m.cookies).toHaveBeenCalledTimes(1);
     const adapter = m.create.mock.calls[0]![2].cookies;
 

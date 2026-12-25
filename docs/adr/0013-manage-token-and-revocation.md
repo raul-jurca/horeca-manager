@@ -95,7 +95,7 @@ never reaches the proxy. A closed tab sends nothing at all.
     sign-out elsewhere, it can slide the token until the access token expires (up to about an
     hour). This is harmless: pages and actions check the user with `getUser`, which asks Auth.
   - The `manage_*` definers also require a live manage session in the database: see
-    [ADR 0015](0015-manage-session-in-the-database.md) (issue #167).
+    [ADR 0016](0016-manage-session-in-the-database.md) (issue #167).
   - Server Actions are not covered by the proxy's gate. Every `/manage` action calls
     `requireManage` first.
   - An already-joined Realtime channel of a turned-off member keeps receiving until the page is

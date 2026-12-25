@@ -68,6 +68,8 @@ export function mapStaffRpcError(
       return "forbidden";
     case MANAGE_ERROR_CODES.invalid_input:
       return detail === "already_member" ? "already_member" : "invalid_input";
+    case MANAGE_ERROR_CODES.reauth_required:
+      return "reauth_required"; // MG017: no live manage session in the database (idle, closed, never opened)
     case "PL001":
       return "role_not_in_plan";
     case "PL002":

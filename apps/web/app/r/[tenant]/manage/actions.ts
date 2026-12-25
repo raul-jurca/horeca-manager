@@ -3,6 +3,7 @@
 import { redirect } from "next/navigation";
 import {
   ACCOUNT_ERROR_CODES,
+  MANAGE_ERROR_CODES,
   manageCloseSchema,
   manageUnlockSchema,
   type ManageAccessError,
@@ -10,6 +11,7 @@ import {
 import { issueManageToken, clearReauthToken } from "@/lib/auth/reauth-token";
 import { checkManageAccess } from "@/lib/auth/require-manage";
 import { MANAGE_BASE, MANAGE_UNLOCK_PATH, safeManageNext } from "@/lib/domain/manage-area";
+import { createClient } from "@/lib/supabase/server";
 import { tenantHref } from "@/lib/routing/tenant-path.server";
 import { getTenantBySlug } from "@/lib/tenant/get-tenant";
 
@@ -26,13 +28,15 @@ function field(formData: FormData, name: string): string | undefined {
  * Password re-auth for `/manage` (spec 006 AC 2, plan U1). Order: parse -> session, active member, role
  * owner or manager, plan feature (`checkManageAccess`, the same steps as the guard) -> password.
  *
- * The password goes to `verify_my_password` (spec 010): checked against the SIGNED-IN user's own
- * account, no second session, wrong attempts counted, PW001 after 5 in 15 minutes. The email is the
- * session's, never the form's. On success the token is issued for THIS user and the tenant the form's
+ * The password goes to `manage_open_session` (ADR 0016): the database checks role and plan, then the
+ * SIGNED-IN user's own password (`verify_my_password`: no second session, wrong attempts counted, PW001 after 5
+ * in 15 minutes) and opens the manage session of this Auth session in this tenant. The email is the
+ * session's, never the form's. On success the cookie token is issued for THIS user and the tenant the form's
  * slug resolves to (re-resolved on the server), then it redirects to a sanitised `next` or `/manage`.
  *
  * Errors: `invalid_input`, `signed_out`, `forbidden` (not an active owner or manager here),
- * `not_in_plan`, `wrong_password`, `too_many_attempts`, `unavailable`. An unknown slug is a 404 (the tenant
+ * `not_in_plan`, `wrong_password`, `too_many_attempts`, `unavailable`. A 42501 with detail `session` (the Auth session
+ * is gone) is `signed_out`: sign in again. An unknown slug is a 404 (the tenant
  * lookup throws `notFound()`).
  */
 export async function manageUnlock(
@@ -51,13 +55,20 @@ export async function manageUnlock(
   if (!access.ok) return access;
   const { supabase, data: ctx, sessionId } = access;
 
-  const check = await supabase.rpc("verify_my_password", { p: password });
+  // The database opens the manage session (ADR 0016): role and plan, then the password, then the session row.
+  const check = await supabase.rpc("manage_open_session", {
+    p_tenant_id: ctx.tenant.id,
+    p_password: password,
+  });
   if (check.error) {
     if (check.error.code === ACCOUNT_ERROR_CODES.too_many_attempts) {
       return { ok: false, error: "too_many_attempts" };
     }
-    if (check.error.code === ACCOUNT_ERROR_CODES.forbidden)
-      return { ok: false, error: "signed_out" };
+    if (check.error.code === MANAGE_ERROR_CODES.forbidden) {
+      // detail `session`: the JWT has no session id, or its Auth session is gone -> sign in again
+      return { ok: false, error: check.error.details === "session" ? "signed_out" : "forbidden" };
+    }
+    if (check.error.code === "PL001") return { ok: false, error: "not_in_plan" };
     return { ok: false, error: "unavailable" };
   }
   if (check.data !== true) return { ok: false, error: "wrong_password" };
@@ -71,13 +82,19 @@ export async function manageUnlock(
 }
 
 /**
- * "Close now" (spec 006 AC 3): clears the manage token at once and lands on the re-auth form. Needs no
- * session: it only drops this browser's own cookie. Works as a plain `<form action>` with a hidden
+ * "Close now" (spec 006 AC 3): ends the database session (`manage_close_session`, never an error) and clears the
+ * manage token at once, then lands on the re-auth form. Needs no session: without one the database call is a
+ * no-op and the cookie is dropped anyway. Works as a plain `<form action>` with a hidden
  * `tenant` (the slug, used only to build the redirect; an unknown slug is a 404).
  */
 export async function manageClose(formData: FormData): Promise<void> {
   const parsed = manageCloseSchema.safeParse({ tenant: field(formData, "tenant") });
   const tenant = await getTenantBySlug(parsed.success ? parsed.data.tenant : "");
+  try {
+    await (await createClient()).rpc("manage_close_session", { p_tenant_id: tenant.id });
+  } catch {
+    // best effort: the cookie goes either way and the database's idle limit is the backstop
+  }
   await clearReauthToken("manage");
   redirect(await tenantHref(tenant.slug, MANAGE_UNLOCK_PATH));
 }

@@ -1,4 +1,4 @@
-# 0015. The /manage re-auth is enforced in the database
+# 0016. The /manage re-auth is enforced in the database
 
 - Status: Accepted
 - Date: 2026-12-25

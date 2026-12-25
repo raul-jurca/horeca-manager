@@ -1,6 +1,7 @@
 import "server-only";
 import { z } from "zod";
 import {
+  MANAGE_ERROR_CODES,
   manageProfileSchema,
   manageProfileViewSchema,
   moneyDisplayInputSchema,
@@ -13,7 +14,7 @@ import {
   type TenantMoneyFormat,
   type TenantRole,
 } from "@repo/shared";
-import { requireManagePage } from "@/lib/auth/require-manage";
+import { redirectToManageUnlock, requireManagePage } from "@/lib/auth/require-manage";
 import { editorFromRows, type EditorWeek } from "@/lib/domain/hours/editor";
 import { countryOptions, timezoneOptions } from "@/lib/domain/settings-lists";
 import { createClient } from "@/lib/supabase/server";
@@ -134,6 +135,8 @@ export async function loadSettingsPage(
       .order("weekday")
       .order("opens_at"),
   ]);
+  if (profileRes.error?.code === MANAGE_ERROR_CODES.reauth_required)
+    return redirectToManageUnlock(gate.tenant.slug, "/manage/settings"); // the session ended since the guard
   if (profileRes.error || tenant.error || hours.error || !tenant.data)
     return { ok: false, error: "unavailable" };
   const profile = manageProfileViewSchema.safeParse(first(profileRes.data));

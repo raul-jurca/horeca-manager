@@ -806,6 +806,9 @@ isOneToOne: false
               "email": string,"expires_at": string,"invite_id": string,"role": string,"sent_at": string,"tenant_name": string,"tenant_slug": string
             }[]
                            },
+"manage_leave_session":
+{ Args: { "p_tenant_id": string }; Returns: undefined
+                           },
 "manage_list_staff":
 { Args: { "p_tenant_id": string }; Returns: {
               "active": boolean,"display_name": string,"email": string,"is_self": boolean,"joined_at": string,"last_seen_at": string,"member_id": string,"role": string,"user_id": string

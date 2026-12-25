@@ -1,4 +1,4 @@
--- Issue #167: the /manage re-auth is enforced in the database (ADR 0013 follow-up, ADR 0015).
+-- Issue #167: the /manage re-auth is enforced in the database (ADR 0013 follow-up, ADR 0016).
 --
 -- Until now the password check lived only in the app's signed cookie, so a signed-in owner's or manager's own JWT
 -- could call every manage_* definer directly. Now a definer of /manage runs only while the caller has a LIVE manage

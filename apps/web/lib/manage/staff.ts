@@ -3,6 +3,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { z } from "zod";
 import {
   inviteStaffInputSchema,
+  MANAGE_ERROR_CODES,
   removeMemberInputSchema,
   setMemberActiveInputSchema,
   setMemberNameInputSchema,
@@ -21,7 +22,12 @@ import {
   type TenantMember,
 } from "@repo/shared";
 import { sendInviteEmail } from "@/lib/auth/invite-email";
-import { requireManage, requireManagePage, type ManageContext } from "@/lib/auth/require-manage";
+import {
+  redirectToManageUnlock,
+  requireManage,
+  requireManagePage,
+  type ManageContext,
+} from "@/lib/auth/require-manage";
 import { createClient } from "@/lib/supabase/server";
 import { mapStaffRpcError, type StaffActionResult } from "./staff-errors";
 
@@ -228,6 +234,9 @@ export async function loadStaffPage(
     supabase.rpc("manage_list_staff", args),
     supabase.rpc("manage_list_staff_invites", args),
   ]);
+  // MG017 here is a race (the session ended between the guard and these reads): lock, do not show an error.
+  if ([summary, members, invites].some((r) => r.error?.code === MANAGE_ERROR_CODES.reauth_required))
+    return redirectToManageUnlock(gate.tenant.slug, "/manage/staff");
   if (summary.error || members.error || invites.error) return { ok: false, error: "unavailable" };
   const s = staffSummarySchema.safeParse(summary.data?.[0]);
   const m = z.array(staffMemberRowSchema).safeParse(members.data);

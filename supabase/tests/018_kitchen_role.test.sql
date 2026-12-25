@@ -177,8 +177,8 @@ reset role;
 
 select cmp_ok((select count(*)::int from probe_kitchen), '>=', 40, 'catalog: the probe found the POS, reservation, queue and manage functions');
 select is((select array_agg(fname order by fname) from probe_kitchen where outcome <> '42501'),
-  array['manage_close_session', 'manage_touch_session', 'pos_bump_ticket', 'pos_set_line_status', 'pos_set_ticket_status', 'pos_unbump_ticket'],
-  'catalog: kitchen gets 42501 from every function except the four station functions and the two own-session ones (close, touch: no-ops without a manage session of their own)');
+  array['manage_close_session', 'manage_leave_session', 'manage_touch_session', 'pos_bump_ticket', 'pos_set_line_status', 'pos_set_ticket_status', 'pos_unbump_ticket'],
+  'catalog: kitchen gets 42501 from every function except the four station functions and the three own-session ones (close, leave, touch: no-ops without a manage session of their own)');
 select is((select count(*)::int from probe_kitchen where fname in ('pos_open_order', 'pos_add_line', 'pos_record_payment', 'pos_void_line', 'pos_void_payment', 'set_menu_item_available', 'reservation_confirm', 'queue_seat', 'queue_staff_list', 'manage_invite_staff') and outcome = '42501'), 10,
   'catalog: the probe really reaches the named writers (open order, add line, payment, voids, sold-out switch, reservation, queue, manage)');
 -- the same for every function that names kitchen: its source says so
@@ -374,7 +374,7 @@ select pg_temp.as_user('wtr');
 insert into probe_waiter select * from pg_temp.probe();
 reset role;
 select is((select array_agg(fname order by fname) from probe_waiter where outcome = '42501'),
-  (select array_agg(fname order by fname) from probe_waiter where (fname ~ '^manage_' and fname not in ('manage_close_session', 'manage_touch_session')) or fname in ('pos_void_line', 'pos_void_payment', 'queue_update_settings', 'reservation_update_settings')),
+  (select array_agg(fname order by fname) from probe_waiter where (fname ~ '^manage_' and fname not in ('manage_close_session', 'manage_leave_session', 'manage_touch_session')) or fname in ('pos_void_line', 'pos_void_payment', 'queue_update_settings', 'reservation_update_settings')),
   'catalog: a waiter is refused only by the manage functions and the owner/manager-only writers, so the dummies are valid');
 
 select * from finish();

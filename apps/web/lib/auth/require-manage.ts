@@ -144,7 +144,8 @@ export function describeError(error: unknown): Record<string, unknown> {
 
 /**
  * Guard for `/manage` pages: the same order, as redirects. Signed out -> login, not an owner or manager,
- * or the feature missing -> 403 (`requireFeature`), no valid token -> `/manage/unlock?next=<next>`.
+ * or the feature missing -> 403 (`requireFeature`), no valid token, or no live database session
+ * (`manage_touch_session`, which also slides it) -> `/manage/unlock?next=<next>`.
  * The proxy already answers these before streaming; this is the server-side authority behind it, and
  * every page calls it because a layout does not re-render on client navigation.
  * `opts.next` is the tenant-relative path to come back to (default `/manage`).
@@ -159,22 +160,39 @@ export async function requireManagePage(
   let valid = false;
   let stage = "session";
   try {
-    const sessionId = await currentSessionId(await createClient());
+    const supabase = await createClient();
+    const sessionId = await currentSessionId(supabase);
     stage = "token";
     valid =
       sessionId !== null && (await hasValidManageToken(gate.user.id, gate.tenant.id, sessionId));
+    if (valid) {
+      // The database session slides on every page load too, so both idle clocks (10 min) move on the same events.
+      // `false` (or an error, which `manage_touch_session` never raises) means the database has no live session
+      // even though the cookie is still valid (idle in the database, closed from another tab, membership changed):
+      // treat it as locked. The unlock form then issues a new cookie over the stale one.
+      stage = "session-touch";
+      const touched = await supabase.rpc("manage_touch_session", { p_tenant_id: gate.tenant.id });
+      if (touched.error) throw new Error("manage_touch_session failed", { cause: touched.error });
+      valid = touched.data === true;
+    }
   } catch (cause) {
     // Log what threw (name, message, code, status only: never the token or a cookie value), then let the error
-    // boundary show the generic message. `stage` is the call that was running: `session` (cookie client + `getClaims`) or `token` (the cookie and its signature).
+    // boundary show the generic message. `stage` is the call that was running: `session` (cookie client + `getClaims`), `token` (the cookie and its signature) or `session-touch` (the database call).
     console.error("requireManagePage: could not verify the manage token", {
       stage,
       ...describeError(cause),
     });
     throw new Error("Could not verify the manage token", { cause });
   }
-  if (!valid) {
-    const query = next === "/manage" ? "" : `?next=${encodeURIComponent(next)}`;
-    redirect(await tenantHref(gate.tenant.slug, `${MANAGE_UNLOCK_PATH}${query}`));
-  }
+  if (!valid) await redirectToManageUnlock(gate.tenant.slug, next);
   return gate;
+}
+
+/** Send the user to the re-auth form, coming back to `next` (a tenant-relative `/manage` path) afterwards. */
+export async function redirectToManageUnlock(
+  slug: string,
+  next: string = "/manage",
+): Promise<never> {
+  const query = next === "/manage" ? "" : `?next=${encodeURIComponent(next)}`;
+  redirect(await tenantHref(slug, `${MANAGE_UNLOCK_PATH}${query}`));
 }

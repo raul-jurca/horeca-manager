@@ -1,17 +1,18 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const { maybeSingle, limit, from, notFound, cacheTag } = vi.hoisted(() => {
+const { maybeSingle, limit, from, notFound, cacheTag, isArchived } = vi.hoisted(() => {
   const maybeSingle = vi.fn();
   const limit = vi.fn();
+  const isArchived = vi.fn(() => ({ limit }));
   const from = vi.fn((table: string) =>
     table === "tenants"
       ? { select: () => ({ eq: () => ({ maybeSingle }) }) }
-      : { select: () => ({ eq: () => ({ eq: () => ({ limit }) }) }) },
+      : { select: () => ({ eq: () => ({ eq: () => ({ is: isArchived }) }) }) },
   );
   const notFound = vi.fn(() => {
     throw new Error("NEXT_NOT_FOUND");
   });
-  return { maybeSingle, limit, from, notFound, cacheTag: vi.fn() };
+  return { maybeSingle, limit, from, notFound, cacheTag: vi.fn(), isArchived };
 });
 
 vi.mock("server-only", () => ({}));
@@ -95,6 +96,13 @@ describe("getTenantBySlug", () => {
     limit.mockResolvedValue({ data: [], error: null });
     await expect(getTenantBySlug("bistro")).resolves.toMatchObject({ has_menu: false });
     expect(from).toHaveBeenCalledWith("menu_items");
+  });
+
+  it("has_menu ignores archived items (spec 006 AC 11)", async () => {
+    maybeSingle.mockResolvedValue({ data: { ...row, ...formatCols }, error: null });
+    limit.mockResolvedValue({ data: [], error: null });
+    await getTenantBySlug("bistro");
+    expect(isArchived).toHaveBeenCalledWith("archived_at", null);
   });
 
   it("tags the entry with the tenant's menu tag, so a menu edit refreshes has_menu", async () => {

@@ -63,6 +63,41 @@ describe("buildSlots (extra rules)", () => {
     expect(times).toContain("18:00");
   });
 
+  it("a booking may run past the end of its row while the touching row goes on (one open period, AC 7)", () => {
+    const duration = base.settings.duration;
+    const opened = (rows: { weekday: number; opens_at: string; closes_at: string }[]) =>
+      buildSlots({ ...base, now: "2027-06-15T00:00:00.000Z", openingHours: rows }).slots.find(
+        (s) => s.time === "14:45",
+      )!;
+    expect(duration).toBeGreaterThan(15);
+    // 12:00-15:00 alone: a 14:45 booking ends after closing
+    expect(opened([{ weekday: 2, opens_at: "12:00", closes_at: "15:00" }]).reason).toBe("closed");
+    // touching 15:00-23:00: the period goes on until 23:00
+    expect(
+      opened([
+        { weekday: 2, opens_at: "12:00", closes_at: "15:00" },
+        { weekday: 2, opens_at: "15:00", closes_at: "23:00" },
+      ]).reason,
+    ).toBeNull();
+    // one minute apart is a gap
+    expect(
+      opened([
+        { weekday: 2, opens_at: "12:00", closes_at: "15:00" },
+        { weekday: 2, opens_at: "15:15", closes_at: "23:00" },
+      ]).reason,
+    ).toBe("closed");
+  });
+
+  it("a restaurant open all week never closes: only the duration has to fit", () => {
+    const rows = [0, 1, 2, 3, 4, 5, 6].flatMap((weekday) => [
+      { weekday, opens_at: "00:00", closes_at: "12:00" },
+      { weekday, opens_at: "12:00", closes_at: "00:00" },
+    ]);
+    const grid = buildSlots({ ...base, now: "2027-06-15T00:00:00.000Z", openingHours: rows });
+    const last = grid.slots.find((s) => s.time === "23:45")!;
+    expect(last.reason).toBeNull();
+  });
+
   it("uses real minutes for the duration and the tenant's offset", () => {
     const grid = buildSlots({ ...base, settings: { ...base.settings, duration: 45 } });
     const s = grid.slots.find((x) => x.time === "21:15")!;

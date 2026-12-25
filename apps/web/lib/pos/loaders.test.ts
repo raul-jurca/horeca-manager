@@ -19,6 +19,10 @@ const h = vi.hoisted(() => {
       filters.push({ table, col, val });
       return chain;
     };
+    chain.is = (col: string, val: unknown) => {
+      filters.push({ table, col, val: `is ${String(val)}` });
+      return chain;
+    };
     chain.maybeSingle = () => Promise.resolve(results[table]);
     chain.then = (resolve: (v: unknown) => unknown) => resolve(results[table]);
     return chain;
@@ -250,6 +254,8 @@ describe("getOrderDetail", () => {
     expect(d!.order!.version).toBe(2);
     expect(d!.order!.number).toBe(58);
     expect(d!.openerName).toBe("Andrei P.");
+    // archived items are never offered on the POS (spec 006 AC 11)
+    expect(h.filters).toContainEqual({ table: "menu_items", col: "archived_at", val: "is null" });
     expect(h.filters).toContainEqual({ table: "tenant_members", col: "tenant_id", val: T });
     expect(h.filters).toContainEqual({
       table: "tenant_members",

@@ -1,5 +1,6 @@
 import { timeToMinutes } from "@repo/shared";
 import type { OpeningHours } from "@repo/shared";
+import { periodEnd } from "./hours/periods";
 
 /**
  * Open/closed status from weekly opening hours. Pure: no Next.js imports.
@@ -140,9 +141,8 @@ export function getOpeningStatus(
 
   const current = intervals.find(([start, end]) => start <= nowWeek && nowWeek < end);
   if (current) {
-    const [start, end] = current;
-    const neverCloses = end - start >= WEEK;
-    return { open: true, changesAt: neverCloses ? null : toInstant(end), today };
+    // the closing instant is the one the database computes (private.hours_period_end), so the two always agree
+    return { open: true, changesAt: periodEnd(hours, timezone, now), today };
   }
   const next = intervals.find(([start]) => start > nowWeek && start - nowWeek <= WEEK);
   return { open: false, changesAt: next ? toInstant(next[0]) : null, today };

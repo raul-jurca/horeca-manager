@@ -71,6 +71,7 @@ export async function getOrderDetail(
       .from("menu_items")
       .select("id,category_id,name,description,price_minor,currency,available")
       .eq("tenant_id", tenant.id)
+      .is("archived_at", null) // never offered on the POS (spec 006 AC 11); lines already on the order keep their snapshot
       .order("sort_order")
       .order("name"),
   ]);

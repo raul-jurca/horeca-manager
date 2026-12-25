@@ -5,7 +5,7 @@ import { connection } from "next/server";
 import { JoinForm } from "@/components/queue/JoinForm";
 import { isDemoTenant } from "@/lib/auth/demo";
 import { queueCopy } from "@/lib/copy/queue";
-import { getOpeningStatus } from "@/lib/domain/opening-status";
+import { periodEnd } from "@/lib/domain/hours/periods";
 import { getPublicQueue } from "@/lib/queue/public-loaders";
 import { getPushConfig } from "@/lib/queue/push-config";
 import { requestNow } from "@/lib/reservations/now";
@@ -64,8 +64,10 @@ export default async function QueueJoinPage({ params }: PageProps<"/r/[tenant]/q
   }
   const { status, areas, inputs, estimates } = snapshot.data;
   const hours = await getOpeningHours(profile.id);
-  const opening = getOpeningStatus(hours, profile.timezone, new Date(requestNow()));
-  const closesAt = opening.open && opening.changesAt ? opening.changesAt.toISOString() : null;
+  // the end of the open period, as the database computes it for the entry's stored end; closed or no end = no notice
+  const now = new Date(requestNow());
+  const end = periodEnd(hours, profile.timezone, now);
+  const closesAt = end && end.getTime() > now.getTime() ? end.toISOString() : null;
   const home = await tenantHref(slug, "/");
 
   return (

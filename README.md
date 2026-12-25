@@ -6,7 +6,7 @@ waiters, a kitchen display, online reservations and a queue that mixes online an
 guests. The plan decides which features a restaurant can use. It is a portfolio project
 and a learning project for Next.js and for agent-driven development. All data is fictional.
 
-Status: phase 8 of 13 (queue) is done. Phases 1 to 7 are done too. See
+Status: phase 8 of 13 (queue) is done. Phases 1 to 7 are done too. Phase 9 (`/manage`) is in progress: part 006a (access and staff) is done. See
 [docs/ROADMAP.md](docs/ROADMAP.md).
 
 ## Live demo
@@ -108,7 +108,8 @@ Later phases (see [docs/ROADMAP.md](docs/ROADMAP.md)):
   [Reservations](#reservations-phase-7)
 - Phase 8 (done): queue with live position and ETA, a public queue screen and optional
   Web Push. See [Queue](#queue-phase-8)
-- Phase 9: `/manage` with password re-login, menu, tables editor, staff admin and stats
+- Phase 9 (in progress): `/manage` with password re-login and staff admin (part 006a, done).
+  The menu, the tables editor and the stats follow. See [Manage](#manage-phase-9)
 - Phase 10: offline order queue (PWA), nightly demo reset, rate limiting, deploy
 - Phase 11 to 13: guest requests from table QR codes, floor and POS extras, and
   multi-language UI (always last)
@@ -253,7 +254,8 @@ A platform admin makes a restaurant's first owner by invite. There is no self-se
 
 Admin writes and the invite email use the Supabase service role, only behind the admin
 re-auth check. The database functions are not callable with the admin's own session. See
-[ADR 0011](docs/adr/0011-service-role-for-admin-functions.md).
+[ADR 0011](docs/adr/0011-service-role-for-admin-functions.md). Staff invites on `/manage/staff`
+send their email the same way, behind the `/manage` checks (the addendum in that ADR).
 
 Locally, read the mails in Mailpit (`http://127.0.0.1:54324`). The e2e test
 `e2e/admin.invites.spec.ts` runs both flows (new and existing user) and removes what it
@@ -589,6 +591,65 @@ fixture's accounts are `owner@e2e-queue.test`, `manager@e2e-queue.test`, `host@e
 `pnpm db:reset` after pulling, then `pnpm test:e2e --project=queue`. The unit tests for the ETA, the
 polling and the push payload run with `pnpm test`.
 
+## Manage (phase 9)
+
+Phase 9 is in progress (spec 006). Part 006a is done: the unlock, its session rules and the
+staff page. The menu, the tables editor and the stats come in later parts. The area is
+`/r/<restaurant>/manage`, or `<restaurant>.<root>/manage` through the subdomain. The design is
+in [ADR 0013](docs/adr/0013-manage-token-and-revocation.md) and
+[ADR 0014](docs/adr/0014-turned-off-members.md).
+
+### Unlock and sessions
+
+Only an owner or a manager opens `/manage`, on every plan. Other staff get the 403 page. Until
+the account unlocks the area, `/manage` shows one form: the signed-in email and a password field.
+The password is checked again, with no second sign-in. Five wrong passwords in 15 minutes stop the
+form for 15 minutes. On the demo restaurant, the form shows the demo password, as the one-click
+logins already do.
+
+The unlock lasts while the area is in use. Each `/manage` page keeps it alive. It ends 10 minutes
+after the last use, or 8 hours after the unlock, whatever the activity. "Close now" in the
+`/manage` header ends it at once. Leaving for a staff page outside `/manage` (`/pos`, `/account`)
+ends it too. A link to such a page inside `/manage` only prefetches it, and that does not end the
+unlock. Signing out ends it. A role change, a turn-off or a removal ends access at the next
+request, because every request checks the role and the active flag again. The unlock is tied to
+one restaurant and to the current sign-in: it opens no other restaurant, and a new sign-in needs
+the password again.
+
+### Staff page
+
+`/r/<restaurant>/manage/staff` (also on the subdomain) lists the members and the open invites.
+Owners and managers see it on every plan.
+
+- **List.** Each member has a display name, a role, an email, "Last active" and a status: active
+  or turned off. "Last active" is updated at most every 5 minutes. Open invites are listed apart,
+  with their state.
+- **Roles.** Owner, manager, host and waiter. Nobody is made an owner on this page, because owners
+  come from the platform admin. A kitchen role follows in part 006k. The roles offered depend on
+  the plan. A manager needs `menu_admin`, which every plan has. A host or a waiter needs `pos`,
+  which Service and Full have. A downgrade keeps the roles that existing members have.
+- **Who may do what.** An owner can invite, change, turn off and remove any member, except that
+  no one is made an owner here. A manager can invite, change, turn off and remove hosts and
+  waiters only. A manager cannot invite or make a manager. Nobody changes their own role, turns
+  themselves off or removes themselves, though anyone can rename themselves. The last active owner
+  cannot be changed, turned off or removed.
+- **Invites.** Enter an email and a role. There is one open invite per email. Send emails the
+  invite. A new person sets a password first. An existing account gets a sign-in link. An invite
+  expires after 7 days. Resend works at most 5 times an hour for each invite, and a restaurant may
+  send 20 invite emails an hour. Revoke closes an invite. A revoked invite does not delete the
+  account that Auth created for a new person, and that account stays unconfirmed. Locally, read
+  the mails in Mailpit (`http://127.0.0.1:54324`). The demo restaurant has no invites.
+- **Limit.** `max_staff` counts the active members, owners included, and the open invites. Menu
+  allows 3, Service 15 and Full no limit. At the limit, an invite, the acceptance of an invite and
+  a turn-on are refused: "Your plan allows N staff accounts". A downgrade keeps the staff already
+  there.
+- **Turn off and on.** Turning off keeps the membership and ends the person's access at once. Their
+  next request shows "Your access to <restaurant> is off". Turning on restores the access and
+  counts toward the limit. Removing deletes the membership. The account, and the person's orders,
+  payments and voids, stay.
+- **Demo.** The demo restaurant's members cannot be renamed, removed, turned off or given another
+  role. A demo manager sees the page read-only, with a note.
+
 ## Architecture
 
 ```mermaid
@@ -802,8 +863,13 @@ server only.
 | `SUPABASE_SERVICE_ROLE_KEY`     | no, server only | no                 | Bypasses RLS. The app does not read it in any request path. Only the demo reset job (`lib/demo/reset.ts`) uses it. Never add a `NEXT_PUBLIC_` prefix                      |
 | `ROOT_DOMAIN`                   | no              | for subdomains     | Root domain for tenant subdomains, for example `localhost:3000` or `example.com`. When it is unset in production, subdomains are off and the `/r/<slug>` form still works |
 | `NEXT_PUBLIC_SITE_URL`          | yes             | yes, in production | Public origin for canonical URLs, sitemap, robots.txt, JSON-LD and QR codes. Origin only, for example `https://example.com`. Unset in dev: `http://localhost:3000`        |
-| `REAUTH_TOKEN_SECRET`           | no, server only | yes, in production | Signs the re-auth tokens of `/admin` and later `/manage`. At least 32 bytes, e.g. `openssl rand -base64 48`. Dev uses a fixed value if unset                              |
+| `REAUTH_TOKEN_SECRET`           | no, server only | yes, in production | Signs the re-auth tokens of `/admin` and `/manage` alike. At least 32 bytes, e.g. `openssl rand -base64 48`. Dev uses a fixed value if unset                              |
 | `E2E_PORT`                      | no              | no, tests only     | Port for Playwright and its dev server. Default `3000`                                                                                                                    |
+
+`MANAGE_IDLE_MS_FOR_TESTS` is a test-only setting. It replaces the 10-minute idle timeout of
+`/manage`, in milliseconds, so the end-to-end tests can check the timeout in seconds. The app reads
+it only when `CI` or `NODE_ENV=test` is set, never on Vercel production. It can only shorten the
+timeout, never lengthen it. Leave it unset everywhere else.
 
 `SUPABASE_SERVICE_ROLE_KEY` is also read by the POS end-to-end cleanup. That is test code,
 not a request path. Use the local key only (see "Run the POS tests locally").

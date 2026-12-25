@@ -61,3 +61,34 @@ which needs the service role anyway. The owner decided (Q-N, 2026-12-25) how to 
   cannot use `auth.uid()`; the audit rows record `p_admin_user_id`.
 - The service client is built per call, not shared, so no admin state is kept in a module.
 - Hosted settings that this depends on are collected in issue #117.
+
+## 2026-12-25: staff invite emails (spec 006)
+
+Spec 006 (AC 23) lets an owner or a manager invite staff by email. The invite email uses the
+same service-role path as the owner invite: `sendInviteEmail` in `lib/auth/invite-email.ts`
+(`server-only`), which calls `auth.admin.inviteUserByEmail`. Its scope:
+
+- **Only behind the checks.** The service client is used after `requireManage` has passed
+  (session, active member, owner or manager, `menu_admin`, the manage token). It is also used
+  after `manage_invite_staff` or `manage_resend_invite` has passed: the Q-Z role rules, the plan,
+  `max_staff`, the demo lock and the rate limits. The definer has already stored the invite and
+  marked it sent. The address and the invite id come from that database result, never from the
+  form.
+- **One email per successful call.** Each successful definer call sends one email. If the email
+  fails, the action returns `email_failed`. The invite stays open and marked sent, and Resend
+  sends it again. There is no automatic retry.
+- **A registered address.** When Auth says the address already has an account
+  (`email_exists`), a sign-in link goes out instead. It uses the cookie-less mailer client (the
+  anon key, `shouldCreateUser: false`), not the service role.
+- **Caps.** Every send is written to the audit log in the same transaction.
+  - At most 5 sends per invite an hour: MG013, detail empty.
+  - At most 20 sends per restaurant an hour: MG013, detail `tenant`. Revoked invites count too.
+- **Revoked invites.** Revoking does not delete the Auth account that `inviteUserByEmail`
+  created. The account stays unconfirmed, as it does for an owner invite.
+- **Nothing else.** On this path the service client reads and writes no table. The staff flow
+  has no other service-role call. `sendInviteEmail` is called only from `lib/manage/staff.ts`
+  and from the platform admin's invite, after their checks. A reviewer checks that rule.
+
+Consequences: the service role key is on one more request path, under the same rules as above.
+The staff invite does not go through `adminRpc`, because it is not an admin function. Hosted
+Auth's built-in mailer is limited to a few emails an hour (see the README and issue #117).

@@ -29,7 +29,7 @@ export const INVITE_COPY = {
   },
   refused: {
     title: "This invite can't be used",
-    body: "It may be meant for another email address, or it expired, was withdrawn or was already accepted. Ask the platform administrator to send it again.",
+    body: "It may be meant for another email address, or it expired, was withdrawn or was already accepted. Ask whoever invited you to send it again: the restaurant's owner or manager, or the platform administrator for an owner invitation.",
     signedInAs: (email: string) => `You are signed in as ${email}.`,
     signOut: "Sign out and try another account",
     home: "Go to the start page",
@@ -46,7 +46,8 @@ export const INVITE_COPY = {
     email_mismatch:
       "You are signed in with a different email than the one invited. Sign out and use the invited address.",
     password_required: "Set a password first, then accept the invitation.",
-    invite_unusable: "This invite can't be used. Ask the platform administrator to send it again.",
+    invite_unusable:
+      "This invite can't be used. Ask whoever invited you to send it again: the restaurant's owner or manager, or the platform administrator for an owner invitation.",
   } satisfies Record<InviteError, string>,
 } as const;
 

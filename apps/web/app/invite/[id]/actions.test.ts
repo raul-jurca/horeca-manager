@@ -77,6 +77,16 @@ describe("acceptInvite", () => {
     );
   });
 
+  it.each([
+    ["owner", "/r/run-xyz/manage"],
+    ["manager", "/r/run-xyz/manage"],
+    ["host", "/r/run-xyz/pos"],
+    ["waiter", "/r/run-xyz/pos"],
+  ])("a %s lands on %s after accepting", async (role, target) => {
+    m.rpc.mockResolvedValue({ data: [{ ...accepted, member_role: role }], error: null });
+    await expect(acceptInvite(null, form(good))).rejects.toThrow(`REDIRECT:${target}`);
+  });
+
   it("a new invitee with a refused password is not accepted", async () => {
     m.invitee.mockResolvedValue({ userId: USER, email: "a@b.test", needsPassword: true });
     m.setPassword.mockResolvedValue({

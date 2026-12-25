@@ -6,7 +6,7 @@ const paths = (features: Feature[]) => manageNavFor(features).map((e) => e.path)
 
 describe("manageNavFor", () => {
   it("on the Menu plan shows only the pages without a POS feature", () => {
-    expect(paths(["menu_admin"])).toEqual(["/manage", "/manage/qr"]);
+    expect(paths(["menu_admin"])).toEqual(["/manage", "/manage/staff", "/manage/qr"]);
   });
 
   it("adds the reservation settings only with the reservations feature", () => {

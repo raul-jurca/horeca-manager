@@ -168,12 +168,14 @@ describe("accepting an invite", () => {
       acceptInviteInputSchema.safeParse({ invite_id: "nope", display_name: "A" }).success,
     ).toBe(false);
   });
-  it("the result is the restaurant and the owner role", () => {
+  it("the result is the restaurant and the role the invite gave (any tenant role)", () => {
     const ok = { tenant_slug: "casa-noua", tenant_name: "Casa Noua", member_role: "owner" };
-    expect(acceptInviteResultSchema.safeParse(ok).success).toBe(true);
-    expect(acceptInviteResultSchema.safeParse({ ...ok, member_role: "waiter" }).success).toBe(
-      false,
-    );
+    for (const role of ["owner", "manager", "host", "waiter"]) {
+      expect(acceptInviteResultSchema.safeParse({ ...ok, member_role: role }).success, role).toBe(
+        true,
+      );
+    }
+    expect(acceptInviteResultSchema.safeParse({ ...ok, member_role: "admin" }).success).toBe(false);
   });
   it("an open invite row", () => {
     const row = {

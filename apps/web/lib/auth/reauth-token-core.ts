@@ -252,20 +252,20 @@ export function shortenManageToken(
 }
 
 /**
- * A page of `/manage` is on screen: slide a still-valid token of this user and session back to the full idle window (undoes a
+ * A page of `/manage` is on screen: slide a still-valid token of this user, session and tenant back to the full idle window (undoes a
  * `shortenManageToken` that the previous page's `pagehide` sent during a reload). Keeps `iat`, so the 8-hour cap
  * holds. Null for an invalid or already lapsed token: it cannot revive anything.
  */
 export function slideManageToken(
   token: string | undefined | null,
-  who: { sub: string; sid: string },
+  who: { sub: string; sid: string; tid: string },
   opts: { now?: number; secret?: string } = {},
 ): string | null {
   const now = opts.now ?? Date.now();
   const secret = opts.secret ?? reauthSecret();
   const c = validManageClaims(token, now, secret);
-  // Only the user and session the token was issued to can slide it (the tenant is checked by every real use).
-  if (!c || c.sub !== who.sub || c.sid !== who.sid) return null;
+  // Only the user, session and tenant the token was issued to can slide it.
+  if (!c || c.sub !== who.sub || c.sid !== who.sid || !who.tid || c.tid !== who.tid) return null;
   return signReauthToken(
     { sub: c.sub, scope: "manage", tid: c.tid, sid: c.sid, iat: c.iat, last: now },
     { now, secret },

@@ -9,11 +9,24 @@ import {
 } from "@/lib/auth/reauth-token-core";
 
 const m = vi.hoisted(() => ({
+  ids: {
+    bistro: "11111111-1111-4111-8111-111111111111",
+    other: "22222222-2222-4222-8222-222222222222",
+  } as Record<string, string>,
   claims: { sub: "55555555-5555-4555-8555-555555555555", session_id: "sess-1" } as Record<
     string,
     unknown
   > | null,
   throws: false,
+  lookupThrows: false,
+  lookups: [] as string[],
+}));
+vi.mock("@/lib/tenant/proxy-tenant", () => ({
+  lookupTenantId: async (slug: string) => {
+    m.lookups.push(slug);
+    if (m.lookupThrows) throw new Error("db down");
+    return m.ids[slug] ?? null;
+  },
 }));
 vi.mock("@/lib/supabase/server", () => ({
   createClient: async () => ({
@@ -31,6 +44,8 @@ import { POST } from "./route";
 beforeEach(() => {
   m.claims = { sub: USER, session_id: SID };
   m.throws = false;
+  m.lookupThrows = false;
+  m.lookups.length = 0;
 });
 
 const USER = "55555555-5555-4555-8555-555555555555";
@@ -39,9 +54,9 @@ const SID = "sess-1";
 const NAME = REAUTH_COOKIES.manage.name;
 const manage = { sub: USER, scope: "manage", tid: TENANT, sid: SID } as const;
 
-const call = (headers: Record<string, string>, token?: string) =>
+const call = (headers: Record<string, string>, token?: string, query = "?tenant=bistro") =>
   POST(
-    new NextRequest("http://localhost:3113/api/manage/stay", {
+    new NextRequest(`http://localhost:3113/api/manage/stay${query}`, {
       method: "POST",
       headers: {
         host: "localhost:3113",
@@ -98,6 +113,34 @@ describe("POST /api/manage/stay", () => {
     expect((await call(SAME, token)).status).toBe(401);
     m.throws = true;
     expect((await call(SAME, token)).status).toBe(401);
+  });
+
+  it("answers 401 when the page's tenant is not the token's, unknown, malformed or missing", async () => {
+    const token = signReauthToken(manage);
+    for (const q of ["?tenant=other", "?tenant=nobody", "?tenant=BAD%20SLUG", "?tenant=", ""]) {
+      const res = await call(SAME, token, q);
+      expect(res.status, q).toBe(401);
+      expect(res.cookies.get(NAME), q).toBeUndefined();
+    }
+  });
+
+  it("looks the tenant up only for a caller with a session and a manage cookie", async () => {
+    await call(SAME, undefined); // no cookie
+    m.claims = null;
+    await call(SAME, signReauthToken(manage)); // no session
+    await call(SAME, signReauthToken(manage), "?tenant=BAD%20SLUG");
+    expect(m.lookups).toEqual([]);
+    m.claims = { sub: USER, session_id: SID };
+    await call(SAME, signReauthToken(manage));
+    expect(m.lookups).toEqual(["bistro"]);
+  });
+
+  it("answers 503, and sets no cookie, when the tenant lookup fails", async () => {
+    m.lookupThrows = true;
+    const res = await call(SAME, signReauthToken(manage));
+    expect(res.status).toBe(503);
+    expect(res.cookies.get(NAME)).toBeUndefined();
+    expect(res.headers.get("cache-control")).toBe("no-store");
   });
 
   it("never caches the answer", async () => {

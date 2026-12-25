@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { NO_FRAMING_HEADERS, applyNoFramingHeaders, isNoFramingRequest } from "./no-framing";
+import {
+  NO_FRAMING_HEADERS,
+  applyNoFramingHeaders,
+  isManageRequest,
+  isNoFramingRequest,
+} from "./no-framing";
 
 const ROOT = "example.test";
 const on = (pathname: string, host = ROOT) =>
@@ -53,6 +58,18 @@ describe("isNoFramingRequest", () => {
       "/%61dmin",
       "/ADMIN/tenants",
       "/r/bistro/%6Cogin",
+      "/auth/%72eset",
+      "/%61uth/reset",
+      "/auth/reset.rsc",
+      "/auth/reset;x=1",
+      "/auth/%2572eset",
+      "/auth/confirm",
+      "/invite/%30b9f2c1e-4d3a-4f5b-8c7d-1e2f3a4b5c6d",
+      "/invite/0B9F2C1E-4D3A-4F5B-8C7D-1E2F3A4B5C6D",
+      "/%69nvite/0b9f2c1e-4d3a-4f5b-8c7d-1e2f3a4b5c6d.rsc",
+      "/forgot-password",
+      "/login",
+      "/%66orgot-password",
     ]) {
       expect(on(p), p).toBe(true);
     }
@@ -75,6 +92,31 @@ describe("isNoFramingRequest", () => {
       expect(on(p), p).toBe(false);
     }
     expect(on("/menu", `bistro.${ROOT}`)).toBe(false);
+  });
+});
+
+describe("isManageRequest", () => {
+  const manage = (pathname: string, host = ROOT) =>
+    isManageRequest({ host, pathname, rootDomain: ROOT });
+  it("matches /manage pages in every spelling and both host forms", () => {
+    for (const p of [
+      "/r/bistro/manage",
+      "/r/bistro/manage/qr",
+      "/r/bistro/manage/unlock",
+      "/r/bistro/%6Danage",
+      "/r/bistro/manage.rsc",
+      "/r/bistro/MANAGE/qr",
+      "/r/bistro/./manage",
+    ]) {
+      expect(manage(p), p).toBe(true);
+    }
+    expect(manage("/manage/qr", `bistro.${ROOT}`)).toBe(true);
+    expect(manage("/%6Danage", `bistro.${ROOT}`)).toBe(true);
+  });
+  it("does not match other pages", () => {
+    for (const p of ["/", "/r/bistro", "/r/bistro/pos", "/r/bistro/managers", "/manage"]) {
+      expect(manage(p), p).toBe(false); // the root host has no /manage
+    }
   });
 });
 

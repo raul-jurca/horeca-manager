@@ -16,7 +16,7 @@ const SECRET = "test-secret-test-secret-test-secret-0123";
 const USER = "55555555-5555-4555-8555-555555555555";
 const TENANT = "11111111-1111-4111-8111-111111111111";
 const SID = "sess-1";
-const WHO = { sub: USER, sid: SID };
+const WHO = { sub: USER, sid: SID, tid: TENANT };
 const T0 = 1_800_000_000_000;
 const opts = (now: number) => ({ now, secret: SECRET });
 const admin = { sub: USER, scope: "admin" } as const;
@@ -306,10 +306,14 @@ describe("slideManageToken", () => {
     expect(slideManageToken(null, WHO, opts(T0))).toBeNull();
   });
 
-  it("only the user and session it was issued to can slide it", () => {
+  it("only the user, session and tenant it was issued to can slide it", () => {
     const token = signReauthToken(manage, opts(T0));
-    expect(slideManageToken(token, { sub: "someone-else", sid: SID }, opts(T0))).toBeNull();
-    expect(slideManageToken(token, { sub: USER, sid: "sess-2" }, opts(T0))).toBeNull();
+    expect(slideManageToken(token, { ...WHO, sub: "someone-else" }, opts(T0))).toBeNull();
+    expect(slideManageToken(token, { ...WHO, sid: "sess-2" }, opts(T0))).toBeNull();
+    expect(
+      slideManageToken(token, { ...WHO, tid: "22222222-2222-4222-8222-222222222222" }, opts(T0)),
+    ).toBeNull();
+    expect(slideManageToken(token, { ...WHO, tid: "" }, opts(T0))).toBeNull();
     expect(slideManageToken(token, WHO, opts(T0))).not.toBeNull();
   });
 

@@ -79,7 +79,7 @@ export function ManageExit({ tenantSlug, children }: { tenantSlug: string; child
       };
       const abort = new AbortController();
       const timer = setTimeout(() => abort.abort(), MANAGE_STAY_TIMEOUT_MS);
-      const request = fetch(MANAGE_STAY_URL, {
+      const request = fetch(`${MANAGE_STAY_URL}?tenant=${encodeURIComponent(tenantSlug)}`, {
         method: "POST",
         keepalive: true,
         signal: abort.signal,

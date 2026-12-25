@@ -1,3 +1,4 @@
+import { connection } from "next/server";
 import { requireManagePage } from "@/lib/auth/require-manage";
 import { Card, LockIcon } from "@/components/ui";
 
@@ -6,6 +7,9 @@ import { Card, LockIcon } from "@/components/ui";
 export const instant = false;
 
 export default async function ManagePage({ params }: PageProps<"/r/[tenant]/manage">) {
+  // Supabase's session check reads Date.now(); layouts render in parallel with the page, so it waits for a real
+  // request itself (else Next logs "unstable Date.now() while prerendering" for this route).
+  await connection();
   await requireManagePage((await params).tenant, "menu_admin", { next: "/manage" });
   return (
     <Card as="section" className="flex flex-col items-start gap-3 sm:px-8 sm:py-8">

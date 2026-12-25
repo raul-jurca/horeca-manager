@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { connection } from "next/server";
 import { requireManagePage } from "@/lib/auth/require-manage";
 import { getTenantBySlug } from "@/lib/tenant/get-tenant";
 import { canonicalUrl } from "@/lib/seo/canonical";
@@ -14,6 +15,8 @@ export const instant = false;
 export const metadata: Metadata = { title: "QR code", robots: { index: false } };
 
 export default async function QrPage({ params }: PageProps<"/r/[tenant]/manage/qr">) {
+  // Supabase's session check reads Date.now(); wait for a real request first (see the other /manage pages).
+  await connection();
   const { tenant: slug } = await params;
   // The layout is not re-rendered on client navigation: the page checks role, plan and the manage token itself.
   await requireManagePage(slug, "menu_admin", { next: "/manage/qr" });

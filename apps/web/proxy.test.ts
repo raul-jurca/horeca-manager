@@ -101,3 +101,35 @@ describe("proxy: private booking link headers (spec 004 AC 7)", () => {
     expect(res.headers.get("referrer-policy")).toBe("no-referrer");
   });
 });
+
+describe("proxy: staff areas and password pages are never framed", () => {
+  it.each([
+    ["manage, path form", "localhost:3000", "/r/bistro/manage/unlock"],
+    ["manage, subdomain form", "bistro.localhost:3000", "/manage"],
+    ["encoded manage", "localhost:3000", "/r/bistro/%6Danage"],
+    ["pos", "localhost:3000", "/r/bistro/pos"],
+    ["account", "bistro.localhost:3000", "/account"],
+    ["admin", "localhost:3000", "/admin/tenants"],
+    ["login", "localhost:3000", "/r/bistro/login"],
+    ["auth reset (platform path)", "bistro.localhost:3000", "/auth/reset"],
+    ["invite (platform path)", "localhost:3000", "/invite/0b9f2c1e-4d3a-4f5b-8c7d-1e2f3a4b5c6d"],
+  ])("sends frame-ancestors 'none' and DENY: %s", async (_n, host, path) => {
+    const res = await proxy(req(host, path));
+    expect(res.headers.get("content-security-policy")).toBe("frame-ancestors 'none'");
+    expect(res.headers.get("x-frame-options")).toBe("DENY");
+  });
+
+  it("keeps them on an answer of the gate (a redirect or a 403)", async () => {
+    m.gateTenantRequest.mockResolvedValue(NextResponse.redirect("http://localhost:3000/x", 307));
+    const res = await proxy(req("localhost:3000", "/r/bistro/pos"));
+    expect(res.status).toBe(307);
+    expect(res.headers.get("x-frame-options")).toBe("DENY");
+  });
+
+  it("leaves the public pages alone", async () => {
+    for (const path of ["/", "/r/bistro", "/r/bistro/menu"]) {
+      const res = await proxy(req("localhost:3000", path));
+      expect(res.headers.get("x-frame-options"), path).toBeNull();
+    }
+  });
+});

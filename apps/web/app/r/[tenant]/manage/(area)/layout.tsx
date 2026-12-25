@@ -20,11 +20,10 @@ export default async function ManageAreaLayout({
     next: "/manage",
   });
   return (
-    <>
-      <ManageExit tenantSlug={tenant.slug} />
+    <ManageExit tenantSlug={tenant.slug}>
       <ManageShell tenantSlug={tenant.slug} features={features}>
         {children}
       </ManageShell>
-    </>
+    </ManageExit>
   );
 }

@@ -8,6 +8,7 @@ import {
   isQueueScreenRequest,
 } from "@/lib/routing/private-link";
 import { gateTenantRequest } from "@/lib/routing/gate-tenant";
+import { applyNoFramingHeaders, isNoFramingRequest } from "@/lib/routing/no-framing";
 import {
   shouldRevokeManage,
   revokeManageCookie,
@@ -27,7 +28,18 @@ export async function proxy(request: NextRequest) {
   const session = await refreshSession(request);
   const routed = routeRequest(request, session.requestHeaders);
   // /auth/confirm, /auth/reset and /invite/<id>: same on every host, no tenant, staff or admin gate (spec 010 N4).
-  if (isPlatformPath(request.nextUrl.pathname)) return session.apply(routed);
+  const where = {
+    host: request.headers.get("host"),
+    pathname: request.nextUrl.pathname,
+    rootDomain: rootDomain(),
+  };
+  // Staff areas and password pages are never framed (decided on the normalised path, both host forms).
+  const noFraming = isNoFramingRequest(where);
+  if (isPlatformPath(request.nextUrl.pathname)) {
+    const platform = session.apply(routed);
+    if (noFraming) applyNoFramingHeaders(platform);
+    return platform;
+  }
   // 404 / 307 / 403 must be decided here: with cacheComponents a layout or page
   // can no longer change the status once the static shell is streaming (issue #18).
   // The admin gate runs first: /admin lives on the root host only and is never a tenant route.
@@ -44,11 +56,7 @@ export async function proxy(request: NextRequest) {
     response.cookies.set(name, value, options);
   // The private links (`/book/<token>`, `/queue/<token>`): no Referer, no indexing, no caching (specs 004 AC 7,
   // 005 AC 4). The queue's entrance screen is public but not indexed.
-  const where = {
-    host: request.headers.get("host"),
-    pathname: request.nextUrl.pathname,
-    rootDomain: rootDomain(),
-  };
+  if (noFraming) applyNoFramingHeaders(response);
   if (isPrivateLinkRequest(where)) applyPrivateLinkHeaders(response);
   else if (isQueueScreenRequest(where)) applyNoindexHeaders(response);
   return response;

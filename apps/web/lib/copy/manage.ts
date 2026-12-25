@@ -30,6 +30,7 @@ export const MANAGE_COPY = {
   } satisfies Record<ManageAccessError, string>,
   shell: {
     navLabel: "Admin",
+    checking: "Checking that Admin is still unlocked…",
     nav: {
       dashboard: "Dashboard",
       qr: "QR code",

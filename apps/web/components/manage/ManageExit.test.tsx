@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
-import { render } from "@testing-library/react";
+import { act, cleanup, render, screen } from "@testing-library/react";
+import { Activity } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const m = vi.hoisted(() => ({
@@ -17,7 +18,13 @@ vi.mock("next/navigation", () => ({
   useRouter: () => m.router,
 }));
 
-import { ManageExit, MANAGE_LEAVE_BEACON, MANAGE_REVOKE_URL, MANAGE_STAY_URL } from "./ManageExit";
+import {
+  ManageExit,
+  MANAGE_LEAVE_BEACON,
+  MANAGE_REVOKE_URL,
+  MANAGE_STAY_TIMEOUT_MS,
+  MANAGE_STAY_URL,
+} from "./ManageExit";
 
 const revokes = () =>
   m.manageRevoke.mock.calls.filter((c) => (c as unknown[])[0] === MANAGE_REVOKE_URL);
@@ -31,6 +38,7 @@ beforeEach(() => {
   Object.defineProperty(navigator, "sendBeacon", { value: vi.fn(() => true), configurable: true });
 });
 afterEach(() => {
+  cleanup(); // unmount while the fake timers are still installed, so no stray revoke outlives the test
   vi.useRealTimers();
   at("/");
 });
@@ -213,9 +221,172 @@ describe("ManageExit", () => {
     expect(revokes()).toHaveLength(1);
   });
 
-  it("renders nothing", () => {
+  it("renders its children and, on the first load, no cover", async () => {
     at("/manage");
-    const { container } = render(<ManageExit tenantSlug="bistro" />);
-    expect(container.innerHTML).toBe("");
+    render(
+      <ManageExit tenantSlug="bistro">
+        <p>Dashboard</p>
+      </ManageExit>,
+    );
+    await flush();
+    expect(screen.getByText("Dashboard")).toBeTruthy();
+    expect(screen.queryByRole("status")).toBeNull();
+    expect(document.querySelector("[inert]")).toBeNull();
+  });
+
+  describe("cover on re-show (L-R1)", () => {
+    const page = () =>
+      render(
+        <ManageExit tenantSlug="bistro">
+          <button>Staff</button>
+        </ManageExit>,
+      );
+    const restore = () =>
+      act(() => {
+        window.dispatchEvent(new PageTransitionEvent("pageshow", { persisted: true }));
+      });
+    const status = (code: number) =>
+      m.manageRevoke.mockImplementation(async () => new Response(null, { status: code }));
+
+    it("covers at once, inert and aria-busy, holds the focus, and lifts on 204", async () => {
+      at("/manage");
+      page();
+      await flush();
+      let answer: (r: Response) => void = () => {};
+      m.manageRevoke.mockImplementation(() => new Promise<Response>((r) => (answer = r)));
+      restore();
+      const cover = screen.getByRole("status");
+      expect(cover.getAttribute("aria-busy")).toBe("true");
+      expect(cover.className).toContain("bg-canvas"); // opaque
+      expect(document.activeElement).toBe(cover);
+      const content = screen.getByText("Staff", { selector: "button" }).parentElement!;
+      expect(content.hasAttribute("inert")).toBe(true);
+      expect(content.getAttribute("aria-hidden")).toBe("true");
+      // Tab cannot leave the cover.
+      const tab = new KeyboardEvent("keydown", { key: "Tab", bubbles: true, cancelable: true });
+      cover.dispatchEvent(tab);
+      expect(tab.defaultPrevented).toBe(true);
+      await act(async () => {
+        answer(new Response(null, { status: 204 }));
+        await Promise.resolve();
+      });
+      expect(screen.queryByRole("status")).toBeNull();
+      expect(content.hasAttribute("inert")).toBe(false);
+      expect(m.replace).not.toHaveBeenCalled();
+    });
+
+    it.each([401, 403, 500, 503])(
+      "a %i replaces the page with unlock and keeps the cover",
+      async (code) => {
+        at("/manage/qr");
+        page();
+        await flush();
+        status(code);
+        restore();
+        await flush();
+        expect(m.replace).toHaveBeenCalledWith("/manage/unlock?next=%2Fmanage%2Fqr");
+        expect(screen.getByRole("status")).toBeTruthy();
+      },
+    );
+
+    it("a network error replaces the page with unlock and keeps the cover", async () => {
+      at("/manage");
+      page();
+      await flush();
+      m.manageRevoke.mockImplementation(async () => {
+        throw new TypeError("offline");
+      });
+      restore();
+      await flush();
+      expect(m.replace).toHaveBeenCalledWith("/manage/unlock");
+      expect(screen.getByRole("status")).toBeTruthy();
+    });
+
+    it("no answer within the timeout counts as a failure", async () => {
+      at("/manage");
+      page();
+      await flush();
+      m.manageRevoke.mockImplementation(
+        (_url: unknown, init?: unknown) =>
+          new Promise<Response>((_r, reject) =>
+            (init as RequestInit).signal!.addEventListener("abort", () =>
+              reject(new Error("aborted")),
+            ),
+          ),
+      );
+      restore();
+      await vi.advanceTimersByTimeAsync(MANAGE_STAY_TIMEOUT_MS - 100);
+      expect(m.replace).not.toHaveBeenCalled();
+      await vi.advanceTimersByTimeAsync(200);
+      expect(m.replace).toHaveBeenCalledWith("/manage/unlock");
+      expect(screen.getByRole("status")).toBeTruthy();
+    });
+
+    it("re-showing the tab covers too", async () => {
+      at("/manage");
+      page();
+      await flush();
+      status(500);
+      vi.spyOn(document, "visibilityState", "get").mockReturnValue("visible");
+      act(() => {
+        document.dispatchEvent(new Event("visibilitychange"));
+      });
+      expect(screen.getByRole("status")).toBeTruthy();
+      await flush();
+      expect(m.replace).toHaveBeenCalledWith("/manage/unlock");
+    });
+
+    it("a route shown again from a hidden Activity covers and checks", async () => {
+      at("/manage");
+      const tree = (mode: "visible" | "hidden") => (
+        <Activity mode={mode}>
+          <ManageExit tenantSlug="bistro">
+            <p>Staff list</p>
+          </ManageExit>
+        </Activity>
+      );
+      const { rerender } = render(tree("visible"));
+      await flush();
+      expect(screen.queryByRole("status")).toBeNull();
+      rerender(tree("hidden"));
+      status(401);
+      rerender(tree("visible"));
+      expect(screen.getByRole("status")).toBeTruthy();
+      await flush();
+      expect(m.replace).toHaveBeenCalledWith("/manage/unlock");
+    });
+
+    it("a normal slide (a move inside /manage) never covers, and only a 401 replaces", async () => {
+      at("/manage");
+      const { rerender } = page();
+      await flush();
+      status(500);
+      at("/manage/qr");
+      rerender(
+        <ManageExit tenantSlug="bistro">
+          <button>Staff</button>
+        </ManageExit>,
+      );
+      await flush();
+      expect(screen.queryByRole("status")).toBeNull();
+      expect(m.replace).not.toHaveBeenCalled();
+    });
+
+    it("a hung stay (aborted by the timeout) does not block the revoke forever", async () => {
+      at("/manage/qr");
+      m.manageRevoke.mockImplementation((url: unknown, init?: unknown) =>
+        url === MANAGE_STAY_URL
+          ? new Promise<Response>((_r, reject) =>
+              (init as RequestInit).signal!.addEventListener("abort", () => reject(new Error("a"))),
+            )
+          : Promise.resolve(new Response(null, { status: 204 })),
+      );
+      const { unmount } = render(<ManageExit tenantSlug="bistro" />);
+      at("/pos");
+      unmount();
+      await vi.advanceTimersByTimeAsync(MANAGE_STAY_TIMEOUT_MS + 200);
+      for (let i = 0; i < 5; i++) await flush(); // let the promise chain (abort, settle, revoke) finish
+      expect(revokes()).toHaveLength(1);
+    });
   });
 });

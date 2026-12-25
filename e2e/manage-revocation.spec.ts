@@ -60,22 +60,25 @@ test.describe("/manage token revocation", () => {
     page,
     context,
   }) => {
-    // The headers a browser sends for <link rel="prefetch"> / speculation rules: navigate mode, but not the
-    // `document` destination, plus `Purpose`. Sent from outside the page (the API request shares the cookie
-    // jar), so a wrong revoke would show in `hasToken`. The prefetch response may even carry Set-Cookie.
-    for (const path of ["/r/bistro/pos", "/r/bistro/account"]) {
-      const res = await context.request.get(path, {
-        headers: {
-          "sec-fetch-mode": "navigate",
-          "sec-fetch-dest": "empty",
-          "sec-fetch-site": "same-origin",
-          purpose: "prefetch",
-        },
-        maxRedirects: 0,
-      });
-      expect(res.status(), path).toBeLessThan(500);
+    // Sent from outside the page (the API request shares the cookie jar), so a wrong revoke would show in
+    // `hasToken`. Two shapes: Chromium's <link rel=prefetch> (navigate mode, `empty` destination, `Purpose`),
+    // and a speculation-rules prefetch (navigate mode AND `document` destination, told apart only by
+    // `Sec-Purpose: prefetch`).
+    const prefetches: Record<string, string>[] = [
+      { "sec-fetch-dest": "empty", purpose: "prefetch" },
+      { "sec-fetch-dest": "document", "sec-purpose": "prefetch" },
+      { "sec-fetch-dest": "document", "sec-purpose": "prefetch;prerender" },
+    ];
+    for (const extra of prefetches) {
+      for (const path of ["/r/bistro/pos", "/r/bistro/account"]) {
+        const res = await context.request.get(path, {
+          headers: { "sec-fetch-mode": "navigate", "sec-fetch-site": "same-origin", ...extra },
+          maxRedirects: 0,
+        });
+        expect(res.status(), path).toBeLessThan(500);
+        expect(await hasToken(context), `${path} ${JSON.stringify(extra)}`).toBe(true);
+      }
     }
-    expect(await hasToken(context)).toBe(true);
     await unlocked(page);
     // Control: the same request as a real top-level document navigation does revoke.
     await context.request.get("/r/bistro/pos", {
@@ -119,6 +122,8 @@ test.describe("/manage token revocation", () => {
       ["/r/bistro/manage/unlock", undefined],
       ["/r/bistro/pos", undefined],
       ["/r/bistro/account", undefined],
+      ["/r/bistro/login", undefined],
+      ["/r/bistro/%6Danage/unlock", undefined],
       ["/manage/unlock", "bistro.localhost"],
       ["/pos", "bistro.localhost"],
     ] as const) {

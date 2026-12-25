@@ -1,5 +1,6 @@
 "use client";
 
+import { WRONG_CREDENTIALS_MESSAGE } from "@/lib/copy/account";
 import Link from "next/link";
 import { useActionState, useState } from "react";
 import { DEMO_ROLES } from "@repo/shared";
@@ -23,7 +24,7 @@ function messageFor(error: SignInError, tenantName: string): string {
     case "invalid_input":
       return "Enter a valid email and password.";
     case "invalid_credentials":
-      return "Incorrect email or password.";
+      return WRONG_CREDENTIALS_MESSAGE;
     case "not_a_member":
       return `This account is not staff at ${tenantName}.`;
     case "demo_disabled":

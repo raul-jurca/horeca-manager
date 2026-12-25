@@ -38,7 +38,7 @@ describe("Notice", () => {
     expect(region.getAttribute("aria-live")).toBe("polite");
     expect(region.textContent).toBe("");
     rerender(<Notice outcome={{ ok: false, error: "wrong_password" }} successText="Saved" />);
-    expect(screen.getByRole("status").textContent).toContain("Error: Incorrect password.");
+    expect(screen.getByRole("status").textContent).toContain("Error: Incorrect email or password.");
     expect(screen.getByRole("status").querySelector("svg")).not.toBeNull();
     rerender(<Notice outcome={{ ok: true }} successText="Saved" />);
     expect(screen.getByRole("status").textContent).toContain("Done: Saved");
@@ -91,7 +91,7 @@ describe("PasswordForm", () => {
     });
     fireEvent.click(screen.getByRole("button", { name: "Change password" }));
     await waitFor(() =>
-      expect(screen.getByRole("status").textContent).toContain("Incorrect password."),
+      expect(screen.getByRole("status").textContent).toContain("Incorrect email or password."),
     );
   });
 });

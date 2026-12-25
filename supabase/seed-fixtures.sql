@@ -442,6 +442,41 @@ insert into public.tenant_invites (tenant_id, email, role) values
   ('10000000-0000-0000-0000-000000000002', 'owner@barul-vechi.demo', 'owner')
 on conflict do nothing;
 
+
+-- ------------------------------------------- account e2e users (spec 010 AC 13)
+-- Waiters of e2e-service that only the account e2e (e2e/account.spec.ts) uses, so it can change a display name,
+-- a password and a theme without touching the users other specs share. One user per kind and per Playwright
+-- project (desktop, tablet), because the two projects run the same spec at the same time. They are plain waiters
+-- of a non-demo tenant (they take 10 of the Service plan's 15 staff slots, so e2e-service has 3 left), with `.test` addresses (the demo guard recognises `.demo`). Ids 11111111-0000-...-0000000000a1..aa.
+do $$
+declare
+  kind text;
+  proj text;
+  n int := 0;
+  uid uuid;
+  mail text;
+begin
+  foreach kind in array array['profile', 'password', 'reset', 'theme', 'control'] loop
+    foreach proj in array array['desktop', 'tablet'] loop
+      n := n + 1;
+      uid := ('11111111-0000-0000-0000-0000000000' || to_hex(160 + n))::uuid;
+      mail := 'acct-' || kind || '-' || proj || '@e2e-service.test';
+      insert into auth.users (instance_id, id, aud, role, email, encrypted_password, email_confirmed_at,
+        raw_app_meta_data, raw_user_meta_data, created_at, updated_at,
+        confirmation_token, recovery_token, email_change, email_change_token_new, email_change_token_current, phone_change, phone_change_token, reauthentication_token)
+      values ('00000000-0000-0000-0000-000000000000', uid, 'authenticated', 'authenticated', mail, crypt('Password@123!', gen_salt('bf')), now(),
+        '{"provider":"email","providers":["email"]}', '{}', now(), now(), '', '', '', '', '', '', '', '')
+      on conflict do nothing;
+      insert into auth.identities (id, user_id, provider, provider_id, identity_data, last_sign_in_at, created_at, updated_at)
+      values (uid, uid, 'email', uid::text, jsonb_build_object('sub', uid::text, 'email', mail, 'email_verified', true, 'phone_verified', false), now(), now(), now())
+      on conflict do nothing;
+      insert into public.tenant_members (tenant_id, user_id, role, display_name)
+      values ('10000000-0000-0000-0000-000000000092', uid, 'waiter', initcap(kind) || ' ' || initcap(proj) || ' Tester')
+      on conflict do nothing;
+    end loop;
+  end loop;
+end $$;
+
 -- E2E cleanup (spec 010 Q-M). FIXTURE ONLY: it lives here and never in supabase/migrations, so it does not exist in
 -- production (CI greps for it). Deletes a restaurant that an e2e run created, whatever data it holds, in
 -- foreign-key order: every table in public or private with a tenant_id column is emptied for the tenant, retrying

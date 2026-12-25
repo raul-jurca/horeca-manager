@@ -20,7 +20,10 @@ export default function QueueLiveLoading() {
           className="w-full divide-y divide-line rounded-card border border-line bg-surface px-5"
         >
           {Array.from({ length: 3 }, (_, i) => (
-            <div key={i} className="flex flex-col gap-0.5 py-3">
+            <div
+              key={i}
+              className="flex flex-col gap-0.5 py-3 sm:flex-row sm:items-center sm:justify-between"
+            >
               <Skeleton.Line text="body-sm" width={25} />
               <Skeleton.Line width={45} />
             </div>

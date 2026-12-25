@@ -55,7 +55,12 @@ const resRow = reservationSchema.pick({
   table_id: true,
   source: true,
 });
-const tableRow = z.object({ id: idSchema, label: z.string(), seats: z.number().int() });
+const tableRow = z.object({
+  id: idSchema,
+  label: z.string(),
+  seats: z.number().int(),
+  archived_at: z.string().nullable(),
+});
 // Reservation messages only: the queue's push rows (spec 005) have no reservation and are not listed here.
 const messageRow = notificationSchema
   .pick({
@@ -123,7 +128,7 @@ export async function getStaffDay(slug: string, day?: string): Promise<StaffDayS
     supabase.rpc("reservation_get_settings", { p_tenant_id: tenant.id }),
     supabase
       .from("dining_tables")
-      .select("id,label,seats")
+      .select("id,label,seats,archived_at")
       .eq("tenant_id", tenant.id)
       .order("seats")
       .order("label"),
@@ -134,6 +139,7 @@ export async function getStaffDay(slug: string, day?: string): Promise<StaffDayS
   if (settings.error) fail("settings", settings.error.message);
   if (tables.error) fail("tables", tables.error.message);
 
+  const tableRows = tableRow.array().parse(tables.data);
   const messages = messageRow.array().parse(outbox.data);
   const ids = [...new Set(messages.map((m) => m.reservation_id))];
   const related = new Map<string, MessageRow["reservation"]>();
@@ -171,7 +177,13 @@ export async function getStaffDay(slug: string, day?: string): Promise<StaffDayS
     toConfirm: resRow.array().parse(requests.data),
     messages: messageRows,
     settings: reservationSettingsSchema.parse(settings.data),
-    tables: tableRow.array().parse(tables.data) satisfies TableOption[],
+    // spec 006 AC 17: an archived table is on no picker, but its label stays readable on past bookings
+    tables: tableRows
+      .filter((t) => t.archived_at === null)
+      .map(({ id, label, seats }) => ({ id, label, seats })) satisfies TableOption[],
+    archivedTables: tableRows
+      .filter((t) => t.archived_at !== null)
+      .map(({ id, label }) => ({ id, label })),
   };
 }
 

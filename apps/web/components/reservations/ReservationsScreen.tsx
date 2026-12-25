@@ -3,6 +3,7 @@
 import type { StaffBookingInput, TenantRole, UpdateReservationSettingsInput } from "@repo/shared";
 import { useRouter } from "next/navigation";
 import { useCallback, useMemo, useRef, useState } from "react";
+import { useTablesChannel } from "@/lib/realtime/use-tables-channel";
 import {
   assignReservationTable,
   cancelReservation,
@@ -106,11 +107,14 @@ export function ReservationsScreen({
     onSubscribed: () => void reload(),
   });
 
+  // A table added, renamed, moved or archived in /manage/tables (spec 006 AC 17-18): reload the pickers.
+  useTablesChannel(snap.tenantId, () => void reload(), { onSubscribed: () => void reload() });
+
   const nowMs = serverNow(offset, clock > 0 ? clock : Date.parse(snap.serverTime) - offset);
   const window = dayWindow(nowMs, snap.timezone, snap.settings.horizon_days);
   const tableLabels = useMemo(
-    () => new Map(snap.tables.map((t) => [t.id, t.label])),
-    [snap.tables],
+    () => new Map([...snap.archivedTables, ...snap.tables].map((t) => [t.id, t.label])),
+    [snap.tables, snap.archivedTables],
   );
   const findRow = (id: string) =>
     [...snap.reservations, ...snap.toConfirm].find((r) => r.id === id) ?? null;

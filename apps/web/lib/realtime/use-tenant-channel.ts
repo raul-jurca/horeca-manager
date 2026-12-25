@@ -16,6 +16,11 @@ export type UseTenantChannelOptions = {
    * anything broadcast while the socket was down or the token had lapsed was missed.
    */
   onSubscribed: () => void;
+  /**
+   * Look at each broadcast payload before it counts: return false to drop the message (no `onChange`). Without it
+   * every message is a reload signal and the payload is never read.
+   */
+  accept?: (payload: unknown) => boolean;
   /** Quiet period that merges a burst of changes into one `onChange`. Default 150 ms. */
   debounceMs?: number;
 };
@@ -31,9 +36,17 @@ export function useTenantChannel(opts: UseTenantChannelOptions): TenantChannelSt
   const { tenantId, topic = "orders", debounceMs = 150 } = opts;
   const [status, setStatus] = useState<TenantChannelStatus>("connecting");
   // Latest callbacks without resubscribing when the caller's closures change.
-  const callbacks = useRef({ onChange: opts.onChange, onSubscribed: opts.onSubscribed });
+  const callbacks = useRef({
+    onChange: opts.onChange,
+    onSubscribed: opts.onSubscribed,
+    accept: opts.accept,
+  });
   useEffect(() => {
-    callbacks.current = { onChange: opts.onChange, onSubscribed: opts.onSubscribed };
+    callbacks.current = {
+      onChange: opts.onChange,
+      onSubscribed: opts.onSubscribed,
+      accept: opts.accept,
+    };
   });
 
   useEffect(() => {
@@ -72,7 +85,11 @@ export function useTenantChannel(opts: UseTenantChannelOptions): TenantChannelSt
 
       channel = supabase
         .channel(tenantChannelName(tenantId, topic), { config: { private: true } })
-        .on("broadcast", { event: "*" }, () => notifyChange())
+        .on("broadcast", { event: "*" }, (message?: { payload?: unknown }) => {
+          const accept = callbacks.current.accept;
+          if (accept && !accept(message?.payload)) return;
+          notifyChange();
+        })
         .subscribe((s) => {
           if (cancelled) return;
           if (s === "SUBSCRIBED") {

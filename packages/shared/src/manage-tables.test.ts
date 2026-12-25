@@ -121,6 +121,24 @@ describe("tables: input schemas", () => {
       moveTableInputSchema.safeParse({ ...base, version: "2026-12-25 16:16:11.144545+00" }).success,
     ).toBe(true);
     expect(moveTableInputSchema.safeParse({ ...base, version: "yesterday" }).success).toBe(false);
+    for (const ok of [
+      "2026-12-25T16:16:11+00:00",
+      "2026-12-25T16:16:11.1+02:00",
+      "2026-12-25T16:16:11.123456Z",
+    ]) {
+      expect(moveTableInputSchema.safeParse({ ...base, version: ok }).success, ok).toBe(true);
+    }
+    for (const bad of [
+      "2026-12-25T16:16:11.1234567+00:00", // 7 fractional digits
+      "2026-12-25T16:16:11.+00:00",
+      "2026-12-25T16:16:11", // no offset
+      "2026-12-25",
+      "2026-12-25T16:16+00:00", // no seconds
+      " 2026-12-25T16:16:11+00:00",
+      "2026-12-25T16:16:11+00:00\n",
+    ]) {
+      expect(moveTableInputSchema.safeParse({ ...base, version: bad }).success, bad).toBe(false);
+    }
     expect(moveTableInputSchema.safeParse({ ...base }).success).toBe(false);
   });
   it("areas: grid 4 to 200", () => {

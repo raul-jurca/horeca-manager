@@ -12,7 +12,7 @@ const h = vi.hoisted(() => ({
   unsubscribe: vi.fn(),
   channelFn: vi.fn(),
   authCb: undefined as undefined | ((event: string, session: unknown) => void),
-  onBroadcast: undefined as undefined | (() => void),
+  onBroadcast: undefined as undefined | ((message?: { payload?: unknown }) => void),
   onStatus: undefined as undefined | ((s: string) => void),
 }));
 
@@ -30,7 +30,7 @@ vi.mock("@/lib/supabase/client", () => ({
     channel: (name: string, opts: unknown) => {
       h.channelFn(name, opts);
       const ch = {
-        on: (_t: string, _f: unknown, cb: () => void) => {
+        on: (_t: string, _f: unknown, cb: (message?: { payload?: unknown }) => void) => {
           h.onBroadcast = cb;
           return ch;
         },
@@ -46,6 +46,7 @@ vi.mock("@/lib/supabase/client", () => ({
 
 import { useQueueChannel } from "./use-queue-channel";
 import { useReservationsChannel } from "./use-reservations-channel";
+import { useTablesChannel } from "./use-tables-channel";
 import { useTenantChannel } from "./use-tenant-channel";
 
 const wrapper = ({ children }: { children: ReactNode }) => <StrictMode>{children}</StrictMode>;
@@ -218,5 +219,82 @@ describe("useQueueChannel", () => {
       vi.advanceTimersByTime(20);
     });
     expect(onChange).toHaveBeenCalledTimes(1); // a burst is one reload
+  });
+});
+
+describe("useTablesChannel", () => {
+  const AREA = "44444444-4444-4444-8444-444444444444";
+  const event = { id: AREA, kind: "table", action: "moved" };
+  const setupTables = (opts?: Parameters<typeof useTablesChannel>[2]) => {
+    const onEvent = vi.fn();
+    const hook = renderHook(() => useTablesChannel(TENANT, onEvent, opts), { wrapper });
+    return { onEvent, ...hook };
+  };
+
+  it("joins the private channel tenant:<id>:tables and hands over the parsed event, debounced", async () => {
+    const { onEvent } = setupTables();
+    await flush();
+    await flush();
+    expect(h.channelFn).toHaveBeenLastCalledWith(`tenant:${TENANT}:tables`, {
+      config: { private: true },
+    });
+    act(() => {
+      h.onBroadcast!({ payload: { ...event, action: "created" } });
+      h.onBroadcast!({ payload: event });
+    });
+    expect(onEvent).not.toHaveBeenCalled();
+    act(() => void vi.advanceTimersByTime(150));
+    expect(onEvent).toHaveBeenCalledTimes(1);
+    expect(onEvent).toHaveBeenCalledWith(event); // the last of the burst
+  });
+
+  it.each([
+    ["no payload", undefined],
+    ["a string", "moved"],
+    ["an unknown kind", { ...event, kind: "floor" }],
+    ["an unknown action", { ...event, action: "restored" }],
+    ["a non-uuid id", { ...event, id: "1" }],
+    ["a missing id", { kind: "table", action: "moved" }],
+  ])("ignores a malformed payload (%s)", async (_n, payload) => {
+    const { onEvent } = setupTables();
+    await flush();
+    await flush();
+    act(() => {
+      h.onBroadcast!(payload === undefined ? undefined : { payload });
+      vi.advanceTimersByTime(500);
+    });
+    expect(onEvent).not.toHaveBeenCalled();
+  });
+
+  it("a bad payload does not cancel the reload a good one scheduled", async () => {
+    const { onEvent } = setupTables();
+    await flush();
+    await flush();
+    act(() => {
+      h.onBroadcast!({ payload: event });
+      h.onBroadcast!({ payload: { nope: 1 } });
+      vi.advanceTimersByTime(200);
+    });
+    expect(onEvent).toHaveBeenCalledWith(event);
+  });
+
+  it("calls onSubscribed on (re)subscribe", async () => {
+    const onSubscribed = vi.fn();
+    setupTables({ onSubscribed });
+    await flush();
+    await flush();
+    act(() => h.onStatus!("SUBSCRIBED"));
+    expect(onSubscribed).toHaveBeenCalledTimes(1);
+  });
+
+  it("leaves the channel and drops a pending event on unmount", async () => {
+    const { onEvent, unmount } = setupTables();
+    await flush();
+    await flush();
+    act(() => h.onBroadcast!({ payload: event }));
+    unmount();
+    expect(h.removeChannel).toHaveBeenCalledTimes(1);
+    act(() => void vi.advanceTimersByTime(500));
+    expect(onEvent).not.toHaveBeenCalled();
   });
 });

@@ -345,6 +345,22 @@ describe("/manage/activity/orders/<id>: a real 404 for an order that is not ther
     expect(res).toBeNull();
     const from = (s.supabase as unknown as { from: ReturnType<typeof vi.fn> }).from;
     expect(from).toHaveBeenCalledWith("orders");
+    const eq = (from.mock.results[0]!.value as { eq: ReturnType<typeof vi.fn> }).eq;
+    expect(eq).toHaveBeenCalledWith("tenant_id", TENANT_ID);
+    expect(eq).toHaveBeenCalledWith("id", ORDER);
+  });
+
+  it("works on the subdomain form too", async () => {
+    orderRow.result = { data: null, error: null };
+    const s = session();
+    const { res } = await gate(
+      req(`/manage/activity/orders/${ORDER}`, withToken(), "GET", `bistro.localhost:${PORT}`),
+      s,
+    );
+    expect(res?.headers.get("x-middleware-rewrite")).toMatch(/_not-found-tenant/);
+    const from = (s.supabase as unknown as { from: ReturnType<typeof vi.fn> }).from;
+    const eq = (from.mock.results[0]!.value as { eq: ReturnType<typeof vi.fn> }).eq;
+    expect(eq).toHaveBeenCalledWith("tenant_id", TENANT_ID);
   });
 
   it("rewrites an unknown order to the 404 page", async () => {

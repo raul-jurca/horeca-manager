@@ -15,6 +15,12 @@ describe("manageNavFor", () => {
     ]);
   });
 
+  it("adds Activity only with the pos feature, after Staff", () => {
+    expect(paths(["menu_admin"])).not.toContain("/manage/activity");
+    const service = paths(["menu_admin", "pos"]);
+    expect(service.indexOf("/manage/activity")).toBe(service.indexOf("/manage/staff") + 1);
+  });
+
   it("adds Tables only with tables_admin, after Menu", () => {
     expect(paths(["menu_admin"])).not.toContain("/manage/tables");
     const withTables = paths(["menu_admin", "tables_admin"]);

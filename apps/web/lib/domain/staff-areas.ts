@@ -27,7 +27,7 @@ export const STAFF_AREAS = {
   manage: {
     roles: ["owner", "manager"],
     feature: "menu_admin",
-    routes: { qr: "menu_admin", tables: "tables_admin" },
+    routes: { qr: "menu_admin", tables: "tables_admin", activity: "pos" },
   },
   pos: {
     roles: null,

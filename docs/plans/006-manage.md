@@ -366,3 +366,29 @@ and F2–F5 follow in an app PR.
 - **Feed union performance** over three sources at 12 months; the keyset indexes and the
   12-month bound keep it to index scans; check with `explain` on the demo data.
 - **No design screen** for the log may exist; F3 stops and reports rather than inventing one.
+
+**Deviations as built (006f).**
+- Kitchen bumps log only a change between unset and set (`bumped_at` set, then cleared). A
+  change of the time alone writes nothing.
+- The number of paid items is not a separate row. The payment-lines trigger adds it to the
+  `payment_recorded` row of the same transaction.
+- 17 triggers, not up to 21. No trigger logs a delete of an order or a payment, because neither
+  table has a delete path.
+- The reservation and queue allowlist (U22) has four more keys: `from_party`, `to_party`,
+  `from_table_id` and `to_table_id`. The table filter matches them, so a table move or a party
+  change shows under its table.
+- `queue_seat` opens the order before it writes the `seated` event, so the event carries
+  `order_id`.
+- `manage_activity_actors` is added for the staff filter (spec AC 8 lists removed members too).
+  Active members show their current name and role. Others show their latest snapshot in the log.
+- "Load 50 more" is a link to the next page (by cursor), not an append to the list.
+- No screen in the design canvas covers the log. The page is built from the spec and the README.
+- An unknown order gets a real 404 from the proxy (`orderGate` in
+  `apps/web/lib/routing/gate-tenant.ts`), not from the page. With `cacheComponents` the page's own
+  `notFound()` would come after a 200 (ADR 0004).
+- On the Menu plan the proxy's generic "Not in your plan" page answers. It names "the POS". The
+  in-page card stays as a backstop.
+- In a timeline, `arrived` or `seated` can sort before "Opened the order" when both have the same
+  timestamp.
+- A `run-` tenant (an e2e test tenant from `supabase/seed-fixtures.sql`) starts with two System rows
+  in its log. Tests that count log rows must allow for them.

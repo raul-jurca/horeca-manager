@@ -4,6 +4,7 @@ import { connection } from "next/server";
 import { Suspense } from "react";
 import { BillScreen } from "@/components/pos/bill/BillScreen";
 import { BillSkeleton } from "@/components/pos/Skeletons";
+import { canViewActivity, orderTimelinePath } from "@/lib/domain/activity/access";
 import { areaRoles } from "@/lib/domain/staff-areas";
 import { requireFeature } from "@/lib/plans/require-feature";
 import { getBill } from "@/lib/pos/get-bill";
@@ -36,6 +37,10 @@ async function Bill({ params }: { params: Params }) {
     tenantHref(slug, "/pos"),
   ]);
   if (!bill) notFound();
+  // Owner and manager only; the link enters /manage, whose own guards decide again.
+  const historyHref = canViewActivity(role)
+    ? await tenantHref(slug, orderTimelinePath(bill.order.id))
+    : null;
   return (
     <BillScreen
       slug={slug}
@@ -43,6 +48,7 @@ async function Bill({ params }: { params: Params }) {
       role={role}
       mapHref={mapHref}
       orderHref={`${mapHref}/tables/${bill.table.id}`}
+      historyHref={historyHref}
     />
   );
 }

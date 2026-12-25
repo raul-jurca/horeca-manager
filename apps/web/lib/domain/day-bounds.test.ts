@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { dayBounds } from "./day-bounds";
+import { dayBounds, localDayOf, localDayStart } from "./day-bounds";
 
 const BUC = "Europe/Bucharest";
 
@@ -56,5 +56,28 @@ describe("dayBounds", () => {
       from: "2026-12-24T05:00:00.000Z",
       to: "2026-12-25T05:00:00.000Z",
     });
+  });
+});
+
+describe("localDayStart and localDayOf", () => {
+  it("starts a day at local midnight, in winter and in summer", () => {
+    expect(localDayStart("2026-12-25", BUC)).toBe("2026-12-24T22:00:00.000Z");
+    expect(localDayStart("2026-07-15", BUC)).toBe("2026-07-14T21:00:00.000Z");
+  });
+
+  it("moves by days: the exclusive end of a day is the start of the next", () => {
+    expect(localDayStart("2026-12-25", BUC, 1)).toBe("2026-12-25T22:00:00.000Z");
+    expect(localDayStart("2026-12-31", BUC, 1)).toBe(localDayStart("2027-01-01", BUC));
+  });
+
+  it("is null for a date that does not exist", () => {
+    expect(localDayStart("2026-02-30", BUC)).toBeNull();
+    expect(localDayStart("tomorrow", BUC)).toBeNull();
+    expect(localDayStart("2026-1-5", BUC)).toBeNull();
+  });
+
+  it("names the local day of an instant", () => {
+    expect(localDayOf(new Date("2026-12-24T23:30:00Z"), BUC)).toBe("2026-12-25");
+    expect(localDayOf(new Date("2026-12-25T10:00:00Z"), BUC, -6)).toBe("2026-12-19");
   });
 });

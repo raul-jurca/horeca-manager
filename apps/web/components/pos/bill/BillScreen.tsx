@@ -12,7 +12,9 @@ import {
   setSplit,
   voidPayment,
 } from "@/app/r/[tenant]/pos/bill-actions";
-import { AlertIcon, Badge, Button, CheckIcon, buttonClasses, cn } from "@/components/ui";
+import { AlertIcon, Badge, Button, CheckIcon, ClockIcon, buttonClasses, cn } from "@/components/ui";
+import { ACTIVITY_COPY } from "@/lib/copy/manage-activity";
+import { canViewActivity } from "@/lib/domain/activity/access";
 import { BILL_COPY, billErrorText, closeReasonsText } from "@/lib/copy/pos";
 import {
   MAX_PARTS,
@@ -48,12 +50,15 @@ export function BillScreen({
   role,
   mapHref,
   orderHref,
+  historyHref = null,
 }: {
   slug: string;
   initial: BillView;
   role: TenantRole;
   mapHref: string;
   orderHref: string;
+  /** The order's history in Admin (spec 006 amendment 1 AC 8); the page passes it to owners and managers only. */
+  historyHref?: string | null;
 }) {
   const router = useRouter();
   const tableId = initial.table.id;
@@ -204,6 +209,18 @@ export function BillScreen({
         <span data-testid="bill-number" className="font-mono text-body text-ink-muted tn">
           #{order.number}
         </span>
+        {/* the page passes the link to owner and manager only; the role is checked again here */}
+        {historyHref && canViewActivity(role) ? (
+          // A plain anchor: this enters /manage, and the manage token is handled on a top-level load (plan U16).
+          <a
+            href={historyHref}
+            aria-label={ACTIVITY_COPY.bill.linkLabel}
+            className={buttonClasses({ variant: "outline", size: "sm" })}
+          >
+            <ClockIcon size={16} aria-hidden="true" />
+            {ACTIVITY_COPY.bill.link}
+          </a>
+        ) : null}
         <div className="ml-auto" role="status">
           {status === "live" ? (
             <Badge tone="success" icon={<CheckIcon size={14} />}>

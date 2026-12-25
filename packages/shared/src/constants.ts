@@ -194,6 +194,9 @@ export const ROLE_PLAN_FEATURE = {
 /** Roles a manager may invite or change (spec 006 Q-Z); an owner may do all of `STAFF_INVITE_ROLES`. */
 export const MANAGER_MANAGED_ROLES = ["host", "waiter"] as const;
 
+/** Invite emails (new invites and resends, revoked ones included) per tenant per rolling hour; MG013, detail `tenant`. */
+export const INVITE_MAX_SENDS_PER_TENANT_HOUR = 20;
+
 /** `touch_member_seen` writes "Last active" at most this often. */
 export const MEMBER_SEEN_MIN_AGE_MINUTES = 5;
 
@@ -205,7 +208,7 @@ export const MEMBER_SEEN_MIN_AGE_MINUTES = 5;
  *   invalid_input: `detail` is email, role, name, member_id, invite_id, active or already_member.
  *   last_owner (MG007): the change would leave no active owner.
  *   not_found (MG010): no such member or invite in this tenant.
- *   invite_exists (MG011), invite_not_open (MG012: accepted or revoked), invite_rate_limited (MG013: 5 sends an hour).
+ *   invite_exists (MG011), invite_not_open (MG012: accepted or revoked), invite_rate_limited (MG013: 5 sends of one invite an hour; detail `tenant`: 20 sends by the tenant an hour).
  *   demo_locked (MG014): the demo tenant's members and invites are read-only; `detail` is members, invites or
  *   demo_account (the invited email is a demo-only account).
  * `feature_not_in_plan` (PL001, detail: the feature key) and `limit_reached` (PL002, detail `max_staff`) come from

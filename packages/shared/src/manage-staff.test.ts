@@ -2,6 +2,7 @@ import { readFileSync, readdirSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import {
   INVITE_ERROR_CODES,
+  INVITE_MAX_SENDS_PER_TENANT_HOUR,
   INVITE_ROLES,
   MANAGE_ERROR_CODES,
   MANAGER_MANAGED_ROLES,
@@ -92,6 +93,9 @@ describe("staff roles (parity with private.is_staff_role and friends)", () => {
     expect(body).toContain(
       `when 'manager' then p_target in (${MANAGER_MANAGED_ROLES.map((r) => `'${r}'`).join(", ")})`,
     );
+  });
+  it("the per-tenant send cap matches", () => {
+    expect(latest("staff_send_cap")).toContain(`>= ${INVITE_MAX_SENDS_PER_TENANT_HOUR} then`);
   });
   it("the touch window matches", () => {
     expect(sql).toContain(`interval '${MEMBER_SEEN_MIN_AGE_MINUTES} minutes'`);

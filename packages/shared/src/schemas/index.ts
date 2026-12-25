@@ -16,3 +16,4 @@ export * from "./manage-settings";
 export * from "./manage-public-menu";
 export * from "./manage-tables";
 export * from "./manage-stats";
+export * from "./manage-activity";

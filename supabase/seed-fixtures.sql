@@ -8,6 +8,10 @@
 -- tenants whose manager passwords are in the repository.
 -- All data is fictional. Every password is 'Password@123!'. Same fixed ids as before the split.
 
+-- Spec 006 amendment 1: the activity log's triggers do not write while this flag is on (honoured only for a trusted role,
+-- never anon or authenticated). barul-vechi's log is written by private.seed_activity_log at the end of this file.
+select set_config('app.seeding', 'on', false);
+
 insert into public.tenants (id, slug, name, timezone, is_demo, plan_code) values
   ('10000000-0000-0000-0000-000000000002', 'barul-vechi', 'Barul Vechi', 'Europe/Bucharest', false, 'full')
 on conflict do nothing;
@@ -867,3 +871,8 @@ begin
 end $$;
 revoke all on function public.e2e_staff_sends(text, int, uuid) from public, anon, authenticated;
 grant execute on function public.e2e_staff_sends(text, int, uuid) to service_role;
+
+-- Spec 006 amendment 1 (AC 10): barul-vechi's activity log, built from its sample orders above (bistro's is in seed.sql).
+select private.seed_activity_log(id) from public.tenants where slug = 'barul-vechi';
+
+select set_config('app.seeding', 'off', false);

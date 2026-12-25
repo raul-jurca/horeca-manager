@@ -199,3 +199,28 @@ export const activityTimelineResultSchema = z
   })
   .strict();
 export type ActivityTimelineResult = z.infer<typeof activityTimelineResultSchema>;
+
+// ---------------------------------------------------------------- staff filter list
+/** `manage_activity_actors(p_tenant_id)` (migration 20270112000300). */
+export type ActivityActorsArgs = Functions["manage_activity_actors"]["Args"];
+
+/**
+ * One person of the staff filter: a member actor of the last 12 months, also one who has been removed or turned off.
+ * `name` and `role` are the latest snapshot of that user's log rows, else the current membership; both null for a former
+ * member with no snapshot (the UI says "Former staff"). `active`: still an active member (the UI adds "(former staff)"
+ * when false). No guests, system or platform admins. Ordered active first, then by name.
+ */
+export const activityActorSchema = z
+  .object({
+    user_id: idSchema,
+    name: z.string().nullable(),
+    role: z.string().nullable(),
+    active: z.boolean(),
+  })
+  .strict();
+export type ActivityActor = z.infer<typeof activityActorSchema>;
+
+export const activityActorsResultSchema = z
+  .object({ actors: z.array(activityActorSchema) })
+  .strict();
+export type ActivityActorsResult = z.infer<typeof activityActorsResultSchema>;

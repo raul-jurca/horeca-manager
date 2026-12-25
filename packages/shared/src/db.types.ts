@@ -821,6 +821,9 @@ isOneToOne: false
 "is_platform_admin":
 { Args: Record<PropertyKey, never>; Returns: boolean
                            },
+"manage_activity_actors":
+{ Args: { "p_tenant_id": string }; Returns: Json
+                           },
 "manage_activity_feed":
 { Args: { "p_actor_user_id"?: string,"p_cursor_at"?: string,"p_cursor_id"?: string,"p_cursor_source"?: string,"p_from"?: string,"p_groups"?: (string)[],"p_order_number"?: number,"p_table_id"?: string,"p_tenant_id": string,"p_to"?: string }; Returns: Json
                            },

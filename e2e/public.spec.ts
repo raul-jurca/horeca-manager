@@ -2,26 +2,23 @@ import { expect, test } from "@playwright/test";
 import { expectStatus, subdomain } from "./helpers";
 
 test.describe("landing page (AC: platform landing)", () => {
-  test("renders the title and links to both demo restaurants", async ({ page }) => {
+  test("renders the title and a Try the demo link to the demo restaurant's login", async ({
+    page,
+  }) => {
     await page.goto("/");
     await expect(
       page.getByRole("heading", { level: 1, name: "Restaurant Platform" }),
     ).toBeVisible();
-    await expect(page.getByRole("link", { name: /Bistro Central/ })).toHaveAttribute(
+    await expect(page.getByRole("link", { name: /Try the demo/ })).toHaveAttribute(
       "href",
-      "/r/bistro",
-    );
-    await expect(page.getByRole("link", { name: /Barul Vechi/ })).toHaveAttribute(
-      "href",
-      "/r/barul-vechi",
+      "/r/bistro/login",
     );
   });
 
-  test("a demo link opens the restaurant", async ({ page }) => {
+  test("Try the demo opens the demo restaurant's login", async ({ page }) => {
     await page.goto("/");
-    await page.getByRole("link", { name: /Bistro Central/ }).click();
-    await expect(page).toHaveURL(/\/r\/bistro$/);
-    await expect(page.getByRole("heading", { level: 1, name: "Bistro Central" })).toBeVisible();
+    await page.getByRole("link", { name: /Try the demo/ }).click();
+    await expect(page).toHaveURL(/\/r\/bistro\/login$/);
   });
 });
 
@@ -86,15 +83,25 @@ test.describe("unknown tenants and routing guards", () => {
 });
 
 test.describe("demo banner", () => {
+  // Spec 013: the banner belongs to the demo tenant, not to the deployment.
   for (const [name, url] of [
-    ["landing", "/"],
     ["tenant page", "/r/bistro"],
     ["login page", "/r/bistro/login"],
-    ["404 page", "/r/does-not-exist"],
   ] as const) {
-    test(`is visible on the ${name}`, async ({ page }) => {
+    test(`is visible on the demo tenant's ${name}`, async ({ page }) => {
       await page.goto(url);
       await expect(page.getByRole("note")).toContainText("data resets every night");
+    });
+  }
+
+  for (const [name, url] of [
+    ["landing", "/"],
+    ["non-demo tenant page", "/r/barul-vechi"],
+  ] as const) {
+    test(`is not shown on the ${name}`, async ({ page }) => {
+      await page.goto(url);
+      await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+      await expect(page.getByText("data resets every night")).toHaveCount(0);
     });
   }
 });

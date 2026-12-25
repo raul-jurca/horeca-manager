@@ -24,9 +24,9 @@ export async function ManageShell({
   const items = await Promise.all(
     manageNavFor(features).map(async (e) => ({
       href: await tenantHref(tenantSlug, e.path),
-      label: e.label,
-      icon: MANAGE_NAV_ICONS[e.icon],
-      note: e.leavesAdmin ? "Leaves Admin and locks it" : undefined,
+      label: MANAGE_COPY.shell.nav[e.key],
+      icon: MANAGE_NAV_ICONS[e.key],
+      note: e.leavesAdmin ? MANAGE_COPY.shell.leavesAdminNote : undefined,
       prefetch: e.leavesAdmin ? false : undefined,
     })),
   );

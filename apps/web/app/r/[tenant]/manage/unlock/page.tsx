@@ -3,12 +3,13 @@ import { connection } from "next/server";
 import { forbidden, redirect } from "next/navigation";
 import { LockedManageNav } from "@/components/manage/LockedManageNav";
 import { ManageUnlockForm } from "@/components/manage/ManageUnlockForm";
+import { MANAGE_COPY } from "@/lib/copy/manage";
 import { loadManageUnlockView } from "@/lib/manage/unlock-view";
 import { tenantHref } from "@/lib/routing/tenant-path.server";
 
 export const instant = false;
 
-export const metadata: Metadata = { title: "Enter Admin", robots: { index: false } };
+export const metadata: Metadata = { title: MANAGE_COPY.unlock.pageTitle, robots: { index: false } };
 
 /**
  * The password form of `/manage` (spec 006 AC 2, 5; design screens 11 and M13). Everything it shows comes

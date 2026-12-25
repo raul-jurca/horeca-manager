@@ -26,7 +26,7 @@ export function ManageNav({ items, label }: { items: ManageNavItem[]; label: str
     .sort((a, b) => b.href.length - a.href.length)[0]?.href;
   return (
     <nav aria-label={label}>
-      <ul className="flex gap-1 overflow-x-auto pb-1 lg:flex-col lg:overflow-visible lg:pb-0">
+      <ul className="flex gap-1 -m-1 overflow-x-auto p-1 lg:flex-col lg:overflow-visible">
         {items.map((item) => {
           const active = item.href === current;
           return (

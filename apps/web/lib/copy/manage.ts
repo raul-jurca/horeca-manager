@@ -3,6 +3,7 @@ import type { ManageAccessError } from "@repo/shared";
 /** English UI strings of the `/manage` re-auth form and shell (spec 006 AC 2, 3, 5). One place. */
 export const MANAGE_COPY = {
   unlock: {
+    pageTitle: "Enter Admin",
     title: "To enter Admin, type your password",
     intro:
       "Enter your account's password. A tablet PIN is not enough here, because the tablet is shared by all staff.",
@@ -29,6 +30,13 @@ export const MANAGE_COPY = {
   } satisfies Record<ManageAccessError, string>,
   shell: {
     navLabel: "Admin",
+    nav: {
+      dashboard: "Dashboard",
+      qr: "QR code",
+      reservations: "Reservation settings",
+      queue: "Queue settings",
+    },
+    leavesAdminNote: "Leaves Admin and locks it",
     sessionTitle: "Admin access is on",
     sessionNote: "Locked again after 10 minutes without activity, or when you leave Admin.",
     closeNow: "Close now",

@@ -39,7 +39,8 @@ export function ManageUnlockForm({
   const error = state && !pending ? state.error : null;
   const locked = error === "too_many_attempts";
 
-  // Put the cursor back in the field after a failed attempt (keyboard and screen-reader users).
+  // Put the cursor back in the field after a failed attempt (keyboard and screen-reader users). `state` is a
+  // new object per result, so a repeated wrong password triggers this again.
   useEffect(() => {
     if (error && !locked) document.getElementById(PASSWORD_ID)?.focus();
   }, [error, state, locked]);

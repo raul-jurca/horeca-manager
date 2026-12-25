@@ -26,7 +26,7 @@ export function StaffNav({
   return (
     <nav
       aria-label={label}
-      className="max-w-full overflow-x-auto rounded-pill border border-line bg-surface p-1.5"
+      className="max-w-full overflow-x-auto rounded-pill border border-line bg-surface p-2"
     >
       <ul className="flex items-center gap-1">
         {items.map((item) => {

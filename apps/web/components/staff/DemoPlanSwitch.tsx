@@ -18,8 +18,8 @@ const findSlot = () => document.getElementById(DEMO_PLAN_SLOT_ID);
  * having to read the session. A native `<select>` works with keyboard, touch and screen readers.
  * The live region is always in the DOM, so changes to it are announced.
  *
- * `currentPlan` is the plan the server rendered. The layouts mount this with `key={currentPlan}`,
- * so when the Realtime listener refreshes the layout into a new plan the state starts over from it.
+ * `currentPlan` is the plan the server rendered; when the Realtime listener refreshes the layout into
+ * a new plan, the select follows it.
  */
 export function DemoPlanSwitch({
   tenantSlug,
@@ -31,9 +31,17 @@ export function DemoPlanSwitch({
   // The banner is server-rendered outside this tree: look the slot up on the client only.
   const slot = useSyncExternalStore(subscribeNever, findSlot, () => null);
   const [selected, setSelected] = useState(currentPlan);
+  const [seenPlan, setSeenPlan] = useState(currentPlan);
   const [message, setMessage] = useState<{ kind: "ok" | "error"; text: string } | null>(null);
   const [pending, startTransition] = useTransition();
   const selectId = useId();
+
+  // The server's plan wins whenever it changes (after a refresh, or a switch from another device);
+  // the message and the live region stay, so the announcement survives the refresh.
+  if (seenPlan !== currentPlan) {
+    setSeenPlan(currentPlan);
+    setSelected(currentPlan);
+  }
 
   function onChange(value: string) {
     const parsed = planCodeSchema.safeParse(value);
@@ -42,7 +50,14 @@ export function DemoPlanSwitch({
     setSelected(plan);
     setMessage(null);
     startTransition(async () => {
-      const result = await setDemoPlan(tenantSlug, plan);
+      let result: Awaited<ReturnType<typeof setDemoPlan>>;
+      try {
+        result = await setDemoPlan(tenantSlug, plan);
+      } catch {
+        setSelected(currentPlan);
+        setMessage({ kind: "error", text: PLAN_COPY.switchFailed });
+        return;
+      }
       if (result.ok) {
         setMessage({ kind: "ok", text: PLAN_COPY.switchDone(plan) });
       } else {

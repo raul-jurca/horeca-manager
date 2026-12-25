@@ -29,7 +29,7 @@ export default async function PosLayout({ children, params }: LayoutProps<"/r/[t
     <>
       <PlanListener tenantId={tenant.id} />
       {isDemoTenant(tenant) ? (
-        <DemoPlanSwitch key={planCode} tenantSlug={tenant.slug} currentPlan={planCode} />
+        <DemoPlanSwitch tenantSlug={tenant.slug} currentPlan={planCode} />
       ) : null}
       <StaffHeader
         tenantName={tenant.name}

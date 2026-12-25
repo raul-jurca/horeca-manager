@@ -72,4 +72,41 @@ describe("DemoPlanSwitch", () => {
     );
     expect(el.value).toBe("full");
   });
+
+  it("follows a new server plan and keeps the announcement", async () => {
+    m.setDemoPlan.mockResolvedValue({ ok: true, data: { plan_code: "menu" } });
+    const ui = (plan: "full" | "menu") => (
+      <>
+        <DemoBanner />
+        <DemoPlanSwitch tenantSlug="bistro" currentPlan={plan} />
+      </>
+    );
+    const { rerender } = render(ui("full"));
+    const el = await select();
+    fireEvent.change(el, { target: { value: "menu" } });
+    await waitFor(() =>
+      expect(screen.getByRole("status").textContent).toBe("Plan switched to Menu"),
+    );
+    rerender(ui("menu"));
+    expect(el.value).toBe("menu");
+    expect(screen.getByRole("status").textContent).toBe("Plan switched to Menu");
+  });
+
+  it("shows an error and resets when the action throws", async () => {
+    m.setDemoPlan.mockRejectedValue(new Error("network"));
+    render(
+      <>
+        <DemoBanner />
+        <DemoPlanSwitch tenantSlug="bistro" currentPlan="full" />
+      </>,
+    );
+    const el = await select();
+    fireEvent.change(el, { target: { value: "menu" } });
+    await waitFor(() =>
+      expect(screen.getByRole("status").textContent).toBe(
+        "Error: Could not switch the plan. Try again.",
+      ),
+    );
+    expect(el.value).toBe("full");
+  });
 });

@@ -143,14 +143,14 @@ isOneToOne: false
                   ]
                 },"notifications": {
                   Row: {
-                    "attempts": number,"channel": string,"created_at": string,"id": string,"last_error": string | null,"params": NonNullable<Json>,"recipient": string,"reservation_id": string,"sent_at": string | null,"status": string,"template": string,"tenant_id": string,"updated_at": string
+                    "attempts": number,"channel": string,"created_at": string,"id": string,"last_error": string | null,"params": NonNullable<Json>,"queue_entry_id": string | null,"recipient": string,"reservation_id": string | null,"sent_at": string | null,"status": string,"template": string,"tenant_id": string,"updated_at": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "attempts"?: number,"channel": string,"created_at"?: string,"id"?: string,"last_error"?: string | null,"params"?: NonNullable<Json>,"recipient": string,"reservation_id": string,"sent_at"?: string | null,"status"?: string,"template": string,"tenant_id": string,"updated_at"?: string
+                    "attempts"?: number,"channel": string,"created_at"?: string,"id"?: string,"last_error"?: string | null,"params"?: NonNullable<Json>,"queue_entry_id"?: string | null,"recipient": string,"reservation_id"?: string | null,"sent_at"?: string | null,"status"?: string,"template": string,"tenant_id": string,"updated_at"?: string
                   }
                   Update: {
-                    "attempts"?: number,"channel"?: string,"created_at"?: string,"id"?: string,"last_error"?: string | null,"params"?: NonNullable<Json>,"recipient"?: string,"reservation_id"?: string,"sent_at"?: string | null,"status"?: string,"template"?: string,"tenant_id"?: string,"updated_at"?: string
+                    "attempts"?: number,"channel"?: string,"created_at"?: string,"id"?: string,"last_error"?: string | null,"params"?: NonNullable<Json>,"queue_entry_id"?: string | null,"recipient"?: string,"reservation_id"?: string | null,"sent_at"?: string | null,"status"?: string,"template"?: string,"tenant_id"?: string,"updated_at"?: string
                   }
                   Relationships: [
                     {
@@ -159,6 +159,12 @@ isOneToOne: false
 isOneToOne: false
       referencedRelation: "tenants"
       referencedColumns: ["id"]
+    },{
+      foreignKeyName: "notifications_tenant_id_queue_entry_id_fkey"
+      columns: ["tenant_id","queue_entry_id"]
+isOneToOne: false
+      referencedRelation: "queue_entries"
+      referencedColumns: ["tenant_id","id"]
     },{
       foreignKeyName: "notifications_tenant_id_reservation_id_fkey"
       columns: ["tenant_id","reservation_id"]
@@ -336,6 +342,110 @@ isOneToOne: false
                   }
                   Relationships: [
                     
+                  ]
+                },"queue_entries": {
+                  Row: {
+                    "area_id": string | null,"called_at": string | null,"closed_at": string | null,"created_at": string,"created_by": string | null,"expires_at": string,"id": string,"joined_at": string,"name": string,"party": number,"phone": string | null,"position": number,"source": string,"status": string,"table_id": string | null,"tenant_id": string,"updated_at": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "area_id"?: string | null,"called_at"?: string | null,"closed_at"?: string | null,"created_at"?: string,"created_by"?: string | null,"expires_at": string,"id"?: string,"joined_at"?: string,"name": string,"party": number,"phone"?: string | null,"position": number,"source": string,"status"?: string,"table_id"?: string | null,"tenant_id": string,"updated_at"?: string
+                  }
+                  Update: {
+                    "area_id"?: string | null,"called_at"?: string | null,"closed_at"?: string | null,"created_at"?: string,"created_by"?: string | null,"expires_at"?: string,"id"?: string,"joined_at"?: string,"name"?: string,"party"?: number,"phone"?: string | null,"position"?: number,"source"?: string,"status"?: string,"table_id"?: string | null,"tenant_id"?: string,"updated_at"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "queue_entries_tenant_id_area_id_fkey"
+      columns: ["tenant_id","area_id"]
+isOneToOne: false
+      referencedRelation: "areas"
+      referencedColumns: ["tenant_id","id"]
+    },{
+      foreignKeyName: "queue_entries_tenant_id_fkey"
+      columns: ["tenant_id"]
+isOneToOne: false
+      referencedRelation: "tenants"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "queue_entries_tenant_id_table_id_fkey"
+      columns: ["tenant_id","table_id"]
+isOneToOne: false
+      referencedRelation: "dining_tables"
+      referencedColumns: ["tenant_id","id"]
+    }
+                  ]
+                },"queue_entry_secrets": {
+                  Row: {
+                    "access_token_hash": string,"created_at": string,"entry_id": string,"push_subscription": Json | null,"tenant_id": string,"updated_at": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "access_token_hash": string,"created_at"?: string,"entry_id": string,"push_subscription"?: Json | null,"tenant_id": string,"updated_at"?: string
+                  }
+                  Update: {
+                    "access_token_hash"?: string,"created_at"?: string,"entry_id"?: string,"push_subscription"?: Json | null,"tenant_id"?: string,"updated_at"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "queue_entry_secrets_tenant_id_entry_id_fkey"
+      columns: ["tenant_id","entry_id"]
+isOneToOne: false
+      referencedRelation: "queue_entries"
+      referencedColumns: ["tenant_id","id"]
+    },{
+      foreignKeyName: "queue_entry_secrets_tenant_id_fkey"
+      columns: ["tenant_id"]
+isOneToOne: false
+      referencedRelation: "tenants"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"queue_events": {
+                  Row: {
+                    "action": string,"actor": string,"at": string,"details": NonNullable<Json>,"entry_id": string,"id": string,"tenant_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "action": string,"actor": string,"at"?: string,"details"?: NonNullable<Json>,"entry_id": string,"id"?: string,"tenant_id": string
+                  }
+                  Update: {
+                    "action"?: string,"actor"?: string,"at"?: string,"details"?: NonNullable<Json>,"entry_id"?: string,"id"?: string,"tenant_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "queue_events_tenant_id_entry_id_fkey"
+      columns: ["tenant_id","entry_id"]
+isOneToOne: false
+      referencedRelation: "queue_entries"
+      referencedColumns: ["tenant_id","id"]
+    },{
+      foreignKeyName: "queue_events_tenant_id_fkey"
+      columns: ["tenant_id"]
+isOneToOne: false
+      referencedRelation: "tenants"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"queue_settings": {
+                  Row: {
+                    "accepting": boolean,"avg_turn_minutes": number,"call_timeout_minutes": number,"created_at": string,"max_party": number,"max_waiting": number,"tenant_id": string,"updated_at": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "accepting"?: boolean,"avg_turn_minutes"?: number,"call_timeout_minutes"?: number,"created_at"?: string,"max_party"?: number,"max_waiting"?: number,"tenant_id": string,"updated_at"?: string
+                  }
+                  Update: {
+                    "accepting"?: boolean,"avg_turn_minutes"?: number,"call_timeout_minutes"?: number,"created_at"?: string,"max_party"?: number,"max_waiting"?: number,"tenant_id"?: string,"updated_at"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "queue_settings_tenant_id_fkey"
+      columns: ["tenant_id"]
+isOneToOne: true
+      referencedRelation: "tenants"
+      referencedColumns: ["id"]
+    }
                   ]
                 },"reservation_events": {
                   Row: {
@@ -646,6 +756,12 @@ isOneToOne: false
                            },
 "e2e_drop_tenant":
 { Args: { "p_slug": string }; Returns: undefined
+                           },
+"e2e_res_cleanup":
+{ Args: { "p_slug": string }; Returns: (string)[]
+                           },
+"e2e_res_insert":
+{ Args: { "p_channel": string,"p_email": string,"p_minutes"?: number,"p_name": string,"p_party": number,"p_phone": string,"p_slug": string,"p_starts_at": string,"p_status": string,"p_table_label": string,"p_token": string }; Returns: string
                            },
 "is_platform_admin":
 { Args: Record<PropertyKey, never>; Returns: boolean
@@ -1164,6 +1280,137 @@ isOneToOne: false
         isOneToOne: true
         isSetofReturn: false
       } },
+"queue_add_walk_in":
+{ Args: { "p_area_id"?: string,"p_name": string,"p_party": number,"p_phone"?: string,"p_tenant_id": string }; Returns: Database["public"]['CompositeTypes']["queue_add_result"]
+                          SetofOptions: {
+        from: "*"
+        to: "queue_add_result"
+        isOneToOne: true
+        isSetofReturn: false
+      } },
+"queue_areas":
+{ Args: { "p_slug": string }; Returns: {
+              "id": string,"name": string
+            }[]
+                           },
+"queue_call":
+{ Args: { "p_entry_id": string,"p_table_id"?: string,"p_tenant_id": string }; Returns: Database["public"]['CompositeTypes']["queue_write_result"]
+                          SetofOptions: {
+        from: "*"
+        to: "queue_write_result"
+        isOneToOne: true
+        isSetofReturn: false
+      } },
+"queue_clear_push_subscription":
+{ Args: { "p_entry_id": string }; Returns: undefined
+                           },
+"queue_eta_inputs":
+{ Args: { "p_slug": string }; Returns: {
+              "avg_turn_minutes": number,"entries": Json,"server_now": string,"tables": Json
+            }[]
+                           },
+"queue_free_tables":
+{ Args: { "p_party": number,"p_tenant_id": string }; Returns: {
+              "area_id": string,"label": string,"reserved_at": string,"seats": number,"table_id": string
+            }[]
+                           },
+"queue_get_settings":
+{ Args: { "p_tenant_id": string }; Returns: {
+              "accepting": boolean,
+"avg_turn_minutes": number,
+"call_timeout_minutes": number,
+"created_at": string,
+"max_party": number,
+"max_waiting": number,
+"tenant_id": string,
+"updated_at": string
+            }
+                          SetofOptions: {
+        from: "*"
+        to: "queue_settings"
+        isOneToOne: true
+        isSetofReturn: false
+      } },
+"queue_join":
+{ Args: { "p_area_id"?: string,"p_name": string,"p_party": number,"p_phone"?: string,"p_slug": string }; Returns: {
+              "joined_at": string,"status": string,"token": string
+            }[]
+                           },
+"queue_leave":
+{ Args: { "p_slug": string,"p_token": string }; Returns: string
+                           },
+"queue_live":
+{ Args: { "p_slug": string,"p_token": string }; Returns: {
+              "groups_ahead": number,"joined_at": string,"name": string,"party": number,"queue_position": number,"restaurant_name": string,"status": string,"table_label": string
+            }[]
+                           },
+"queue_move":
+{ Args: { "p_direction": string,"p_entry_id": string,"p_tenant_id": string }; Returns: Database["public"]['CompositeTypes']["queue_write_result"]
+                          SetofOptions: {
+        from: "*"
+        to: "queue_write_result"
+        isOneToOne: true
+        isSetofReturn: false
+      } },
+"queue_no_show":
+{ Args: { "p_confirmed"?: boolean,"p_entry_id": string,"p_tenant_id": string }; Returns: Database["public"]['CompositeTypes']["queue_write_result"]
+                          SetofOptions: {
+        from: "*"
+        to: "queue_write_result"
+        isOneToOne: true
+        isSetofReturn: false
+      } },
+"queue_remove":
+{ Args: { "p_entry_id": string,"p_reason": string,"p_tenant_id": string }; Returns: Database["public"]['CompositeTypes']["queue_write_result"]
+                          SetofOptions: {
+        from: "*"
+        to: "queue_write_result"
+        isOneToOne: true
+        isSetofReturn: false
+      } },
+"queue_screen":
+{ Args: { "p_slug": string }; Returns: {
+              "first_name": string,"kind": string,"party": number,"queue_position": number,"table_label": string
+            }[]
+                           },
+"queue_seat":
+{ Args: { "p_entry_id": string,"p_table_id": string,"p_tenant_id": string }; Returns: Database["public"]['CompositeTypes']["queue_write_result"]
+                          SetofOptions: {
+        from: "*"
+        to: "queue_write_result"
+        isOneToOne: true
+        isSetofReturn: false
+      } },
+"queue_staff_list":
+{ Args: { "p_tenant_id": string }; Returns: {
+              "area_id": string,"called_at": string,"id": string,"joined_at": string,"name": string,"party": number,"phone": string,"rank": number,"sort_key": number,"source": string,"status": string,"table_id": string,"table_label": string
+            }[]
+                           },
+"queue_status":
+{ Args: { "p_slug": string }; Returns: {
+              "accepting": boolean,"groups": number,"max_party": number,"open_now": boolean
+            }[]
+                           },
+"queue_subscribe_push":
+{ Args: { "p_auth": string,"p_endpoint": string,"p_p256dh": string,"p_slug": string,"p_token": string }; Returns: undefined
+                           },
+"queue_update_settings":
+{ Args: { "p_accepting": boolean,"p_avg_turn_minutes": number,"p_call_timeout_minutes": number,"p_max_party": number,"p_max_waiting": number,"p_tenant_id": string }; Returns: {
+              "accepting": boolean,
+"avg_turn_minutes": number,
+"call_timeout_minutes": number,
+"created_at": string,
+"max_party": number,
+"max_waiting": number,
+"tenant_id": string,
+"updated_at": string
+            }
+                          SetofOptions: {
+        from: "*"
+        to: "queue_settings"
+        isOneToOne: true
+        isSetofReturn: false
+      } },
 "reservation_arrived":
 { Args: { "p_id": string,"p_tenant_id": string }; Returns: Database["public"]['CompositeTypes']["reservation_write_result"]
                           SetofOptions: {
@@ -1338,7 +1585,11 @@ isOneToOne: false
             "tenant_role": "owner"|"manager"|"waiter"|"host"
           }
           CompositeTypes: {
-            "reservation_write_result": {
+            "queue_add_result": {
+                        "id": string | null,"status": string | null,"token": string | null
+                      },"queue_write_result": {
+                        "id": string | null,"status": string | null,"table_id": string | null,"notification_ids": (string)[] | null
+                      },"reservation_write_result": {
                         "id": string | null,"status": string | null,"table_id": string | null,"starts_at": string | null,"notification_ids": (string)[] | null
                       }
           }

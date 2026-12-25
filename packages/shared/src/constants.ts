@@ -573,3 +573,9 @@ export const QUEUE_SCREEN_NAME_MAX = 12;
 export const QUEUE_SCREEN_NEXT_COUNT = 5;
 /** The queue's live token is the same 128-bit hex as a reservation's manage token. */
 export const QUEUE_TOKEN_PATTERN = MANAGE_TOKEN_PATTERN;
+
+/** The menu section on the public page (spec 006 AC 13a): at most this many dishes, a title of at most this many characters. */
+export const PUBLIC_PAGE_MENU_MAX_ITEMS = 4;
+export const PUBLIC_PAGE_MENU_TITLE_MAX = 30;
+/** Shown when the published title is null. */
+export const PUBLIC_PAGE_MENU_DEFAULT_TITLE = "From the menu";

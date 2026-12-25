@@ -24,7 +24,10 @@
 -- the client has the next version. A drag (manage_move_*) writes only the position (and the area, when given).
 --
 -- MG006 detail names the holder: order:<id> | booking:<id> | seated:<id> | called:<id> | queue_seated:<id>, and
--- seats:<id> when lowering the seats would leave a future booking without a table that fits.
+-- seats:<id> when lowering the seats would leave a booking (one that has not ended: until its ends_at) without a table
+-- that fits. booking:<id> likewise holds the table until the booking's ends_at, so a late guest keeps it.
+-- Fixed abuse caps (22023, detail too_many_areas | too_many_tables | too_many_map_elements): 20 areas and 100 active
+-- tables per tenant, 100 map elements per area. The plan's max_areas (PL002) is checked first.
 --
 -- Realtime (AC 18, U13): every write sends { id, kind, action } on the private topic tenant:<tenant>:tables, event
 -- `tables`. kind: area | table | map_element. action: created | updated | moved | deleted | archived.
@@ -33,6 +36,8 @@
 -- 20270104000100: queue (1), reservations (2), the order counter (3), and then the per-tenant tables lock (4). They
 -- therefore queue behind queue_seat, a reservation writer or pos_open_order and the other way round, and the in-use
 -- check cannot miss an order, a booking or a seat made at the same moment. Area and map element writers take (4) only.
+-- The in-use checks and the caps assume READ COMMITTED (each statement sees what the lock holders committed); through
+-- PostgREST that is always so.
 
 -- ============================================================ notify
 -- realtime.send is not security definer, so this is. Ids only.
@@ -173,6 +178,10 @@ begin
     v_limit := private.tenant_limit(p_tenant_id, 'max_areas');   -- null = unlimited
     if v_limit is not null and (select count(*) from public.areas a where a.tenant_id = p_tenant_id) >= v_limit then
       perform private.plan_raise('limit_reached', 'max_areas');
+    end if;
+    -- a fixed abuse cap, whatever the plan says (even unlimited): 20 areas per tenant (22023, detail too_many_areas)
+    if (select count(*) from public.areas a where a.tenant_id = p_tenant_id) >= 20 then
+      perform private.manage_raise('invalid_input', 'too_many_areas');
     end if;
     insert into public.areas (tenant_id, name, sort_order, grid_width, grid_height)
     values (p_tenant_id, v_name,

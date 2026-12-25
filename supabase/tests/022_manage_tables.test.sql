@@ -684,6 +684,10 @@ select '22000000-0000-0000-0000-0000000000f1', '22a00000-0000-0000-0000-00000000
 insert into public.map_elements (tenant_id, area_id, kind, pos_x, pos_y, width, height)
 select '22000000-0000-0000-0000-0000000000f1', '22a00000-0000-0000-0000-0000000000f2', 'wall', g * 3, 0, 1, 1 from generate_series(1, 99) g;
 select pg_temp.as_user('ou');
+-- areas: X has 2; add 18 (the 20th is fine), the 21st is too_many_areas whatever the plan (Full is unlimited)
+select is((select count(*)::int from (select public.manage_upsert_area('22000000-0000-0000-0000-0000000000f1', null, null, 'A' || g, 4, 4) from generate_series(1, 18) g) x), 18, 'the 20th area is allowed on Full');
+select is(pg_temp.try($$select public.manage_upsert_area('22000000-0000-0000-0000-0000000000f1', null, null, 'A21', 4, 4)$$), '22023/invalid_input/too_many_areas', 'the 21st is refused: too_many_areas, even though Full is unlimited');
+select is(pg_temp.try($$select public.manage_upsert_area('22000000-0000-0000-0000-0000000000f1', '22a00000-0000-0000-0000-0000000000f1', (select updated_at from public.areas where name = 'Big' and tenant_id = '22000000-0000-0000-0000-0000000000f1'), 'Big renamed', 200, 200)$$), 'ok', 'editing an existing area is unaffected');
 select is(pg_temp.try($$select public.manage_upsert_table('22000000-0000-0000-0000-0000000000f1', null, null, '22a00000-0000-0000-0000-0000000000f1', 'X100', 2, 'square', 2, 2, 150, 150)$$), 'ok', 'the 100th active table is allowed (the archived one does not count)');
 select is(pg_temp.try($$select public.manage_upsert_table('22000000-0000-0000-0000-0000000000f1', null, null, '22a00000-0000-0000-0000-0000000000f1', 'X101', 2, 'square', 2, 2, 160, 160)$$), '22023/invalid_input/too_many_tables', 'the 101st is refused: too_many_tables');
 select is(pg_temp.try($$select public.manage_upsert_map_element('22000000-0000-0000-0000-0000000000f1', null, null, '22a00000-0000-0000-0000-0000000000f1', 'bar', null, 1, 1, 190, 190)$$), '22023/invalid_input/too_many_map_elements', 'a 101st element in an area: too_many_map_elements');

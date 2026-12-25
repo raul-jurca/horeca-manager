@@ -5,6 +5,7 @@ import {
   AREA_GRID_MIN,
   DELETE_TABLE_RESULTS,
   MANAGE_ERROR_CODES,
+  MAX_AREAS_PER_TENANT,
   MAX_MAP_ELEMENTS_PER_AREA,
   MAX_TABLES_PER_TENANT,
   MAP_ELEMENT_LABEL_MAX,
@@ -64,6 +65,8 @@ describe("tables: parity with the migrations", () => {
     expect(sql).toContain(`p_x not between 0 and ${TABLES_POSITION_MAX}`);
   });
   it("the abuse caps match the SQL", () => {
+    expect(sql).toContain(`a.tenant_id = p_tenant_id) >= ${MAX_AREAS_PER_TENANT} then`);
+    expect(sql).toContain("'too_many_areas'");
     expect(sql).toContain(`d.archived_at is null) >= ${MAX_TABLES_PER_TENANT} then`);
     expect(sql).toContain(`m.area_id = p_area_id) >= ${MAX_MAP_ELEMENTS_PER_AREA} then`);
     expect(sql).toContain("'too_many_tables'");

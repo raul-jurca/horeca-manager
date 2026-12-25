@@ -251,9 +251,11 @@ export type ManageErrorCode = keyof typeof MANAGE_ERROR_CODES;
  *   map_conflict (MG004): `bounds` (off the grid) or `overlap` (on another active table or map element).
  *   stale_version (MG005): the `updated_at` that was read is not the stored one ("Someone else changed this; reload").
  *   table_in_use (MG006): `<holder>:<id>` with holder `order`, `booking`, `seated`, `called` or `queue_seated`, or
- *   `seats:<booking id>` when lowering the seats would leave a future booking without a table that fits.
+ *   `seats:<booking id>` when lowering the seats would leave a booking that has not ended (until its `ends_at`)
+ *   without a table that fits. A `booking` holds the table until its `ends_at`, so a late guest keeps it.
  *   not_found (MG010): unknown, foreign or ARCHIVED row. invalid_input (22023): detail is the field; for a table also
- *   `label_taken` (another active table has the label). `limit_reached` (PL002, detail `max_areas`) comes from
+ *   `label_taken` (another active table has the label),
+ *   and the abuse caps `too_many_areas`, `too_many_tables`, `too_many_map_elements`. `limit_reached` (PL002, detail `max_areas`) comes from
  *   `PLAN_ERROR_CODES`.
  */
 export const TABLE_HOLDERS = [
@@ -276,7 +278,8 @@ export const TABLE_SEATS_MAX = 99;
 export const TABLE_SIZE_MAX = 20;
 export const MAP_ELEMENT_SIZE_MAX = 200;
 export const MAP_ELEMENT_LABEL_MAX = 40;
-/** Fixed abuse caps (not plan limits): active tables per tenant, map elements per area. Beyond them: 22023 `too_many_tables` / `too_many_map_elements`. */
+/** Fixed abuse caps (not plan limits): areas and active tables per tenant, map elements per area. Beyond them: 22023 `too_many_areas` / `too_many_tables` / `too_many_map_elements`. */
+export const MAX_AREAS_PER_TENANT = 20;
 export const MAX_TABLES_PER_TENANT = 100;
 export const MAX_MAP_ELEMENTS_PER_AREA = 100;
 /** The position a writer accepts (anything past the grid is MG004 `bounds`, not `invalid_input`). */

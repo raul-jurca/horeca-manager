@@ -14,13 +14,18 @@ import { StaffHeader } from "./StaffHeader";
 
 const FULL = ["public_page", "menu_admin", "pos", "kds", "tables_admin"] as const;
 
-async function setup(role: "waiter" | "manager" | "host", features: readonly Feature[] = FULL) {
+async function setup(
+  role: "waiter" | "manager" | "host",
+  features: readonly Feature[] = FULL,
+  inManage = false,
+) {
   const el = (await StaffHeader({
     tenantName: "Bistro",
     tenantSlug: "bistro",
     displayName: "Andrei Popa",
     role,
     features,
+    inManage,
   })) as ReactElement;
   render(el);
 }
@@ -64,6 +69,11 @@ describe("StaffHeader", () => {
   it("menu plan: manager sees Manage and QR but no POS or stations", async () => {
     await setup("manager", ["public_page", "menu_admin"]);
     expect(names()).toEqual(["Manage", "QR code"]);
+  });
+
+  it("on a /manage page the QR link is left to the Admin navigation", async () => {
+    await setup("manager", ["public_page", "menu_admin"], true);
+    expect(names()).toEqual(["Manage"]);
   });
 
   it("service or full plan: manager sees everything", async () => {

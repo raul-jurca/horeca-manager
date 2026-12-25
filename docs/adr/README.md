@@ -18,3 +18,5 @@ and are not rewritten. A new decision that replaces an old one gets a new number
 | [0010](0010-platform-role-vs-tenant-roles.md) | The platform role is separate from tenant roles | Accepted |
 | [0011](0011-service-role-for-admin-functions.md) | Admin functions are service role only, behind `requireAdminResult` | Accepted |
 | [0012](0012-notification-outbox-and-deliver.md) | The notification outbox and `deliver` (service role) | Accepted |
+| [0013](0013-manage-token-and-revocation.md) | The /manage re-auth token and its revocation | Accepted |
+| [0014](0014-turned-off-members.md) | Turned-off members are enforced in `is_member` and `has_role` | Accepted |

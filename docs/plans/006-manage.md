@@ -16,7 +16,8 @@ splits into a db PR and an app PR, the db PR first.
   - Cookie `hm_manage`, path `/`, httpOnly, `secure` in production, `SameSite=Lax`.
   - A test-only idle TTL (`MANAGE_IDLE_MS_FOR_TESTS`) is honoured only when `CI` or
     `NODE_ENV=test` is set, never in production.
-- **U2. Revocation in the proxy.** A pure helper `isRealNavigation(request)` in
+- **U2. Revocation in the proxy.** *(Superseded by U16: Next strips the router prefetch headers
+  in production.)* A pure helper `isRealNavigation(request)` in
   `lib/routing/` returns false for `Next-Router-Prefetch`, `Next-Router-Segment-Prefetch`, and
   `Purpose`/`Sec-Purpose: prefetch`. The proxy clears `hm_manage` only on a real navigation to
   a staff path outside `/manage`.
@@ -88,6 +89,7 @@ splits into a db PR and an app PR, the db PR first.
 - **U15. Stats.** `stats_day`/`stats_range` group by currency; service day from the row a time
   falls in (not the merged period); indexes `orders (tenant_id, closed_at)` and
   `payments (tenant_id, created_at)`. Pure helpers in `lib/domain/stats/`.
+- **U16.** The proxy revokes and slides the manage token only on top-level document navigations (Sec-Fetch-Mode navigate + Sec-Fetch-Dest document, never with prefetch/Purpose headers), because Next strips the router prefetch headers in production; a client component revokes on client-side exits and slides through /api/manage/stay. (Tech lead, 2026-12-25.)
 
 ## Parts and tasks
 

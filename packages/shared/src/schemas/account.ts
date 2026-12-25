@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { DISPLAY_NAME_MAX, PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH, THEMES } from "../constants";
 import type { Database } from "../db.types";
-import { tenantSlugSchema } from "./tenant";
+import { tenantRoleSchema, tenantSlugSchema } from "./tenant";
 
 type Settings = Database["public"]["Tables"]["user_settings"];
 
@@ -102,14 +102,14 @@ export const acceptInviteInputSchema = z.object({
 });
 export type AcceptInviteInput = z.infer<typeof acceptInviteInputSchema>;
 
-/** What `accept_invite` returns: where the new owner lands. The role is always owner. */
+/** What `accept_invite` returns: where the new member lands, and the role the invite gave (any tenant role). */
 export const acceptInviteResultSchema = z.object({
   tenant_slug: tenantSlugSchema,
   tenant_name: z.string(),
-  member_role: z.literal("owner"),
+  member_role: tenantRoleSchema,
 }) satisfies z.ZodType<
   Omit<Database["public"]["Functions"]["accept_invite"]["Returns"][number], "member_role"> & {
-    member_role: "owner";
+    member_role: z.infer<typeof tenantRoleSchema>;
   }
 >;
 export type AcceptInviteResult = z.infer<typeof acceptInviteResultSchema>;

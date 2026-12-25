@@ -2,6 +2,11 @@
 export type ActionResult<T = undefined> = { ok: true; data: T } | { ok: false; error: string };
 
 export type SignInError =
-  "invalid_input" | "invalid_credentials" | "not_a_member" | "demo_disabled" | "unavailable";
+  | "invalid_input"
+  | "invalid_credentials"
+  | "not_a_member"
+  | "access_off"
+  | "demo_disabled"
+  | "unavailable";
 
 export type SignInResult = { ok: false; error: SignInError };

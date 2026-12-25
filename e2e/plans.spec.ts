@@ -49,10 +49,11 @@ test.describe("plan Menu (e2e-menu)", () => {
     await emailLogin(page, MENU, `manager@${MENU}.test`, "path", MANAGE_LANDING);
     await unlockManage(page, /\/manage$/);
     await expectStatus(page, `/r/${MENU}/manage`, 200);
-    expect(await navLinks(page)).toEqual(["Manage", "QR code"]);
+    expect(await navLinks(page)).toEqual(["Manage"]);
     // The Admin navigation follows the plan too: no reservation or queue settings on the Menu plan.
     await expect(page.getByRole("navigation", { name: "Admin" }).getByRole("link")).toHaveText([
       "Dashboard",
+      "Staff",
       "QR code",
     ]);
     await expectStatus(page, `/r/${MENU}/manage/qr`, 200);
@@ -95,7 +96,7 @@ test.describe("plan Service (e2e-service)", () => {
 
   test("the nav of a manager shows every staff link", async ({ page }) => {
     await emailLogin(page, SERVICE, `manager@${SERVICE}.test`, "path", MANAGE_LANDING);
-    expect(await navLinks(page)).toEqual(["POS", "Orders", "Kitchen", "Bar", "Manage", "QR code"]);
+    expect(await navLinks(page)).toEqual(["POS", "Orders", "Kitchen", "Bar", "Manage"]);
   });
 
   test("the subdomain form works", async ({ page }) => {

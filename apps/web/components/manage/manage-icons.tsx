@@ -1,10 +1,11 @@
 import type { ReactNode } from "react";
 import type { ManageNavEntry } from "@/lib/domain/manage-nav";
-import { CalendarIcon, GridIcon, QueueIcon, ReceiptIcon } from "@/components/ui";
+import { CalendarIcon, GridIcon, QueueIcon, ReceiptIcon, UserIcon } from "@/components/ui";
 
 /** Icon of each nav entry key (`lib/domain/manage-nav.ts`). */
 export const MANAGE_NAV_ICONS: Record<ManageNavEntry["key"], ReactNode> = {
   dashboard: <GridIcon size={20} />,
+  staff: <UserIcon size={20} />,
   qr: <ReceiptIcon size={20} />,
   reservations: <CalendarIcon size={20} />,
   queue: <QueueIcon size={20} />,

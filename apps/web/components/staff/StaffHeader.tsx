@@ -62,11 +62,12 @@ export async function StaffHeader({
     // Shown only with the `queue` feature. Every role (owner, manager, host, waiter) may open it.
     { path: "/pos/queue", label: "Queue", icon: <QueueIcon />, show: true },
     { path: "/manage", label: "Manage", icon: <ListIcon />, show: roleMayOpen("manage", role) },
+    // The Admin pages have their own navigation (`ManageShell`); the QR link is there, not here, on /manage.
     {
       path: "/manage/qr",
       label: "QR code",
       icon: <ReceiptIcon />,
-      show: roleMayOpen("manage", role),
+      show: roleMayOpen("manage", role) && !inManage,
     },
   ].filter((c) => c.show && featuresForPath(c.path).every((f) => features.includes(f)));
   const items = await Promise.all(

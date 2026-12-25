@@ -14,6 +14,7 @@ import {
   MANAGE_COOKIE,
   ageManageToken,
   clientFor,
+  openManageSession,
   createStaffTenant,
   gotoManage,
   listMembers,
@@ -104,7 +105,7 @@ test.describe("a person who is turned off or demoted while Admin is open", () =>
     await page.goto(staffUrl(t));
     await expect(page.getByRole("heading", { level: 1, name: "Staff" })).toBeVisible();
 
-    const owner = await clientFor(t.user.owner!);
+    const owner = await openManageSession(await clientFor(t.user.owner!), t.id);
     const off = await owner.rpc("manage_set_member_active", {
       p_tenant_id: t.id,
       p_member_id: await memberIdOf(owner, t, "manager"),
@@ -136,7 +137,7 @@ test.describe("a person who is turned off or demoted while Admin is open", () =>
       { key: "manager", role: "manager", name: "Mara Manager" },
     ]);
     await loginAndUnlock(page, t, "manager");
-    const owner = await clientFor(t.user.owner!);
+    const owner = await openManageSession(await clientFor(t.user.owner!), t.id);
     const changed = await owner.rpc("manage_set_member_role", {
       p_tenant_id: t.id,
       p_member_id: await memberIdOf(owner, t, "manager"),

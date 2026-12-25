@@ -28,6 +28,13 @@ own JWT could call them directly and skip the password check (issue #167).
   manager revokes their sessions in that tenant, from any path (manage definers, admin definers, demo reset, SQL).
   Turning them on again does not revive a session. `manage_touch_session(tenant)` slides without raising.
 - **Pruning.** Opening deletes rows issued more than 8 hours ago. No cron.
+- **Leaving.** The `pagehide` beacon cannot close the session (it also fires on a reload, and the next page's stay
+  call must find it alive). The cookie is shortened to a 20 second grace; `manage_leave_session(tenant)` does the same
+  to the database row (moves `last_seen_at` back, never forward, never revives), so the database never outlives the
+  cookie. The stay call (`manage_touch_session`) slides both back; a `false` answers 401 and clears the cookie.
+- **Page loads.** `requireManagePage` calls `manage_touch_session` after the cookie check; `false` redirects to the
+  unlock form. Both idle clocks (10 minutes) therefore slide on page loads, actions and the stay call.
+- **Sign-out.** `signOutEndingManageSessions` calls `manage_close_my_sessions` before `signOut`.
 - **The cookie stays.** It is the UX layer (idle cover, redirects, leave grace). The database is the enforcement.
   Both use the same 10-minute and 8-hour limits.
 
@@ -45,8 +52,6 @@ own JWT could call them directly and skip the password check (issue #167).
   anywhere ends the manage session at once. `manage_close_my_sessions` is still the app's explicit step on sign-out.
 - Opening takes a shared lock on the membership row, so a turn-off or demotion cannot slip in between the role
   check and the insert (the trigger then revokes the new row as well).
-- A page that only renders, with no definer call, does not slide the database session. `ManageExit`'s stay call
-  does, through `manage_touch_session`.
 - Deadlock: a staff writer slides its session row in the first `manage_require`, then waits for the staff lock. If
   an owner holds that lock and turns the same member off, the trigger waits for the row. Postgres aborts one of them
   (40P01) and a retry works. A non-sliding first check in the staff writers would remove it; left for when they are next edited.

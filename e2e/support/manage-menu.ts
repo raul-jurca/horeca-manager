@@ -4,6 +4,7 @@ import {
   clientFor,
   createStaffTenant,
   loginAndUnlock,
+  openManageSession,
   type MemberSeed,
   type StaffTenant,
 } from "./staff";
@@ -43,6 +44,7 @@ export async function addCategory(
   name: string,
   station: "kitchen" | "bar" = "kitchen",
 ): Promise<string> {
+  await openManageSession(c, t.id);
   const row = must(
     await c.rpc("manage_upsert_category", {
       p_tenant_id: t.id,
@@ -63,6 +65,7 @@ export async function addItem(
   priceMinor: number,
   extra: { description?: string; available?: boolean; featured?: boolean } = {},
 ): Promise<string> {
+  await openManageSession(c, t.id);
   const row = must(
     await c.rpc("manage_upsert_item", {
       p_tenant_id: t.id,
@@ -84,6 +87,7 @@ export async function addItem(
 export type HourRow = { weekday: number; opens_at: string; closes_at: string };
 
 export async function setWeek(c: SupabaseClient, t: StaffTenant, rows: HourRow[]): Promise<void> {
+  await openManageSession(c, t.id);
   const res = await c.rpc("manage_replace_hours", { p_tenant_id: t.id, p_rows: rows });
   if (res.error) throw new Error(`hours: ${res.error.message}`);
 }

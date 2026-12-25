@@ -5,6 +5,7 @@ import { Cleanup, inviteIdOf, serviceDb, uniqueId } from "./support/invites";
 import { clearMailTo, expectNoMailTo, mailTo } from "./support/mailpit";
 import {
   clientFor,
+  openManageSession,
   createStaffTenant,
   listMembers,
   loginAndUnlock,
@@ -59,7 +60,7 @@ test.describe("max_staff on the Menu plan (3)", () => {
 
     // Someone else takes the last seat with an invitation while this page is still open (no email is sent by the
     // database call; the invitation is real and open).
-    const owner = await clientFor(t.user.owner!);
+    const owner = await openManageSession(await clientFor(t.user.owner!), t.id);
     const taken = `taken-${uniqueId()}@e2e.test`;
     const res = await owner.rpc("manage_invite_staff", {
       p_tenant_id: t.id,
@@ -150,7 +151,7 @@ test.describe("invitation rate limits", () => {
     cleanup.emails.push(first, blocked);
     await Promise.all([clearMailTo(first), clearMailTo(blocked)]);
     const db = serviceDb();
-    const owner = await clientFor(t.user.owner!);
+    const owner = await openManageSession(await clientFor(t.user.owner!), t.id);
 
     // An invitation that has already been sent 5 times in the last hour cannot be resent.
     const made = await owner.rpc("manage_invite_staff", {

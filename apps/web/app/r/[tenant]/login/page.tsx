@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { LoginForm } from "@/components/auth/LoginForm";
 import { isDemoTenant } from "@/lib/auth/demo";
 import { normalizeNext } from "@/lib/auth/safe-next";
+import { tenantHref } from "@/lib/routing/tenant-path.server";
 import { getTenantBySlug } from "@/lib/tenant/get-tenant";
 
 // searchParams is runtime data, so this page cannot be instantly validated.
@@ -64,6 +65,7 @@ export default async function LoginPage({ params, searchParams }: PageProps<"/r/
             tenantName={tenant.name}
             next={next}
             demo={isDemoTenant(tenant)}
+            forgotHref={await tenantHref(tenant.slug, "/forgot-password")}
           />
         </div>
       </main>

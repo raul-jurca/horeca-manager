@@ -47,7 +47,19 @@ describe("StaffHeader", () => {
     expect(screen.getByRole("link", { name: "Manage" })).toBeTruthy();
   });
 
-  const names = () => screen.getAllByRole("link").map((l) => l.textContent);
+  // The user chip (a link to My account) is not a navigation item.
+  const navLinks = () =>
+    screen.queryAllByRole("link").filter((l) => !l.getAttribute("href")?.endsWith("/account"));
+  const names = () => navLinks().map((l) => l.textContent);
+
+  it("the user chip links to My account on the page's own form of the URL", async () => {
+    await setup("waiter");
+    const chip = screen.getByRole("link", { name: "My account (Andrei Popa)" });
+    expect(chip.getAttribute("href")).toBe("/r/bistro/account");
+    expect(chip.className).toContain("min-h-11");
+    expect(chip.textContent).toContain("waiter");
+    expect(chip.textContent).toContain("Andrei Popa");
+  });
 
   it("menu plan: manager sees Manage and QR but no POS or stations", async () => {
     await setup("manager", ["public_page", "menu_admin"]);
@@ -71,6 +83,6 @@ describe("StaffHeader", () => {
 
   it("menu plan: a waiter sees no staff links", async () => {
     await setup("waiter", ["public_page", "menu_admin"]);
-    expect(screen.queryAllByRole("link")).toHaveLength(0);
+    expect(navLinks()).toHaveLength(0);
   });
 });

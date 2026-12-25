@@ -13,13 +13,15 @@ import { canonicalPath, normalizeHost, subdomainOf } from "./tenant-host";
 export const ADMIN_BASE = "/admin";
 export const ADMIN_LOGIN_PATH = "/admin/login";
 export const ADMIN_REAUTH_PATH = "/admin/reauth";
+/** Public like the login: asking for a reset email needs no session (spec 010 AC 5). */
+export const ADMIN_FORGOT_PATH = "/admin/forgot-password";
 /** Internal target of the proxy's 403 (a route handler, so the status is real). */
 export const ADMIN_ACCESS_DENIED_PATH = "/admin/access-denied";
 /** Internal target of the proxy for `admin.<root>`: a route handler that answers the 308. */
 export const ADMIN_HOST_REDIRECT_PATH = "/admin/host-redirect";
 
 /**
- * - `login`: open to everyone (it is where you sign in);
+ * - `login`: open to everyone (it is where you sign in; `forgot-password` is public the same way);
  * - `reauth`: signed-in platform admin, no token needed yet;
  * - `area`: everything else under /admin (admin plus a valid re-auth token).
  */
@@ -30,7 +32,7 @@ const STRICTNESS: Record<AdminPage, number> = { login: 0, reauth: 1, area: 2 };
 /**
  * Which admin page a request path is, or null when it is not under /admin. Every reading of the
  * path is checked and the STRICTEST hit wins, so an encoding trick can only tighten the gate.
- * `login` and `reauth` are recognised only for the exact, lowercase, unsuffixed spelling.
+ * `login` (and `forgot-password`) and `reauth` are recognised only for the exact, lowercase, unsuffixed spelling.
  */
 export function adminPageOf(pathname: string): AdminPage | null {
   let found: AdminPage | null = null;
@@ -39,7 +41,7 @@ export function adminPageOf(pathname: string): AdminPage | null {
       if (bareSegment(segments[0] ?? "").toLowerCase() !== "admin") continue;
       let page: AdminPage = "area";
       if (segments.length === 2 && segments[0] === "admin") {
-        if (segments[1] === "login") page = "login";
+        if (segments[1] === "login" || segments[1] === "forgot-password") page = "login";
         else if (segments[1] === "reauth") page = "reauth";
       }
       if (found === null || STRICTNESS[page] > STRICTNESS[found]) found = page;

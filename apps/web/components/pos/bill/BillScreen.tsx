@@ -14,7 +14,7 @@ import {
 } from "@/app/r/[tenant]/pos/bill-actions";
 import { AlertIcon, Badge, Button, CheckIcon, ClockIcon, buttonClasses, cn } from "@/components/ui";
 import { ACTIVITY_COPY } from "@/lib/copy/manage-activity";
-import { canViewActivity } from "@/lib/domain/activity";
+import { canViewActivity } from "@/lib/domain/activity/access";
 import { BILL_COPY, billErrorText, closeReasonsText } from "@/lib/copy/pos";
 import {
   MAX_PARTS,
@@ -209,6 +209,7 @@ export function BillScreen({
         <span data-testid="bill-number" className="font-mono text-body text-ink-muted tn">
           #{order.number}
         </span>
+        {/* the page passes the link to owner and manager only; the role is checked again here */}
         {historyHref && canViewActivity(role) ? (
           // A plain anchor: this enters /manage, and the manage token is handled on a top-level load (plan U16).
           <a

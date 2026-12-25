@@ -106,6 +106,14 @@ function nextOf(path: string, params: RawParams): string {
 const byLabel = (a: { label: string }, b: { label: string }) =>
   a.label.localeCompare(b.label, "en", { numeric: true, sensitivity: "base" });
 
+const emptyMember = {
+  actor_kind: "member",
+  actor_name: null,
+  actor_role: null,
+  actor_active: null,
+  actor_user_id: null,
+} as const;
+
 /**
  * The staff filter: current members (inactive ones marked), then people who only appear in the rows on this page
  * (removed from the team, so no longer listed), then the selected id when nothing knows it. A removed member with no
@@ -138,14 +146,6 @@ export function staffOptions(
   }
   return [...out.values()].sort(byLabel);
 }
-const emptyMember = {
-  actor_kind: "member",
-  actor_name: null,
-  actor_role: null,
-  actor_active: null,
-  actor_user_id: null,
-} as const;
-
 const tableRowSchema = z.object({
   id: z.guid(),
   label: z.string(),
@@ -183,11 +183,12 @@ export async function loadActivityFeed(
   const callFeed = (input: typeof query.input) =>
     supabase.rpc("manage_activity_feed", toActivityFeedArgs(gate.tenant.id, input));
 
-  const [tables, staff] = await Promise.all([
+  const [tables, staff, firstFeed] = await Promise.all([
     supabase.from("dining_tables").select("id,label,archived_at").eq("tenant_id", gate.tenant.id),
     supabase.rpc("manage_list_staff", { p_tenant_id: gate.tenant.id }),
+    callFeed(query.input),
   ]);
-  let feed = await callFeed(query.input);
+  let feed = firstFeed;
   if (feed.error?.code === MANAGE_ERROR_CODES.activity_invalid_filter) {
     query = parseActivityQuery({}, tz, now);
     reset = true;

@@ -73,6 +73,8 @@ export const ACTIVITY_COPY = {
     status: { open: "Open", closed: "Closed", cancelled: "Cancelled" },
     truncated: "This order has more than 500 entries. Only the latest 500 are shown.",
     empty: "No entries for this order.",
+    notFoundTitle: "Order not found",
+    notFoundBody: "This order does not exist in this restaurant, or it was removed.",
     notLinked:
       "Entries written before the log existed are not linked to their order and may be missing here.",
   },

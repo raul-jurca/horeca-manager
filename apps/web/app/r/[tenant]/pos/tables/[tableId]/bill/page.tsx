@@ -4,7 +4,7 @@ import { connection } from "next/server";
 import { Suspense } from "react";
 import { BillScreen } from "@/components/pos/bill/BillScreen";
 import { BillSkeleton } from "@/components/pos/Skeletons";
-import { canViewActivity, orderTimelinePath } from "@/lib/domain/activity";
+import { canViewActivity, orderTimelinePath } from "@/lib/domain/activity/access";
 import { areaRoles } from "@/lib/domain/staff-areas";
 import { requireFeature } from "@/lib/plans/require-feature";
 import { getBill } from "@/lib/pos/get-bill";

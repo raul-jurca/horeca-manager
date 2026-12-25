@@ -45,6 +45,7 @@ beforeEach(() => {
   m.checkManageAccess.mockResolvedValue({
     ok: true,
     supabase: { rpc: m.rpc },
+    sessionId: "sess-1",
     data: { tenant: TENANT, user: USER, role: "manager" },
   });
   m.rpc.mockResolvedValue({ data: true, error: null });
@@ -56,7 +57,7 @@ describe("manageUnlock", () => {
     await expect(manageUnlock(null, form(good))).rejects.toThrow("REDIRECT:/r/bistro/manage");
     expect(m.checkManageAccess).toHaveBeenCalledWith("bistro");
     expect(m.rpc).toHaveBeenCalledWith("verify_my_password", { p: "hunter2" });
-    expect(m.issue).toHaveBeenCalledWith(USER.id, TENANT.id);
+    expect(m.issue).toHaveBeenCalledWith(USER.id, TENANT.id, "sess-1");
   });
 
   it("goes to a safe next and ignores an unsafe one", async () => {
@@ -124,7 +125,7 @@ describe("manageUnlock", () => {
       manageUnlock(null, form({ ...good, email: "boss@other.test", tenant_id: "x" })),
     ).rejects.toThrow("REDIRECT");
     expect(m.rpc).toHaveBeenCalledWith("verify_my_password", { p: "hunter2" });
-    expect(m.issue).toHaveBeenCalledWith(USER.id, TENANT.id);
+    expect(m.issue).toHaveBeenCalledWith(USER.id, TENANT.id, "sess-1");
   });
 
   it("never issues a token when the secret is unusable", async () => {

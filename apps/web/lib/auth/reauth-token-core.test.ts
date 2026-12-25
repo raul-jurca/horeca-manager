@@ -15,6 +15,8 @@ import {
 const SECRET = "test-secret-test-secret-test-secret-0123";
 const USER = "55555555-5555-4555-8555-555555555555";
 const TENANT = "11111111-1111-4111-8111-111111111111";
+const SID = "sess-1";
+const WHO = { sub: USER, sid: SID };
 const T0 = 1_800_000_000_000;
 const opts = (now: number) => ({ now, secret: SECRET });
 const admin = { sub: USER, scope: "admin" } as const;
@@ -83,7 +85,7 @@ describe("reauth token", () => {
   it("rejects the wrong scope and the wrong user", () => {
     const token = signReauthToken(admin, opts(T0));
     expect(
-      verifyReauthToken(token, { sub: USER, scope: "manage", tid: TENANT }, opts(T0)),
+      verifyReauthToken(token, { sub: USER, scope: "manage", tid: TENANT, sid: SID }, opts(T0)),
     ).toBeNull();
     expect(verifyReauthToken(token, { sub: "other", scope: "admin" }, opts(T0))).toBeNull();
   });
@@ -130,7 +132,7 @@ describe("reauthCookieOptions", () => {
 
 describe("manage token (spec 006 AC 2, plan U1)", () => {
   const OTHER_TENANT = "22222222-2222-4222-8222-222222222222";
-  const manage = { sub: USER, scope: "manage", tid: TENANT } as const;
+  const manage = { sub: USER, scope: "manage", tid: TENANT, sid: SID } as const;
 
   it("carries the user and tenant ids and the scope", () => {
     const token = signReauthToken(manage, opts(T0));
@@ -138,6 +140,7 @@ describe("manage token (spec 006 AC 2, plan U1)", () => {
       sub: USER,
       scope: "manage",
       tid: TENANT,
+      sid: SID,
       iat: T0,
       last: T0,
     });
@@ -156,6 +159,21 @@ describe("manage token (spec 006 AC 2, plan U1)", () => {
   it("fails closed when the expected tenant is empty", () => {
     const token = signReauthToken({ ...manage, tid: "" }, opts(T0));
     expect(verifyReauthToken(token, { ...manage, tid: "" }, opts(T0))).toBeNull();
+  });
+
+  it("is bound to the Supabase session: another or empty session id never verifies", () => {
+    const token = signReauthToken(manage, opts(T0));
+    expect(verifyReauthToken(token, manage, opts(T0))).not.toBeNull();
+    expect(verifyReauthToken(token, { ...manage, sid: "sess-2" }, opts(T0))).toBeNull();
+    expect(verifyReauthToken(token, { ...manage, sid: "" }, opts(T0))).toBeNull();
+    const noSid = signReauthToken({ ...manage, sid: undefined as unknown as string }, opts(T0));
+    expect(verifyReauthToken(noSid, { ...manage, sid: "" }, opts(T0))).toBeNull();
+    expect(verifyReauthToken(noSid, manage, opts(T0))).toBeNull();
+  });
+
+  it("sets the manage cookie SameSite=Strict (admin stays lax)", () => {
+    expect(reauthCookieOptions("manage").sameSite).toBe("strict");
+    expect(reauthCookieOptions("admin").sameSite).toBe("lax");
   });
 
   it("rejects a manage token without a tid and an edited tid", () => {
@@ -199,12 +217,12 @@ describe("manage token (spec 006 AC 2, plan U1)", () => {
     expect(verifyReauthToken(token, manage, opts(T0 + MAX_AGE_MS + 1))).toBeNull();
   });
 
-  it("is httpOnly, lax, path / and idle-length", () => {
+  it("is httpOnly, strict, path / and idle-length", () => {
     vi.stubEnv("NODE_ENV", "production");
     expect(reauthCookieOptions("manage")).toEqual({
       httpOnly: true,
       secure: true,
-      sameSite: "lax",
+      sameSite: "strict",
       path: "/",
       maxAge: 600,
     });
@@ -240,7 +258,7 @@ describe("idleTimeoutMs", () => {
   it("shortens the verification window too", () => {
     vi.stubEnv("CI", "true");
     vi.stubEnv("MANAGE_IDLE_MS_FOR_TESTS", "2000");
-    const manage = { sub: USER, scope: "manage", tid: TENANT } as const;
+    const manage = { sub: USER, scope: "manage", tid: TENANT, sid: SID } as const;
     const token = signReauthToken(manage, opts(T0));
     expect(verifyReauthToken(token, manage, opts(T0 + 2001))).toBeNull();
     expect(verifyReauthToken(token, manage, opts(T0 + 2000))).not.toBeNull();
@@ -248,7 +266,7 @@ describe("idleTimeoutMs", () => {
 });
 
 describe("shortenManageToken", () => {
-  const manage = { sub: USER, scope: "manage", tid: TENANT } as const;
+  const manage = { sub: USER, scope: "manage", tid: TENANT, sid: SID } as const;
 
   it("keeps the user, tenant and issue time, and lets it idle out after the grace", () => {
     const token = signReauthToken(manage, opts(T0));
@@ -271,26 +289,39 @@ describe("shortenManageToken", () => {
 });
 
 describe("slideManageToken", () => {
-  const manage = { sub: USER, scope: "manage", tid: TENANT } as const;
+  const manage = { sub: USER, scope: "manage", tid: TENANT, sid: SID } as const;
 
   it("undoes a shorten and keeps iat", () => {
     const short = shortenManageToken(signReauthToken(manage, opts(T0)), opts(T0 + 60_000))!;
-    const slid = slideManageToken(short, opts(T0 + 61_000))!;
+    const slid = slideManageToken(short, WHO, opts(T0 + 61_000))!;
     const v = verifyReauthToken(slid, manage, opts(T0 + 61_000 + IDLE_TIMEOUT_MS - 1_000));
     expect(v?.payload).toMatchObject({ iat: T0, tid: TENANT });
   });
 
   it("cannot revive a lapsed token, an admin token or junk", () => {
     const short = shortenManageToken(signReauthToken(manage, opts(T0)), opts(T0))!;
-    expect(slideManageToken(short, opts(T0 + LEAVE_GRACE_MS + 1_000))).toBeNull();
-    expect(slideManageToken(signReauthToken(admin, opts(T0)), opts(T0))).toBeNull();
-    expect(slideManageToken("junk", opts(T0))).toBeNull();
-    expect(slideManageToken(null, opts(T0))).toBeNull();
+    expect(slideManageToken(short, WHO, opts(T0 + LEAVE_GRACE_MS + 1_000))).toBeNull();
+    expect(slideManageToken(signReauthToken(admin, opts(T0)), WHO, opts(T0))).toBeNull();
+    expect(slideManageToken("junk", WHO, opts(T0))).toBeNull();
+    expect(slideManageToken(null, WHO, opts(T0))).toBeNull();
+  });
+
+  it("only the user and session it was issued to can slide it", () => {
+    const token = signReauthToken(manage, opts(T0));
+    expect(slideManageToken(token, { sub: "someone-else", sid: SID }, opts(T0))).toBeNull();
+    expect(slideManageToken(token, { sub: USER, sid: "sess-2" }, opts(T0))).toBeNull();
+    expect(slideManageToken(token, WHO, opts(T0))).not.toBeNull();
+  });
+
+  it("keeps the session id through shorten and slide", () => {
+    const short = shortenManageToken(signReauthToken(manage, opts(T0)), opts(T0 + 1_000))!;
+    expect(verifyReauthToken(short, manage, opts(T0 + 1_000))?.payload.sid).toBe(SID);
+    expect(verifyReauthToken(short, { ...manage, sid: "sess-2" }, opts(T0 + 1_000))).toBeNull();
   });
 
   it("respects the 8-hour cap", () => {
     expect(
-      slideManageToken(signReauthToken(manage, opts(T0)), opts(T0 + MAX_AGE_MS + 1)),
+      slideManageToken(signReauthToken(manage, opts(T0)), WHO, opts(T0 + MAX_AGE_MS + 1)),
     ).toBeNull();
   });
 });

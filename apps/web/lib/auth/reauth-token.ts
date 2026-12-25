@@ -21,8 +21,12 @@ export async function issueReauthToken(scope: "admin", userId: string): Promise<
  * Issue the `manage` token for `userId` in the tenant the ROUTE resolved to (`tenantId`, never a client value).
  * Server Actions only.
  */
-export async function issueManageToken(userId: string, tenantId: string): Promise<void> {
-  await setToken({ scope: "manage", sub: userId, tid: tenantId });
+export async function issueManageToken(
+  userId: string,
+  tenantId: string,
+  sessionId: string,
+): Promise<void> {
+  await setToken({ scope: "manage", sub: userId, tid: tenantId, sid: sessionId });
 }
 
 async function setToken(subject: ReauthSubject): Promise<void> {
@@ -40,10 +44,17 @@ export async function hasValidReauthToken(scope: "admin", userId: string): Promi
   return verifyReauthToken(token, { sub: userId, scope }) !== null;
 }
 
-/** Is the request's `manage` token valid for this user in THIS tenant (resolved from the route)? Read only. */
-export async function hasValidManageToken(userId: string, tenantId: string): Promise<boolean> {
+/** Is the request's `manage` token valid for this user, this Supabase session and THIS tenant (resolved from the route)? Read only. */
+export async function hasValidManageToken(
+  userId: string,
+  tenantId: string,
+  sessionId: string,
+): Promise<boolean> {
   const token = (await cookies()).get(REAUTH_COOKIES.manage.name)?.value;
-  return verifyReauthToken(token, { sub: userId, scope: "manage", tid: tenantId }) !== null;
+  return (
+    verifyReauthToken(token, { sub: userId, scope: "manage", tid: tenantId, sid: sessionId }) !==
+    null
+  );
 }
 
 /** Drop the token (sign-out). Server Actions only. */
@@ -63,12 +74,14 @@ export async function clearReauthToken(scope: ReauthScope): Promise<void> {
 export async function verifyAndSlideManageToken(
   userId: string,
   tenantId: string,
+  sessionId: string,
 ): Promise<boolean> {
   const store = await cookies();
   const verified = verifyReauthToken(store.get(REAUTH_COOKIES.manage.name)?.value, {
     sub: userId,
     scope: "manage",
     tid: tenantId,
+    sid: sessionId,
   });
   if (!verified) return false;
   try {

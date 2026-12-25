@@ -11,6 +11,7 @@ const USER = { id: "55555555-5555-4555-8555-555555555555", email: "m@bistro.test
 const m = vi.hoisted(() => ({
   calls: [] as string[],
   getUser: vi.fn(),
+  getClaims: vi.fn(),
   rpc: vi.fn(),
   getTenantBySlug: vi.fn(),
   hasToken: vi.fn(),
@@ -31,6 +32,7 @@ vi.mock("@/lib/supabase/server", () => ({
         m.calls.push("session");
         return m.getUser();
       },
+      getClaims: async () => m.getClaims(),
     },
     rpc: (name: string, args: unknown) =>
       name === "my_membership_off"
@@ -78,6 +80,7 @@ beforeEach(() => {
   m.calls.length = 0;
   m.getTenantBySlug.mockResolvedValue(TENANT);
   m.getUser.mockResolvedValue({ data: { user: USER }, error: null });
+  m.getClaims.mockResolvedValue({ data: { claims: { session_id: "sess-1" } }, error: null });
   m.rpc.mockResolvedValue(ctx());
   m.hasToken.mockResolvedValue(true);
   m.off.mockReturnValue({ data: false, error: null });
@@ -105,7 +108,13 @@ describe("requireManage (actions and handlers)", () => {
   it("checks the token against the user and the ROUTE tenant's id", async () => {
     await requireManage("bistro");
     expect(m.getTenantBySlug).toHaveBeenCalledWith("bistro");
-    expect(m.hasToken).toHaveBeenCalledWith(USER.id, TENANT.id);
+    expect(m.hasToken).toHaveBeenCalledWith(USER.id, TENANT.id, "sess-1");
+  });
+
+  it("a session without an id -> signed_out (the token is bound to the session)", async () => {
+    m.getClaims.mockResolvedValue({ data: null, error: null });
+    expect(await requireManage("bistro")).toEqual({ ok: false, error: "signed_out" });
+    expect(m.hasToken).not.toHaveBeenCalled();
   });
 
   it("signed out -> signed_out, nothing after it runs", async () => {
@@ -215,7 +224,7 @@ describe("requireManagePage", () => {
     expect(m.requireFeature).toHaveBeenCalledWith("bistro", "tables_admin", ["owner", "manager"], {
       next: "/manage/tables",
     });
-    expect(m.hasToken).toHaveBeenCalledWith(USER.id, TENANT.id);
+    expect(m.hasToken).toHaveBeenCalledWith(USER.id, TENANT.id, "sess-1");
   });
 
   it("a 403 from requireFeature stops before the token", async () => {
@@ -233,6 +242,17 @@ describe("requireManagePage", () => {
     );
     await expect(requireManagePage("bistro")).rejects.toThrow("REDIRECT:/r/bistro/manage/unlock");
     expect(m.redirect).toHaveBeenLastCalledWith("/r/bistro/manage/unlock");
+  });
+
+  it("a session without an id -> redirect to unlock, the token is never checked", async () => {
+    m.getClaims.mockResolvedValue({ data: null, error: null });
+    await expect(requireManagePage("bistro")).rejects.toThrow("REDIRECT:/r/bistro/manage/unlock");
+    expect(m.hasToken).not.toHaveBeenCalled();
+  });
+
+  it("checks the token with the session id", async () => {
+    await requireManagePage("bistro");
+    expect(m.hasToken).toHaveBeenCalledWith(expect.anything(), expect.anything(), "sess-1");
   });
 
   it("drops an unsafe next", async () => {

@@ -10,8 +10,9 @@ import { POST } from "./route";
 
 const USER = "55555555-5555-4555-8555-555555555555";
 const TENANT = "11111111-1111-4111-8111-111111111111";
+const SID = "sess-1";
 const NAME = REAUTH_COOKIES.manage.name;
-const manage = { sub: USER, scope: "manage", tid: TENANT } as const;
+const manage = { sub: USER, scope: "manage", tid: TENANT, sid: SID } as const;
 
 const call = (headers: Record<string, string>, token?: string) =>
   POST(

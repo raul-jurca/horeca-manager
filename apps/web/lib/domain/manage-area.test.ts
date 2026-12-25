@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { managePageOf, safeManageNext } from "./manage-area";
+import { managePageOf, manageUnlockHref, safeManageNext } from "./manage-area";
 
 describe("managePageOf", () => {
   it("is null outside /manage", () => {
@@ -62,5 +62,21 @@ describe("safeManageNext", () => {
     ]) {
       expect(safeManageNext(v), String(v)).toBeNull();
     }
+  });
+});
+
+describe("manageUnlockHref", () => {
+  it("keeps the host form and carries the page as next", () => {
+    expect(manageUnlockHref("/r/bistro/manage/qr", "", "bistro")).toBe(
+      "/r/bistro/manage/unlock?next=%2Fmanage%2Fqr",
+    );
+    expect(manageUnlockHref("/manage/qr", "?a=1", "bistro")).toBe(
+      "/manage/unlock?next=%2Fmanage%2Fqr%3Fa%3D1",
+    );
+  });
+  it("has no next for the /manage home or the unlock page itself", () => {
+    expect(manageUnlockHref("/manage", "", "bistro")).toBe("/manage/unlock");
+    expect(manageUnlockHref("/r/bistro/manage", "", "bistro")).toBe("/r/bistro/manage/unlock");
+    expect(manageUnlockHref("/manage/unlock", "?next=x", "bistro")).toBe("/manage/unlock");
   });
 });

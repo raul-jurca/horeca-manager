@@ -25,6 +25,7 @@ import {
 const USER = "55555555-5555-4555-8555-555555555555";
 const TENANT = "11111111-1111-4111-8111-111111111111";
 const OTHER = "22222222-2222-4222-8222-222222222222";
+const SID = "sess-1";
 const NAME = REAUTH_COOKIES.manage.name;
 
 beforeEach(() => {
@@ -34,40 +35,40 @@ beforeEach(() => {
 
 describe("manage token cookie helpers", () => {
   it("issue then check: valid for the same user and tenant only", async () => {
-    await issueManageToken(USER, TENANT);
-    expect(await hasValidManageToken(USER, TENANT)).toBe(true);
-    expect(await hasValidManageToken(USER, OTHER)).toBe(false);
-    expect(await hasValidManageToken("someone-else", TENANT)).toBe(false);
+    await issueManageToken(USER, TENANT, SID);
+    expect(await hasValidManageToken(USER, TENANT, SID)).toBe(true);
+    expect(await hasValidManageToken(USER, OTHER, SID)).toBe(false);
+    expect(await hasValidManageToken("someone-else", TENANT, SID)).toBe(false);
   });
 
   it("verifyAndSlideManageToken slides the cookie for a valid token", async () => {
-    await issueManageToken(USER, TENANT);
+    await issueManageToken(USER, TENANT, SID);
     const before = store.jar.get(NAME);
     await new Promise((r) => setTimeout(r, 5));
-    expect(await verifyAndSlideManageToken(USER, TENANT)).toBe(true);
+    expect(await verifyAndSlideManageToken(USER, TENANT, SID)).toBe(true);
     expect(store.jar.get(NAME)).not.toBe(before);
-    expect(await hasValidManageToken(USER, TENANT)).toBe(true);
+    expect(await hasValidManageToken(USER, TENANT, SID)).toBe(true);
   });
 
   it("verifyAndSlideManageToken refuses, and writes nothing, for another tenant or no cookie", async () => {
-    expect(await verifyAndSlideManageToken(USER, TENANT)).toBe(false);
-    await issueManageToken(USER, TENANT);
+    expect(await verifyAndSlideManageToken(USER, TENANT, SID)).toBe(false);
+    await issueManageToken(USER, TENANT, SID);
     const before = store.jar.get(NAME);
-    expect(await verifyAndSlideManageToken(USER, OTHER)).toBe(false);
+    expect(await verifyAndSlideManageToken(USER, OTHER, SID)).toBe(false);
     expect(store.jar.get(NAME)).toBe(before);
   });
 
   it("an action that slides and then closes ends with the token cleared (Close now wins)", async () => {
-    await issueManageToken(USER, TENANT);
-    await verifyAndSlideManageToken(USER, TENANT);
+    await issueManageToken(USER, TENANT, SID);
+    await verifyAndSlideManageToken(USER, TENANT, SID);
     await clearReauthToken("manage");
     expect(store.jar.has(NAME)).toBe(false);
-    expect(await hasValidManageToken(USER, TENANT)).toBe(false);
+    expect(await hasValidManageToken(USER, TENANT, SID)).toBe(false);
   });
 
   it("verifyAndSlideManageToken still answers true in a read-only cookie context", async () => {
-    await issueManageToken(USER, TENANT);
+    await issueManageToken(USER, TENANT, SID);
     store.readOnly = true;
-    expect(await verifyAndSlideManageToken(USER, TENANT)).toBe(true);
+    expect(await verifyAndSlideManageToken(USER, TENANT, SID)).toBe(true);
   });
 });

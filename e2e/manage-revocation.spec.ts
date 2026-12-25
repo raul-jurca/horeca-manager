@@ -1,5 +1,5 @@
 import { expect, test, type BrowserContext, type Page } from "@playwright/test";
-import { demoLogin, unlockManage, MANAGE_UNLOCK_TITLE } from "./helpers";
+import { demoLogin, unlockManage, MANAGE_UNLOCK_TITLE, PORT } from "./helpers";
 
 // Spec 006 AC 3 and decision U16: what revokes the manage token and what must not. Production builds strip
 // Next's prefetch headers, so the proxy revokes only on a top-level document navigation; client-side exits are
@@ -56,16 +56,82 @@ test.describe("/manage token revocation", () => {
     await unlocked(page);
   });
 
-  test("a link prefetched by the browser keeps the token", async ({ page }) => {
-    await page.evaluate(`for (const href of ["/r/bistro/pos", "/r/bistro/account"]) {
-      const link = document.createElement("link");
-      link.rel = "prefetch";
-      link.href = href;
-      document.head.append(link);
-    }`);
-    await page.waitForTimeout(1_500);
-    expect(await hasToken(page.context())).toBe(true);
+  test("a browser prefetch of a staff page (not a top-level navigation) keeps the token", async ({
+    page,
+    context,
+  }) => {
+    // The headers a browser sends for <link rel="prefetch"> / speculation rules: navigate mode, but not the
+    // `document` destination, plus `Purpose`. Sent from outside the page (the API request shares the cookie
+    // jar), so a wrong revoke would show in `hasToken`. The prefetch response may even carry Set-Cookie.
+    for (const path of ["/r/bistro/pos", "/r/bistro/account"]) {
+      const res = await context.request.get(path, {
+        headers: {
+          "sec-fetch-mode": "navigate",
+          "sec-fetch-dest": "empty",
+          "sec-fetch-site": "same-origin",
+          purpose: "prefetch",
+        },
+        maxRedirects: 0,
+      });
+      expect(res.status(), path).toBeLessThan(500);
+    }
+    expect(await hasToken(context)).toBe(true);
     await unlocked(page);
+    // Control: the same request as a real top-level document navigation does revoke.
+    await context.request.get("/r/bistro/pos", {
+      headers: {
+        "sec-fetch-mode": "navigate",
+        "sec-fetch-dest": "document",
+        "sec-fetch-site": "same-origin",
+        "sec-fetch-user": "?1",
+      },
+      maxRedirects: 0,
+    });
+    expect(await hasToken(context)).toBe(false);
+  });
+
+  test("the manage cookie is SameSite=Strict (L6)", async ({ context }) => {
+    const cookie = (await context.cookies()).find((c) => c.name === COOKIE);
+    expect(cookie?.sameSite).toBe("Strict");
+    expect(cookie?.httpOnly).toBe(true);
+  });
+
+  test("Back after leaving /manage by a client link lands on the unlock form, not cached content (M1)", async ({
+    page,
+    context,
+  }) => {
+    await page.waitForLoadState("networkidle");
+    await page
+      .getByRole("navigation", { name: "Admin" })
+      .getByRole("link", { name: /Queue settings/ })
+      .click();
+    await expect(page).toHaveURL(/\/r\/bistro\/pos\/queue$/);
+    await expect.poll(() => hasToken(context)).toBe(false);
+    await page.goBack();
+    await expect(page.getByRole("heading", { level: 1, name: MANAGE_UNLOCK_TITLE })).toBeVisible();
+    await expect(page).toHaveURL(/\/r\/bistro\/manage\/unlock/);
+    await expect(page.getByRole("button", { name: "Close now" })).toHaveCount(0);
+  });
+
+  test("staff areas cannot be framed, in path and subdomain form (L5)", async ({ page }) => {
+    const want = { "content-security-policy": "frame-ancestors 'none'", "x-frame-options": "DENY" };
+    for (const [path, host] of [
+      ["/r/bistro/manage/unlock", undefined],
+      ["/r/bistro/pos", undefined],
+      ["/r/bistro/account", undefined],
+      ["/manage/unlock", "bistro.localhost"],
+      ["/pos", "bistro.localhost"],
+    ] as const) {
+      const res = await page.request.get(path, {
+        maxRedirects: 0,
+        ...(host ? { headers: { host: `${host}:${PORT}` } } : {}),
+      });
+      for (const [name, value] of Object.entries(want)) {
+        expect(res.headers()[name], `${path} ${host ?? ""} ${name}`).toBe(value);
+      }
+    }
+    const pub = await page.request.get("/r/bistro", { maxRedirects: 0 });
+    expect(pub.headers()["x-frame-options"]).toBeUndefined();
   });
 
   test("a client-side navigation to /pos clears the token", async ({ page, context }) => {

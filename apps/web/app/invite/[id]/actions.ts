@@ -1,5 +1,6 @@
 "use server";
 
+import { clearReauthToken } from "@/lib/auth/reauth-token";
 import { redirect } from "next/navigation";
 import { acceptInviteInputSchema, acceptInviteResultSchema } from "@repo/shared";
 import { setNewPassword } from "@/lib/account/core";
@@ -71,6 +72,7 @@ export async function acceptInvite(
 /** Sign this browser out and come back to the invite page (the "signed in as another email" way out). */
 export async function signOutOfInvite(formData: FormData): Promise<void> {
   const id = acceptInviteInputSchema.shape.invite_id.safeParse(text(formData, "invite_id"));
+  await clearReauthToken("manage");
   await (await createClient()).auth.signOut({ scope: "local" });
   redirect(id.success ? `/invite/${id.data.toLowerCase()}` : "/");
 }

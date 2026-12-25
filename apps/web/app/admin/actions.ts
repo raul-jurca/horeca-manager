@@ -105,6 +105,7 @@ export async function adminReauth(
 /** Clear the re-auth token, sign out this browser and go to the login. Works as a plain `<form action>`. */
 export async function adminSignOut(): Promise<void> {
   await clearReauthToken("admin");
+  await clearReauthToken("manage");
   await (await createClient()).auth.signOut({ scope: "local" });
   redirect("/admin/login");
 }

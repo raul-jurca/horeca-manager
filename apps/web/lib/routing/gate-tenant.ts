@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
 import { idSchema, memberContextSchema } from "@repo/shared";
 import { REAUTH_COOKIES, verifyReauthToken } from "@/lib/auth/reauth-token-core";
+import { currentSessionId } from "@/lib/auth/session-id";
 import { safeNext } from "@/lib/auth/safe-next";
 import { MANAGE_UNLOCK_PATH, managePageOf, safeManageNext } from "@/lib/domain/manage-area";
 import {
@@ -111,12 +112,15 @@ export async function gateTenantRequest(
 
   const supabase = session.supabase;
   let userId: string | null = null;
+  let sessionId: string | null = null;
   if (supabase) {
     // getUser() validates the token with Supabase Auth (getClaims() alone would
     // accept a revoked session until expiry).
     const { data, error } = await supabase.auth.getUser();
-    if (data.user) userId = data.user.id;
-    else if (error && (!error.status || error.status >= 500)) return unavailable();
+    if (data.user) {
+      userId = data.user.id;
+      sessionId = area === "manage" ? await currentSessionId(supabase) : null;
+    } else if (error && (!error.status || error.status >= 500)) return unavailable();
   }
 
   if (!userId || !supabase) {
@@ -168,6 +172,7 @@ export async function gateTenantRequest(
         sub: userId,
         scope: "manage",
         tid: tenantId, // from the route, never from the cookie
+        sid: sessionId ?? "", // empty never matches: no session id, no token
       });
     } catch {
       return unavailable(); // secret missing or too short in production: never open, never guess

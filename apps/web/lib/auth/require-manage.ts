@@ -18,6 +18,7 @@ import { tenantHref } from "@/lib/routing/tenant-path.server";
 import { createClient } from "@/lib/supabase/server";
 import { getTenantBySlug, type TenantWithFormat } from "@/lib/tenant/get-tenant";
 import type { Membership } from "@/lib/tenant/get-membership";
+import { currentSessionId } from "./session-id";
 import { hasValidManageToken, verifyAndSlideManageToken } from "./reauth-token";
 
 /** The default feature of `/manage`: every plan has it. Pages and actions of a gated feature pass their own. */
@@ -40,7 +41,13 @@ export async function checkManageAccess(
   slug: string,
   need: FeatureNeed = BASE_FEATURE,
 ): Promise<
-  | { ok: true; data: ManageContext; supabase: Awaited<ReturnType<typeof createClient>> }
+  | {
+      ok: true;
+      data: ManageContext;
+      supabase: Awaited<ReturnType<typeof createClient>>;
+      /** The Supabase session the manage token is bound to. */
+      sessionId: string;
+    }
   | { ok: false; error: ManageGuardError }
 > {
   const tenant = await getTenantBySlug(slug);
@@ -51,6 +58,9 @@ export async function checkManageAccess(
     const down = authError && (!authError.status || authError.status >= 500);
     return { ok: false, error: down ? "unavailable" : "signed_out" };
   }
+
+  const sessionId = await currentSessionId(supabase);
+  if (!sessionId) return { ok: false, error: "signed_out" };
 
   const { data, error } = await supabase
     .rpc("member_context", { p_tenant_id: tenant.id })
@@ -70,6 +80,7 @@ export async function checkManageAccess(
   return {
     ok: true,
     supabase,
+    sessionId,
     data: {
       tenant,
       user: { id: auth.user.id, email: auth.user.email ?? null },
@@ -89,7 +100,7 @@ export async function checkManageAccess(
  * 2. membership, active flag and role: `member_context` returns no row for a non-member or a turned-off
  *    member (`access_off` for the latter), and the role must be owner or manager -> `forbidden`
  * 3. the plan feature of the page (`need`, default `menu_admin`) -> `not_in_plan`
- * 4. the manage token, bound to this user AND to the tenant the ROUTE `slug` resolves to -> `reauth_required`;
+ * 4. the manage token, bound to this user, this Supabase session AND to the tenant the ROUTE `slug` resolves to -> `reauth_required`;
  *    a valid one is slid forward (the action's own response carries the refreshed cookie)
  *
  * The role and the plan are read fresh on every call, so a demoted, turned-off or downgraded member fails
@@ -103,7 +114,13 @@ export async function requireManage(
   const access = await checkManageAccess(slug, need);
   if (!access.ok) return access;
   try {
-    if (!(await verifyAndSlideManageToken(access.data.user.id, access.data.tenant.id))) {
+    if (
+      !(await verifyAndSlideManageToken(
+        access.data.user.id,
+        access.data.tenant.id,
+        access.sessionId,
+      ))
+    ) {
       return { ok: false, error: "reauth_required" };
     }
   } catch {
@@ -128,7 +145,9 @@ export async function requireManagePage(
   const gate = await requireFeature(slug, need, MANAGE_ROLES, { next });
   let valid = false;
   try {
-    valid = await hasValidManageToken(gate.user.id, gate.tenant.id);
+    const sessionId = await currentSessionId(await createClient());
+    valid =
+      sessionId !== null && (await hasValidManageToken(gate.user.id, gate.tenant.id, sessionId));
   } catch {
     throw new Error("Could not verify the manage token"); // the error boundary shows it
   }

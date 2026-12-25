@@ -15,11 +15,12 @@ const TENANT_ID = "11111111-1111-4111-8111-111111111111";
 const OTHER_TENANT = "22222222-2222-4222-8222-222222222222";
 const USER = "55555555-5555-4555-8555-555555555555";
 const PORT = "3119";
+const SESSION_ID = "sess-1";
 const COOKIE = REAUTH_COOKIES.manage.name;
 
 const token = (o: { sub?: string; tid?: string; now?: number } = {}) =>
   signReauthToken(
-    { sub: o.sub ?? USER, scope: "manage", tid: o.tid ?? TENANT_ID },
+    { sub: o.sub ?? USER, scope: "manage", tid: o.tid ?? TENANT_ID, sid: SESSION_ID },
     { now: o.now ?? Date.now() },
   );
 
@@ -49,7 +50,13 @@ function session(role: string | null = "manager", user: { id: string } | null = 
   }));
   return {
     supabase: {
-      auth: { getUser: vi.fn(async () => ({ data: { user }, error: null })) },
+      auth: {
+        getUser: vi.fn(async () => ({ data: { user }, error: null })),
+        getClaims: vi.fn(async () => ({
+          data: { claims: { session_id: SESSION_ID } },
+          error: null,
+        })),
+      },
       rpc: vi.fn(() => ({ maybeSingle })),
     } as never,
     requestHeaders: new Headers(),
@@ -71,6 +78,35 @@ beforeEach(() => {
   vi.stubEnv("ROOT_DOMAIN", `localhost:${PORT}`);
   m.lookupTenantId.mockReset();
   m.lookupTenantId.mockResolvedValue(TENANT_ID);
+});
+
+describe("/manage token bound to the Supabase session (L3)", () => {
+  const withSession = (id: string | null) => {
+    const s = session();
+    (s.supabase as unknown as { auth: { getClaims: unknown } }).auth.getClaims = vi.fn(
+      async () => ({
+        data: id ? { claims: { session_id: id } } : null,
+        error: null,
+      }),
+    );
+    return s;
+  };
+
+  it("a token issued in another session is no token", async () => {
+    const { res } = await gate(req("/r/bistro/manage/qr", withToken()), withSession("sess-2"));
+    expect(res!.status).toBe(307);
+    expect(location(res)!.pathname).toBe("/r/bistro/manage/unlock");
+  });
+
+  it("a session without an id never opens /manage", async () => {
+    const { res } = await gate(req("/r/bistro/manage", withToken()), withSession(null));
+    expect(res!.status).toBe(307);
+  });
+
+  it("the same session passes", async () => {
+    const { res } = await gate(req("/r/bistro/manage", withToken()), withSession("sess-1"));
+    expect(res).toBeNull();
+  });
 });
 
 describe("/manage without a manage token", () => {

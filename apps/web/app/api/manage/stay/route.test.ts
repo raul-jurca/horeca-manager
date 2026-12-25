@@ -1,5 +1,5 @@
 import { NextRequest } from "next/server";
-import { describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   IDLE_TIMEOUT_MS,
   REAUTH_COOKIES,
@@ -7,12 +7,37 @@ import {
   signReauthToken,
   verifyReauthToken,
 } from "@/lib/auth/reauth-token-core";
+
+const m = vi.hoisted(() => ({
+  claims: { sub: "55555555-5555-4555-8555-555555555555", session_id: "sess-1" } as Record<
+    string,
+    unknown
+  > | null,
+  throws: false,
+}));
+vi.mock("@/lib/supabase/server", () => ({
+  createClient: async () => ({
+    auth: {
+      getClaims: async () => {
+        if (m.throws) throw new Error("auth down");
+        return { data: m.claims ? { claims: m.claims } : null, error: null };
+      },
+    },
+  }),
+}));
+
 import { POST } from "./route";
+
+beforeEach(() => {
+  m.claims = { sub: USER, session_id: SID };
+  m.throws = false;
+});
 
 const USER = "55555555-5555-4555-8555-555555555555";
 const TENANT = "11111111-1111-4111-8111-111111111111";
+const SID = "sess-1";
 const NAME = REAUTH_COOKIES.manage.name;
-const manage = { sub: USER, scope: "manage", tid: TENANT } as const;
+const manage = { sub: USER, scope: "manage", tid: TENANT, sid: SID } as const;
 
 const call = (headers: Record<string, string>, token?: string) =>
   POST(
@@ -50,9 +75,36 @@ describe("POST /api/manage/stay", () => {
     const lapsed = signReauthToken(manage, { now: Date.now() - IDLE_TIMEOUT_MS - 1000 });
     for (const t of [undefined, "junk", lapsed, signReauthToken({ sub: USER, scope: "admin" })]) {
       const res = await call(SAME, t);
-      expect(res.status).toBe(204);
+      expect(res.status).toBe(401);
       expect(res.cookies.get(NAME)).toBeUndefined();
     }
+  });
+
+  it("answers 401 for a token of another user or another session (L2, L3)", async () => {
+    const token = signReauthToken(manage);
+    m.claims = { sub: "someone-else", session_id: SID };
+    expect((await call(SAME, token)).status).toBe(401);
+    m.claims = { sub: USER, session_id: "sess-2" };
+    const res = await call(SAME, token);
+    expect(res.status).toBe(401);
+    expect(res.cookies.get(NAME)).toBeUndefined();
+  });
+
+  it("answers 401 when signed out, without a session id, or when auth fails", async () => {
+    const token = signReauthToken(manage);
+    m.claims = null;
+    expect((await call(SAME, token)).status).toBe(401);
+    m.claims = { sub: USER };
+    expect((await call(SAME, token)).status).toBe(401);
+    m.throws = true;
+    expect((await call(SAME, token)).status).toBe(401);
+  });
+
+  it("never caches the answer", async () => {
+    expect((await call(SAME, undefined)).headers.get("cache-control")).toBe("no-store");
+    expect((await call(SAME, signReauthToken(manage))).headers.get("cache-control")).toBe(
+      "no-store",
+    );
   });
 
   it("refuses cross-site and header-less callers", async () => {

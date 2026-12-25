@@ -54,3 +54,18 @@ export function isManagePathname(pathname: string, slug: string): boolean {
   const under = (base: string) => pathname === base || pathname.startsWith(`${base}/`);
   return under(MANAGE_BASE) || under(`/r/${slug}${MANAGE_BASE}`);
 }
+
+/**
+ * Where a BROWSER on a `/manage` page goes when its token is gone (`ManageExit`): the unlock page of the same
+ * host form (path `/r/<slug>/manage/unlock`, or `/manage/unlock` on a subdomain), with the page it was on as
+ * `next`. The server re-validates `next` (`safeManageNext`); this only builds the link.
+ */
+export function manageUnlockHref(pathname: string, search: string, slug: string): string {
+  const prefix =
+    pathname === `/r/${slug}` || pathname.startsWith(`/r/${slug}/`) ? `/r/${slug}` : "";
+  const rel = prefix ? pathname.slice(prefix.length) || "/" : pathname;
+  const unlock = `${prefix}${MANAGE_UNLOCK_PATH}`;
+  const here = `${rel}${search}`;
+  if (rel === MANAGE_UNLOCK_PATH || here === MANAGE_BASE) return unlock;
+  return `${unlock}?next=${encodeURIComponent(here)}`;
+}

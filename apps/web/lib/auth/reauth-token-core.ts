@@ -6,7 +6,7 @@ import { createHmac, timingSafeEqual } from "node:crypto";
  *
  * Format: `base64url(JSON payload) "." base64url(HMAC-SHA256(secret, first part))`.
  * Payload: `{ sub, scope, iat, last }` (user id, area, issued-at and last-use, ms since epoch), plus
- * `tid` (the tenant id) for the `manage` scope. Valid while the signature matches, `scope`, `sub` (and for
+ * `tid` (the tenant id) and `sid` (the Supabase session id, `session_id` claim) for the `manage` scope. Valid while the signature matches, `scope`, `sub` (and for
  * `manage` `tid`) are the expected ones, the last use is at most the idle timeout ago and the token is at
  * most `MAX_AGE_MS` old. Using it slides `last` forward.
  *
@@ -22,10 +22,11 @@ export type ReauthPayload = {
   iat: number;
   last: number;
   tid?: string;
+  sid?: string;
 };
-/** Who a token is for: `manage` tokens are also bound to one tenant. */
+/** Who a token is for: `manage` tokens are also bound to one tenant and to one Supabase session. */
 export type ReauthSubject =
-  { sub: string; scope: "admin" } | { sub: string; scope: "manage"; tid: string };
+  { sub: string; scope: "admin" } | { sub: string; scope: "manage"; tid: string; sid: string };
 
 export const IDLE_TIMEOUT_MS = 10 * 60 * 1000;
 /**
@@ -80,7 +81,7 @@ export function signReauthToken(
     scope: input.scope,
     iat: input.iat ?? now,
     last: input.last ?? now,
-    ...(input.scope === "manage" ? { tid: input.tid } : {}),
+    ...(input.scope === "manage" ? { tid: input.tid, sid: input.sid } : {}),
   };
   const body = b64(JSON.stringify(payload));
   return `${body}.${b64(mac(opts.secret ?? reauthSecret(), body))}`;
@@ -127,6 +128,7 @@ export function verifyReauthToken(
       iat: p.iat as number,
       last: p.last as number,
       ...(typeof p.tid === "string" ? { tid: p.tid } : {}),
+      ...(typeof p.sid === "string" ? { sid: p.sid } : {}),
     };
   } catch {
     return null;
@@ -136,6 +138,8 @@ export function verifyReauthToken(
   if (expected.scope === "manage") {
     // Fail closed: an empty expected tenant (a caller bug) or a token without one never matches.
     if (!expected.tid || payload.tid !== expected.tid) return null;
+    // Bound to the Supabase session it was issued in: any sign-out or sign-in invalidates it.
+    if (!expected.sid || payload.sid !== expected.sid) return null;
   }
   const now = opts.now ?? Date.now();
   if (payload.last > now || payload.iat > now) return null;
@@ -154,18 +158,19 @@ export const REAUTH_COOKIES = {
   manage: { name: "hm_manage", path: "/" },
 } as const satisfies Record<ReauthScope, { name: string; path: string }>;
 
-/** Cookie attributes: httpOnly, `secure` in production, lax, host-only, idle-length lifetime (slides on use). */
+/**
+ * Cookie attributes: httpOnly, `secure` in production, host-only (`manage`: SameSite=Strict, `admin`: lax), idle-length lifetime (slides on use). */
 export function reauthCookieOptions(scope: ReauthScope) {
   return {
     httpOnly: true,
     secure: process.env.NODE_ENV === "production",
-    sameSite: "lax" as const,
+    sameSite: scope === "manage" ? ("strict" as const) : ("lax" as const),
     path: REAUTH_COOKIES[scope].path,
     maxAge: idleTimeoutMs(scope) / 1000,
   };
 }
 
-type ManageClaims = { sub: string; tid: string; iat: number; last: number };
+type ManageClaims = { sub: string; tid: string; sid: string; iat: number; last: number };
 
 /**
  * A still-valid `manage` token's claims, checked without an expected user or tenant: signature, scope, a `tid`,
@@ -197,6 +202,8 @@ function validManageClaims(
     typeof p.sub !== "string" ||
     typeof p.tid !== "string" ||
     !p.tid ||
+    typeof p.sid !== "string" ||
+    !p.sid ||
     !Number.isFinite(p.iat) ||
     !Number.isFinite(p.last)
   ) {
@@ -207,7 +214,7 @@ function validManageClaims(
   if (last > now || iat > now || now - last > idleTimeoutMs("manage") || now - iat > MAX_AGE_MS) {
     return null;
   }
-  return { sub: p.sub, tid: p.tid, iat, last };
+  return { sub: p.sub, tid: p.tid, sid: p.sid, iat, last };
 }
 
 /** How long a manage token still lives after the page that held it was closed (`shortenManageToken`). */
@@ -236,6 +243,7 @@ export function shortenManageToken(
       sub: c.sub,
       scope: "manage",
       tid: c.tid,
+      sid: c.sid,
       iat: c.iat,
       last: Math.min(c.last, now - idle + grace),
     },
@@ -244,20 +252,22 @@ export function shortenManageToken(
 }
 
 /**
- * A page of `/manage` is on screen: slide a still-valid token back to the full idle window (undoes a
+ * A page of `/manage` is on screen: slide a still-valid token of this user and session back to the full idle window (undoes a
  * `shortenManageToken` that the previous page's `pagehide` sent during a reload). Keeps `iat`, so the 8-hour cap
  * holds. Null for an invalid or already lapsed token: it cannot revive anything.
  */
 export function slideManageToken(
   token: string | undefined | null,
+  who: { sub: string; sid: string },
   opts: { now?: number; secret?: string } = {},
 ): string | null {
   const now = opts.now ?? Date.now();
   const secret = opts.secret ?? reauthSecret();
   const c = validManageClaims(token, now, secret);
-  if (!c) return null;
+  // Only the user and session the token was issued to can slide it (the tenant is checked by every real use).
+  if (!c || c.sub !== who.sub || c.sid !== who.sid) return null;
   return signReauthToken(
-    { sub: c.sub, scope: "manage", tid: c.tid, iat: c.iat, last: now },
+    { sub: c.sub, scope: "manage", tid: c.tid, sid: c.sid, iat: c.iat, last: now },
     { now, secret },
   );
 }

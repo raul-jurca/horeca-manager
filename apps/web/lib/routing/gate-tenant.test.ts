@@ -16,6 +16,7 @@ import { gateTenantRequest } from "./gate-tenant";
 
 const TENANT_ID = "11111111-1111-4111-8111-111111111111";
 const PORT = "3119";
+const SESSION_ID = "sess-1";
 
 function req(
   path: string,
@@ -31,7 +32,7 @@ function req(
 
 /** A valid manage token cookie header for `/manage` requests of this suite's tenant. */
 const manageCookie = (sub: string, tid = TENANT_ID) =>
-  `${REAUTH_COOKIES.manage.name}=${signReauthToken({ sub, scope: "manage", tid })}`;
+  `${REAUTH_COOKIES.manage.name}=${signReauthToken({ sub, scope: "manage", tid, sid: SESSION_ID })}`;
 
 type Opts = {
   user?: { id: string } | null;
@@ -68,7 +69,10 @@ function session({
   );
   const rpc = vi.fn(() => ({ maybeSingle }));
   const supabase = {
-    auth: { getUser: vi.fn(async () => ({ data: { user }, error: authError })) },
+    auth: {
+      getUser: vi.fn(async () => ({ data: { user }, error: authError })),
+      getClaims: vi.fn(async () => ({ data: { claims: { session_id: SESSION_ID } }, error: null })),
+    },
     rpc,
   };
   return { supabase: supabase as never, requestHeaders: new Headers(), spies: { supabase, rpc } };

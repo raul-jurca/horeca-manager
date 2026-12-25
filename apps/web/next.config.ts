@@ -1,5 +1,22 @@
 import type { NextConfig } from "next";
 
+/**
+ * Staff areas must never be framed (clickjacking of the unlock form, Close now, staff actions). Both header
+ * forms: `frame-ancestors` for current browsers, `X-Frame-Options` for old ones. Each area has its path form
+ * (`/r/<slug>/<area>`) and its subdomain form (`/<area>`, which `proxy.ts` rewrites later: `headers()` matches
+ * the URL the browser asked for). `:path*` also matches the bare area. Nothing in the app frames these pages.
+ */
+const STAFF_AREAS = ["manage", "pos", "account"];
+export const STAFF_NO_FRAMING_SOURCES = [
+  ...STAFF_AREAS.map((a) => `/r/:tenant/${a}/:path*`),
+  ...STAFF_AREAS.map((a) => `/${a}/:path*`),
+  "/admin/:path*",
+];
+export const STAFF_NO_FRAMING_HEADERS = [
+  { key: "Content-Security-Policy", value: "frame-ancestors 'none'" },
+  { key: "X-Frame-Options", value: "DENY" },
+];
+
 const nextConfig: NextConfig = {
   /* config options here */
   cacheComponents: true,
@@ -10,6 +27,7 @@ const nextConfig: NextConfig = {
   serverExternalPackages: ["web-push"],
   async headers() {
     return [
+      ...STAFF_NO_FRAMING_SOURCES.map((source) => ({ source, headers: STAFF_NO_FRAMING_HEADERS })),
       {
         // A service worker script must never sit in a long-lived cache, or an update would not reach the guests.
         source: "/sw.js",

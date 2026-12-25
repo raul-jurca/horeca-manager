@@ -49,7 +49,7 @@ export async function manageUnlock(
 
   const access = await checkManageAccess(slug);
   if (!access.ok) return access;
-  const { supabase, data: ctx } = access;
+  const { supabase, data: ctx, sessionId } = access;
 
   const check = await supabase.rpc("verify_my_password", { p: password });
   if (check.error) {
@@ -63,7 +63,7 @@ export async function manageUnlock(
   if (check.data !== true) return { ok: false, error: "wrong_password" };
 
   try {
-    await issueManageToken(ctx.user.id, ctx.tenant.id);
+    await issueManageToken(ctx.user.id, ctx.tenant.id, sessionId);
   } catch {
     return { ok: false, error: "unavailable" }; // secret missing or too short: never open
   }

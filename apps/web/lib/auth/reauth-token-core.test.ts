@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   IDLE_TIMEOUT_MS,
   MAX_AGE_MS,
+  idleTimeoutMs,
   reauthCookieOptions,
   reauthSecret,
   signReauthToken,
@@ -10,6 +11,7 @@ import {
 
 const SECRET = "test-secret-test-secret-test-secret-0123";
 const USER = "55555555-5555-4555-8555-555555555555";
+const TENANT = "11111111-1111-4111-8111-111111111111";
 const T0 = 1_800_000_000_000;
 const opts = (now: number) => ({ now, secret: SECRET });
 const admin = { sub: USER, scope: "admin" } as const;
@@ -77,7 +79,9 @@ describe("reauth token", () => {
 
   it("rejects the wrong scope and the wrong user", () => {
     const token = signReauthToken(admin, opts(T0));
-    expect(verifyReauthToken(token, { sub: USER, scope: "manage" }, opts(T0))).toBeNull();
+    expect(
+      verifyReauthToken(token, { sub: USER, scope: "manage", tid: TENANT }, opts(T0)),
+    ).toBeNull();
     expect(verifyReauthToken(token, { sub: "other", scope: "admin" }, opts(T0))).toBeNull();
   });
 
@@ -118,5 +122,124 @@ describe("reauthCookieOptions", () => {
     });
     vi.stubEnv("NODE_ENV", "development");
     expect(reauthCookieOptions("admin").secure).toBe(false);
+  });
+});
+
+describe("manage token (spec 006 AC 2, plan U1)", () => {
+  const OTHER_TENANT = "22222222-2222-4222-8222-222222222222";
+  const manage = { sub: USER, scope: "manage", tid: TENANT } as const;
+
+  it("carries the user and tenant ids and the scope", () => {
+    const token = signReauthToken(manage, opts(T0));
+    expect(verifyReauthToken(token, manage, opts(T0 + 1000))?.payload).toEqual({
+      sub: USER,
+      scope: "manage",
+      tid: TENANT,
+      iat: T0,
+      last: T0,
+    });
+  });
+
+  it("is refused for another tenant, even for the same user (route tenant wins)", () => {
+    const token = signReauthToken(manage, opts(T0));
+    expect(verifyReauthToken(token, { ...manage, tid: OTHER_TENANT }, opts(T0))).toBeNull();
+  });
+
+  it("is refused for another user", () => {
+    const token = signReauthToken(manage, opts(T0));
+    expect(verifyReauthToken(token, { ...manage, sub: "someone-else" }, opts(T0))).toBeNull();
+  });
+
+  it("fails closed when the expected tenant is empty", () => {
+    const token = signReauthToken({ ...manage, tid: "" }, opts(T0));
+    expect(verifyReauthToken(token, { ...manage, tid: "" }, opts(T0))).toBeNull();
+  });
+
+  it("rejects a manage token without a tid and an edited tid", () => {
+    const body = (o: object) => Buffer.from(JSON.stringify(o)).toString("base64url");
+    const [, sig] = signReauthToken(manage, opts(T0)).split(".") as [string, string];
+    const noTid = body({ sub: USER, scope: "manage", iat: T0, last: T0 });
+    const swapped = body({ sub: USER, scope: "manage", tid: OTHER_TENANT, iat: T0, last: T0 });
+    expect(verifyReauthToken(`${noTid}.${sig}`, manage, opts(T0))).toBeNull();
+    expect(
+      verifyReauthToken(`${swapped}.${sig}`, { ...manage, tid: OTHER_TENANT }, opts(T0)),
+    ).toBeNull();
+  });
+
+  it("an admin token is not a manage token, and a manage token is not an admin one", () => {
+    const adminToken = signReauthToken(admin, opts(T0));
+    const manageToken = signReauthToken(manage, opts(T0));
+    expect(verifyReauthToken(adminToken, manage, opts(T0))).toBeNull();
+    expect(verifyReauthToken(manageToken, admin, opts(T0))).toBeNull();
+  });
+
+  it("idles out after 10 minutes and slides on use", () => {
+    const token = signReauthToken(manage, opts(T0));
+    expect(verifyReauthToken(token, manage, opts(T0 + IDLE_TIMEOUT_MS))).not.toBeNull();
+    expect(verifyReauthToken(token, manage, opts(T0 + IDLE_TIMEOUT_MS + 1))).toBeNull();
+    const t1 = T0 + IDLE_TIMEOUT_MS - 1000;
+    const refreshed = verifyReauthToken(token, manage, opts(t1))!.refreshed;
+    expect(verifyReauthToken(refreshed, manage, opts(t1 + IDLE_TIMEOUT_MS - 1000))).not.toBeNull();
+  });
+
+  it("keeps tid and iat when it slides, and ends 8 hours after issue whatever the activity", () => {
+    let token = signReauthToken(manage, opts(T0));
+    let now = T0;
+    while (now + 5 * 60_000 <= T0 + MAX_AGE_MS) {
+      now += 5 * 60_000;
+      const v = verifyReauthToken(token, manage, opts(now));
+      expect(v).not.toBeNull();
+      expect(v!.payload.tid).toBe(TENANT);
+      expect(v!.payload.iat).toBe(T0);
+      token = v!.refreshed;
+    }
+    expect(verifyReauthToken(token, manage, opts(T0 + MAX_AGE_MS + 1))).toBeNull();
+  });
+
+  it("is httpOnly, lax, path / and idle-length", () => {
+    vi.stubEnv("NODE_ENV", "production");
+    expect(reauthCookieOptions("manage")).toEqual({
+      httpOnly: true,
+      secure: true,
+      sameSite: "lax",
+      path: "/",
+      maxAge: 600,
+    });
+  });
+});
+
+describe("idleTimeoutMs", () => {
+  it("honours MANAGE_IDLE_MS_FOR_TESTS only under CI or NODE_ENV=test, for manage only", () => {
+    vi.stubEnv("MANAGE_IDLE_MS_FOR_TESTS", "2000");
+    vi.stubEnv("CI", "");
+    vi.stubEnv("NODE_ENV", "development");
+    expect(idleTimeoutMs("manage")).toBe(IDLE_TIMEOUT_MS);
+    vi.stubEnv("CI", "true");
+    expect(idleTimeoutMs("manage")).toBe(2000);
+    expect(idleTimeoutMs("admin")).toBe(IDLE_TIMEOUT_MS);
+    vi.stubEnv("CI", "");
+    vi.stubEnv("NODE_ENV", "test");
+    expect(idleTimeoutMs("manage")).toBe(2000);
+  });
+
+  it("is ignored on Vercel production and for junk values", () => {
+    vi.stubEnv("CI", "true");
+    vi.stubEnv("MANAGE_IDLE_MS_FOR_TESTS", "2000");
+    vi.stubEnv("VERCEL_ENV", "production");
+    expect(idleTimeoutMs("manage")).toBe(IDLE_TIMEOUT_MS);
+    vi.stubEnv("VERCEL_ENV", "");
+    for (const junk of ["", "abc", "-5", "0"]) {
+      vi.stubEnv("MANAGE_IDLE_MS_FOR_TESTS", junk);
+      expect(idleTimeoutMs("manage")).toBe(IDLE_TIMEOUT_MS);
+    }
+  });
+
+  it("shortens the verification window too", () => {
+    vi.stubEnv("CI", "true");
+    vi.stubEnv("MANAGE_IDLE_MS_FOR_TESTS", "2000");
+    const manage = { sub: USER, scope: "manage", tid: TENANT } as const;
+    const token = signReauthToken(manage, opts(T0));
+    expect(verifyReauthToken(token, manage, opts(T0 + 2001))).toBeNull();
+    expect(verifyReauthToken(token, manage, opts(T0 + 2000))).not.toBeNull();
   });
 });

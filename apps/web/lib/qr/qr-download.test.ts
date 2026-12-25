@@ -1,11 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const m = vi.hoisted(() => ({
-  requireMember: vi.fn(),
+  requireManagePage: vi.fn(),
 }));
 
 vi.mock("server-only", () => ({}));
-vi.mock("@/lib/auth/require-member", () => ({ requireMember: m.requireMember }));
+vi.mock("@/lib/auth/require-manage", () => ({ requireManagePage: m.requireManagePage }));
 
 import { menuQrSvg } from "@/lib/qr/menu-qr";
 import { GET as getPng } from "@/app/r/[tenant]/manage/qr/png/route";
@@ -19,7 +19,7 @@ const req = (url = "https://evil.test/x?url=https://evil.test") =>
 beforeEach(() => {
   vi.clearAllMocks();
   vi.stubEnv("NEXT_PUBLIC_SITE_URL", "https://example.com");
-  m.requireMember.mockResolvedValue({
+  m.requireManagePage.mockResolvedValue({
     tenant,
     role: "manager",
     user: { id: "u" },
@@ -51,9 +51,9 @@ describe("QR download handlers", () => {
     expect(bytes.readUInt32BE(16)).toBeGreaterThanOrEqual(1024);
   });
 
-  it("requires owner or manager for the route slug itself", async () => {
+  it("requires owner or manager and the manage token for the route slug itself", async () => {
     await getSvg(req(), ctx("bistro"));
-    expect(m.requireMember).toHaveBeenCalledWith("bistro", ["owner", "manager"], {
+    expect(m.requireManagePage).toHaveBeenCalledWith("bistro", "menu_admin", {
       next: "/manage/qr",
     });
   });
@@ -67,11 +67,12 @@ describe("QR download handlers", () => {
     ["a waiter or non-member", "FORBIDDEN"],
     ["an unknown tenant", "NEXT_NOT_FOUND"],
     ["a signed-out visitor", "REDIRECT"],
+    ["a manager without the manage token", "REDIRECT:/manage/unlock"],
   ])("does not render for %s", async (_label, error) => {
-    m.requireMember.mockRejectedValue(new Error(error));
+    m.requireManagePage.mockRejectedValue(new Error(error));
     await expect(getSvg(req(), ctx("bistro"))).rejects.toThrow(error);
     await expect(getPng(req(), ctx("nope"))).rejects.toThrow(error);
     // The handler authorises before it renders anything.
-    expect(m.requireMember).toHaveBeenCalledTimes(2);
+    expect(m.requireManagePage).toHaveBeenCalledTimes(2);
   });
 });

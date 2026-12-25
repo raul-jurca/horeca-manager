@@ -2,6 +2,7 @@
 
 import { redirect } from "next/navigation";
 import { demoSignInSchema, signInSchema, tenantSlugSchema, type TenantPublic } from "@repo/shared";
+import { clearReauthToken } from "@/lib/auth/reauth-token";
 import { demoCredentials, isDemoTenant } from "@/lib/auth/demo";
 import { homePathForRole } from "@/lib/auth/roles";
 import { normalizeNext } from "@/lib/auth/safe-next";
@@ -114,6 +115,8 @@ export async function demoSignIn(a: unknown, b?: FormData): Promise<SignInResult
 export async function signOut(formData: FormData): Promise<void> {
   const slug = tenantSlugSchema.safeParse(field(formData, "tenant"));
   const tenant = await getTenantBySlug(slug.success ? slug.data : "");
+  // The manage token goes with the session (spec 006 AC 3).
+  await clearReauthToken("manage");
   const supabase = await createClient();
   await supabase.auth.signOut({ scope: "local" });
   redirect(await tenantHref(tenant.slug, "/"));

@@ -1,5 +1,4 @@
-import { areaRoles } from "@/lib/domain/staff-areas";
-import { requireFeature } from "@/lib/plans/require-feature";
+import { requireManagePage } from "@/lib/auth/require-manage";
 import { Card, LockIcon } from "@/components/ui";
 
 // The layout redirects signed-out visitors, so instant validation cannot render
@@ -7,9 +6,7 @@ import { Card, LockIcon } from "@/components/ui";
 export const instant = false;
 
 export default async function ManagePage({ params }: PageProps<"/r/[tenant]/manage">) {
-  await requireFeature((await params).tenant, "menu_admin", areaRoles("manage"), {
-    next: "/manage",
-  });
+  await requireManagePage((await params).tenant, "menu_admin", { next: "/manage" });
   return (
     <Card as="section" className="flex flex-col items-start gap-3 sm:px-8 sm:py-8">
       <span

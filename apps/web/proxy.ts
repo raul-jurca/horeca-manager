@@ -8,6 +8,11 @@ import {
   isQueueScreenRequest,
 } from "@/lib/routing/private-link";
 import { gateTenantRequest } from "@/lib/routing/gate-tenant";
+import {
+  shouldRevokeManage,
+  revokeManageCookie,
+  type ResponseEffects,
+} from "@/lib/routing/manage-token";
 import { rootDomain, routeRequest } from "@/lib/routing/route-request";
 import { refreshSession } from "@/lib/supabase/proxy";
 
@@ -26,9 +31,17 @@ export async function proxy(request: NextRequest) {
   // 404 / 307 / 403 must be decided here: with cacheComponents a layout or page
   // can no longer change the status once the static shell is streaming (issue #18).
   // The admin gate runs first: /admin lives on the root host only and is never a tenant route.
+  // Cookie effects of the manage token (slide or revoke) are collected by the gate and written on whichever
+  // response is sent, so a subdomain rewrite keeps working.
+  const effects: ResponseEffects = { cookies: [] };
   const gated =
-    (await gateAdminRequest(request, session)) ?? (await gateTenantRequest(request, session));
+    (await gateAdminRequest(request, session)) ??
+    (await gateTenantRequest(request, session, effects));
+  // Leaving /manage by a real navigation to another staff page revokes the manage token (spec 006 AC 3).
+  if (shouldRevokeManage(request, rootDomain())) effects.cookies.push(revokeManageCookie());
   const response = session.apply(gated ?? routed);
+  for (const { name, value, options } of effects.cookies)
+    response.cookies.set(name, value, options);
   // The private links (`/book/<token>`, `/queue/<token>`): no Referer, no indexing, no caching (specs 004 AC 7,
   // 005 AC 4). The queue's entrance screen is public but not indexed.
   const where = {

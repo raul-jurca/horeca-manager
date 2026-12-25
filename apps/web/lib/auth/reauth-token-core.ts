@@ -5,16 +5,41 @@ import { createHmac, timingSafeEqual } from "node:crypto";
  * handling lives in `reauth-token.ts`.
  *
  * Format: `base64url(JSON payload) "." base64url(HMAC-SHA256(secret, first part))`.
- * Payload: `{ sub, scope, iat, last }` (user id, area, issued-at and last-use, ms since epoch).
- * Valid while the signature matches, `scope` and `sub` are the expected ones, the last use is at most
- * `IDLE_TIMEOUT_MS` ago and the token is at most `MAX_AGE_MS` old. Using it slides `last` forward.
- * Reusable for /manage later: pass another `scope`.
+ * Payload: `{ sub, scope, iat, last }` (user id, area, issued-at and last-use, ms since epoch), plus
+ * `tid` (the tenant id) for the `manage` scope. Valid while the signature matches, `scope`, `sub` (and for
+ * `manage` `tid`) are the expected ones, the last use is at most the idle timeout ago and the token is at
+ * most `MAX_AGE_MS` old. Using it slides `last` forward.
+ *
+ * The expected `tid` is always the tenant the ROUTE resolved to (spec 006 AC 2), never one read from the
+ * cookie: the token's own `tid` is only compared against it. A `manage` token without a `tid`, or checked
+ * without an expected one, never verifies.
  */
 
 export type ReauthScope = "admin" | "manage";
-export type ReauthPayload = { sub: string; scope: ReauthScope; iat: number; last: number };
+export type ReauthPayload = {
+  sub: string;
+  scope: ReauthScope;
+  iat: number;
+  last: number;
+  tid?: string;
+};
+/** Who a token is for: `manage` tokens are also bound to one tenant. */
+export type ReauthSubject =
+  { sub: string; scope: "admin" } | { sub: string; scope: "manage"; tid: string };
 
 export const IDLE_TIMEOUT_MS = 10 * 60 * 1000;
+/**
+ * The idle window for a scope. Tests (and CI's e2e) may shorten the manage one with
+ * `MANAGE_IDLE_MS_FOR_TESTS`; it is ignored unless `CI` or `NODE_ENV=test` is set, and never on Vercel
+ * production, so a stray variable cannot weaken a deployment.
+ */
+export function idleTimeoutMs(scope: ReauthScope): number {
+  const override = Number(process.env.MANAGE_IDLE_MS_FOR_TESTS);
+  const allowed =
+    (process.env.CI || process.env.NODE_ENV === "test") && process.env.VERCEL_ENV !== "production";
+  if (scope === "manage" && allowed && Number.isFinite(override) && override > 0) return override;
+  return IDLE_TIMEOUT_MS;
+}
 /** A token that is used without a break still ends after this long. */
 export const MAX_AGE_MS = 8 * 60 * 60 * 1000;
 export const MIN_SECRET_BYTES = 32;
@@ -45,7 +70,7 @@ function mac(secret: string, body: string): Buffer {
 
 /** Sign a payload. `now` is injectable for tests. */
 export function signReauthToken(
-  input: { sub: string; scope: ReauthScope; iat?: number; last?: number },
+  input: ReauthSubject & { iat?: number; last?: number },
   opts: { now?: number; secret?: string } = {},
 ): string {
   const now = opts.now ?? Date.now();
@@ -54,6 +79,7 @@ export function signReauthToken(
     scope: input.scope,
     iat: input.iat ?? now,
     last: input.last ?? now,
+    ...(input.scope === "manage" ? { tid: input.tid } : {}),
   };
   const body = b64(JSON.stringify(payload));
   return `${body}.${b64(mac(opts.secret ?? reauthSecret(), body))}`;
@@ -67,7 +93,7 @@ export type VerifiedToken = { payload: ReauthPayload; refreshed: string };
  */
 export function verifyReauthToken(
   token: string | undefined | null,
-  expected: { sub: string; scope: ReauthScope },
+  expected: ReauthSubject,
   opts: { now?: number; secret?: string } = {},
 ): VerifiedToken | null {
   if (!token || token.length > 1024) return null;
@@ -94,18 +120,31 @@ export function verifyReauthToken(
     ) {
       return null;
     }
-    payload = { sub: p.sub, scope: p.scope, iat: p.iat as number, last: p.last as number };
+    payload = {
+      sub: p.sub,
+      scope: p.scope,
+      iat: p.iat as number,
+      last: p.last as number,
+      ...(typeof p.tid === "string" ? { tid: p.tid } : {}),
+    };
   } catch {
     return null;
   }
 
   if (payload.scope !== expected.scope || payload.sub !== expected.sub) return null;
+  if (expected.scope === "manage") {
+    // Fail closed: an empty expected tenant (a caller bug) or a token without one never matches.
+    if (!expected.tid || payload.tid !== expected.tid) return null;
+  }
   const now = opts.now ?? Date.now();
   if (payload.last > now || payload.iat > now) return null;
-  if (now - payload.last > IDLE_TIMEOUT_MS) return null;
+  if (now - payload.last > idleTimeoutMs(payload.scope)) return null;
   if (now - payload.iat > MAX_AGE_MS) return null;
 
-  return { payload, refreshed: signReauthToken({ ...payload, last: now }, { now, secret }) };
+  return {
+    payload,
+    refreshed: signReauthToken({ ...expected, iat: payload.iat, last: now }, { now, secret }),
+  };
 }
 
 /** Cookie name and path per scope. The path limits where the browser sends the token. */
@@ -121,6 +160,6 @@ export function reauthCookieOptions(scope: ReauthScope) {
     secure: process.env.NODE_ENV === "production",
     sameSite: "lax" as const,
     path: REAUTH_COOKIES[scope].path,
-    maxAge: IDLE_TIMEOUT_MS / 1000,
+    maxAge: idleTimeoutMs(scope) / 1000,
   };
 }

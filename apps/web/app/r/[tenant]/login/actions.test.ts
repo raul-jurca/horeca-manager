@@ -6,6 +6,7 @@ const m = vi.hoisted(() => ({
   signInWithPassword: vi.fn(),
   signOut: vi.fn(),
   tenantHref: vi.fn(),
+  clearReauthToken: vi.fn(),
   redirect: vi.fn((url: string) => {
     throw new Error(`REDIRECT:${url}`);
   }),
@@ -15,6 +16,7 @@ vi.mock("server-only", () => ({}));
 vi.mock("next/navigation", () => ({ redirect: m.redirect }));
 vi.mock("@/lib/tenant/get-tenant", () => ({ getTenantBySlug: m.getTenantBySlug }));
 vi.mock("@/lib/tenant/get-membership", () => ({ getMembership: m.getMembership }));
+vi.mock("@/lib/auth/reauth-token", () => ({ clearReauthToken: m.clearReauthToken }));
 vi.mock("@/lib/routing/tenant-path.server", () => ({ tenantHref: m.tenantHref }));
 vi.mock("@/lib/supabase/server", () => ({
   createClient: async () => ({
@@ -199,6 +201,7 @@ describe("signOut", () => {
   it("signs out and redirects to the tenant's public page", async () => {
     await expect(signOut(form({ tenant: "bistro" }))).rejects.toThrow("REDIRECT:/r/bistro/");
     expect(m.signOut).toHaveBeenCalledWith({ scope: "local" });
+    expect(m.clearReauthToken).toHaveBeenCalledWith("manage"); // spec 006 AC 3
   });
 
   it("404s on a missing or invalid tenant without signing out", async () => {

@@ -101,7 +101,8 @@ Later phases (see [docs/ROADMAP.md](docs/ROADMAP.md)):
   currency and an audit log. See [Platform admin](#platform-admin)
 - Phase 6 (done): accounts: profile, password change, forgot password and owner invites. See
   [Accounts](#accounts-phase-6) and [Invites](#invites)
-- Phase 7: online reservations with time slots, table assignment and no-shows
+- Phase 7 (done): online reservations with time slots, table assignment and no-shows. See
+  [Reservations](#reservations-phase-7)
 - Phase 8: queue with live position and ETA, public queue screen, Web Push
 - Phase 9: `/manage` with password re-login, menu, tables editor, staff admin and stats
 - Phase 10: offline order queue (PWA), nightly demo reset, rate limiting, deploy
@@ -422,6 +423,93 @@ To test a production build, as CI does, export
 The cleanup step refuses to run unless the Supabase URL is `127.0.0.1` or `localhost`.
 Never point these tests at a hosted project.
 
+## Reservations (phase 7)
+
+Phase 7 is done (spec 004). Guests book a table online; staff run the day from
+`/pos/reservations`. The feature `reservations` belongs to the Full plan, so a Menu or Service
+restaurant gets the "Not in your plan" page on both screens.
+
+### Guest flow
+
+- **Booking page.** `/r/<restaurant>/book`, also on the restaurant's subdomain. The public page
+  shows a "Book a table" link only when the plan has the feature. The guest picks the party
+  size (1 up to the restaurant's limit, 8 by default), a day (the next 14 days by default) and a
+  time. Times come in 15-minute steps inside the opening hours. A time that cannot be booked
+  stays on the screen with its reason in words: Past, Too soon, Closed or Full.
+- **Details.** Name, phone (digits, spaces and `+`, stored as E.164 with the restaurant's
+  country as the default prefix), the way to notify (email is the default and needs an address,
+  or phone) and an optional note. A phone number or an email can hold at most 2 future bookings
+  in one restaurant, and the form has a honeypot field.
+- **Confirmed or requested.** A party up to the restaurant's auto-confirm limit (6 by default)
+  is booked at once and gets a table. A larger party becomes a request that holds no table, if
+  a fitting table is free. Staff confirm or decline it.
+- **The private link.** Every booking has a random token (128 bits, stored hashed) and a link
+  `/r/<restaurant>/book/<token>`. It shows the booking's state, an "Add to calendar" file
+  (`calendar.ics`) and "Cancel booking", which works until the start time. The page is
+  `noindex` and sends `Referrer-Policy: no-referrer`. It shows only the date, party size, first
+  name, state and the restaurant's name and phone. An unknown token and another restaurant's
+  token look the same. The link keeps working after a plan downgrade.
+
+### Staff flow
+
+`/pos/reservations` is open to owners, managers, hosts and waiters. It updates live through
+Realtime (`tenant:<id>:reservations`), which carries ids only, never a name or a phone.
+
+- **The day.** A day picker (today up to the booking window), the day's bookings in time order
+  with their status and table, a **To confirm** list of requests, and **Messages**.
+- **Actions.** New booking (taken by phone, the table is optional), Confirm (pick one of the
+  free tables that fit) or Decline (with a reason), Change table, Change time or party, Cancel
+  (with a reason), Arrived and No-show. No-show opens 15 minutes after the start time.
+- **Arrived.** It seats the booking. A waiter, manager or owner also opens the order on that
+  table and lands on it. A host seats the party without opening an order; the waiter opens it
+  at the table. If the table still has an open order, Arrived is refused with "Table N is still
+  occupied", and Change table is offered. The party is never added to the previous guests' order.
+- **Table map.** A table shows "Reserved 20:30" when a booking on it starts within the next
+  booking length. It is text, not only colour.
+- **Settings.** Owners and managers set the booking length, the minimum notice, the booking
+  window, the largest party, the auto-confirm limit and whether online booking is open, with a
+  small form on the same screen (the `/manage` version comes in phase 9).
+
+### Messages and the outbox: why nothing is sent yet
+
+Every message to a guest (confirmation, request received, decline, change, cancel) is a row in
+the `notifications` table, the **outbox**. The database function that commits the booking
+change writes the row in the same transaction, so a failed message can never undo a booking.
+After the response, the Server Action calls `deliver(ids)` through `after()`. It claims each
+row so it is never sent twice, and hands it to a channel adapter. See
+[ADR 0012](docs/adr/0012-notification-outbox-and-deliver.md).
+
+- The demo restaurant never sends anything: its rows are put to `held`.
+- Email has no provider until phase 10, so email rows are `held` too. The switch is one
+  constant, `EMAIL_PROVIDER_CONFIGURED` in `apps/web/lib/notifications/policy.ts`.
+- The phone channel is a stub that logs the template id and the booking id, never the number.
+  Text messages and WhatsApp are out of scope.
+- Held and failed rows show under **Messages** with a "Call the guest" link, and a decline,
+  cancel or change tells staff at once: "Message not sent. Call the guest: <phone>".
+
+### Demo notes
+
+- The demo restaurant (`bistro`) comes with bookings relative to now: one seated, one that is
+  late, some later today and on the next days, a request for 8 and a cancelled one, with held
+  messages. The nightly reset removes the bookings and the outbox, restores the settings and
+  seeds them again.
+- Its booking page says "Demo: nothing is sent, don't enter real details" and prefills a
+  fictional name, phone and email, so the limits never block the next visitor.
+- Real restaurants do not get the Full plan before the IP rate limit of phase 10 lands (#89,
+  tracked in #117).
+
+### Run the reservation tests locally
+
+The Playwright tests are in the `reservations` project (desktop) and `reservations-tablet`
+(1280 by 800, touch). They run one test at a time (one worker per project) on the Barul Vechi fixture, on tables no other spec uses, pick days and
+times from the availability the guest page reads (so they do not depend on the time of day),
+and delete their bookings afterwards. The service role has no insert or delete on the
+reservation tables, so the tests create and remove bookings through two functions that exist
+only in `supabase/seed-fixtures.sql` (`e2e_res_insert` and `e2e_res_cleanup`, like
+`e2e_drop_tenant`; they refuse a demo restaurant and any guest not named "E2E Res..."). Export
+`SUPABASE_SERVICE_ROLE_KEY` as for the POS tests, run `pnpm db:reset` after pulling, then
+`pnpm test:e2e --project=reservations`.
+
 ## Architecture
 
 ```mermaid
@@ -600,7 +688,9 @@ All scripts are in the root `package.json`.
   `supabase start` and `pnpm db:reset`.
 - `pnpm test:e2e`: Playwright tests in Chromium, for the desktop and 10-inch tablet
   viewports. The platform admin and invite tests run in their own `admin` project, desktop
-  only, and need the service role key too (see "Run the POS tests locally"). The config starts its own dev server. Needs `supabase start` and
+  only, and need the service role key too (see "Run the POS tests locally"). The reservation
+  tests run in their own `reservations` and `reservations-tablet` projects, one worker each
+  (see "Run the reservation tests locally"). The config starts its own dev server. Needs `supabase start` and
   `pnpm db:reset`. The first run may need `pnpm exec playwright install chromium`.
   If port 3000 is busy, run `E2E_PORT=3111 pnpm test:e2e`. The POS tests need the service
   role key (see "Run the POS tests locally"). The account tests also read Mailpit

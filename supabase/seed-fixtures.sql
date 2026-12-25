@@ -557,3 +557,73 @@ insert into public.notifications (tenant_id, reservation_id, channel, recipient,
 select r.tenant_id, r.id, r.notify_channel, r.email, 'reservation_requested', 'queued'
 from public.reservations r
 where r.tenant_id = '10000000-0000-0000-0000-000000000002' and r.status = 'requested';
+
+
+-- Reservation e2e helpers (spec 004, plan E6). FIXTURE ONLY, like e2e_drop_tenant: they live here and never in
+-- supabase/migrations. service_role has no insert or delete on the reservation tables (that is the point of the
+-- spec 004 grants), so the e2e run creates its own bookings, past ones included, and removes them through these
+-- two definer functions. Both work only on barul-vechi and the e2e-* restaurants, refuse a demo tenant, and
+-- insert or delete only guests whose name starts with "E2E Res".
+create or replace function public.e2e_res_insert(
+  p_slug text, p_starts_at timestamptz, p_party int, p_name text, p_phone text, p_email text, p_channel text,
+  p_status text, p_table_label text, p_token text, p_minutes int default 90) returns uuid
+language plpgsql security definer set search_path = '' as $$
+declare
+  v_tenant uuid;
+  v_table uuid;
+  v_res public.reservations;
+begin
+  if p_slug is distinct from 'barul-vechi' and p_slug not like 'e2e-%' then
+    raise exception 'forbidden' using errcode = '42501', hint = 'only barul-vechi and e2e-* restaurants';
+  end if;
+  if p_name is null or left(p_name, 7) <> 'E2E Res' then
+    raise exception 'forbidden' using errcode = '42501', hint = 'the guest name must start with "E2E Res"';
+  end if;
+  select t.id into v_tenant from public.tenants t where t.slug = p_slug and not t.is_demo;
+  if not found then
+    raise exception 'forbidden' using errcode = '42501', hint = 'unknown or demo restaurant';
+  end if;
+  if p_table_label is not null then
+    select d.id into v_table from public.dining_tables d where d.tenant_id = v_tenant and d.label = p_table_label;
+    if not found then raise exception 'unknown table %', p_table_label; end if;
+  end if;
+  insert into public.reservations (tenant_id, starts_at, ends_at, party, name, phone, email, notify_channel, status,
+    table_id, source, manage_token_hash)
+  values (v_tenant, p_starts_at, p_starts_at + make_interval(mins => p_minutes), p_party, p_name, p_phone, p_email,
+    p_channel, p_status, v_table, 'online', extensions.digest(p_token, 'sha256'))
+  returning * into v_res;
+  insert into public.reservation_events (tenant_id, reservation_id, actor, action, details)
+  values (v_tenant, v_res.id, 'guest', 'created', jsonb_build_object('source', 'online', 'status', p_status, 'party', p_party));
+  return v_res.id;
+end $$;
+revoke all on function public.e2e_res_insert(text, timestamptz, int, text, text, text, text, text, text, text, int)
+  from public, anon, authenticated;
+grant execute on function public.e2e_res_insert(text, timestamptz, int, text, text, text, text, text, text, text, int)
+  to service_role;
+
+-- Deletes the outbox rows, events and bookings of every guest named "E2E Res..." in a restaurant, and returns the
+-- tables of the ones that were seated (the caller clears the orders Arrived opened there).
+create or replace function public.e2e_res_cleanup(p_slug text) returns uuid[]
+language plpgsql security definer set search_path = '' as $$
+declare
+  v_tenant uuid;
+  v_ids uuid[];
+  v_tables uuid[];
+begin
+  if p_slug is distinct from 'barul-vechi' and p_slug not like 'e2e-%' then
+    raise exception 'forbidden' using errcode = '42501', hint = 'only barul-vechi and e2e-* restaurants';
+  end if;
+  select t.id into v_tenant from public.tenants t where t.slug = p_slug and not t.is_demo;
+  if not found then
+    raise exception 'forbidden' using errcode = '42501', hint = 'unknown or demo restaurant';
+  end if;
+  select coalesce(array_agg(r.id), '{}'), coalesce(array_agg(distinct r.table_id) filter (where r.status = 'seated'), '{}')
+  into v_ids, v_tables
+  from public.reservations r where r.tenant_id = v_tenant and r.name like 'E2E Res%';
+  delete from public.notifications n where n.tenant_id = v_tenant and n.reservation_id = any (v_ids);
+  delete from public.reservation_events e where e.tenant_id = v_tenant and e.reservation_id = any (v_ids);
+  delete from public.reservations r where r.tenant_id = v_tenant and r.id = any (v_ids);
+  return v_tables;
+end $$;
+revoke all on function public.e2e_res_cleanup(text) from public, anon, authenticated;
+grant execute on function public.e2e_res_cleanup(text) to service_role;

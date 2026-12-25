@@ -7,8 +7,7 @@ import {
   OWNER_STATES,
 } from "../constants";
 import type { Database } from "../db.types";
-import { idSchema } from "./common";
-import { timestampSchema } from "./common";
+import { idSchema, timestampSchema } from "./common";
 import {
   currencyCodeSchema,
   tenantMoneyFormatSchema,
@@ -18,6 +17,11 @@ import {
 import { planCodeSchema } from "../plans";
 
 type Functions = Database["public"]["Functions"];
+/**
+ * The generated types of set-returning functions mark every column non-null, even where the SQL returns
+ * null. The schemas below are checked against the generated row with nulls allowed.
+ */
+type NullableRow<T> = { [K in keyof T]: T[K] | null };
 
 /** An ISO 4217 code that `set_tenant_currency` accepts. */
 export const isoCurrencyCodeSchema = currencyCodeSchema.refine(
@@ -164,7 +168,9 @@ export type TenantInvite = z.infer<typeof tenantInviteSchema>;
 /** One row of `admin_list_invites(tenant_id)`: the invite and its computed state (no `updated_at`). */
 export const adminInviteRowSchema = tenantInviteSchema
   .omit({ updated_at: true })
-  .extend({ state: inviteStateSchema });
+  .extend({ state: inviteStateSchema }) satisfies z.ZodType<
+  NullableRow<Functions["admin_list_invites"]["Returns"][number]>
+>;
 export type AdminInviteRow = z.infer<typeof adminInviteRowSchema>;
 
 /**
@@ -181,7 +187,7 @@ export const adminPlanUsageRowSchema = z.object({
   staff_count: z.number().int().nonnegative(),
   area_count: z.number().int().nonnegative(),
   is_current: z.boolean(),
-});
+}) satisfies z.ZodType<NullableRow<Functions["admin_plan_usage"]["Returns"][number]>>;
 export type AdminPlanUsageRow = z.infer<typeof adminPlanUsageRowSchema>;
 
 /** The limits of `plan` that the tenant's current usage already exceeds, for the "Change plan" warning. */
@@ -202,5 +208,9 @@ export const adminAuditRowSchema = z.object({
   tenant_id: idSchema.nullable(),
   at: timestampSchema,
   details: z.record(z.string(), z.unknown()),
-});
+}) satisfies z.ZodType<
+  Omit<NullableRow<Functions["admin_tenant_audit"]["Returns"][number]>, "details"> & {
+    details: unknown;
+  }
+>;
 export type AdminAuditRow = z.infer<typeof adminAuditRowSchema>;

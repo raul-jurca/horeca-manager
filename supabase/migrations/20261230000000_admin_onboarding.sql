@@ -89,13 +89,24 @@ language sql immutable set search_path = '' as $$
 $$;
 revoke all on function private.is_reserved_slug(text) from public, anon, authenticated;
 
+-- ============================================================ time zones
+-- An IANA zone in Region/City form, or UTC. pg_timezone_names also lists abbreviations (EST), posixrules, Factory
+-- and the posix/, right/ and Etc/ aliases; those are refused.
+create function private.is_valid_timezone(p_tz text) returns boolean
+language sql stable set search_path = '' as $$
+  select p_tz is not null
+    and exists (select 1 from pg_catalog.pg_timezone_names z where z.name = p_tz)
+    and (p_tz = 'UTC' or (p_tz ~ '^[A-Za-z]+/[A-Za-z0-9_+/-]+$' and p_tz !~ '^(posix|right|Etc|SystemV)/'));
+$$;
+revoke all on function private.is_valid_timezone(text) from public, anon, authenticated;
+
 -- ============================================================ is the tenant empty?
 -- True when any table in public or private that has a tenant_id column holds a row of this tenant. Looked up in
 -- the catalog on every call, so a table added later counts at once. Excluded: tenant_invites (deleted with the
 -- tenant, accepted ones are checked by the caller) and private.admin_audit (it must outlive the tenant).
 -- Runs as the owner, so RLS does not hide rows.
 create function private.tenant_has_rows(p_tenant_id uuid) returns boolean
-language plpgsql stable security definer set search_path = '' as $$
+language plpgsql security definer set search_path = '' as $$
 declare
   r record;
   v_found boolean;
@@ -159,7 +170,7 @@ begin
   if p_slug is null or p_slug !~ '^[a-z0-9]+(-[a-z0-9]+)*$' or length(p_slug) not between 3 and 40 then
     perform private.admin_raise('invalid_input', 'slug');
   end if;
-  if p_timezone is null or not exists (select 1 from pg_catalog.pg_timezone_names z where z.name = p_timezone) then
+  if not private.is_valid_timezone(p_timezone) then
     perform private.admin_raise('invalid_input', 'timezone');
   end if;
   if p_currency is null or p_currency !~ '^[A-Z]{3}$'
@@ -202,7 +213,7 @@ begin
   if not private.is_platform_admin() then perform private.admin_raise('forbidden'); end if;
   if p_tenant_id is null then perform private.admin_raise('invalid_input', 'tenant_id'); end if;
   if v_name is null or length(v_name) not between 1 and 80 then perform private.admin_raise('invalid_input', 'name'); end if;
-  if p_timezone is null or not exists (select 1 from pg_catalog.pg_timezone_names z where z.name = p_timezone) then
+  if not private.is_valid_timezone(p_timezone) then
     perform private.admin_raise('invalid_input', 'timezone');
   end if;
 
@@ -232,6 +243,7 @@ begin
   select * into v_tenant from public.tenants where id = p_tenant_id for update;
   if not found then perform private.admin_raise('not_found'); end if;
 
+  -- the demo tenant is never "empty": the nightly reset owns it
   if v_tenant.is_demo
      or exists (select 1 from public.tenant_invites i where i.tenant_id = p_tenant_id and i.accepted_at is not null)
      or private.tenant_has_rows(p_tenant_id) then   -- covers tenant_members too
@@ -259,6 +271,7 @@ language plpgsql security definer set search_path = '' as $$
 declare
   v_email text := lower(btrim(p_email));
   v_row public.tenant_invites;
+  v_expired uuid[];
 begin
   if not private.is_platform_admin() then perform private.admin_raise('forbidden'); end if;
   if p_tenant_id is null then perform private.admin_raise('invalid_input', 'tenant_id'); end if;
@@ -270,9 +283,12 @@ begin
 
   -- An expired open invite (sent, past its expiry) is closed so the new one fits the unique index. An unsent
   -- invite has no expiry and is never expired.
-  update public.tenant_invites set revoked_at = now()
-  where tenant_id = p_tenant_id and email = v_email and accepted_at is null and revoked_at is null
-    and expires_at is not null and expires_at < now();
+  with closed as (
+    update public.tenant_invites set revoked_at = now()
+    where tenant_id = p_tenant_id and email = v_email and accepted_at is null and revoked_at is null
+      and expires_at is not null and expires_at < now()
+    returning id)
+  select coalesce(array_agg(id), '{}') into v_expired from closed;
 
   begin
     insert into public.tenant_invites (tenant_id, email, role, invited_by)
@@ -283,7 +299,7 @@ begin
   end;
 
   insert into private.admin_audit (admin_user_id, action, tenant_id, details)
-  values ((select auth.uid()), 'invite_owner', p_tenant_id, jsonb_build_object('invite_id', v_row.id, 'email', v_email, 'role', 'owner'));
+  values ((select auth.uid()), 'invite_owner', p_tenant_id, jsonb_build_object('invite_id', v_row.id, 'email', v_email, 'role', 'owner', 'revoked_expired_invite_ids', to_jsonb(v_expired)));
   return v_row;
 end $$;
 revoke all on function public.admin_invite_owner(uuid, text) from public, anon;
@@ -318,6 +334,10 @@ declare
 begin
   if not private.is_platform_admin() then perform private.admin_raise('forbidden'); end if;
   if p_invite_id is null then perform private.admin_raise('invalid_input', 'invite_id'); end if;
+  -- Lock order: tenant, then invite (the same as admin_delete_tenant), so the two never deadlock.
+  select * into v_old from public.tenant_invites where id = p_invite_id;
+  if not found then perform private.admin_raise('not_found'); end if;
+  perform 1 from public.tenants where id = v_old.tenant_id for share;
   select * into v_old from public.tenant_invites where id = p_invite_id for update;
   if not found then perform private.admin_raise('not_found'); end if;
   if v_old.accepted_at is not null or v_old.revoked_at is not null then perform private.admin_raise('invite_not_open'); end if;

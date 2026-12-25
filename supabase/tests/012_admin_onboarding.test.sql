@@ -75,7 +75,7 @@ select throws_ok(c, '42501', null, 'a demo tenant''s manager is refused: ' || c)
 reset role; set local role anon;
 select throws_ok(c, '42501', null, 'anon is refused: ' || c) from unnest(pg_temp.calls()) c;
 reset role;
-select is((select count(*)::int from private.admin_audit where admin_user_id <> '00000000-0000-0000-0000-0000000000f1'), 0, 'refused calls wrote no audit row');
+select is((select count(*)::int from private.admin_audit), 0, 'refused calls wrote no audit row');
 select is((select plan_code from public.tenants where id = 'aaaaaaaa-0000-0000-0000-000000000001'), 'full', 'and changed nothing');
 
 -- ================================================================== grants and RLS
@@ -103,6 +103,13 @@ select is(
   (select bool_and(p.prosecdef and p.proconfig @> array['search_path=""'])
    from pg_proc p where p.pronamespace = 'public'::regnamespace and p.proname like 'admin\_%'),
   true, 'every admin function is security definer with search_path ''''');
+
+-- the emptiness check scans tables by their tenant_id column: every foreign key to tenants must be on one
+select is((select count(*)::int from pg_constraint c
+           where c.contype = 'f' and c.confrelid = 'public.tenants'::regclass
+             and (c.connamespace not in ('public'::regnamespace, 'private'::regnamespace)
+               or not exists (select 1 from pg_attribute a where a.attrelid = c.conrelid and a.attnum = any (c.conkey) and a.attname = 'tenant_id'))), 0,
+  'every foreign key to tenants is on a tenant_id column of a public or private table');
 
 -- ================================================================== reserved slugs
 select is((select bool_and(private.is_reserved_slug(s)) from unnest(array['www', 'dashboard', 'api', 'admin', 'app', 'r', 'auth', 'login', 'demo', 'e2e-x', 'e2e-run-1']) s), true, 'reserved slugs');
@@ -146,6 +153,9 @@ select throws_ok(format($$select public.admin_create_tenant(%L, %L, %L, %L, %L)$
     ('X', 'abc-', 'Europe/Bucharest', 'RON', 'menu', 'slug with a trailing hyphen'),
     ('X', 'ab_cd', 'Europe/Bucharest', 'RON', 'menu', 'slug with an underscore'),
     ('X', 'valid-slug', 'Mars/Base', 'RON', 'menu', 'unknown timezone'),
+    ('X', 'valid-slug', 'EST', 'RON', 'menu', 'a timezone abbreviation'),
+    ('X', 'valid-slug', 'Factory', 'RON', 'menu', 'the Factory zone'),
+    ('X', 'valid-slug', 'posix/Europe/Paris', 'RON', 'menu', 'a posix/ alias'),
     ('X', 'valid-slug', 'Europe/Bucharest', 'ron', 'menu', 'lower-case currency'),
     ('X', 'valid-slug', 'Europe/Bucharest', 'XXX', 'menu', 'not an ISO currency'),
     ('X', 'valid-slug', 'Europe/Bucharest', 'RON', 'gold', 'unknown plan'),
@@ -167,10 +177,13 @@ select is((select details->>'name_from' from private.admin_audit where action = 
 select pg_temp.act('00000000-0000-0000-0000-0000000000f1');
 select throws_ok($$select public.admin_update_tenant(pg_temp.tid('casa-noua'), '', 'UTC')$$, '22023', null, 'update: empty name refused');
 select throws_ok($$select public.admin_update_tenant(pg_temp.tid('casa-noua'), 'X', 'Nowhere/Land')$$, '22023', null, 'update: unknown timezone refused');
+select throws_ok($$select public.admin_update_tenant(pg_temp.tid('casa-noua'), 'X', 'EST')$$, '22023', null, 'update: a timezone abbreviation refused');
+select lives_ok($$select public.admin_update_tenant(pg_temp.tid('casa-noua'), 'Casa Noua SRL', 'UTC')$$, 'update: UTC is accepted');
+select lives_ok($$select public.admin_update_tenant(pg_temp.tid('casa-noua'), 'Casa Noua SRL', 'Europe/London')$$, 'update: and back to a region zone');
 select throws_ok($$select public.admin_update_tenant('99999999-9999-9999-9999-999999999999', 'X', 'UTC')$$, 'AD001', null, 'update: unknown tenant');
 select throws_ok($$select public.admin_update_tenant(null, 'X', 'UTC')$$, '22023', null, 'update: null tenant');
 reset role;
-select is(pg_temp.audit_for(pg_temp.tid('casa-noua')), 2, 'update: refused calls wrote no audit row');
+select is(pg_temp.audit_for(pg_temp.tid('casa-noua')), 4, 'update: refused calls wrote no audit row (create, 3 updates)');
 
 -- ================================================================== invites
 select pg_temp.act('00000000-0000-0000-0000-0000000000f1');
@@ -205,6 +218,10 @@ select is((select count(*)::int from public.admin_list_tenants('casa-noua') wher
 insert into ctx select 'reinvite', (public.admin_invite_owner(pg_temp.tid('casa-noua'), 'new.owner@test.local')).id::text;
 select is((select count(*)::int from public.admin_list_invites(pg_temp.tid('casa-noua')) where email = 'new.owner@test.local' and state = 'open_unsent'), 1, 'an expired invite can be re-issued: the new one is open');
 select is((select count(*)::int from public.admin_list_invites(pg_temp.tid('casa-noua')) where email = 'new.owner@test.local' and state = 'revoked'), 1, 'and the expired one is now Revoked');
+reset role;
+select is((select jsonb_array_length(details->'revoked_expired_invite_ids') from private.admin_audit where action = 'invite_owner' and details->>'invite_id' = (select v from ctx where k = 'reinvite')), 1, 'the invite audit row records the expired invite it revoked');
+select is((select count(*)::int from private.admin_audit where action = 'invite_owner' and tenant_id = pg_temp.tid('casa-noua') and jsonb_array_length(details->'revoked_expired_invite_ids') = 0), 2, 'and ordinary invites record none');
+select pg_temp.act('00000000-0000-0000-0000-0000000000f1');
 reset role;
 select is((select count(*)::int from public.tenant_invites where tenant_id = pg_temp.tid('casa-noua') and email = 'new.owner@test.local' and accepted_at is null and revoked_at is null), 1, 'exactly one open row per tenant and email');
 select throws_ok($$insert into public.tenant_invites (tenant_id, email) values (pg_temp.tid('casa-noua'), 'new.owner@test.local')$$, '23505', null, 'the unique index itself refuses a second open row');
@@ -389,7 +406,7 @@ select is((select count(*)::int from public.tenants where slug in ('with-area', 
 
 -- ================================================================== audit
 select pg_temp.act('00000000-0000-0000-0000-0000000000f1');
-select is((select count(*)::int from public.admin_tenant_audit(pg_temp.tid('casa-noua'))), 9, 'audit: every write of casa-noua left one row (create, update, 4 invites, revoke, reissue, plan)');
+select is((select count(*)::int from public.admin_tenant_audit(pg_temp.tid('casa-noua'))), 11, 'audit: every write of casa-noua left one row (create, 3 updates, 4 invites, revoke, reissue, plan)');
 reset role;
 insert into private.admin_audit (admin_user_id, action, tenant_id, at)
 select '00000000-0000-0000-0000-0000000000f1', 'filler', 'bbbbbbbb-0000-0000-0000-000000000001', now() + (n || ' minutes')::interval from generate_series(1, 25) n;

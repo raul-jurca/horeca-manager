@@ -1,6 +1,6 @@
 # Spec 014: Loading states with animated skeletons
 
-Author: tech lead, from the product brief of 2026-12-25 (product owner agent) · Status: draft
+Author: tech lead, from the product brief of 2026-12-25 (product owner agent) · Status: approved (product owner agent, 2026-12-25)
 
 Builds on issue #202 (design-system components). Delivered with #202, after phase 9 (006f)
 and before phase 10 (009 amendment 3).

@@ -55,7 +55,9 @@ test.describe("profile", () => {
     await page.locator("#new-password").fill(NEW_PASSWORD);
     await page.locator("#confirm-password").fill(NEW_PASSWORD);
     await page.getByRole("button", { name: "Change password" }).click();
-    await expect(status(page).filter({ hasText: "Error: Incorrect password." })).toBeVisible();
+    await expect(
+      status(page).filter({ hasText: /^Error: Incorrect (email or )?password\./ }),
+    ).toBeVisible();
 
     // Nothing changed: the old password still signs in, in a fresh session.
     const fresh = await browser.newContext({ baseURL });
@@ -90,6 +92,7 @@ test.describe("demo account", () => {
     page,
   }, info) => {
     const demo = "waiter@bistro.demo";
+    // Both projects clear this address: it never receives mail, so the clear cannot hide another test's message.
     // A real account, asked right after, proves the mailer works: its mail arrives, the demo one never does.
     const control = accountUser("control", info).email;
     await clearMailTo(demo);

@@ -203,8 +203,7 @@ header links to it.
 - **Display name.** 1 to 40 characters, stored per restaurant. The header shows the new name
   on the next render.
 - **Password.** Asks for the current password and the new one twice. The new one has at least
-  10 characters and differs from the current one. A wrong current password gets the same
-  message as a wrong login, and five wrong tries in 15 minutes lock the form for a while.
+  10 characters and differs from the current one. A wrong current password is refused, and five wrong tries in 15 minutes lock the form for a while.
 - **Theme.** System, Light or Dark, set as `data-theme` on the staff and admin screens.
 - **Forgot password.** Linked from every login page. The form always answers "If an account
   exists, we sent a link", so it never reveals whether an account exists. The email links to

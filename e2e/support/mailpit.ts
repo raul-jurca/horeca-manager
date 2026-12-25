@@ -49,9 +49,12 @@ export async function expectNoMailTo(address: string, windowMs = 4_000): Promise
  */
 export async function confirmLinkOf(message: MailMessage, origin: string): Promise<string> {
   const res = await fetch(`${MAILPIT}/message/${message.ID}`);
-  const { Text } = await json<{ Text: string }>(res, "message");
-  const match = /https?:\/\/[^\s)]+\/auth\/confirm\?[^\s)]+/.exec(Text);
-  if (!match) throw new Error(`No /auth/confirm link in the email:\n${Text}`);
-  const url = new URL(match[0]);
+  const { HTML, Text } = await json<{ HTML: string; Text: string }>(res, "message");
+  // The template is HTML only: read the href of the button; the plain text Mailpit derives is the fallback.
+  const href = /href="([^"]*\/auth\/confirm\?[^"]*)"/.exec(HTML)?.[1]?.replaceAll("&amp;", "&");
+  const plain = /https?:\/\/[^\s)<>"]+\/auth\/confirm\?[^\s)<>"]+/.exec(Text)?.[0];
+  const link = href ?? plain;
+  if (!link) throw new Error(`No /auth/confirm link in the email:\n${Text}`);
+  const url = new URL(link);
   return `${origin}${url.pathname}${url.search}`;
 }

@@ -447,7 +447,7 @@ on conflict do nothing;
 -- Waiters of e2e-service that only the account e2e (e2e/account.spec.ts) uses, so it can change a display name,
 -- a password and a theme without touching the users other specs share. One user per kind and per Playwright
 -- project (desktop, tablet), because the two projects run the same spec at the same time. They are plain waiters
--- of a non-demo tenant, with `.test` addresses (the demo guard recognises `.demo`). Ids 11111111-0000-...-0000000000a1..aa.
+-- of a non-demo tenant (they take 10 of the Service plan's 15 staff slots, so e2e-service has 3 left), with `.test` addresses (the demo guard recognises `.demo`). Ids 11111111-0000-...-0000000000a1..aa.
 do $$
 declare
   kind text;

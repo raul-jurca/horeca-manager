@@ -299,9 +299,10 @@ select pg_temp.act('00000000-0000-0000-0000-0000000000f1');
 select throws_ok($$select * from public.accept_invite('11111111-0000-0000-0000-000000000001', 'Nora')$$, '42501', 'forbidden', 'accept: the service role without a user session is forbidden');
 select throws_ok($$select * from public.my_open_invites()$$, '42501', 'forbidden', 'my_open_invites: the same');
 reset role;
--- the lock: the invite row is locked before it is read again, the tenant first (the order admin_delete_tenant uses)
-select ok(pg_get_functiondef('public.accept_invite(uuid, text)'::regprocedure) ~ 'for share;\s+if not found then perform private.invite_raise\(''invite_not_found''\); end if;\s+select \* into v_inv from public.tenant_invites i where i.id = p_invite_id for update',
-  'accept_invite locks the tenant (share) and then the invite row (for update)');
+-- the lock: the invite row is locked before it is read again, the tenant first (the order admin_delete_tenant uses),
+-- then the per-tenant staff lock (spec 006: max_staff), then the invite row
+select ok(pg_get_functiondef('public.accept_invite(uuid, text)'::regprocedure) ~ 'for share;\s+if not found then perform private.invite_raise\(''invite_not_found''\); end if;\s+perform private.staff_lock\(v_inv.tenant_id\);\s+select \* into v_inv from public.tenant_invites i where i.id = p_invite_id for update',
+  'accept_invite locks the tenant (share), then the staff lock, then the invite row (for update)');
 -- sequential stand-in for a race (the lock-order assertion above guards against regressions; a two-session test is for QA): once the first accept committed, a second one for the same invite is refused
 select pg_temp.act_auth('00000000-0000-0000-0000-00000000010c');
 select lives_ok($$select * from public.accept_invite('11111111-0000-0000-0000-00000000000b', 'Twice')$$, 'accept: the first of two accepts wins');

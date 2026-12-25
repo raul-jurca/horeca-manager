@@ -797,3 +797,19 @@ end $$;
 revoke all on function public.e2e_queue_hours(boolean) from public, anon, authenticated;
 grant execute on function public.e2e_queue_hours(boolean) to service_role;
 select public.e2e_queue_hours(true);
+
+-- Staff (spec 006): the second restaurant (barul-vechi, not a demo tenant) gets "Last active" times and one open
+-- invite, so its /manage/staff page shows a realistic list (bistro's come from seed.sql).
+update public.tenant_members m set last_seen_at = now() - make_interval(mins => d.mins)
+from (values
+  ('11111111-0000-0000-0000-000000000003'::uuid, 25),
+  ('11111111-0000-0000-0000-000000000004'::uuid, 90),
+  ('11111111-0000-0000-0000-000000000005'::uuid, 240),
+  ('11111111-0000-0000-0000-000000000007'::uuid, 1500),
+  ('11111111-0000-0000-0000-000000000009'::uuid, 600)
+) as d(user_id, mins)
+where m.tenant_id = '10000000-0000-0000-0000-000000000002' and m.user_id = d.user_id;
+
+insert into public.tenant_invites (tenant_id, email, role, sent_at, expires_at) values
+  ('10000000-0000-0000-0000-000000000002', 'new.waiter@barul-vechi.demo', 'waiter', now(), now() + interval '7 days')
+on conflict do nothing;

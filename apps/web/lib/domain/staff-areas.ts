@@ -20,7 +20,11 @@ export const STAFF_AREAS = {
   // `routes`: first sub-segment -> feature, replacing the area's own `feature` for that route.
   // `/manage/qr` is listed although it equals the default, so the map names every gated route.
   manage: { roles: ["owner", "manager"], feature: "menu_admin", routes: { qr: "menu_admin" } },
-  pos: { roles: null, feature: "pos", routes: { kitchen: "kds", bar: "kds" } },
+  pos: {
+    roles: null,
+    feature: "pos",
+    routes: { kitchen: "kds", bar: "kds", reservations: "reservations" },
+  },
   // "My account" (spec 010 AC 1): every member, on every plan, so no feature.
   account: { roles: null, feature: null, routes: {} },
 } as const satisfies Record<
@@ -121,6 +125,35 @@ export function featuresForPath(relPath: string): Feature[] {
     const routes: Readonly<Record<string, Feature>> = config.routes;
     const feature = Object.hasOwn(routes, sub) ? (routes[sub] as Feature) : config.feature;
     if (feature) out.add(feature);
+  }
+  return [...out];
+}
+
+/**
+ * Public (no login) tenant paths that need a plan feature: the booking page `/book` (spec 004 AC 4).
+ * Exact paths only. `/book/<token>`, the private link, deliberately needs no feature: it keeps working
+ * after a downgrade so the guest can still see and cancel (AC 7).
+ */
+export const PUBLIC_FEATURE_PATHS = { book: "reservations" } as const satisfies Record<
+  string,
+  Feature
+>;
+
+/**
+ * Features a PUBLIC tenant-relative path needs: `/book` and only `/book` (a trailing slash and the
+ * encoded or `.rsc` variants count; `/book/<anything>` does not). Every decoded form and both segment
+ * readings are checked and any hit counts, so an encoding trick can only make the gate stricter.
+ */
+export function publicFeaturesForPath(relPath: string): Feature[] {
+  const out = new Set<Feature>();
+  for (const candidate of pathCandidates(relPath)) {
+    for (const segments of segmentViews(candidate)) {
+      if (segments.length !== 1) continue;
+      const name = bareSegment(segments[0] ?? "");
+      if (Object.hasOwn(PUBLIC_FEATURE_PATHS, name)) {
+        out.add(PUBLIC_FEATURE_PATHS[name as keyof typeof PUBLIC_FEATURE_PATHS]);
+      }
+    }
   }
   return [...out];
 }

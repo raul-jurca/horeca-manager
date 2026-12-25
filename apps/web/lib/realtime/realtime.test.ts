@@ -71,3 +71,11 @@ describe("debounce", () => {
     expect(fn).not.toHaveBeenCalled();
   });
 });
+
+describe("reservations topic (spec 004)", () => {
+  it("names the channel tenant:<id>:reservations", () => {
+    expect(tenantChannelName("11111111-1111-4111-8111-111111111111", "reservations")).toBe(
+      "tenant:11111111-1111-4111-8111-111111111111:reservations",
+    );
+  });
+});

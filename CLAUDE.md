@@ -83,7 +83,9 @@ are described in the README as the production architecture only.
   `server-only`, and only for jobs that truly need it (seed, nightly reset).
   One more use is allowed: platform admin writes and invite emails, only behind
   `requireAdminResult()` / `requireAdmin()` through `adminRpc`, with the admin id taken
-  from `auth.getUser()` (ADR 0011).
+  from `auth.getUser()` (ADR 0011). Another: `deliver(ids)` in `lib/notifications/deliver.ts`
+  sends the outbox rows a reservation action just queued, and writes only their status
+  fields (ADR 0012).
 - Every new table ships with a pgTAP test proving tenant A cannot read or write
   tenant B's rows.
 

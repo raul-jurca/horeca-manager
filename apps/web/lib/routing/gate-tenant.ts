@@ -2,10 +2,17 @@ import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
 import { idSchema, memberContextSchema } from "@repo/shared";
 import { safeNext } from "@/lib/auth/safe-next";
-import { featuresForPath, loginNextFor, roleMayOpen, staffAreaOf } from "@/lib/domain/staff-areas";
+import {
+  featuresForPath,
+  loginNextFor,
+  publicFeaturesForPath,
+  roleMayOpen,
+  staffAreaOf,
+} from "@/lib/domain/staff-areas";
 import { NOT_FOUND_PATH, decideRoute, resolveTenantRoute } from "@/lib/domain/tenant-host";
 import type { SessionRefresh } from "@/lib/supabase/proxy";
 import { menuItemExists } from "@/lib/tenant/proxy-menu-item";
+import { missingTenantFeature } from "@/lib/tenant/proxy-plan";
 import { lookupTenantId } from "@/lib/tenant/proxy-tenant";
 import { rootDomain } from "./route-request";
 import { buildTenantHref } from "./tenant-path";
@@ -79,7 +86,10 @@ export async function gateTenantRequest(
     url.pathname = NOT_FOUND_PATH;
     return NextResponse.rewrite(url, init);
   }
-  if (!area) return menuItemGate(request, relPath, tenantId, init);
+  if (!area) {
+    const locked = await publicFeatureGate(request, relPath, slug, tenantId, init);
+    return locked ?? menuItemGate(request, relPath, tenantId, init);
+  }
 
   const supabase = session.supabase;
   let userId: string | null = null;
@@ -123,6 +133,30 @@ export async function gateTenantRequest(
     return rewriteTo(request, init, `/r/${slug}/${NOT_IN_PLAN_SEGMENT}/${locked}`);
   }
   return null;
+}
+
+/**
+ * `/book` needs the plan feature `reservations` for everyone, signed in or not (spec 004 AC 4): the
+ * not-in-plan page. The plan is read fresh (no cache, spec 013 AC 11). A Server Action POST is answered
+ * by the action, whose database function raises the same plan error. A failed lookup is a 503.
+ */
+async function publicFeatureGate(
+  request: NextRequest,
+  relPath: string,
+  slug: string,
+  tenantId: string,
+  init: { request: { headers: Headers } },
+): Promise<NextResponse | null> {
+  const needed = publicFeaturesForPath(relPath);
+  if (needed.length === 0 || isServerActionRequest(request)) return null;
+  let missing: string | null;
+  try {
+    missing = await missingTenantFeature(tenantId, needed);
+  } catch {
+    return unavailable();
+  }
+  if (!missing) return null;
+  return rewriteTo(request, init, `/r/${slug}/${NOT_IN_PLAN_SEGMENT}/${missing}`);
 }
 
 function isServerActionRequest(request: NextRequest): boolean {

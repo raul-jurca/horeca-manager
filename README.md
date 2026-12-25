@@ -1,13 +1,13 @@
 # Restaurant Platform
 
-A multi-tenant management platform for restaurants and bars. Each restaurant is a
-tenant with its own public page and QR menu, a POS for waiters, a kitchen display,
-online reservations and a queue that mixes online and walk-in guests. It is a
-portfolio project and a learning project for Next.js and for agent-driven
-development. All data is fictional.
+A multi-tenant product with subscription plans (Menu, Service and Full) and a demo
+restaurant. Each restaurant is a tenant with its own public page and QR menu, a POS for
+waiters, a kitchen display, online reservations and a queue that mixes online and walk-in
+guests. The plan decides which features a restaurant can use. It is a portfolio project
+and a learning project for Next.js and for agent-driven development. All data is fictional.
 
-Status: phase 4 of 13 (product tenancy and plans, in progress). Phase 3 (POS) is done.
-See [docs/ROADMAP.md](docs/ROADMAP.md).
+Status: phase 4 of 13 (product tenancy and plans, in progress, 013b P6 open). Phase 3
+(POS) is done. See [docs/ROADMAP.md](docs/ROADMAP.md).
 
 ## Live demo
 
@@ -15,7 +15,8 @@ Coming in phase 10. There is no public URL yet.
 
 The demo restaurant is Bistro Central (`bistro`, flagged `is_demo` in the database). The
 platform page has a "Try the demo" entry that opens its login page. The password for every
-demo account is `Password@123!`.
+demo account is `Password@123!`. On its staff pages, the demo banner has a plan dropdown,
+so a visitor can switch the plan and see the locked sections change at once. See [ADR 0008](docs/adr/0008-demo-tenant.md).
 
 | Email                 | Role    | One-click button  |
 | --------------------- | ------- | ----------------- |
@@ -86,9 +87,16 @@ Phase 3 (POS, done; see the POS section):
 - Order numbers per restaurant, and staff display names
 - Live updates through Realtime
 
+Phase 4 (product tenancy and plans, in progress; see [Plans](#plans)):
+
+- Plans Menu, Service and Full, with features and limits stored as data
+- Feature guards in the database, on the server and in the proxy, with a "Not in your plan"
+  page
+- Demo plan dropdown, at most one change per 5 seconds, with live refresh on every device
+- The demo flag (`is_demo`) replaces the `DEMO_MODE` setting
+
 Later phases (see [docs/ROADMAP.md](docs/ROADMAP.md)):
 
-- Phase 4: product tenancy and plans (Menu, Service and Full)
 - Phase 5: platform admin, tenant list and currency
 - Phase 6: accounts: profile, password change and invites
 - Phase 7: online reservations with time slots, table assignment and no-shows
@@ -97,6 +105,25 @@ Later phases (see [docs/ROADMAP.md](docs/ROADMAP.md)):
 - Phase 10: offline order queue (PWA), nightly demo reset, rate limiting, deploy
 - Phase 11 to 13: guest requests from table QR codes, floor and POS extras, and
   multi-language UI (always last)
+
+## Plans
+
+Each restaurant has one plan. The plan decides which features it can use. A locked
+section shows "Not in your plan" and the lowest plan that includes it. The guards are
+the source of truth: the navigation only hides locked sections.
+
+| Plan    | Includes                                                                                                                                                                | Staff / areas |
+| ------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------- |
+| Menu    | Public page, QR menu, menu, hours and profile admin, money display                                                                                                      | 3 / 1         |
+| Service | Menu, plus POS (table map, orders, bills, splits, tips, orders list, sold-out switch), kitchen and bar displays, 2D map editor, today's stats, move order, staff search | 15 / 3        |
+| Full    | Service, plus reservations, queue, guest requests, week and month stats, join tables, Hot and Cold stations, 3D map                                                     | unlimited     |
+
+Sign-in works on every plan. The limits are stored now and enforced when staff and areas
+are managed (phases 5 and 9).
+
+- The demo restaurant's plan dropdown switches its plan. Other restaurants have no dropdown.
+- Plans are data: the tiers are rows in the migration and seed, not code. See
+  [ADR 0009](docs/adr/0009-plans-and-feature-guards.md).
 
 ## Public page and QR menu
 
@@ -261,7 +288,7 @@ flowchart LR
   subgraph supa ["Supabase"]
     auth["Auth<br/>email and password"]
     db[("Postgres<br/>tenant_id on every table, RLS<br/>POS writes through functions only")]
-    rt["Realtime<br/>private topic tenant:id:orders"]
+    rt["Realtime<br/>private topics tenant:id:orders and tenant:id:plan"]
   end
   browser --> proxy
   proxy --> rsc
@@ -279,6 +306,8 @@ flowchart LR
   ([ADR 0002](docs/adr/0002-tenant-resolution.md), [ADR 0004](docs/adr/0004-cache-components.md)).
 - The database enforces tenant isolation with RLS, even when app code does not
   ([ADR 0003](docs/adr/0003-rls-multi-tenancy.md)).
+- A plan feature is checked in three places: the proxy, the server and the database
+  ([ADR 0009](docs/adr/0009-plans-and-feature-guards.md)).
 - The POS writes go through database functions only. Realtime sends a reload signal on
   a private channel, and clients reload their snapshot
   ([ADR 0006](docs/adr/0006-pos-data-model-and-writes.md)).

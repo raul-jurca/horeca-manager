@@ -102,6 +102,7 @@ export async function getOpenOrders(slug: string): Promise<OpenOrdersSnapshot> {
   return {
     tenantId: tenant.id,
     format: tenant.format,
+    timezone: tenant.timezone,
     serverTime: new Date().toISOString(),
     orders: sorted,
     openCount: sorted.length,

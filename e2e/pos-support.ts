@@ -14,6 +14,16 @@ export const TENANT_ID = {
 } as const;
 export type Slug = keyof typeof TENANT_ID;
 
+// Bill specs (003c2) get their own tables E2E-BL1..BL6 in the Bistro "E2E" area, because E2E-1..4 and the
+// stool are already owned by pos-orders and pos-map and files of the `pos` project run in parallel.
+const BISTRO_E2E_AREA = "a0000000-0000-0000-0001-000000000003";
+export const BILL_TABLES = Array.from({ length: 6 }, (_, i) => ({
+  id: `d0000000-0000-0000-0001-0000000000${40 + i + 1}`,
+  label: `E2E-BL${i + 1}`,
+}));
+/** Bill table 1..6 (Bistro). */
+export const billTable = (n: number) => BILL_TABLES[n - 1]!;
+
 /** The "E2E" area tables of the seed. Each test owns one of them. */
 export const E2E_TABLES = {
   // Barul Vechi ids start at 013. The first four are the squares; the last is the stool E2E-S1 (amendment 3).
@@ -72,6 +82,19 @@ export async function cleanTables(tableIds: readonly string[]): Promise<void> {
   if (orders.error) throw new Error(`cleanup: ${orders.error.message}`);
   const ids = orders.data.map((o) => o.id as string);
   if (ids.length === 0) return;
+  // payment_lines (003c) reference payments and order lines: they go first.
+  const pays = await db.from("payments").select("id").in("order_id", ids);
+  if (pays.error) throw new Error(`cleanup: ${pays.error.message}`);
+  if (pays.data.length > 0) {
+    const res = await db
+      .from("payment_lines")
+      .delete()
+      .in(
+        "payment_id",
+        pays.data.map((p) => p.id as string),
+      );
+    if (res.error) throw new Error(`cleanup payment_lines: ${res.error.message}`);
+  }
   for (const table of ["payments", "order_lines", "orders"] as const) {
     const col = table === "orders" ? "id" : "order_id";
     const res = await db.from(table).delete().in(col, ids);
@@ -80,7 +103,11 @@ export async function cleanTables(tableIds: readonly string[]): Promise<void> {
 }
 
 export const cleanAllE2eTables = () =>
-  cleanTables([...E2E_TABLES.bistro, ...E2E_TABLES["barul-vechi"]]);
+  cleanTables([
+    ...E2E_TABLES.bistro,
+    ...E2E_TABLES["barul-vechi"],
+    ...BILL_TABLES.map((t) => t.id),
+  ]);
 
 /** Orders on a table, read with the service role (assertions only). */
 export async function ordersOn(tableId: string) {
@@ -269,4 +296,85 @@ export async function openOrderAs(email: string, slug: Slug, tableId: string): P
     "open",
   ) as { id: string };
   return order.id;
+}
+
+/** Create the bill tables when missing, and clear their orders (service role, local only). */
+export async function ensureBillTables(): Promise<void> {
+  const db = serviceClient();
+  const res = await db.from("dining_tables").upsert(
+    BILL_TABLES.map((t, i) => ({
+      id: t.id,
+      tenant_id: TENANT_ID.bistro,
+      area_id: BISTRO_E2E_AREA,
+      label: t.label,
+      seats: 4,
+      shape: "square",
+      width: 1,
+      height: 1,
+      pos_x: i,
+      pos_y: 2,
+    })),
+    { onConflict: "id", ignoreDuplicates: true },
+  );
+  if (res.error) throw new Error(`bill tables: ${res.error.message}`);
+  await cleanTables(BILL_TABLES.map((t) => t.id));
+}
+
+/** Kitchen prepares and readies a line, then a waiter serves it: the order can then be closed. */
+export async function serveLines(slug: Slug, lineIds: string[]): Promise<void> {
+  const waiter = await signedIn(`waiter@${slug}.demo`);
+  for (const id of lineIds) {
+    await kitchenSetLine(slug, id, "preparing");
+    await kitchenSetLine(slug, id, "ready");
+    must(
+      await waiter.rpc("pos_set_line_status", {
+        p_tenant_id: TENANT_ID[slug],
+        p_line_id: id,
+        p_status: "served",
+      }),
+      "serve",
+    );
+  }
+}
+
+/** Add one line to an open order and send it, as another device would (real role). */
+export async function sendMoreAs(
+  email: string,
+  slug: Slug,
+  orderId: string,
+  item: { id: string },
+  quantity = 1,
+): Promise<string> {
+  const user = await signedIn(email);
+  const p_tenant_id = TENANT_ID[slug];
+  const line = must(
+    await user.rpc("pos_add_line", {
+      p_tenant_id,
+      p_order_id: orderId,
+      p_menu_item_id: item.id,
+      p_quantity: quantity,
+      p_note: "",
+      p_client_key: crypto.randomUUID(),
+    }),
+    "add line",
+  ) as { id: string };
+  const current = must(
+    await user.from("orders").select("version").eq("id", orderId).single(),
+    "read version",
+  ) as { version: number };
+  must(
+    await user.rpc("pos_send_order", {
+      p_tenant_id,
+      p_order_id: orderId,
+      p_expected_version: current.version,
+    }),
+    "send",
+  );
+  return line.id;
+}
+
+/** Set a menu item's `available` flag (service role, local only). Used to restore it in `finally`. */
+export async function setItemAvailable(itemId: string, available: boolean): Promise<void> {
+  const res = await serviceClient().from("menu_items").update({ available }).eq("id", itemId);
+  if (res.error) throw new Error(`menu item: ${res.error.message}`);
 }

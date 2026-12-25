@@ -133,3 +133,50 @@ text never reaches the UI. `POS_ERROR_CODES` in `packages/shared` mirrors the ta
   orders.
 - On a hosted Supabase project, Realtime "Allow public access" must be off
   (README, production notes).
+
+## 2026-12-25: payments, splits and closed-order money
+
+Spec 003 amendments 4 and 5 add payments by item, equal splits, tips and the money
+format. This section records how they fit the rules above. The rules above still hold.
+
+**Decision**
+
+- **Payments.** `payments` gets `kind` (`amount`, `items` or `equal_part`) and `tip_minor`.
+  `payment_lines` has one row per line and number of units that an items payment pays.
+- **Server-computed amounts.** The server computes an items payment from the stored unit
+  prices. For an equal part, the client sends the amount it showed, and the server rejects
+  it (`part_amount_changed`) if its own figure differs. A tip is stored as received. It
+  never changes the balance, and the server never recomputes it.
+- **Split state on the order.** `orders` gets `split_parts`, `split_base_minor` and
+  `split_seq`. A split is stored, not kept on the screen. A partial unique index allows
+  one payment per part of the current `split_seq`. A payment for an earlier `split_seq`
+  fails and is never applied to the new split.
+- **Self-clear rule.** A split clears in the same transaction as the event that breaks it,
+  and the version is bumped. That covers a balance of 0 with unpaid parts, a balance smaller
+  than the unpaid parts, and every part paid with a balance left (for example after a
+  line is sent). Send, void line, void payment and record payment all apply it.
+- **Closed-order money (variant C).** Payments and `payment_lines` of a closed or cancelled
+  order are readable only by owners and managers. The check is `private.order_is_open`,
+  a definer helper, so it does not depend on the caller's own read access to `orders`.
+  Payments of open orders stay readable by every member with `pos`, because the bill needs
+  them. `orders` and `order_lines` stay readable by members with `pos` or `kds`, so the
+  kitchen Recall still works.
+
+**Remaining limit.** Waiters and hosts can still read the contents of past orders through
+the API. That includes the lines, the notes, the unit prices and the names, so the totals
+of closed orders can be worked out. Variant C protects the payments only. Accepted for
+phase 3. A later change could move closed orders to a separate read path.
+
+**Replayed `client_key`.** A repeated `client_key` with the same payload returns the stored
+payment, as the idempotency rule above says. If that payment was voided later, the replay returns it with
+`voided_at` set, and it does not count as paid. This can show a closed payment to a
+member who already knows the key and the payload. Accepted as low risk: no money moves,
+and the caller already has the data.
+
+**Consequences**
+
+- The split and payment rules are guarded by the Vitest tests of `lib/domain/bill.ts` and
+  by the pgTAP tests of the payment functions (spec 003 amendment 4, AC 14 and 15). A change
+  to a rule changes both.
+- The demo reset function also clears `payment_lines` and restores the money format
+  (migration `20261227000000_split_payments_money_format.sql`).

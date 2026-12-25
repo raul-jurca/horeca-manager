@@ -1,7 +1,9 @@
 "use client";
 
 import type { Order, OrderLine, TenantMoneyFormat, TenantRole } from "@repo/shared";
-import { Badge, Button, ReceiptIcon, UserIcon } from "@/components/ui";
+import Link from "next/link";
+import { Badge, Button, ReceiptIcon, UserIcon, buttonClasses } from "@/components/ui";
+import { BILL_COPY } from "@/lib/copy/pos";
 import { OrderLineRow, type OrderLineHandlers } from "./OrderLineRow";
 import { orderControls } from "./order-rules";
 import { pluralize } from "./table-view";
@@ -25,6 +27,7 @@ export function OrderPanel({
   role,
   busy,
   handlers,
+  billHref,
 }: {
   order: Order;
   lines: OrderLine[];
@@ -32,6 +35,8 @@ export function OrderPanel({
   role: TenantRole;
   busy: boolean;
   handlers: OrderPanelHandlers;
+  /** The bill screen of this order; every role may open it (a host reads it only). */
+  billHref?: string;
 }) {
   const c = orderControls(role, order, lines);
   return (
@@ -101,6 +106,12 @@ export function OrderPanel({
           ))}
         </ul>
       )}
+
+      {billHref && order.status === "open" ? (
+        <Link href={billHref} className={buttonClasses({ variant: "outline", size: "md" })}>
+          <ReceiptIcon size={18} /> {BILL_COPY.openBill}
+        </Link>
+      ) : null}
 
       {c.canWrite ? (
         <div className="flex flex-col gap-2 border-t border-line pt-3">

@@ -192,7 +192,8 @@ describe("actions by status", () => {
   const names = () =>
     within(screen.getByTestId("detail-panel"))
       .getAllByRole("button")
-      .map((b) => b.textContent);
+      // a PendingButton also holds its (hidden) pending label
+      .map((b) => b.textContent?.replace("Saving…", ""));
 
   it("a booked booking: Arrived, Change table, Change time, No-show, Cancel", () => {
     setup(makeSnapshot({ reservations: [makeRow()] }));

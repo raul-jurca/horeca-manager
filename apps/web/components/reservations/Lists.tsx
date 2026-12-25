@@ -1,5 +1,4 @@
-import { ClockIcon, cn } from "@/components/ui";
-import { Button } from "@/components/ui";
+import { Button, ClockIcon, EmptyState, cn } from "@/components/ui";
 import { reservationsCopy } from "@/lib/copy/reservations";
 import { formatClock, formatWhen, isActiveStatus } from "@/lib/domain/reservations/staff-view";
 import type { MessageRow, StaffReservationRow } from "@/lib/reservations/types";
@@ -25,7 +24,7 @@ export function RequestList({
   onConfirm: (row: StaffReservationRow) => void;
   onDecline: (row: StaffReservationRow) => void;
 }) {
-  if (rows.length === 0) return <p className="text-body text-ink-muted">{copy.noRequests}</p>;
+  if (rows.length === 0) return <EmptyState title={copy.noRequests} as="p" compact />;
   return (
     <ul className="grid gap-3 md:grid-cols-2" data-testid="to-confirm-list">
       {rows.map((r) => (
@@ -80,7 +79,7 @@ export function DayList({
   selectedId: string | null;
   onSelect: (id: string) => void;
 }) {
-  if (rows.length === 0) return <p className="text-body text-ink-muted">{copy.noBookings}</p>;
+  if (rows.length === 0) return <EmptyState title={copy.noBookings} as="p" compact />;
   return (
     <ul aria-label={copy.listLabel} className="flex flex-col gap-2" data-testid="day-list">
       {rows.map((r) => {
@@ -126,7 +125,7 @@ export function DayList({
 
 /** Messages that did not go out (queued, sending, held, failed), oldest first, with the way to call. */
 export function MessageList({ rows, timeZone }: { rows: readonly MessageRow[]; timeZone: string }) {
-  if (rows.length === 0) return <p className="text-body text-ink-muted">{copy.noMessages}</p>;
+  if (rows.length === 0) return <EmptyState title={copy.noMessages} as="p" compact />;
   return (
     <ul className="flex flex-col gap-2" data-testid="message-list">
       {rows.map((m) => (

@@ -208,6 +208,8 @@ export const queueCopy = {
     noShowFor: (name: string) => `Mark ${name} as no-show`,
     removeFor: (name: string) => `Remove ${name}`,
     cancel: "Cancel",
+    /** Label of a submit button while its action is pending (spec 014 AC 7). */
+    pending: "Saving…",
     close: "Close",
     footnote:
       "Estimates come from the tables that free up. Guests who joined online get a notification when you call them.",

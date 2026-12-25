@@ -2,7 +2,7 @@
 
 import { RESERVATION_REASON_MAX } from "@repo/shared";
 import { useId, useState, type FormEvent, type ReactNode } from "react";
-import { Button, FieldError, Input, Label, Modal } from "@/components/ui";
+import { Button, Input, Modal, Notice, PendingButton, Textarea } from "@/components/ui";
 import { localDayString } from "@/lib/domain/reservations/day";
 import { reservationsCopy } from "@/lib/copy/reservations";
 import type { StaffReservationRow } from "@/lib/reservations/types";
@@ -31,9 +31,15 @@ function Footer({
       <Button variant="outline" onClick={onClose} disabled={busy}>
         {copy.dialog.cancel}
       </Button>
-      <Button type="submit" variant={variant} loading={busy} disabled={disabled}>
+      <PendingButton
+        type="submit"
+        variant={variant}
+        pending={busy}
+        pendingLabel={copy.dialog.pending}
+        disabled={disabled}
+      >
         {submitLabel}
-      </Button>
+      </PendingButton>
     </div>
   );
 }
@@ -58,12 +64,7 @@ function useSubmit(run: () => SubmitResult) {
 
 export function Problem({ children }: { children: ReactNode }) {
   if (!children) return null;
-  return (
-    <p role="alert" className="text-body font-medium text-danger-ink">
-      <span aria-hidden="true">! </span>
-      {children}
-    </p>
-  );
+  return <Notice tone="danger">{children}</Notice>;
 }
 
 /** Decline and cancel: the reason is required and is sent to the guest. */
@@ -95,20 +96,15 @@ export function ReasonDialog({
   return (
     <Modal open onClose={busy ? () => {} : onClose} title={title}>
       <form onSubmit={handle} className="flex flex-col gap-3" noValidate>
-        <div className="flex flex-col gap-1.5">
-          <Label htmlFor={id}>{copy.reasonLabel}</Label>
-          <textarea
-            id={id}
-            rows={3}
-            maxLength={RESERVATION_REASON_MAX}
-            value={reason}
-            onChange={(e) => setReason(e.target.value)}
-            aria-invalid={fieldError ? true : undefined}
-            aria-describedby={fieldError ? `${id}-error` : undefined}
-            className="rounded-field border border-line-strong bg-surface p-3 text-base text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-ink"
-          />
-          <FieldError id={`${id}-error`}>{fieldError}</FieldError>
-        </div>
+        <Textarea
+          id={id}
+          label={copy.reasonLabel}
+          rows={3}
+          maxLength={RESERVATION_REASON_MAX}
+          value={reason}
+          onChange={(e) => setReason(e.target.value)}
+          error={fieldError ?? undefined}
+        />
         <Problem>{error}</Problem>
         <Footer submitLabel={submitLabel} busy={busy} variant="danger" onClose={onClose} />
       </form>

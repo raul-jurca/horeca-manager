@@ -103,7 +103,6 @@ export const reservationsCopy = {
     noTable: "No table",
     tableName: (label: string) => `Table ${label}`,
     busy: "Still saving. Try again in a moment.",
-    loading: "Loading reservations…",
     noBookings: "No bookings for this day.",
     noRequests: "Nothing to confirm.",
     noMessages: "No unsent messages.",
@@ -139,6 +138,8 @@ export const reservationsCopy = {
     listLabel: "Bookings of the day",
     openDetails: (name: string, time: string) => `Open booking of ${name} at ${time}`,
     detail: {
+      /** Label of the panel's own action buttons while the write is in flight. */
+      pending: "Saving…",
       label: "Booking details",
       close: "Close",
       phone: "Phone",
@@ -160,6 +161,8 @@ export const reservationsCopy = {
     },
     dialog: {
       cancel: "Back",
+      /** Label of a submit button while its action is pending (spec 014 AC 7). */
+      pending: "Saving…",
       confirmTitle: "Confirm booking",
       confirmBody: "Pick a table. The smallest free table that fits is selected.",
       confirmSubmit: "Confirm booking",

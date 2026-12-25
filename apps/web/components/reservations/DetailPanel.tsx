@@ -1,6 +1,13 @@
 import Link from "next/link";
 import { useEffect, useRef } from "react";
-import { Button, CloseIcon, buttonClasses } from "@/components/ui";
+import {
+  Button,
+  CloseIcon,
+  DescriptionList,
+  Notice,
+  PendingButton,
+  buttonClasses,
+} from "@/components/ui";
 import { reservationsCopy } from "@/lib/copy/reservations";
 import {
   formatClock,
@@ -29,6 +36,7 @@ export function DetailPanel({
   timeZone,
   nowMs,
   busy,
+  pendingAction = null,
   error,
   tableHref,
   onAction,
@@ -40,6 +48,8 @@ export function DetailPanel({
   /** Server time, for the no-show window. */
   nowMs: number;
   busy: boolean;
+  /** The write that this panel started and that is in flight, for its pending label. */
+  pendingAction?: "arrived" | "no_show" | null;
   error: PanelError | null;
   /** The order screen of the booking's table, when the role may open it. */
   tableHref: string | null;
@@ -95,34 +105,46 @@ export function DetailPanel({
         </div>
       </div>
 
-      <dl className="mt-3 grid grid-cols-[6rem_minmax(0,1fr)] gap-x-3 gap-y-2 text-body">
-        <dt className="text-ink-muted">{copy.detail.phone}</dt>
-        <dd>
-          <a
-            href={`tel:${row.phone}`}
-            aria-label={copy.detail.callGuest(row.phone)}
-            className="tn inline-flex min-h-11 items-center font-medium text-brand-ink underline focus-ring"
-          >
-            {row.phone}
-          </a>
-        </dd>
-        <dt className="text-ink-muted">{copy.detail.table}</dt>
-        <dd className="tn">{tableLabel ?? copy.noTable}</dd>
-        <dt className="text-ink-muted">{copy.detail.source}</dt>
-        <dd>{row.source === "online" ? copy.detail.sourceOnline : copy.detail.sourceStaff}</dd>
-        <dt className="text-ink-muted">{copy.detail.note}</dt>
-        <dd className="break-words">
-          {row.note ?? <span className="text-ink-muted">{copy.detail.noNote}</span>}
-        </dd>
-      </dl>
+      <DescriptionList
+        layout="inline"
+        dense
+        className="mt-3"
+        items={[
+          {
+            key: "phone",
+            term: copy.detail.phone,
+            details: (
+              <a
+                href={`tel:${row.phone}`}
+                aria-label={copy.detail.callGuest(row.phone)}
+                className="tn inline-flex min-h-11 items-center font-medium text-brand-ink underline focus-ring"
+              >
+                {row.phone}
+              </a>
+            ),
+          },
+          { key: "table", term: copy.detail.table, details: tableLabel ?? copy.noTable },
+          {
+            key: "source",
+            term: copy.detail.source,
+            details: row.source === "online" ? copy.detail.sourceOnline : copy.detail.sourceStaff,
+          },
+          {
+            key: "note",
+            term: copy.detail.note,
+            details: (
+              <span className="break-words">
+                {row.note ?? <span className="text-ink-muted">{copy.detail.noNote}</span>}
+              </span>
+            ),
+          },
+        ]}
+      />
 
       {error ? (
-        <div role="alert" className="mt-3 text-body font-medium text-danger-ink">
-          <p>
-            <span aria-hidden="true">! </span>
-            {error.message}
-          </p>
-        </div>
+        <Notice tone="danger" className="mt-3">
+          {error.message}
+        </Notice>
       ) : null}
 
       {actions.length > 0 ? (
@@ -133,13 +155,15 @@ export function DetailPanel({
             </Button>
           ) : null}
           {has("arrived") ? (
-            <Button
+            <PendingButton
               variant={occupied ? "outline" : "primary"}
+              pending={busy && pendingAction === "arrived"}
+              pendingLabel={copy.detail.pending}
               disabled={busy}
               onClick={() => onAction("arrived")}
             >
               {copy.arrived}
-            </Button>
+            </PendingButton>
           ) : null}
           {has("change_table") ? (
             <Button
@@ -156,8 +180,10 @@ export function DetailPanel({
             </Button>
           ) : null}
           {has("no_show") ? (
-            <Button
+            <PendingButton
               variant="outline"
+              pending={busy && pendingAction === "no_show"}
+              pendingLabel={copy.detail.pending}
               disabled={busy}
               aria-describedby={noShowOpen ? undefined : noShowHint}
               data-too-early={noShowOpen ? undefined : "true"}
@@ -165,7 +191,7 @@ export function DetailPanel({
               onClick={() => onAction("no_show")}
             >
               {copy.noShow}
-            </Button>
+            </PendingButton>
           ) : null}
           {has("decline") ? (
             <Button variant="outline" disabled={busy} onClick={() => onAction("decline")}>

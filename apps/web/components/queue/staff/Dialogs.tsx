@@ -3,7 +3,7 @@
 import { QUEUE_REASON_MAX, type QueueFreeTable } from "@repo/shared";
 import { useEffect, useId, useState, type FormEvent, type ReactNode } from "react";
 import { getQueueFreeTablesAction } from "@/app/r/[tenant]/pos/queue/actions";
-import { Button, FieldError, Label, Modal, cn } from "@/components/ui";
+import { Button, Modal, Notice, PendingButton, Textarea, cn } from "@/components/ui";
 import { queueCopy } from "@/lib/copy/queue";
 import { defaultTableId, orderTablesForEntry } from "@/lib/domain/queue/staff-view";
 import { formatClock } from "@/lib/domain/reservations/staff-view";
@@ -17,12 +17,7 @@ export type SubmitResult = Promise<string | null>;
 
 export function Problem({ children }: { children: ReactNode }) {
   if (!children) return null;
-  return (
-    <p role="alert" className="text-body font-medium text-danger-ink">
-      <span aria-hidden="true">! </span>
-      {children}
-    </p>
-  );
+  return <Notice tone="danger">{children}</Notice>;
 }
 
 function Footer({
@@ -43,9 +38,15 @@ function Footer({
       <Button variant="outline" onClick={onClose} disabled={busy}>
         {copy.cancel}
       </Button>
-      <Button type="submit" variant={variant} loading={busy} disabled={disabled}>
+      <PendingButton
+        type="submit"
+        variant={variant}
+        pending={busy}
+        pendingLabel={copy.pending}
+        disabled={disabled}
+      >
         {submitLabel}
-      </Button>
+      </PendingButton>
     </div>
   );
 }
@@ -215,10 +216,7 @@ export function TableDialog({
           ) : res.status === "error" ? (
             <Problem>{res.message}</Problem>
           ) : noTable && mode === "seat" ? (
-            <p role="alert" className="text-body font-medium text-danger-ink">
-              <span aria-hidden="true">! </span>
-              {copy.noFreeTable}
-            </p>
+            <Notice tone="danger">{copy.noFreeTable}</Notice>
           ) : (
             <TableChoices
               tables={ordered}
@@ -267,20 +265,15 @@ export function RemoveDialog({
   return (
     <Modal open onClose={busy ? () => {} : onClose} title={copy.removeTitle(entry.name)}>
       <form onSubmit={handle} className="flex flex-col gap-3" noValidate>
-        <div className="flex flex-col gap-1.5">
-          <Label htmlFor={id}>{copy.removeReason}</Label>
-          <textarea
-            id={id}
-            rows={3}
-            maxLength={QUEUE_REASON_MAX}
-            value={reason}
-            onChange={(e) => setReason(e.target.value)}
-            aria-invalid={fieldError ? true : undefined}
-            aria-describedby={fieldError ? `${id}-error` : undefined}
-            className="rounded-field border border-line-strong bg-surface p-3 text-base text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-ink"
-          />
-          <FieldError id={`${id}-error`}>{fieldError}</FieldError>
-        </div>
+        <Textarea
+          id={id}
+          label={copy.removeReason}
+          rows={3}
+          maxLength={QUEUE_REASON_MAX}
+          value={reason}
+          onChange={(e) => setReason(e.target.value)}
+          error={fieldError ?? undefined}
+        />
         <Problem>{error}</Problem>
         <Footer submitLabel={copy.removeSubmit} busy={busy} variant="danger" onClose={onClose} />
       </form>

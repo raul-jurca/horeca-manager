@@ -11,7 +11,7 @@ import {
   type UpdateReservationSettingsInput,
 } from "@repo/shared";
 import { useId, useState, type FormEvent } from "react";
-import { Button, Input, Modal } from "@/components/ui";
+import { Button, Checkbox, Input, Modal, PendingButton } from "@/components/ui";
 import { reservationsCopy } from "@/lib/copy/reservations";
 import { Problem, type SubmitResult } from "./Dialogs";
 
@@ -97,23 +97,24 @@ export function SettingsDialog({
             error={errors[f.key]}
           />
         ))}
-        <label className="flex min-h-11 items-center gap-3 text-body text-ink">
-          <input
-            type="checkbox"
-            checked={accepting}
-            onChange={(e) => setAccepting(e.target.checked)}
-            className="size-6 accent-brand focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-ink"
-          />
-          {copy.accepting}
-        </label>
+        <Checkbox
+          id={`${ids}-accepting`}
+          label={copy.accepting}
+          checked={accepting}
+          onChange={(e) => setAccepting(e.target.checked)}
+        />
         <Problem>{error}</Problem>
         <div className="flex flex-wrap justify-end gap-2">
           <Button variant="outline" onClick={onClose} disabled={busy}>
             {reservationsCopy.staff.dialog.cancel}
           </Button>
-          <Button type="submit" loading={busy}>
+          <PendingButton
+            type="submit"
+            pending={busy}
+            pendingLabel={reservationsCopy.staff.dialog.pending}
+          >
             {copy.submit}
-          </Button>
+          </PendingButton>
         </div>
       </form>
     </Modal>

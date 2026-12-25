@@ -1,5 +1,5 @@
 import type { Ticket } from "@/lib/domain/tickets";
-import { Button } from "@/components/ui";
+import { EmptyState, PendingButton } from "@/components/ui";
 import { formatStaffDateTime, STATION_COPY, ticketByline } from "@/lib/copy/pos";
 
 /** The station's last bumped tickets of the day, with "Put back" (un-bump) for write roles. */
@@ -9,6 +9,7 @@ export function RecallList({
   timeZone,
   readOnly,
   busyKey,
+  pending = false,
   onUnbump,
 }: {
   id: string;
@@ -16,6 +17,8 @@ export function RecallList({
   timeZone: string;
   readOnly: boolean;
   busyKey: string | null;
+  /** An un-bump is in flight (for the ticket in `busyKey`): its button shows the pending label. */
+  pending?: boolean;
   onUnbump: (ticket: Ticket) => void;
 }) {
   return (
@@ -26,7 +29,7 @@ export function RecallList({
     >
       <h2 className="text-heading font-semibold text-ink">{STATION_COPY.recallTitle}</h2>
       {tickets.length === 0 ? (
-        <p className="mt-2 text-body text-ink-muted">{STATION_COPY.recallEmpty}</p>
+        <EmptyState title={STATION_COPY.recallEmpty} as="p" compact className="mt-2" />
       ) : (
         <ul className="mt-2 flex flex-col divide-y divide-line">
           {tickets.map((t) => (
@@ -46,15 +49,17 @@ export function RecallList({
                 </span>
               </p>
               {readOnly ? null : (
-                <Button
+                <PendingButton
                   size="sm"
                   variant="outline"
+                  pending={pending && busyKey === t.key}
+                  pendingLabel={STATION_COPY.pending}
                   disabled={busyKey === t.key}
                   aria-label={STATION_COPY.unbumpTicket(t.tableLabel)}
                   onClick={() => onUnbump(t)}
                 >
                   {STATION_COPY.unbump}
-                </Button>
+                </PendingButton>
               )}
             </li>
           ))}

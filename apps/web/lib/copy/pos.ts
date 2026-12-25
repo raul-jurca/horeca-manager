@@ -81,7 +81,8 @@ export const STATION_COPY = {
   live: "Live",
   connecting: "Connecting…",
   offline: "Offline, reconnecting",
-  loading: "Loading tickets…",
+  /** Label of a ticket button while its write is in flight (spec 014 AC 7). */
+  pending: "Saving…",
   recallCount: (n: number) => `Recall (${n})`,
   handedOverAt: (time: string) => `Handed over ${time}`,
   refreshFailed: "Could not refresh the tickets. Showing the last known state.",

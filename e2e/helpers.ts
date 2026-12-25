@@ -3,7 +3,7 @@ import { expect, type Page } from "@playwright/test";
 export const PORT = process.env.E2E_PORT ?? "3000";
 export const PASSWORD = "Password@123!";
 /** The demo tenant (is_demo): the only one with one-click logins. */
-const DEMO_SLUG = "bistro" as const;
+type DemoSlug = "bistro";
 
 /** Origin of a tenant's subdomain, e.g. http://bistro.localhost:3000 (Chromium resolves *.localhost). */
 export const subdomain = (slug: string) => `http://${slug}.localhost:${PORT}`;
@@ -17,7 +17,7 @@ export const root = `http://localhost:${PORT}`;
  */
 export async function demoLogin(
   page: Page,
-  slug: typeof DEMO_SLUG,
+  slug: DemoSlug,
   role: "manager" | "waiter" | "kitchen" | "host",
   where: "path" | "subdomain" = "path",
 ) {

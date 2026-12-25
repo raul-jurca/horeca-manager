@@ -1,6 +1,7 @@
 "use server";
 
 import * as menu from "@/lib/manage/menu";
+import * as publicMenu from "@/lib/manage/public-menu";
 
 /**
  * Server Actions of `/manage/menu` (spec 006 AC 9-13). Thin on purpose: the logic is in `lib/manage/menu.ts`. Each
@@ -15,6 +16,8 @@ import * as menu from "@/lib/manage/menu";
  * - `setItemFeaturedAction(slug, { item_id, featured })` -> `MenuItem` (the star only)
  * - `moveItemAction(slug, { item_id, to_index })` -> `MenuItem[]` (the category's items in the new order)
  * - `deleteItemAction(slug, { item_id })` -> `"deleted" | "archived"`
+ * - `publishPublicPageMenuAction(slug, { shown, title, item_ids })` -> `PublicPageMenuAdminView` (spec 006 AC 13a;
+ *   `too_many_public_items`, `not_found`)
  */
 export async function upsertCategoryAction(slug: string, input: unknown) {
   return menu.upsertCategory(slug, input);
@@ -36,4 +39,7 @@ export async function moveItemAction(slug: string, input: unknown) {
 }
 export async function deleteItemAction(slug: string, input: unknown) {
   return menu.deleteItem(slug, input);
+}
+export async function publishPublicPageMenuAction(slug: string, input: unknown) {
+  return publicMenu.publishPublicPageMenu(slug, input);
 }

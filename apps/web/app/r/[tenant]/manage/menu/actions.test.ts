@@ -10,6 +10,8 @@ const m = vi.hoisted(() => ({
   deleteItem: vi.fn(async () => "f"),
 }));
 vi.mock("@/lib/manage/menu", () => m);
+const p = vi.hoisted(() => ({ publishPublicPageMenu: vi.fn(async () => "h") }));
+vi.mock("@/lib/manage/public-menu", () => p);
 
 import * as actions from "./actions";
 
@@ -26,5 +28,11 @@ describe("menu Server Actions delegate to lib/manage/menu with the slug and the 
     const input = { x: 1 };
     await (actions[action] as (s: string, i: unknown) => Promise<unknown>)("bistro", input);
     expect(m[fn]).toHaveBeenCalledWith("bistro", input);
+  });
+
+  it("publishPublicPageMenuAction -> publishPublicPageMenu", async () => {
+    const input = { shown: true, title: null, item_ids: [] };
+    await actions.publishPublicPageMenuAction("bistro", input);
+    expect(p.publishPublicPageMenu).toHaveBeenCalledWith("bistro", input);
   });
 });

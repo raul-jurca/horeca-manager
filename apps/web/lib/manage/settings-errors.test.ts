@@ -13,7 +13,12 @@ describe("mapSettingsRpcError", () => {
     [e("22023", "phone"), { ok: false, error: "invalid_input", detail: "phone" }],
     [e("MG001", "3"), { ok: false, error: "hours_overlap", detail: "3" }],
     [e("MG002", "items"), { ok: false, error: "category_not_empty" }],
+    [e("22023", "item_ids"), { ok: false, error: "invalid_input", detail: "item_ids" }],
+    [e("22023", "title"), { ok: false, error: "invalid_input", detail: "title" }],
+    [e("MG009", "item_ids"), { ok: false, error: "too_many_public_items" }],
     [e("MG010"), { ok: false, error: "not_found" }],
+    [e("MG010", "item_ids"), { ok: false, error: "not_found" }],
+    [e("MG017", "reauth"), { ok: false, error: "reauth_required" }],
     [e("MG014", "profile"), { ok: false, error: "demo_locked", detail: "profile" }],
     [e("PL001", "menu_admin"), { ok: false, error: "not_in_plan" }],
     [e("XX000"), { ok: false, error: "unavailable" }],
@@ -52,7 +57,7 @@ describe("mapSettingsRpcError", () => {
   });
 
   it("does not map MG codes of other parts to a settings key", () => {
-    for (const code of ["MG003", "MG004", "MG005", "MG006", "MG007", "MG009"]) {
+    for (const code of ["MG003", "MG004", "MG005", "MG006", "MG007"]) {
       expect(mapSettingsRpcError(e(code)).error).toBe("unavailable");
     }
   });

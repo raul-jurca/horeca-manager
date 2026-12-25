@@ -198,8 +198,9 @@ export type MenuAdminPageData = {
  */
 export async function loadMenuAdminPage(
   slug: string,
+  next = "/manage/menu",
 ): Promise<{ ok: true; data: MenuAdminPageData } | { ok: false; error: "unavailable" }> {
-  const gate = await requireManagePage(slug, "menu_admin", { next: "/manage/menu" });
+  const gate = await requireManagePage(slug, "menu_admin", { next });
   const supabase = await createClient();
   const [categories, items] = await Promise.all([
     supabase

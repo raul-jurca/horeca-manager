@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { demoLogin, emailLogin, expectStatus } from "./helpers";
+import { watchHydration } from "./support/hydration";
 
 const PAGE_TEXT = "arrive in phase 3";
 
@@ -16,10 +17,14 @@ test.describe("/pos access and table map", () => {
   });
 
   test("manager reaches /r/bistro/pos and sees the POS heading", async ({ page }) => {
+    const expectNoHydrationWarnings = watchHydration(page);
     await demoLogin(page, "bistro", "manager");
     await expectStatus(page, "/r/bistro/pos", 200);
     await expect(page.getByRole("heading", { level: 1, name: "POS" })).toBeVisible();
     await expect(page.getByText("manager", { exact: true })).toBeVisible();
+    // The staff header is hydrated by now: nothing in the console may say the server HTML differed (#177).
+    await page.waitForLoadState("networkidle");
+    expectNoHydrationWarnings();
   });
 
   test("barul-vechi staff gets 403 on bistro /pos with no page content", async ({ page }) => {

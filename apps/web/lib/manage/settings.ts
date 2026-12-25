@@ -2,6 +2,7 @@ import "server-only";
 import { z } from "zod";
 import {
   manageProfileSchema,
+  manageProfileViewSchema,
   moneyDisplayInputSchema,
   openingHoursSchema,
   profileInputSchema,
@@ -100,21 +101,12 @@ export type SettingsPageData = {
   viewerRole: TenantRole;
   /** True on the demo tenant: name, description, address and phone are read-only (Q-Y). */
   isDemo: boolean;
-  profile: Omit<ManageProfile, "country"> & {
-    /**
-     * `null` until the database offers a reader for the column (no client grant exists on `tenants.country`; the
-     * definer `manage_update_profile` answers it after a save). The form then shows the country as unknown and sends
-     * none, which leaves it unchanged.
-     */
-    country: ManageProfile["country"] | null;
-  };
+  profile: ManageProfile;
   money: TenantMoneyFormat;
   hours: { rows: OpeningHours[]; week: EditorWeek };
   timezones: string[];
   countries: { code: string; dialCode: string }[];
 };
-
-const profileReadSchema = manageProfileSchema.omit({ country: true });
 
 /**
  * Everything the settings page shows (AC 6-8), one call set. Page guard: redirects to the unlock page without a
@@ -126,11 +118,12 @@ export async function loadSettingsPage(
 ): Promise<{ ok: true; data: SettingsPageData } | { ok: false; error: "unavailable" }> {
   const gate = await requireManagePage(slug, "menu_admin", { next: "/manage/settings" });
   const supabase = await createClient();
-  const [tenant, hours] = await Promise.all([
+  const [profileRes, tenant, hours] = await Promise.all([
+    supabase.rpc("manage_get_profile", { p_tenant_id: gate.tenant.id }),
     supabase
       .from("tenants")
       .select(
-        "id,slug,name,description,address,phone,timezone,currency,currency_symbol,symbol_position,symbol_space,decimal_separator,thousands_separator",
+        "currency,currency_symbol,symbol_position,symbol_space,decimal_separator,thousands_separator",
       )
       .eq("id", gate.tenant.id)
       .maybeSingle(),
@@ -141,19 +134,21 @@ export async function loadSettingsPage(
       .order("weekday")
       .order("opens_at"),
   ]);
-  if (tenant.error || hours.error || !tenant.data) return { ok: false, error: "unavailable" };
-  const profile = profileReadSchema.safeParse(tenant.data);
+  if (profileRes.error || tenant.error || hours.error || !tenant.data)
+    return { ok: false, error: "unavailable" };
+  const profile = manageProfileViewSchema.safeParse(first(profileRes.data));
   const money = tenantMoneyFormatSchema.safeParse(tenant.data);
   const rows = z.array(openingHoursSchema).safeParse(hours.data);
   if (!profile.success || !money.success || !rows.success)
     return { ok: false, error: "unavailable" };
+  const { is_demo, ...profileFields } = profile.data;
   return {
     ok: true,
     data: {
       tenant: { id: gate.tenant.id, slug: gate.tenant.slug, is_demo: gate.tenant.is_demo },
       viewerRole: gate.role,
-      isDemo: gate.tenant.is_demo,
-      profile: { ...profile.data, country: null },
+      isDemo: is_demo,
+      profile: profileFields,
       money: money.data,
       hours: { rows: rows.data, week: editorFromRows(rows.data) },
       timezones: timezoneOptions(),

@@ -14,6 +14,8 @@ const m = vi.hoisted(() => ({
   requireManagePage: vi.fn(),
   rpc: vi.fn(),
   tables: {} as Record<string, { data: unknown; error: unknown }>,
+  profileCalls: [] as unknown[],
+  profile: { data: null, error: null } as { data: unknown; error: unknown },
   updateTag: vi.fn(),
 }));
 
@@ -25,7 +27,10 @@ vi.mock("@/lib/auth/require-manage", () => ({
 }));
 vi.mock("@/lib/supabase/server", () => ({
   createClient: async () => ({
-    rpc: (name: string, args: unknown) => m.rpc(name, args),
+    rpc: (name: string, args: unknown) =>
+      name === "manage_get_profile"
+        ? (m.profileCalls.push(args), Promise.resolve(m.profile))
+        : m.rpc(name, args),
     from: (table: string) => {
       const chain: Record<string, unknown> = {};
       chain.select = () => chain;
@@ -343,14 +348,8 @@ describe("loadSettingsPage", () => {
       tenant: TENANT,
       role: "manager",
     });
-    m.tables.tenants = {
-      data: {
-        ...profileRow,
-        ...moneyRow,
-        country: undefined,
-      },
-      error: null,
-    };
+    m.profile = { data: { ...profileRow, is_demo: false }, error: null };
+    m.tables.tenants = { data: moneyRow, error: null };
     m.tables.opening_hours = {
       data: [hoursRow(0, "11:00:00", "23:00:00", 1)],
       error: null,
@@ -369,7 +368,7 @@ describe("loadSettingsPage", () => {
     expect(res.data.profile).toMatchObject({
       name: "Bistro",
       timezone: "Europe/Bucharest",
-      country: null,
+      country: "RO",
     });
     expect(res.data.money).toEqual(moneyRow);
     expect(res.data.hours.rows).toHaveLength(1);
@@ -381,15 +380,29 @@ describe("loadSettingsPage", () => {
   });
 
   it("carries the demo flag", async () => {
+    m.profile = { data: { ...profileRow, is_demo: true }, error: null };
     m.requireManagePage.mockResolvedValue({ tenant: { ...TENANT, is_demo: true }, role: "owner" });
     const res = await loadSettingsPage("bistro");
     expect(res.ok && res.data.isDemo).toBe(true);
   });
 
+  it("reads the profile through manage_get_profile with the route tenant id", async () => {
+    m.profileCalls.length = 0;
+    await loadSettingsPage("bistro");
+    expect(m.profileCalls).toEqual([{ p_tenant_id: TENANT.id }]);
+  });
+
+  it("a failed or malformed profile read fails the load", async () => {
+    m.profile = { data: null, error: { message: "x" } };
+    await expect(loadSettingsPage("bistro")).resolves.toEqual({ ok: false, error: "unavailable" });
+    m.profile = { data: { id: "x" }, error: null };
+    await expect(loadSettingsPage("bistro")).resolves.toEqual({ ok: false, error: "unavailable" });
+  });
+
   it.each([
     ["tenants", { data: null, error: { message: "x" } }],
     ["tenants", { data: null, error: null }],
-    ["tenants", { data: { id: "x" }, error: null }],
+    ["tenants", { data: { currency: "x" }, error: null }],
     ["opening_hours", { data: null, error: { message: "x" } }],
     ["opening_hours", { data: [{ weekday: 9 }], error: null }],
   ])("a failed or malformed read (%s) fails the whole load", async (table, answer) => {

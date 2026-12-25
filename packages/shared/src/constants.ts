@@ -145,6 +145,42 @@ export const ADMIN_ERROR_CODES = {
 export type AdminErrorCode = keyof typeof ADMIN_ERROR_CODES;
 
 /**
+ * Spec 010 (migration 20270101000000) adds two codes to `private.admin_raise`: `invite_rate_limited`
+ * (`admin_send_invite`: 5 sends of one invite in the last hour) and `invite_demo_account` (`admin_invite_owner`:
+ * the email belongs to a demo-only account). Kept apart from `ADMIN_ERROR_CODES` until the app maps them
+ * (task D2 merges the two). Every admin function now takes the admin's user id first and is callable by the
+ * service role only; a non-admin id is `forbidden` (42501).
+ */
+export const ADMIN_INVITE_ERROR_CODES = {
+  invite_rate_limited: "AD008",
+  invite_demo_account: "AD009",
+} as const;
+export type AdminInviteErrorCode = keyof typeof ADMIN_INVITE_ERROR_CODES;
+
+/**
+ * Errors of `accept_invite` (`private.invite_raise`). The page shows one generic refusal; the codes stay distinct
+ * so tests and logs can tell them apart. `invalid_input` carries `detail` = `invite_id` or `display_name`.
+ */
+export const INVITE_ERROR_CODES = {
+  forbidden: "42501",
+  invalid_input: "22023",
+  email_not_verified: "IV001",
+  invite_not_found: "IV002",
+  invite_email_mismatch: "IV003",
+  invite_accepted: "IV004",
+  invite_revoked: "IV005",
+  invite_not_sent: "IV006",
+  invite_expired: "IV007",
+  invite_demo: "IV008",
+} as const;
+export type InviteErrorCode = keyof typeof INVITE_ERROR_CODES;
+
+/** An invite is valid for this long after it is sent (`admin_send_invite`). */
+export const INVITE_VALID_DAYS = 7;
+/** Sends of one invite allowed per hour (`admin_send_invite`, then `invite_rate_limited`). */
+export const INVITE_MAX_SENDS_PER_HOUR = 5;
+
+/**
  * Errors raised by the account functions (`private.account_raise`, migration 20261231000000): `message` is the
  * code, `code` the SQLSTATE. `invalid_input` carries `detail` = `name`.
  * `demo_account_locked`: the caller belongs only to demo restaurants (`update_my_display_name`).

@@ -441,3 +441,51 @@ on conflict do nothing;
 insert into public.tenant_invites (tenant_id, email, role) values
   ('10000000-0000-0000-0000-000000000002', 'owner@barul-vechi.demo', 'owner')
 on conflict do nothing;
+
+-- E2E cleanup (spec 010 Q-M). FIXTURE ONLY: it lives here and never in supabase/migrations, so it does not exist in
+-- production (CI greps for it). Deletes a restaurant that an e2e run created, whatever data it holds, in
+-- foreign-key order: every table in public or private with a tenant_id column is emptied for the tenant, retrying
+-- the ones that are still referenced until all are gone, then the tenant itself. Refuses a slug without the
+-- `run-` prefix and any demo tenant (42501). An unknown slug is a no-op, so cleanup can run twice.
+create or replace function public.e2e_drop_tenant(p_slug text) returns void
+language plpgsql security definer set search_path = '' as $$
+declare
+  v_tenant public.tenants;
+  v_pending text[];
+  v_next text[];
+  v_table text;
+begin
+  if p_slug is null or left(p_slug, 4) <> 'run-' then
+    raise exception 'forbidden' using errcode = '42501', hint = 'only run-* restaurants can be dropped';
+  end if;
+  select * into v_tenant from public.tenants t where t.slug = p_slug for update;
+  if not found then return; end if;
+  if v_tenant.is_demo then
+    raise exception 'forbidden' using errcode = '42501', hint = 'a demo restaurant cannot be dropped';
+  end if;
+
+  select coalesce(array_agg(format('%I.%I', n.nspname, c.relname) order by n.nspname, c.relname), '{}') into v_pending
+  from pg_catalog.pg_class c
+  join pg_catalog.pg_namespace n on n.oid = c.relnamespace
+  join pg_catalog.pg_attribute a on a.attrelid = c.oid and a.attname = 'tenant_id' and a.attnum > 0 and not a.attisdropped
+  where n.nspname in ('public', 'private') and c.relkind in ('r', 'p');
+
+  while coalesce(array_length(v_pending, 1), 0) > 0 loop
+    v_next := '{}';
+    foreach v_table in array v_pending loop
+      begin
+        execute format('delete from %s where tenant_id = $1', v_table) using v_tenant.id;
+      exception when foreign_key_violation then
+        v_next := v_next || v_table;  -- something still points at these rows: try again after the others
+      end;
+    end loop;
+    if array_length(v_next, 1) = array_length(v_pending, 1) then
+      raise exception 'e2e_drop_tenant: cannot order the deletes for %', v_next;
+    end if;
+    v_pending := v_next;
+  end loop;
+
+  delete from public.tenants where id = v_tenant.id;
+end $$;
+revoke all on function public.e2e_drop_tenant(text) from public, anon, authenticated;
+grant execute on function public.e2e_drop_tenant(text) to service_role;

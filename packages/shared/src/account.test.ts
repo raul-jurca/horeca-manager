@@ -2,6 +2,9 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { ACCOUNT_ERROR_CODES, THEMES } from "./constants";
 import {
+  acceptInviteInputSchema,
+  acceptInviteResultSchema,
+  myOpenInviteSchema,
   changePasswordInputSchema,
   accountDisplayNameSchema,
   forgotPasswordInputSchema,
@@ -142,5 +145,44 @@ describe("user settings row", () => {
         updated_at: ts,
       }).success,
     ).toBe(true);
+  });
+});
+
+describe("accepting an invite", () => {
+  const id = "11111111-0000-0000-0000-000000000001";
+  it("takes the invite id and a 1 to 40 character display name, trimmed", () => {
+    expect(acceptInviteInputSchema.parse({ invite_id: id, display_name: "  Owner " })).toEqual({
+      invite_id: id,
+      display_name: "Owner",
+    });
+    expect(acceptInviteInputSchema.safeParse({ invite_id: id, display_name: " " }).success).toBe(
+      false,
+    );
+    expect(
+      acceptInviteInputSchema.safeParse({ invite_id: id, display_name: "x".repeat(41) }).success,
+    ).toBe(false);
+    expect(
+      acceptInviteInputSchema.safeParse({ invite_id: id, display_name: "No\u202ea" }).success,
+    ).toBe(false);
+    expect(
+      acceptInviteInputSchema.safeParse({ invite_id: "nope", display_name: "A" }).success,
+    ).toBe(false);
+  });
+  it("the result is the restaurant and the owner role", () => {
+    const ok = { tenant_slug: "casa-noua", tenant_name: "Casa Noua", member_role: "owner" };
+    expect(acceptInviteResultSchema.safeParse(ok).success).toBe(true);
+    expect(acceptInviteResultSchema.safeParse({ ...ok, member_role: "waiter" }).success).toBe(
+      false,
+    );
+  });
+  it("an open invite row", () => {
+    const row = {
+      id,
+      tenant_name: "Casa Noua",
+      tenant_slug: "casa-noua",
+      expires_at: "2027-01-06T10:00:00.123456+00:00",
+    };
+    expect(myOpenInviteSchema.safeParse(row).success).toBe(true);
+    expect(myOpenInviteSchema.safeParse({ ...row, expires_at: "soon" }).success).toBe(false);
   });
 });

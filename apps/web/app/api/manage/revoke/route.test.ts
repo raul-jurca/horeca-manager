@@ -44,15 +44,16 @@ describe("POST /api/manage/revoke (client exit)", () => {
     expect(cookie.path).toBe("/");
   });
 
-  it("ends the database session of the tenant inside the token", async () => {
+  it("ends this Auth session's database sessions, whatever the cookie holds", async () => {
     const res = await call({ "sec-fetch-site": "same-origin" }, token());
     expect(res.status).toBe(204);
-    expect(m.rpc).toHaveBeenCalledWith("manage_close_session", { p_tenant_id: TENANT });
+    expect(m.rpc).toHaveBeenCalledWith("manage_close_my_sessions", { p_all: false });
+    m.rpc.mockClear();
+    await call({ "sec-fetch-site": "same-origin" }, "abc");
+    expect(m.rpc).toHaveBeenCalledWith("manage_close_my_sessions", { p_all: false });
   });
 
-  it("does not call the database for a junk token, and a failing call still gives the 204 and the expired cookie", async () => {
-    await call({ "sec-fetch-site": "same-origin" }, "abc");
-    expect(m.rpc).not.toHaveBeenCalled();
+  it("a failing database call still gives the 204 and the expired cookie", async () => {
     m.throws = true;
     const res = await call({ "sec-fetch-site": "same-origin" }, token());
     expect(res.status).toBe(204);

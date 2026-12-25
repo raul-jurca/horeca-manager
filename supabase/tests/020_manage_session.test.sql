@@ -234,6 +234,173 @@ select is(pg_temp.state('ob', 'B'), 'none', 'and nothing opened');
 select pg_temp.as_user('oa');
 select is((select public.manage_open_session('20000000-0000-0000-0000-000000000001', 'Right-pass-1')), true, 'oa opens A');
 reset role;
+select pg_temp.age('oa', 'A', interval '9 minutes 59 seconds', interval '1 hour');
+select pg_temp.as_user('oa');
+select is(pg_temp.try($$select public.manage_get_profile('20000000-0000-0000-0000-000000000001')$$), 'ok', 'idle 9:59: allowed');
+reset role;
+select is(pg_temp.seen_age('oa', 'A'), interval '0', 'and slid to now');
+select pg_temp.age('oa', 'A', interval '9 minutes 59 seconds', interval '1 hour');
+select pg_temp.as_user('oa');
+select is((select count(*)::int from calls where pg_temp.try(sql) = 'MG017/reauth_required/reauth'), 0, 'a call after a slide is allowed again, every definer');
+reset role;
+select pg_temp.age('oa', 'A', interval '10 minutes', interval '1 hour');
+select pg_temp.as_user('oa');
+select is(pg_temp.try($$select public.manage_get_profile('20000000-0000-0000-0000-000000000001')$$), 'MG017/reauth_required/reauth', 'idle exactly 10 minutes: refused');
+select is((select count(*)::int from calls where pg_temp.try(sql) not like 'MG017/%'), 0, 'every definer');
+reset role;
+select is(pg_temp.seen_age('oa', 'A') >= interval '10 minutes', true, 'and a refused call does not slide');
+select pg_temp.as_user('oa');
+select is((select public.manage_open_session('20000000-0000-0000-0000-000000000001', 'Right-pass-1')), true, 'the password again reopens the same row');
+select is(pg_temp.try($$select public.manage_get_profile('20000000-0000-0000-0000-000000000001')$$), 'ok', 'and it works');
+reset role;
+-- a busy session is still cut at 8 hours
+select pg_temp.age('oa', 'A', interval '1 second', interval '7 hours 59 minutes 59 seconds');
+select pg_temp.as_user('oa');
+select is(pg_temp.try($$select public.manage_get_profile('20000000-0000-0000-0000-000000000001')$$), 'ok', 'issued 7:59:59 ago, active a second ago: allowed');
+reset role;
+select pg_temp.age('oa', 'A', interval '1 second', interval '8 hours');
+select pg_temp.as_user('oa');
+select is(pg_temp.try($$select public.manage_get_profile('20000000-0000-0000-0000-000000000001')$$), 'MG017/reauth_required/reauth', 'issued exactly 8 hours ago, active a second ago: refused');
+select is((select count(*)::int from calls where pg_temp.try(sql) not like 'MG017/%'), 0, 'every definer');
+reset role;
+select pg_temp.as_user('oa');
+select is((select public.manage_open_session('20000000-0000-0000-0000-000000000001', 'Right-pass-1')), true, 'a new password check starts a new 8 hours');
+select is(pg_temp.try($$select public.manage_get_profile('20000000-0000-0000-0000-000000000001')$$), 'ok', 'allowed');
+reset role;
+
+-- the other definers also slide (touch)
+select pg_temp.age('oa', 'A', interval '9 minutes', interval '1 hour');
+select pg_temp.as_user('oa');
+select is((select public.manage_touch_session('20000000-0000-0000-0000-000000000001')), true, 'touch: true on a live session');
+reset role;
+select is(pg_temp.seen_age('oa', 'A'), interval '0', 'and it slid');
+select pg_temp.age('oa', 'A', interval '10 minutes', interval '1 hour');
+select pg_temp.as_user('oa');
+select is((select public.manage_touch_session('20000000-0000-0000-0000-000000000001')), false, 'touch: false (no error) once idle');
+select is((select public.manage_touch_session('20000000-0000-0000-0000-000000000002')), false, 'touch: false for a tenant with no session');
+reset role; select pg_temp.as_user('oa', 0);
+select is((select public.manage_touch_session('20000000-0000-0000-0000-000000000001')), false, 'touch: false without a session_id claim');
+reset role; select pg_temp.as_user('oa', 2);
+select is((select public.manage_touch_session('20000000-0000-0000-0000-000000000001')), false, 'touch: false from another JWT session');
+reset role; select pg_temp.as_anon();
+select is(pg_temp.try($$select public.manage_touch_session('20000000-0000-0000-0000-000000000001')$$), '42501/permission denied for function manage_touch_session/', 'touch: anonymous cannot execute it');
+reset role;
+select is(pg_temp.seen_age('oa', 'A') >= interval '10 minutes', true, 'a failed touch slides nothing');
+
+-- ================================================================== closing
+select pg_temp.as_user('mx');
+select is(pg_temp.try($$select public.manage_get_profile('20000000-0000-0000-0000-000000000001')$$), 'ok', 'mx (device 1) is live in A');
+select public.manage_close_session('20000000-0000-0000-0000-000000000001');
+select is((select count(*)::int from calls where pg_temp.try(sql) not like 'MG017/%'), 0, 'after Close now: every definer is MG017');
+select is(pg_temp.try($$select public.manage_get_profile('20000000-0000-0000-0000-000000000002')$$), 'ok', 'tenant B of the same JWT session is untouched');
+reset role;
+select is(pg_temp.state('mx', 'A', 1) || '/' || pg_temp.state('mx', 'A', 2) || '/' || pg_temp.state('mx', 'B', 1), 'revoked/live/live', 'only that tenant and that JWT session: A1 revoked, A2 and B1 live');
+select pg_temp.as_user('mx');
+select is((select public.manage_touch_session('20000000-0000-0000-0000-000000000001')), false, 'a revoked session cannot be touched back to life');
+select is((select public.manage_open_session('20000000-0000-0000-0000-000000000001', 'Right-pass-1')), true, 'only the password reopens it');
+select is(pg_temp.try($$select public.manage_get_profile('20000000-0000-0000-0000-000000000001')$$), 'ok', 'and it works again');
+-- closing twice, closing a tenant with no session, and a stranger closing: no error
+select public.manage_close_session('20000000-0000-0000-0000-000000000001');
+select is(pg_temp.try($$select public.manage_close_session('20000000-0000-0000-0000-000000000001')$$), 'ok', 'closing twice is fine');
+select is(pg_temp.try($$select public.manage_close_session(gen_random_uuid())$$), 'ok', 'so is an unknown tenant');
+reset role; select pg_temp.as_user('stranger');
+select is(pg_temp.try($$select public.manage_close_session('20000000-0000-0000-0000-000000000001')$$), 'ok', 'a stranger closing: a no-op');
+reset role;
+select is(pg_temp.state('mx', 'A', 2), 'live', 'which touched nobody else''s session');
+reset role; select pg_temp.as_anon();
+select is(pg_temp.try($$select public.manage_close_session('20000000-0000-0000-0000-000000000001')$$), '42501/permission denied for function manage_close_session/', 'anonymous cannot execute close');
+reset role;
+
+-- sign-out: close_my_sessions ends this JWT session in every tenant, not the other device
+select pg_temp.as_user('mx');
+select is((select public.manage_open_session('20000000-0000-0000-0000-000000000001', 'Right-pass-1')), true, 'mx device 1 is live in A again');
+select public.manage_close_my_sessions();
+reset role;
+select is(pg_temp.state('mx', 'A', 1) || '/' || pg_temp.state('mx', 'B', 1) || '/' || pg_temp.state('mx', 'A', 2), 'revoked/revoked/live', 'sign-out: device 1 ends in A and B, device 2 stays');
+select pg_temp.as_user('mx', 2);
+select public.manage_close_my_sessions(true);
+reset role;
+select is(pg_temp.state('mx', 'A', 2), 'revoked', 'all := true ends the other device as well');
+select is(pg_temp.state('oa', 'A', 1), 'live', 'and nobody else''s');
+select pg_temp.as_user('mx', 0);
+select is(pg_temp.try($$select public.manage_close_my_sessions()$$), 'ok', 'without a session_id claim: a no-op');
+reset role; select pg_temp.as_anon();
+select is(pg_temp.try($$select public.manage_close_my_sessions()$$), '42501/permission denied for function manage_close_my_sessions/', 'anonymous cannot execute it');
+reset role;
+
+-- ================================================================== membership changes end the sessions
+select pg_temp.as_user('dd');
+select is((select public.manage_open_session('20000000-0000-0000-0000-000000000001', 'Right-pass-1')), true, 'dd opens A');
+reset role;
+select is(pg_temp.state('dd', 'A'), 'live', 'live');
+update public.tenant_members set role = 'owner' where tenant_id = pg_temp.t('A') and user_id = pg_temp.u('dd');
+select is(pg_temp.state('dd', 'A'), 'live', 'a promotion keeps it');
+update public.tenant_members set display_name = 'Dee D' where tenant_id = pg_temp.t('A') and user_id = pg_temp.u('dd');
+select is(pg_temp.state('dd', 'A'), 'live', 'a rename keeps it');
+update public.tenant_members set role = 'waiter' where tenant_id = pg_temp.t('A') and user_id = pg_temp.u('dd');
+select is(pg_temp.state('dd', 'A'), 'revoked', 'a role below manager revokes it');
+update public.tenant_members set role = 'manager' where tenant_id = pg_temp.t('A') and user_id = pg_temp.u('dd');
+select pg_temp.as_user('dd');
+select is(pg_temp.try($$select public.manage_get_profile('20000000-0000-0000-0000-000000000001')$$), 'MG017/reauth_required/reauth', 'back to manager: the old session does not come back');
+select is((select public.manage_open_session('20000000-0000-0000-0000-000000000001', 'Right-pass-1')), true, 'a new password check does');
+reset role;
+update public.tenant_members set active = false where tenant_id = pg_temp.t('A') and user_id = pg_temp.u('dd');
+select is(pg_temp.state('dd', 'A'), 'revoked', 'turning the member off revokes it');
+select pg_temp.as_user('dd');
+select is((select count(*)::int from calls where pg_temp.try(sql) not like '42501/forbidden/%'), 0, 'turned off: every definer is 42501 (the role comes first)');
+select is(pg_temp.try($$select public.manage_open_session('20000000-0000-0000-0000-000000000001', 'Right-pass-1')$$), '42501/forbidden/', 'and the password cannot reopen it');
+reset role;
+update public.tenant_members set active = true where tenant_id = pg_temp.t('A') and user_id = pg_temp.u('dd');
+select pg_temp.as_user('dd');
+select is(pg_temp.try($$select public.manage_get_profile('20000000-0000-0000-0000-000000000001')$$), 'MG017/reauth_required/reauth', 'turned on again: the old session stays revoked');
+select is((select public.manage_open_session('20000000-0000-0000-0000-000000000001', 'Right-pass-1')), true, 'a new password check opens one');
+reset role;
+-- the member is removed: through the definer an owner uses
+select pg_temp.as_user('oa');
+select is((select public.manage_open_session('20000000-0000-0000-0000-000000000001', 'Right-pass-1')), true, 'oa re-opens A');
+select is(pg_temp.try(format($$select public.manage_set_member_active('20000000-0000-0000-0000-000000000001', %L, false)$$, (select id from public.tenant_members where tenant_id = pg_temp.t('A') and user_id = pg_temp.u('dd')))), 'ok', 'the owner turns dd off through manage_set_member_active');
+reset role;
+select is(pg_temp.state('dd', 'A'), 'revoked', 'which revoked dd''s session');
+select is(pg_temp.state('oa', 'A'), 'live', 'and not the owner''s own');
+select pg_temp.as_user('oa');
+select is(pg_temp.try(format($$select public.manage_remove_member('20000000-0000-0000-0000-000000000001', %L)$$, (select id from public.tenant_members where tenant_id = pg_temp.t('A') and user_id = pg_temp.u('dd')))), 'ok', 'the owner removes dd');
+reset role;
+select is(pg_temp.state('dd', 'A'), 'revoked', 'a removed member''s row is revoked (not left live)');
+select is(pg_temp.state('mx', 'B', 1), 'revoked', 'mx B1 was closed by sign-out above');
+-- one tenant only: demoting mx in B does not touch mx in A
+select pg_temp.as_user('mx', 3);
+select is((select public.manage_open_session('20000000-0000-0000-0000-000000000001', 'Right-pass-1')), true, 'mx device 3 opens A');
+select is((select public.manage_open_session('20000000-0000-0000-0000-000000000002', 'Right-pass-1')), true, 'and B');
+reset role;
+update public.tenant_members set role = 'host' where tenant_id = pg_temp.t('B') and user_id = pg_temp.u('mx');
+select is(pg_temp.state('mx', 'A', 3) || '/' || pg_temp.state('mx', 'B', 3), 'live/revoked', 'a change in B revokes only B');
+-- deleting the tenant's member by SQL (any path, not only the definers)
+delete from public.tenant_members where tenant_id = pg_temp.t('A') and user_id = pg_temp.u('mx');
+select is(pg_temp.state('mx', 'A', 3), 'revoked', 'a direct delete of the membership revokes too');
+
+-- ================================================================== housekeeping
+-- opening prunes rows issued more than 8 hours ago
+insert into private.manage_sessions (user_id, tenant_id, session_id, issued_at, last_seen_at)
+values (pg_temp.u('oa'), pg_temp.t('A'), gen_random_uuid(), now() - interval '9 hours', now() - interval '9 hours'),
+       (pg_temp.u('oa'), pg_temp.t('A'), gen_random_uuid(), now() - interval '7 hours', now() - interval '7 hours');
+select is((select count(*)::int from private.manage_sessions where issued_at < now() - interval '8 hours'), 1, 'one stale row is there');
+select pg_temp.as_user('oa');
+select is((select public.manage_open_session('20000000-0000-0000-0000-000000000001', 'Right-pass-1')), true, 'oa opens again');
+reset role;
+select is((select count(*)::int from private.manage_sessions where issued_at < now() - interval '8 hours'), 0, 'opening pruned the row older than 8 hours');
+select is((select count(*)::int from private.manage_sessions where issued_at between now() - interval '8 hours' and now() - interval '6 hours'), 1, 'and kept the younger one');
+-- ================================================================== leaving (pagehide grace)
+select pg_temp.as_user('oa');
+select is((select public.manage_open_session('20000000-0000-0000-0000-000000000001', 'Right-pass-1')), true, 'leave: oa opens a session');
+select public.manage_leave_session('20000000-0000-0000-0000-000000000001');
+reset role;
+select is(pg_temp.seen_age('oa', 'A') between interval '9 minutes 39 seconds' and interval '9 minutes 41 seconds', true, 'leave: the session now idles out in about 20 seconds');
+select pg_temp.as_user('oa');
+select is(pg_temp.try($$select public.manage_get_profile('20000000-0000-0000-0000-000000000001')$$), 'ok', 'leave: still live inside the grace (a reload)');
+select public.manage_leave_session('20000000-0000-0000-0000-000000000001');
+select is((select public.manage_touch_session('20000000-0000-0000-0000-000000000001')), true, 'leave: stay slides it back');
+reset role;
+select is(pg_temp.seen_age('oa', 'A') < interval '1 minute', true, 'leave: back to the full window');
 select pg_temp.age('oa', 'A', interval '9 minutes 50 seconds', interval '1 minute');
 select pg_temp.as_user('oa');
 select public.manage_leave_session('20000000-0000-0000-0000-000000000001');
@@ -248,6 +415,12 @@ reset role; select pg_temp.as_anon();
 select is(pg_temp.try($$select public.manage_leave_session('20000000-0000-0000-0000-000000000001')$$), '42501/permission denied for function manage_leave_session/', 'leave: anonymous cannot execute it');
 reset role;
 
+-- deleting the user or the tenant deletes the rows
+delete from public.tenant_members where tenant_id = pg_temp.t('B');
+delete from public.tenants where id = pg_temp.t('B');
+select is((select count(*)::int from private.manage_sessions where tenant_id = pg_temp.t('B')), 0, 'deleting a tenant deletes its sessions');
+delete from auth.users where id = pg_temp.u('oa');
+select is((select count(*)::int from private.manage_sessions where user_id = pg_temp.u('oa')), 0, 'deleting a user deletes theirs');
 
 select * from finish();
 rollback;

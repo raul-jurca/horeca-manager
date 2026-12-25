@@ -48,6 +48,8 @@ own JWT could call them directly and skip the password check (issue #167).
 
 ## Consequences
 
+- `auth_session_alive` checks only `auth.sessions.not_after`; Auth's inactivity and time-box limits are not stored there,
+  so such a session counts as alive until its JWT expires (at most an hour).
 - A JWT stays valid for up to an hour after a sign-out, a global sign-out or a password change. The gate
   therefore also needs the Auth session behind the JWT (`auth.sessions`, same user, not expired), so a sign-out
   anywhere ends the manage session at once. `manage_close_my_sessions` is still the app's explicit step on sign-out.

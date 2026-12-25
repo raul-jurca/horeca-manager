@@ -161,7 +161,8 @@ begin
   -- Lock the membership (shared) so a turn-off or demotion cannot slip between this check and the insert below:
   -- its trigger then runs after this transaction and revokes the new row too. Same order as the trigger (member, session).
   perform 1 from public.tenant_members m
-  where m.tenant_id = p_tenant_id and m.user_id = v_uid and m.active for share;
+  where m.tenant_id = p_tenant_id and m.user_id = v_uid and m.active and m.role in ('owner', 'manager') for share;
+  if not found then perform private.manage_raise('forbidden'); end if;  -- turned off or demoted since the check above
   if not private.verify_my_password(p_password) then return false; end if;  -- PW001 after 5 wrong in 15 min
   delete from private.manage_sessions where issued_at < now() - interval '8 hours';
   insert into private.manage_sessions (user_id, tenant_id, session_id, issued_at, last_seen_at, revoked_at)

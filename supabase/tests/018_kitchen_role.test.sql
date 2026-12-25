@@ -129,6 +129,7 @@ begin
       v := case
         when nm = 'p_tenant_id' then quote_literal(pg_temp.t('K')) || '::uuid'
         when nm = 'p_item_id' then quote_literal('18aa0000-0000-0000-0000-000000000001') || '::uuid'
+        -- 'preparing' is a station transition: pos_set_line_status then reaches its kitchen-allowed list
         when nm = 'p_status' then quote_literal('preparing')
         when typ = 'uuid' then 'gen_random_uuid()'
         when typ = 'integer' then '1'
@@ -173,6 +174,14 @@ select is((select array_agg(p.proname::text order by p.proname) from pg_proc p
   where p.pronamespace in ('public'::regnamespace, 'private'::regnamespace) and p.prokind = 'f' and p.prosrc ~ 'kitchen' and p.proname ~ '^(pos_|reservation_|queue_|manage_|qu_|res_)'),
   array['pos_bump_ticket', 'pos_set_line_status', 'pos_set_ticket_status', 'pos_unbump_ticket'],
   'catalog: of the POS, reservation, queue and manage functions only the four station functions name kitchen in a role list');
+
+-- Discovery is by name (pos_, reservation_, queue_, manage_) and a first parameter p_tenant_id. This guards the rule: no
+-- other executable public function may write the POS, reservation or queue tables.
+select is((select array_agg(p.proname::text order by p.proname) from pg_proc p
+  where p.pronamespace = 'public'::regnamespace and p.prokind = 'f' and has_function_privilege('authenticated', p.oid, 'execute')
+    and p.proname !~ '^(pos_|reservation_|queue_|manage_)' and p.proname <> 'set_menu_item_available'
+    and p.prosrc ~* '(insert\s+into|update|delete\s+from)\s+(public\.)?(orders|order_lines|payments|payment_lines|reservations|reservation_events|reservation_settings|queue_entries|queue_events|queue_settings|queue_entry_secrets|notifications)\M'),
+  null, 'catalog: no function outside the probed names writes the POS, reservation or queue tables');
 
 -- ================================================================== station functions work for kitchen
 select pg_temp.as_user('kit');

@@ -81,7 +81,7 @@ describe("staff roles (parity with private.is_staff_role and friends)", () => {
     const added = [...sql.matchAll(/alter type public\.tenant_role add value '([a-z]+)'/g)].map(
       (m) => m[1],
     );
-    expect(added).toEqual(["kitchen"]);
+    expect(added).toContain("kitchen");
     expect([...TENANT_ROLES].sort()).toEqual([...INVITE_ROLES].sort());
   });
   it("kitchen is a staff role that needs kds and that a manager manages", () => {

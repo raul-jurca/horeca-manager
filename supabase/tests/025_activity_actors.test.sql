@@ -77,6 +77,8 @@ declare s text; m text; d text;
 begin execute p_sql; return 'ok';
 exception when others then get stacked diagnostics m = message_text, d = pg_exception_detail; s := sqlstate; return s || '/' || m || '/' || coalesce(d, '');
 end $$;
+create function pg_temp.as_system() returns void language plpgsql as $$
+begin perform set_config('role', 'postgres', true); perform set_config('request.jwt.claims', '', true); end $$;
 create function pg_temp.actors(p_t text) returns jsonb language sql as $$ select public.manage_activity_actors(pg_temp.t(p_t)) -> 'actors' $$;
 
 -- as the owner of A
@@ -91,6 +93,40 @@ select is(pg_temp.actors('A'), jsonb_build_array(
 select is((select count(*)::int from jsonb_array_elements(pg_temp.actors('A')) x where x ->> 'user_id' in (pg_temp.u('old')::text, pg_temp.u('adm')::text, pg_temp.u('bx')::text, pg_temp.u('ob')::text)), 0,
   'not: a user only older than 12 months, an admin, or another tenant''s staff');
 select is(jsonb_array_length(pg_temp.actors('A')), 5, 'no guest and no system row (five people)');
+reset role;
+-- an active member who acted under another name and role: the filter shows the name and role they have now
+select pg_temp.as_system();
+insert into public.tenant_activity (tenant_id, occurred_at, actor_user_id, actor_kind, actor_role, actor_name, action, entity)
+values (pg_temp.t('A'), now() - interval '1 hour', pg_temp.u('wa'), 'member', 'host', 'Wanda Old', 'table_created', 'table');
+select pg_temp.as_user('oa');
+select is((select x from jsonb_array_elements(pg_temp.actors('A')) x where x ->> 'user_id' = pg_temp.u('wa')::text),
+  jsonb_build_object('user_id', pg_temp.u('wa'), 'name', 'Wanda', 'role', 'waiter', 'active', true), 'an active member: the current name and role, not the snapshot');
+reset role;
+select pg_temp.as_system();
+update public.tenant_members set display_name = 'Wanda Renamed' where tenant_id = pg_temp.t('A') and user_id = pg_temp.u('wa');
+select pg_temp.as_user('oa');
+select is((select x ->> 'name' from jsonb_array_elements(pg_temp.actors('A')) x where x ->> 'user_id' = pg_temp.u('wa')::text), 'Wanda Renamed', 'renamed after acting: the filter shows the new name');
+select is((select x ->> 'name' from jsonb_array_elements(pg_temp.actors('A')) x where x ->> 'user_id' = pg_temp.u('gone')::text), 'Gina New', 'while the removed member keeps her latest snapshot');
+reset role;
+-- the queue and reservation gates are separate: take queue out of the Full plan for this transaction
+select pg_temp.as_system();
+delete from public.plan_features where plan_code = 'full' and feature = 'queue';
+select pg_temp.as_user('oa');
+select is((select count(*)::int from jsonb_array_elements(pg_temp.actors('A')) x where x ->> 'user_id' = pg_temp.u('ka')::text), 0, 'no queue feature: a staff member who only acted in the queue is not listed');
+select is((select count(*)::int from jsonb_array_elements(pg_temp.actors('A')) x where x ->> 'user_id' = pg_temp.u('hosta')::text), 1, 'while the reservation actor still is');
+reset role;
+select pg_temp.as_system();
+insert into public.plan_features (plan_code, feature) values ('full', 'queue');
+delete from public.plan_features where plan_code = 'full' and feature = 'reservations';
+select pg_temp.as_user('oa');
+select is((select count(*)::int from jsonb_array_elements(pg_temp.actors('A')) x where x ->> 'user_id' = pg_temp.u('hosta')::text), 0, 'no reservations feature: the reservation-only actor is not listed');
+select is((select count(*)::int from jsonb_array_elements(pg_temp.actors('A')) x where x ->> 'user_id' = pg_temp.u('ka')::text), 1, 'and the queue actor is');
+reset role;
+select pg_temp.as_system();
+insert into public.plan_features (plan_code, feature) values ('full', 'reservations');
+-- a platform admin who is not a member
+select pg_temp.as_uid(pg_temp.u('adm'));
+select is(pg_temp.try(format($$select public.manage_activity_actors(%L)$$, pg_temp.t('A'))), '42501/forbidden/', 'a platform admin who is not a member: 42501');
 reset role;
 -- a manager can read it too; B sees only B
 select pg_temp.as_user('ma');

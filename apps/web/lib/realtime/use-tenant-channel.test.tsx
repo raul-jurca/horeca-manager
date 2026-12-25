@@ -67,6 +67,26 @@ function setup() {
 }
 
 describe("useTenantChannel", () => {
+  it("joins tenant:<id>:plan, and leaves the channel on unmount", async () => {
+    const hook = renderHook(
+      () =>
+        useTenantChannel({
+          tenantId: TENANT,
+          topic: "plan",
+          onChange: vi.fn(),
+          onSubscribed: vi.fn(),
+        }),
+      { wrapper },
+    );
+    await flush();
+    await flush();
+    expect(h.channelFn).toHaveBeenLastCalledWith(`tenant:${TENANT}:plan`, {
+      config: { private: true },
+    });
+    hook.unmount();
+    expect(h.removeChannel).toHaveBeenCalled();
+  });
+
   it("authenticates, joins the private tenant channel and reports status", async () => {
     const { result, onSubscribed } = setup();
     await flush();

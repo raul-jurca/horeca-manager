@@ -1,7 +1,7 @@
 import { idSchema } from "@repo/shared";
 
-/** Topics a tenant channel can carry. `orders` is the only one in phase 3. */
-export type TenantTopic = "orders";
+/** Topics a tenant channel can carry: `orders` (phase 3) and `plan` (the demo plan switch, spec 013). */
+export type TenantTopic = "orders" | "plan";
 
 /** Channel names are `tenant:<tenantId>:<topic>` (CLAUDE.md). Throws on a non-uuid tenant id. */
 export function tenantChannelName(tenantId: string, topic: TenantTopic): string {

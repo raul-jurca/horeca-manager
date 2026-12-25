@@ -9,6 +9,13 @@ export const PLAN_COPY = {
   lockedPlanLabel: "Lowest plan that includes it",
   notDemoTenant: "Plans can only be switched on the demo restaurant.",
   rateLimited: "Wait a moment before switching again",
+  /** The demo plan dropdown (spec 013 AC 15-16). */
+  switchLabel: "Demo plan",
+  switchPending: "Switching plan…",
+  switchDone: (plan: PlanCode) => `Plan switched to ${PLAN_NAMES[plan]}`,
+  switchFailed: "Could not switch the plan. Try again.",
+  /** Prefix of an error line, so it is not shown by colour alone. */
+  switchErrorPrefix: "Error:",
   /** Short form used inside a failed action: "Not in your plan (Service)". */
   actionLocked: (plan: PlanCode) => `Not in your plan (${PLAN_NAMES[plan]})`,
   /** Body of the locked page. */

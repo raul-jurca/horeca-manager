@@ -1,6 +1,9 @@
 import type { Metadata } from "next";
 import { connection } from "next/server";
+import { DemoPlanSwitch } from "@/components/staff/DemoPlanSwitch";
+import { PlanListener } from "@/components/staff/PlanListener";
 import { StaffHeader } from "@/components/staff/StaffHeader";
+import { isDemoTenant } from "@/lib/auth/demo";
 import { areaRoles } from "@/lib/domain/staff-areas";
 import { requireFeature } from "@/lib/plans/require-feature";
 
@@ -14,7 +17,7 @@ export default async function PosLayout({ children, params }: LayoutProps<"/r/[t
   // Supabase's session check reads Date.now(); wait for a real request first.
   await connection();
   const { tenant: slug } = await params;
-  const { tenant, displayName, role, features } = await requireFeature(
+  const { tenant, displayName, role, features, planCode } = await requireFeature(
     slug,
     // The layout also wraps the stations (/pos/kitchen, /pos/bar), which need `kds`, not `pos`:
     // it admits either. Each page checks its own feature; the proxy decides per route.
@@ -24,6 +27,10 @@ export default async function PosLayout({ children, params }: LayoutProps<"/r/[t
   );
   return (
     <>
+      <PlanListener tenantId={tenant.id} />
+      {isDemoTenant(tenant) ? (
+        <DemoPlanSwitch key={planCode} tenantSlug={tenant.slug} currentPlan={planCode} />
+      ) : null}
       <StaffHeader
         tenantName={tenant.name}
         tenantSlug={tenant.slug}

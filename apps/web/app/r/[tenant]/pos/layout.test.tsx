@@ -29,13 +29,15 @@ vi.mock("@/components/staff/StaffHeader", () => ({
   },
 }));
 
+import { DemoPlanSwitch } from "@/components/staff/DemoPlanSwitch";
+import { PlanListener } from "@/components/staff/PlanListener";
 import { StaffHeader } from "@/components/staff/StaffHeader";
 
 type LayoutModule = {
   default: (props: {
     children: ReactNode;
     params: Promise<{ tenant: string }>;
-  }) => Promise<ReactElement<{ children: ReactElement[] }>>;
+  }) => Promise<ReactElement<{ children: (ReactElement<object> | null)[] }>>;
   instant: unknown;
 };
 
@@ -53,9 +55,11 @@ async function render(slug = "bistro") {
   return PosLayout({ children: child, params: Promise.resolve({ tenant: slug }) });
 }
 
-function parts(tree: ReactElement<{ children: ReactElement[] }>) {
-  const [header, main] = tree.props.children as [ReactElement<object>, ReactElement<object>];
-  return { header, main };
+function parts(tree: ReactElement<{ children: (ReactElement<object> | null)[] }>) {
+  const kids = tree.props.children.filter((k): k is ReactElement<object> => k !== null);
+  const header = kids.find((k) => k.type === StaffHeader)!;
+  const main = kids.find((k) => k.type === "main")!;
+  return { header, main, kids };
 }
 
 describe("PosLayout", () => {
@@ -141,6 +145,26 @@ describe("PosLayout", () => {
       displayName: "Andrei Popa",
       role: "waiter",
       features: ["pos"],
+    });
+  });
+
+  it("mounts the plan listener for the tenant, and the plan dropdown only on the demo tenant", async () => {
+    const real = parts(await render());
+    expect(real.kids.find((k) => k.type === PlanListener)?.props).toEqual({ tenantId: "t-1" });
+    expect(real.kids.some((k) => k.type === DemoPlanSwitch)).toBe(false);
+
+    m.requireMember.mockResolvedValue({
+      tenant: { ...tenant, is_demo: true },
+      user,
+      displayName,
+      role: "waiter",
+      planCode: "service",
+      features: ["pos"],
+    });
+    const demo = parts(await render());
+    expect(demo.kids.find((k) => k.type === DemoPlanSwitch)?.props).toEqual({
+      tenantSlug: "bistro",
+      currentPlan: "service",
     });
   });
 

@@ -1,6 +1,8 @@
 import { z } from "zod";
 import {
+  ALL_NOTIFICATION_TEMPLATES,
   MANAGE_TOKEN_PATTERN,
+  NOTIFICATION_CHANNELS,
   NOTIFICATION_STATUSES,
   NOTIFICATION_TEMPLATES,
   NOTIFY_CHANNELS,
@@ -127,10 +129,13 @@ export type ReservationSettings = z.infer<typeof reservationSettingsSchema>;
 export const notificationSchema = z.object({
   id: idSchema,
   tenant_id: idSchema,
-  reservation_id: idSchema,
-  channel: notifyChannelSchema,
+  /** Exactly one of `reservation_id` and `queue_entry_id` is set. */
+  reservation_id: idSchema.nullable(),
+  queue_entry_id: idSchema.nullable(),
+  /** `push` rows (the queue) have the recipient `push`: the endpoint is never in this table. */
+  channel: z.enum(NOTIFICATION_CHANNELS),
   recipient: z.string().min(3).max(254),
-  template: notificationTemplateSchema,
+  template: z.enum(ALL_NOTIFICATION_TEMPLATES),
   params: z.record(z.string(), z.unknown()),
   status: notificationStatusSchema,
   attempts: z.number().int().min(0),

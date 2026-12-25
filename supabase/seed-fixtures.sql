@@ -627,3 +627,22 @@ begin
 end $$;
 revoke all on function public.e2e_res_cleanup(text) from public, anon, authenticated;
 grant execute on function public.e2e_res_cleanup(text) to service_role;
+
+-- ------------------------------------------- queue (spec 005, plan Q1)
+-- barul-vechi (a normal, non-demo restaurant on Full) has two waiting groups, so /pos/queue and the guest pages can
+-- be tried on a tenant whose entries do not expire after 30 minutes. They last 8 hours from the seed run.
+-- The first group's private link is /r/barul-vechi/queue/00000000000000000000000000000b01 (a fixed token, fixtures
+-- only: a real entry gets a random one). Fictional names and phones.
+insert into public.queue_settings (tenant_id) values ('10000000-0000-0000-0000-000000000002') on conflict do nothing;
+insert into public.queue_entries (id, tenant_id, name, party, phone, source, status, position, joined_at, expires_at) values
+  ('10000000-0000-0000-0b01-000000000001', '10000000-0000-0000-0000-000000000002', 'Daria Stanciu', 2, '+40721000301', 'online', 'waiting', 1, now() - interval '12 minutes', now() + interval '8 hours'),
+  ('10000000-0000-0000-0b01-000000000002', '10000000-0000-0000-0000-000000000002', 'Tudor Lazar', 4, null, 'door', 'waiting', 2, now() - interval '6 minutes', now() + interval '8 hours')
+on conflict do nothing;
+insert into public.queue_entry_secrets (entry_id, tenant_id, access_token_hash) values
+  ('10000000-0000-0000-0b01-000000000001', '10000000-0000-0000-0000-000000000002', extensions.digest('00000000000000000000000000000b01', 'sha256')),
+  ('10000000-0000-0000-0b01-000000000002', '10000000-0000-0000-0000-000000000002', extensions.digest('00000000000000000000000000000b02', 'sha256'))
+on conflict do nothing;
+insert into public.queue_events (tenant_id, entry_id, actor, action, details, at)
+select q.tenant_id, q.id, case when q.source = 'door' then 'system' else 'guest' end, 'joined',
+       jsonb_build_object('source', q.source, 'party', q.party), q.joined_at
+from public.queue_entries q where q.tenant_id = '10000000-0000-0000-0000-000000000002';

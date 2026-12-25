@@ -2,6 +2,8 @@ import type {
   AvailabilitySlot,
   FreeTable,
   Notification,
+  NotificationTemplate,
+  NotifyChannel,
   PlanErrorCode,
   PublicConfig,
   Reservation,
@@ -62,10 +64,11 @@ export type StaffReservationRow = Pick<
   | "source"
 >;
 
-export type MessageRow = Pick<
-  Notification,
-  "id" | "reservation_id" | "channel" | "template" | "attempts" | "last_error" | "created_at"
-> & {
+export type MessageRow = Pick<Notification, "id" | "attempts" | "last_error" | "created_at"> & {
+  /** A reservation message (the queue's push rows are not listed with them). */
+  reservation_id: string;
+  channel: NotifyChannel;
+  template: NotificationTemplate;
   /** `queued` or `sending` for more than 5 minutes is shown as `failed`. */
   status: Notification["status"];
   /** The booking's name and time, so the list reads without a second lookup. */

@@ -393,3 +393,107 @@ export const TENANT_COUNTRIES = [
   "GB",
 ] as const;
 export type TenantCountry = (typeof TENANT_COUNTRIES)[number];
+
+/**
+ * Queue (spec 005). Each list mirrors the SQL it names in supabase/migrations/20270104000000_queue_schema.sql and
+ * 20270104000100_queue_functions.sql; `schemas/queue.test.ts` reads the migrations to prove it.
+ */
+
+/** `queue_entries.status`. `expired` is persisted by the next writer; reads report it lazily (spec AC 12). */
+export const QUEUE_STATUSES = [
+  "waiting",
+  "called",
+  "seated",
+  "no_show",
+  "left",
+  "removed",
+  "expired",
+] as const;
+export type QueueStatus = (typeof QUEUE_STATUSES)[number];
+
+/** `queue_entries.source`: a guest on the public page, or a walk-in added by staff. */
+export const QUEUE_SOURCES = ["online", "door"] as const;
+export type QueueSource = (typeof QUEUE_SOURCES)[number];
+
+/** `queue_events.action` and the `action` of the `tenant:<id>:queue` Realtime payload (`expired` is by `system`). */
+export const QUEUE_EVENT_ACTIONS = [
+  "joined",
+  "called",
+  "seated",
+  "no_show",
+  "left",
+  "removed",
+  "expired",
+  "moved",
+] as const;
+export type QueueEventAction = (typeof QUEUE_EVENT_ACTIONS)[number];
+
+/** `notifications.channel` once the queue is in: the reservation channels plus `push`. */
+export const NOTIFICATION_CHANNELS = [...NOTIFY_CHANNELS, "push"] as const;
+export type NotificationChannel = (typeof NOTIFICATION_CHANNELS)[number];
+
+/** `notifications.template` of a queue row. `params`: `table_label` when the call named a table. */
+export const QUEUE_NOTIFICATION_TEMPLATES = ["queue_called"] as const;
+export type QueueNotificationTemplate = (typeof QUEUE_NOTIFICATION_TEMPLATES)[number];
+
+/** Every value `notifications.template` accepts (reservations and the queue). */
+export const ALL_NOTIFICATION_TEMPLATES = [
+  ...NOTIFICATION_TEMPLATES,
+  ...QUEUE_NOTIFICATION_TEMPLATES,
+] as const;
+
+/** `notifications.recipient` of a push row: never the endpoint (it lives in `queue_entry_secrets`). */
+export const PUSH_NOTIFICATION_RECIPIENT = "push";
+
+/**
+ * Errors raised by the queue functions (`private.qu_raise`, migration 20270104000100): `message` is the code,
+ * `code` the SQLSTATE; `detail` is noted per code there. `feature_not_in_plan` (PL001) comes from the plan guard.
+ */
+export const QUEUE_ERROR_CODES = {
+  forbidden: "42501",
+  invalid_input: "22023",
+  not_found: "QU001",
+  queue_closed: "QU002",
+  queue_full: "QU003",
+  limit_reached: "QU004",
+  invalid_transition: "QU005",
+  table_unavailable: "QU006",
+  table_occupied: "QU007",
+  too_early: "QU008",
+  invalid_subscription: "QU009",
+} as const;
+export type QueueErrorCode = keyof typeof QUEUE_ERROR_CODES;
+
+/** `queue_closed` details: the queue is switched off, or the restaurant is outside its opening hours. */
+export const QUEUE_CLOSED_DETAILS = ["not_accepting", "hours"] as const;
+/** `limit_reached` details of the queue: the phone already holds an active entry, or the hourly cap was hit. */
+export const QUEUE_LIMIT_DETAILS = ["phone", "rate"] as const;
+/** `invalid_subscription` details: the part of the Web Push subscription that failed (spec AC 9). */
+export const QUEUE_SUBSCRIPTION_DETAILS = ["endpoint", "p256dh", "auth"] as const;
+
+/** Column and argument limits. Mirror the SQL checks and the checks inside the functions. */
+export const QUEUE_NAME_MAX = 30;
+export const QUEUE_REASON_MAX = 200;
+export const QUEUE_PARTY_MAX = 99;
+export const QUEUE_MAX_WAITING_MAX = 200;
+export const QUEUE_MAX_PARTY_MAX = 50;
+export const QUEUE_AVG_TURN_MIN = 5;
+export const QUEUE_AVG_TURN_MAX = 240;
+export const QUEUE_CALL_TIMEOUT_MAX = 120;
+/** Defaults of `queue_settings` (a pgTAP test keeps `private.qu_settings` equal). */
+export const QUEUE_SETTINGS_DEFAULTS = {
+  accepting: true,
+  max_waiting: 30,
+  max_party: 8,
+  avg_turn_minutes: 60,
+  call_timeout_minutes: 10,
+} as const;
+/** Tenant-wide cap inside `queue_join` (detail `rate` of `limit_reached`): online joins per hour, any status. */
+export const MAX_ONLINE_QUEUE_JOINS_PER_HOUR = 60;
+/** A demo tenant's entry expires this long after joining (or at the end of its row, if earlier). */
+export const DEMO_QUEUE_EXPIRY_MINUTES = 30;
+/** The entrance screen cuts the first word of a name to this many characters, and lists this many waiting groups. */
+export const QUEUE_SCREEN_NAME_MAX = 12;
+export const QUEUE_SCREEN_NEXT_COUNT = 5;
+/** The queue's live token is the same 128-bit hex as a reservation's manage token. */
+export const QUEUE_TOKEN_PATTERN = MANAGE_TOKEN_PATTERN;

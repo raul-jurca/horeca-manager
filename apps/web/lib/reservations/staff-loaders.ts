@@ -7,6 +7,8 @@ import {
   freeTablesQuerySchema,
   idSchema,
   notificationSchema,
+  notificationTemplateSchema,
+  notifyChannelSchema,
   reservationSchema,
   reservationSettingsSchema,
   staffAvailabilityQuerySchema,
@@ -54,17 +56,21 @@ const resRow = reservationSchema.pick({
   source: true,
 });
 const tableRow = z.object({ id: idSchema, label: z.string(), seats: z.number().int() });
-const messageRow = notificationSchema.pick({
-  id: true,
-  reservation_id: true,
-  channel: true,
-  template: true,
-  status: true,
-  attempts: true,
-  last_error: true,
-  created_at: true,
-  updated_at: true,
-});
+// Reservation messages only: the queue's push rows (spec 005) have no reservation and are not listed here.
+const messageRow = notificationSchema
+  .pick({
+    id: true,
+    status: true,
+    attempts: true,
+    last_error: true,
+    created_at: true,
+    updated_at: true,
+  })
+  .extend({
+    reservation_id: idSchema,
+    channel: notifyChannelSchema,
+    template: notificationTemplateSchema,
+  });
 const MESSAGE_LIMIT = 100;
 
 function fail(what: string, message: string): never {
@@ -110,6 +116,7 @@ export async function getStaffDay(slug: string, day?: string): Promise<StaffDayS
       .from("notifications")
       .select("id,reservation_id,channel,template,status,attempts,last_error,created_at,updated_at")
       .eq("tenant_id", tenant.id)
+      .not("reservation_id", "is", null)
       .in("status", ["queued", "sending", "held", "failed"])
       .order("created_at")
       .limit(MESSAGE_LIMIT),

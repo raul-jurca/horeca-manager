@@ -2,11 +2,27 @@
 
 import Link, { useLinkStatus } from "next/link";
 import { useEffect, useState } from "react";
-import { DataTableSkeleton, LoadingRegion, buttonClasses } from "@/components/ui";
+import {
+  DataTableSkeleton,
+  LoadingRegion,
+  buttonClasses,
+  type DataTableColumnLayout,
+} from "@/components/ui";
 import { ACTIVITY_COPY } from "@/lib/copy/manage-activity";
-import { ACTIVITY_COLUMNS } from "./columns";
 
 const C = ACTIVITY_COPY.more;
+
+/**
+ * The columns of an activity entry (time, person, action, table and order), as the layout the "Load 50 more"
+ * placeholder uses: `DataTableSkeleton` draws these as rows, three of them, below the list. On a phone the entry
+ * stacks, so only the time and the action stay as columns there.
+ */
+const ACTIVITY_COLUMNS: readonly DataTableColumnLayout[] = [
+  { key: "time", header: ACTIVITY_COPY.list.time, width: "5rem" },
+  { key: "who", header: "", hideBelow: "md", width: "12rem" },
+  { key: "what", header: "" },
+  { key: "where", header: "", hideBelow: "md", align: "end" },
+];
 
 /** Rendered inside the `Link`: `useLinkStatus` only works in a descendant of one. It reports the pending state up. */
 function PendingReporter({ onChange }: { onChange: (pending: boolean) => void }) {

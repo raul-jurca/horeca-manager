@@ -445,7 +445,8 @@ on conflict do nothing;
 -- E2E cleanup (spec 010 Q-M). FIXTURE ONLY: it lives here and never in supabase/migrations, so it does not exist in
 -- production (CI greps for it). Deletes a restaurant that an e2e run created, whatever data it holds, in
 -- foreign-key order: every table in public or private with a tenant_id column is emptied for the tenant, retrying
--- the ones that are still referenced until all are gone, then the tenant itself. Refuses a slug without the
+-- the ones that are still referenced until all are gone (admin_audit rows included, unlike admin_delete_tenant),
+-- then the tenant itself. Refuses a slug without the
 -- `run-` prefix and any demo tenant (42501). An unknown slug is a no-op, so cleanup can run twice.
 create or replace function public.e2e_drop_tenant(p_slug text) returns void
 language plpgsql security definer set search_path = '' as $$

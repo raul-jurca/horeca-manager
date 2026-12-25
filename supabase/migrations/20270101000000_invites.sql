@@ -8,11 +8,18 @@
 --     row and of invited_by. EXECUTE is revoked from public, anon and authenticated and granted to service_role
 --     only: Server Actions call them through the server-only service client, after the session, the admin role
 --     and the /admin re-auth token have been checked, passing the id from auth.getUser(). Never an input.
+--   * Trust: accept_invite relies on auth.users.email_confirmed_at. That is only proof of owning the address while
+--     Auth has sign-up closed and email confirmation on (supabase/config.jsonc; CI greps both; set them in the hosted
+--     settings too).
 --   * admin_send_invite(admin, invite): sets sent_at and expires_at (+7 days), at most 5 sends per invite per
 --     hour (counted from the audit log, serialised by the invite row lock), one audit row.
 --   * accept_invite(invite, display_name): authenticated; the caller's verified email must equal the invite's.
 --   * my_open_invites(): the caller's own open, sent, unexpired invites (the invitee has no table grant).
 --   * admin_invite_owner refuses the email of a demo-only account (a demo account never becomes an owner).
+--   * Audit: accept_invite and its promotion write private.admin_audit rows whose admin_user_id is the INVITEE (the
+--     acting user), not a platform admin; details carry user_id. Readers must not assume the column is an admin.
+--   * Resending an expired invite is allowed and makes it valid again (new sent_at and expires_at); a revoked or
+--     accepted one cannot be sent.
 --   * admin_list_tenants().owner_state already comes from an owner row in tenant_members (20261230000000).
 --
 -- ERROR CODES.
@@ -20,7 +27,7 @@
 --
 --   message                SQLSTATE  meaning
 --   invite_rate_limited    AD008     admin_send_invite: 5 sends of this invite in the last hour
---   invite_demo_account    AD009     admin_invite_owner: the email belongs to a demo-only account
+--   invite_demo_account    AD009     admin_invite_owner, admin_send_invite: a demo-only account's email (send: or a demo restaurant)
 --
 -- private.invite_raise (accept_invite). The page shows one generic refusal; the codes are distinct for tests:
 --
@@ -95,6 +102,11 @@ language sql stable security definer set search_path = '' as $$
   select p_user_id is not null and exists (select 1 from private.platform_admins where user_id = p_user_id);
 $$;
 revoke all on function private.is_platform_admin(uuid) from public, anon, authenticated;
+
+-- A sent invite always has an expiry (and an expiry always has a send): a row with sent_at and no expires_at
+-- would never expire.
+alter table public.tenant_invites add constraint tenant_invites_send_has_expiry
+  check ((sent_at is null) = (expires_at is null));
 
 -- ============================================================ drop every old signature
 drop function public.admin_list_tenants(text, int, int);
@@ -478,6 +490,11 @@ begin
   select * into v_inv from public.tenant_invites i where i.id = p_invite_id for update;
   if not found then perform private.admin_raise('not_found'); end if;
   if v_inv.accepted_at is not null or v_inv.revoked_at is not null then perform private.admin_raise('invite_not_open'); end if;
+  -- accept_invite would refuse these anyway: do not email a link that cannot work
+  if v_tenant.is_demo or exists (
+       select 1 from auth.users u where lower(u.email) = v_inv.email and private.is_demo_only_account(u.id)) then
+    perform private.admin_raise('invite_demo_account');
+  end if;
 
   select count(*)::int into v_sends from private.admin_audit a
   where a.tenant_id = v_inv.tenant_id and a.action = 'send_invite'

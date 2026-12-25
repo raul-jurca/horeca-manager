@@ -197,6 +197,15 @@ select lives_ok($$select public.admin_invite_owner(pg_temp.who(), 'bbbbbbbb-0000
 reset role;
 select is((select invited_by from public.tenant_invites where email = 'brand.new@inv.local'), '00000000-0000-0000-0000-0000000000f1'::uuid, 'invite owner: invited_by is the admin id');
 
+-- sending refuses what accept_invite would refuse anyway
+select pg_temp.act('00000000-0000-0000-0000-0000000000f1');
+select throws_ok($$select * from public.admin_send_invite(pg_temp.who(), '11111111-0000-0000-0000-000000000009')$$, 'AD009', 'invite_demo_account', 'send: an invite to a demo restaurant is not sent');
+select throws_ok($$select * from public.admin_send_invite(pg_temp.who(), '11111111-0000-0000-0000-000000000008')$$, 'AD009', 'invite_demo_account', 'send: nor one for a demo-only account''s email');
+reset role;
+-- a sent invite always has an expiry
+select throws_ok($$insert into public.tenant_invites (tenant_id, email, sent_at) values ('bbbbbbbb-0000-0000-0000-000000000021', 'noexpiry@inv.local', now())$$, '23514', null, 'a sent invite without an expiry is refused by the table (it would never expire)');
+select throws_ok($$insert into public.tenant_invites (tenant_id, email, expires_at) values ('bbbbbbbb-0000-0000-0000-000000000021', 'nosend@inv.local', now())$$, '23514', null, 'and an expiry without a send too');
+
 -- ================================================================== accept_invite: refusals
 select pg_temp.act_auth('00000000-0000-0000-0000-000000000109');
 select throws_ok($$select * from public.accept_invite('11111111-0000-0000-0000-000000000001', 'Nora')$$, 'IV003', 'invite_email_mismatch', 'accept: another user''s email is refused');
@@ -274,10 +283,24 @@ select is((select count(*)::int from public.tenant_members where tenant_id = 'aa
 select pg_temp.act_auth('00000000-0000-0000-0000-000000000101');
 select is((select count(*)::int from public.tenant_members where tenant_id = 'bbbbbbbb-0000-0000-0000-000000000021'), 0, 'the new owner sees nothing of tenant B');
 reset role;
+-- a manager becomes owner too, with still one row
+insert into public.tenant_invites (tenant_id, email, sent_at, expires_at) values
+  ('bbbbbbbb-0000-0000-0000-000000000021', 'mgr-b@inv.local', now(), now() + interval '7 days');
+select pg_temp.act_auth('00000000-0000-0000-0000-00000000010b');
+select lives_ok(format($$select * from public.accept_invite(%L, 'Bea Owner')$$, (select id from public.my_open_invites() limit 1)), 'accept: a manager can accept an owner invite');
+reset role;
+select is(pg_temp.role_of('bbbbbbbb-0000-0000-0000-000000000021', '00000000-0000-0000-0000-00000000010b'), 'owner', 'manager: promoted to owner');
+select is(pg_temp.member_rows('bbbbbbbb-0000-0000-0000-000000000021', '00000000-0000-0000-0000-00000000010b'), 1, 'manager: still one row');
+select is((select details->>'role_from' from private.admin_audit where action = 'promote_to_owner' and tenant_id = 'bbbbbbbb-0000-0000-0000-000000000021'), 'manager', 'manager: the audit row keeps the previous role');
+-- the service client has no session of its own: accept_invite is forbidden for it
+select pg_temp.act('00000000-0000-0000-0000-0000000000f1');
+select throws_ok($$select * from public.accept_invite('11111111-0000-0000-0000-000000000001', 'Nora')$$, '42501', 'forbidden', 'accept: the service role without a user session is forbidden');
+select throws_ok($$select * from public.my_open_invites()$$, '42501', 'forbidden', 'my_open_invites: the same');
+reset role;
 -- the lock: the invite row is locked before it is read again, the tenant first (the order admin_delete_tenant uses)
 select ok(pg_get_functiondef('public.accept_invite(uuid, text)'::regprocedure) ~ 'for share;\s+if not found then perform private.invite_raise\(''invite_not_found''\); end if;\s+select \* into v_inv from public.tenant_invites i where i.id = p_invite_id for update',
   'accept_invite locks the tenant (share) and then the invite row (for update)');
--- sequential stand-in for a race: once the first accept committed, a second one for the same invite is refused
+-- sequential stand-in for a race (the lock-order assertion above guards against regressions; a two-session test is for QA): once the first accept committed, a second one for the same invite is refused
 select pg_temp.act_auth('00000000-0000-0000-0000-00000000010c');
 select lives_ok($$select * from public.accept_invite('11111111-0000-0000-0000-00000000000b', 'Twice')$$, 'accept: the first of two accepts wins');
 select throws_ok($$select * from public.accept_invite('11111111-0000-0000-0000-00000000000b', 'Twice')$$, 'IV004', 'invite_accepted', 'accept: the second is refused');
@@ -301,6 +324,12 @@ insert into public.tenant_invites (tenant_id, email, sent_at, expires_at, accept
   ('dddddddd-0000-0000-0000-000000000021', 'twice@inv.local', now(), now() + interval '3 days', null, null),
   ('aaaaaaaa-0000-0000-0000-000000000021', 'twice@inv.local', now() - interval '9 days', now() - interval '2 days', null, null);
 -- (tenant A: the expired one above must not clash with the accepted one: that row is closed, this one is open)
+-- the mixed-case account (New.Owner@Inv.Local) is matched ignoring case here too
+insert into public.tenant_invites (tenant_id, email, sent_at, expires_at) values
+  ('cccccccc-0000-0000-0000-000000000021', 'new.owner@inv.local', now(), now() + interval '2 days');
+select pg_temp.act_auth('00000000-0000-0000-0000-000000000101');
+select is((select tenant_slug from public.my_open_invites()), 'inv-c', 'my_open_invites: the email is matched ignoring case');
+reset role;
 select pg_temp.act_auth('00000000-0000-0000-0000-00000000010c');
 select results_eq($$select tenant_slug, tenant_name from public.my_open_invites()$$, $$values ('inv-b', 'Inv B')$$,
   'my_open_invites: only the open, sent, unexpired invite for my email at a real restaurant (not unsent, expired, accepted, or demo)');

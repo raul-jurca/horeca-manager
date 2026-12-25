@@ -39,8 +39,12 @@ jobs:
           node-version: 22
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - name: The e2e fixture function must never reach a migration (spec 010 Q-M)
-        run: "! grep -rq e2e_drop_tenant supabase/migrations"
+      - name: The e2e fixture function must never reach a migration or the production seed (spec 010 Q-M)
+        run: "test -d supabase/migrations && test -f supabase/seed.sql && ! grep -rq e2e_drop_tenant supabase/migrations supabase/seed.sql"
+      - name: Sign-up stays closed and email confirmation on (accept_invite trusts a confirmed email, spec 010)
+        run: |
+          grep -q '"enable_signup": false' supabase/config.jsonc
+          grep -q '"enable_confirmations": true' supabase/config.jsonc
       - run: pnpm format:check
       - run: pnpm lint
       - run: pnpm typecheck

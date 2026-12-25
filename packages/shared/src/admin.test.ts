@@ -357,7 +357,8 @@ describe("invite errors and sending (parity with 20270101000000_invites.sql)", (
     expect(new Set(states).size).toBe(states.length);
   });
   it("the send window and limit match the function", () => {
-    expect(sql3).toContain(`interval '${INVITE_VALID_DAYS} days'`);
+    expect(sql3).toContain(`expires_at = now() + interval '${INVITE_VALID_DAYS} days'`);
+    expect(sql3).toContain("a.at > now() - interval '1 hour'");
     expect(sql3).toContain(`if v_sends >= ${INVITE_MAX_SENDS_PER_HOUR} then`);
   });
   it("a send result carries what the email needs", () => {

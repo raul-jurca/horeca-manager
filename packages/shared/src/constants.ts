@@ -165,6 +165,7 @@ export const INVITE_ERROR_CODES = {
   invite_not_sent: "IV006",
   invite_expired: "IV007",
   invite_demo: "IV008",
+  invite_password_required: "IV009",
 } as const;
 export type InviteErrorCode = keyof typeof INVITE_ERROR_CODES;
 

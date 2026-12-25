@@ -1091,6 +1091,7 @@ export type Database = {
           role: Database["public"]["Enums"]["tenant_role"];
         }[];
       };
+      my_has_password: { Args: Record<PropertyKey, never>; Returns: boolean };
       my_open_invites: {
         Args: Record<PropertyKey, never>;
         Returns: {

@@ -637,6 +637,69 @@ select is((select t.status from public.requests_take(pg_temp.tn('A'), pg_temp.g(
 select pg_temp.act_pg();
 delete from public.guest_requests where tenant_id = pg_temp.tn('A');
 
+-- ---- the reopened clock in detail: expiry from reopened_at (31 min ago: expired; 5 min ago with created_at 50 min ago: open)
+select set_config('t.ro1', pg_temp.mk('T6', 'call', 'open', interval '50 minutes')::text, false);
+select set_config('t.ro2', pg_temp.mk('T7', 'call', 'open', interval '50 minutes')::text, false);
+update public.guest_requests set reopened_at = now() - interval '31 minutes' where id = pg_temp.g('ro1')::uuid;
+update public.guest_requests set reopened_at = now() - interval '5 minutes' where id = pg_temp.g('ro2')::uuid;
+select is((select count(*)::int from jsonb_array_elements((select requests from public.guest_request_status('gr-a', pg_temp.tok('gr-a', 'T6')))) e where e->>'id' = pg_temp.g('ro1')), 0, 'reopen clock: status does not show a request reopened 31 minutes ago (expired)');
+select is((select e->>'status' from jsonb_array_elements((select requests from public.guest_request_status('gr-a', pg_temp.tok('gr-a', 'T7')))) e where e->>'id' = pg_temp.g('ro2')), 'open', 'reopen clock: status shows one reopened 5 minutes ago (created 50) as open');
+select set_config('t.ro2_exp', (select (reopened_at + interval '30 minutes')::text from public.guest_requests where id = pg_temp.g('ro2')::uuid), false);
+select pg_temp.act_auth('wa2');
+select is((select count(*)::int from jsonb_array_elements(public.requests_inbox(pg_temp.tn('A'))->'requests') e where e->>'id' = pg_temp.g('ro1')), 0, 'reopen clock: the inbox hides the 31-minute one');
+select is((select (e->>'expires_at')::timestamptz = pg_temp.g('ro2_exp')::timestamptz
+           from jsonb_array_elements(public.requests_inbox(pg_temp.tn('A'))->'requests') e where e->>'id' = pg_temp.g('ro2')), true, 'reopen clock: the inbox expires_at of the 5-minute one is reopened_at + 30 minutes');
+select is(pg_temp.st(format($$select * from public.requests_take(pg_temp.tn('A'), %L)$$, pg_temp.g('ro1'))), 'POS02', 'reopen clock: the 31-minute one cannot be taken (expired)');
+select pg_temp.act_pg();
+select private.gr_persist_stale(pg_temp.tn('A'), null);
+select is((select status || '/' || (resolved_at = reopened_at + interval '30 minutes') from public.guest_requests where id = pg_temp.g('ro1')::uuid), 'expired/true', 'reopen clock: persisting stale rows expires it at reopened_at + 30 minutes');
+select is((select status from public.guest_requests where id = pg_temp.g('ro2')::uuid), 'open', 'reopen clock: and leaves the 5-minute one open');
+select pg_temp.act_service();
+select is((select r.request_id::text from public.guest_request_create('gr-a', pg_temp.tok('gr-a', 'T7'), 'call') r), pg_temp.g('ro2'), 'reopen clock: a guest write returns the 5-minute request, not a new one');
+select pg_temp.act_pg();
+select is((select status from public.guest_requests where id = pg_temp.g('ro2')::uuid), 'open', 'reopen clock: and it stays open after the guest write');
+delete from public.guest_requests where tenant_id = pg_temp.tn('A');
+
+-- ---- triggers on aged requests: role change and delete reopen with a fresh clock; a stale row is not revived
+select set_config('t.tr1', pg_temp.mk('T1', 'call', 'taken', interval '50 minutes', interval '4 minutes')::text, false);
+select set_config('t.tr2', pg_temp.mk('T2', 'call', 'taken', interval '50 minutes', interval '4 minutes')::text, false);
+update public.guest_requests set taken_by = pg_temp.u('wa2') where id in (pg_temp.g('tr1')::uuid, pg_temp.g('tr2')::uuid);
+update public.tenant_members set role = 'host' where user_id = pg_temp.u('wa2');
+select is((select status || '/' || (reopened_at is not null) || '/' || private.guest_request_state(status, coalesce(reopened_at, created_at), taken_at, now()) from public.guest_requests where id = pg_temp.g('tr1')::uuid), 'open/true/open', 'role change: an aged taken request is open again with a fresh clock');
+update public.tenant_members set role = 'waiter' where user_id = pg_temp.u('wa2');
+update public.guest_requests set status = 'taken', taken_by = pg_temp.u('wa2'), taken_at = now() - interval '4 minutes' where id = pg_temp.g('tr1')::uuid;
+delete from public.tenant_members where user_id = pg_temp.u('wa2');
+select is((select status || '/' || private.guest_request_state(status, coalesce(reopened_at, created_at), taken_at, now()) from public.guest_requests where id = pg_temp.g('tr1')::uuid), 'open/open', 'delete: an aged taken request of a removed member is open, not expired');
+insert into public.tenant_members (tenant_id, user_id, role, display_name) values (pg_temp.tn('A'), pg_temp.u('wa2'), 'waiter', 'Walt');
+delete from public.guest_requests where tenant_id = pg_temp.tn('A');
+
+-- negative cases. (1) already stale, not yet persisted: switching the member off does not revive it
+select set_config('t.st1', pg_temp.mk('T3', 'call', 'open', interval '40 minutes')::text, false);
+update public.guest_requests set assigned_to = pg_temp.u('wa2') where id = pg_temp.g('st1')::uuid;
+select set_config('t.st2', pg_temp.mk('T4', 'call', 'taken', interval '90 minutes', interval '70 minutes')::text, false);
+update public.guest_requests set taken_by = pg_temp.u('wa2') where id = pg_temp.g('st2')::uuid;
+update public.tenant_members set active = false where user_id = pg_temp.u('wa2');
+select is((select status || '/' || coalesce(assigned_to::text, '-') || '/' || (reopened_at is null) from public.guest_requests where id = pg_temp.g('st1')::uuid), 'open/' || pg_temp.u('wa2') || '/true', 'stale: an expired open request is not revived by the member leaving (untouched)');
+select is((select status || '/' || (reopened_at is null) from public.guest_requests where id = pg_temp.g('st2')::uuid), 'taken/true', 'stale: nor a taken one past 60 minutes');
+update public.tenant_members set active = true where user_id = pg_temp.u('wa2');
+select is((select private.guest_request_state(status, coalesce(reopened_at, created_at), taken_at, now()) from public.guest_requests where id = pg_temp.g('st1')::uuid), 'expired', 'stale: and it is still expired');
+delete from public.guest_requests where tenant_id = pg_temp.tn('A');
+
+-- (2) re-assigning an open request keeps its clock; handing a taken one restarts it
+select set_config('t.cl1', pg_temp.mk('T5', 'call', 'open', interval '20 minutes')::text, false);
+update public.guest_requests set reopened_at = now() - interval '10 minutes' where id = pg_temp.g('cl1')::uuid;
+select set_config('t.cl2', pg_temp.mk('T6', 'call', 'taken', interval '50 minutes', interval '4 minutes')::text, false);
+select pg_temp.act_auth('wa');
+select is((select a.assigned_to from public.requests_assign(pg_temp.tn('A'), pg_temp.g('cl1')::uuid, pg_temp.u('wa2'), 1) a), pg_temp.u('wa2'), 'clock: an open request is handed to a colleague');
+select is((select a.assigned_to from public.requests_assign(pg_temp.tn('A'), pg_temp.g('cl1')::uuid, pg_temp.u('wa'), 2) a), pg_temp.u('wa'), 'clock: and handed back');
+select pg_temp.act_pg();
+select is((select reopened_at = now() - interval '10 minutes' from public.guest_requests where id = pg_temp.g('cl1')::uuid), true, 'clock: passing an open request back and forth does not restart its clock');
+select pg_temp.act_auth('wa');
+select is((select a.status from public.requests_assign(pg_temp.tn('A'), pg_temp.g('cl2')::uuid, pg_temp.u('wa2'), 1) a), 'open', 'clock: a taken request handed off returns to open');
+select pg_temp.act_pg();
+select is((select reopened_at = now() from public.guest_requests where id = pg_temp.g('cl2')::uuid), true, 'clock: and only then the clock restarts');
+delete from public.guest_requests where tenant_id = pg_temp.tn('A');
+
 -- ================================================================== 16. manage: table codes (AC 4, 5)
 select pg_temp.act_mng('oa');
 select is((select count(*)::int from public.manage_table_codes(pg_temp.tn('A'))), 9, 'manage: the owner lists the nine codes');

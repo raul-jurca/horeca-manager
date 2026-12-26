@@ -8,7 +8,12 @@ import { TenantPager } from "@/components/admin/TenantPager";
 import { TenantSearch } from "@/components/admin/TenantSearch";
 import { buttonClasses } from "@/components/ui";
 import { getAdminTenants } from "@/lib/admin/get-admin-tenants";
-import { adminListHref, parseAdminListParams } from "@/lib/admin/list-params";
+import {
+  DEFAULT_BILLING_FILTER,
+  DEFAULT_STATUS_FILTER,
+  adminListHref,
+  parseAdminListParams,
+} from "@/lib/admin/list-params";
 import { requireAdmin } from "@/lib/auth/require-admin";
 import { ADMIN_COPY } from "@/lib/copy/admin";
 
@@ -20,9 +25,9 @@ export default async function AdminHomePage({ searchParams }: PageProps<"/admin"
   await connection();
   const params = parseAdminListParams(await searchParams);
   const admin = await requireAdmin({ next: adminListHref(params) });
-  const { rows, total, page } = await getAdminTenants(admin, params.search, params.page);
+  const { rows, total, page } = await getAdminTenants(admin, params);
   // A page past the end (a stale link, a search that now matches less) goes back to the first page.
-  if (rows.length === 0 && page > 1) redirect(adminListHref({ search: params.search, page: 1 }));
+  if (rows.length === 0 && page > 1) redirect(adminListHref({ ...params, page: 1 }));
   return (
     <>
       <AdminHeader email={admin.email} />
@@ -36,9 +41,21 @@ export default async function AdminHomePage({ searchParams }: PageProps<"/admin"
             {ADMIN_COPY.tenants.newRestaurant}
           </Link>
         </header>
-        <TenantSearch query={params.search} />
-        <TenantList tenants={rows} search={params.search} />
-        <TenantPager search={params.search} page={page} total={total} />
+        <TenantSearch query={params.search} status={params.status} billing={params.billing} />
+        <TenantList
+          tenants={rows}
+          search={params.search}
+          filtered={
+            params.status !== DEFAULT_STATUS_FILTER || params.billing !== DEFAULT_BILLING_FILTER
+          }
+        />
+        <TenantPager
+          search={params.search}
+          page={page}
+          total={total}
+          status={params.status}
+          billing={params.billing}
+        />
       </main>
     </>
   );

@@ -28,6 +28,14 @@ export default function AdminLoading() {
             <Skeleton.Line text="body-sm" width={40} />
             <Skeleton.Block radius="lg" className="h-[52px] w-full" />
           </div>
+          <div className="flex w-full min-w-0 flex-col gap-1.5 sm:w-44">
+            <Skeleton.Line text="body-sm" width={40} />
+            <Skeleton.Block radius="lg" className="h-[52px] w-full" />
+          </div>
+          <div className="flex w-full min-w-0 flex-col gap-1.5 sm:w-44">
+            <Skeleton.Line text="body-sm" width={40} />
+            <Skeleton.Block radius="lg" className="h-[52px] w-full" />
+          </div>
           <Skeleton.Block radius="pill" className="h-12 w-28" />
         </div>
         <DataTableSkeleton columns={TENANT_COLUMNS} rows={5} />

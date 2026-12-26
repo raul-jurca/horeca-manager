@@ -5,7 +5,7 @@ import { resolve } from "node:path";
 import { devices, expect } from "@playwright/test";
 import { test } from "./support/test";
 import { demoLogin, subdomain } from "./helpers";
-import { SLUG, anonClient, groupName, insertEntry } from "./queue-support";
+import { SLUG, cleanupQueue, groupName, insertEntry } from "./queue-support";
 
 // Spec 007 AC 26 to 29, part F: the manifests, the service worker and the iPhone hint. The worker is registered in
 // production builds only, so the browser tests run in CI mode (`next build && next start`), as the loading-states spec does.
@@ -92,8 +92,8 @@ test.describe("guest manifest", () => {
       display: "standalone",
     });
 
-    const left = await anonClient().rpc("queue_leave", { p_slug: SLUG, p_token: token });
-    expect(left.error).toBeNull();
+    // an ended place (here: removed by the cleanup, as a seated or expired one is gone from the live view)
+    await cleanupQueue();
     expect((await request.get(url)).status()).toBe(404);
   });
 });
@@ -179,7 +179,7 @@ test.describe("iPhone", () => {
       await expect(page.getByText("Keep this page open, we'll show it here")).toBeVisible();
       await expect(page.getByTestId("iphone-install-hint")).toHaveCount(0);
     } finally {
-      await anonClient().rpc("queue_leave", { p_slug: SLUG, p_token: token });
+      await cleanupQueue();
     }
   });
 
@@ -202,7 +202,7 @@ test.describe("iPhone", () => {
         0,
       );
     } finally {
-      await anonClient().rpc("queue_leave", { p_slug: SLUG, p_token: token });
+      await cleanupQueue();
     }
   });
 });

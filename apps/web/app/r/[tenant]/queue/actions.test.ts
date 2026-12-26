@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { QUEUE_ERROR_CODES } from "@repo/shared";
 import { HONEYPOT_FIELD } from "@/lib/reservations/honeypot";
 
-const m = vi.hoisted(() => ({ rpc: vi.fn(), after: vi.fn(), deliver: vi.fn() }));
+const m = vi.hoisted(() => ({ rpc: vi.fn(), guest: vi.fn(), after: vi.fn(), deliver: vi.fn() }));
 
 const rl = vi.hoisted(() => ({ take: vi.fn() }));
 vi.mock("@/lib/rate-limit/take", () => ({
@@ -13,6 +13,13 @@ vi.mock("server-only", () => ({}));
 vi.mock("next/server", () => ({ after: m.after }));
 vi.mock("@/lib/notifications/deliver", () => ({ deliver: m.deliver }));
 vi.mock("@/lib/supabase/public", () => ({ createPublicClient: () => ({ rpc: m.rpc }) }));
+// the guest writes go through guestRpc (service role, #255); `m.guest` records them, `m.rpc` answers them
+vi.mock("@/lib/guest/guest-rpc", () => ({
+  guestRpc: (fn: string, args: unknown) => {
+    m.guest(fn, args);
+    return m.rpc(fn, args);
+  },
+}));
 
 import { joinQueue, leaveQueue, subscribePush } from "./actions";
 
@@ -301,5 +308,38 @@ describe("rate limits (spec 007 AC 10, 11)", () => {
     expect(await leaveQueue("bistro", { token })).toEqual(refused);
     expect(await subscribePush("bistro", { token })).toEqual(refused);
     expect(m.rpc).not.toHaveBeenCalled();
+  });
+
+  it("every write goes through guestRpc, after the limiter, with the slug that was counted", async () => {
+    await joinQueue("bistro", { name: "Ana", party: 2 });
+    await leaveQueue("bistro", { token: TOKEN });
+    await subscribePush("bistro", sub);
+    expect(m.guest.mock.calls.map((c) => c[0])).toEqual([
+      "queue_join",
+      "queue_leave",
+      "queue_subscribe_push",
+    ]);
+    expect(m.guest.mock.calls.map((c) => c[1].p_slug)).toEqual(["bistro", "bistro", "bistro"]);
+    expect(rl.take.mock.calls[0]![0].value).toBe("198.51.100.7|bistro");
+    rl.take.mock.invocationCallOrder.forEach((order, i) =>
+      expect(order).toBeLessThan(m.guest.mock.invocationCallOrder[i]!),
+    );
+  });
+
+  it("over the limit or limiter down: guestRpc is never called", async () => {
+    for (const verdict of [limited, { ok: false, error: "unavailable" }]) {
+      rl.take.mockResolvedValue(verdict);
+      await joinQueue("bistro", { name: "Ana", party: 2 });
+      await leaveQueue("bistro", { token: TOKEN });
+      await subscribePush("bistro", sub);
+    }
+    expect(m.guest).not.toHaveBeenCalled();
+  });
+
+  it("a bad slug reaches guestRpc in none of the three", async () => {
+    await joinQueue("WWW", { name: "Ana", party: 2 });
+    await leaveQueue("WWW", { token: TOKEN });
+    await subscribePush("WWW", sub);
+    expect(m.guest).not.toHaveBeenCalled();
   });
 });

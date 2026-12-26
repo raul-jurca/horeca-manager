@@ -12,7 +12,7 @@ import { ipTenantKey } from "@/lib/rate-limit/key";
 import { requestIp, takeRateLimits } from "@/lib/rate-limit/take";
 import { mapQueueError, queueError, queueRefusal } from "@/lib/queue/errors";
 import type { QueueActionResult } from "@/lib/queue/types";
-import { createPublicClient } from "@/lib/supabase/public";
+import { guestRpc } from "@/lib/guest/guest-rpc";
 
 /*
  * Server Actions of the public queue pages (spec 005, guests, no login). The tenant is the route slug; the
@@ -22,6 +22,10 @@ import { createPublicClient } from "@/lib/supabase/public";
  * The phone is validated here (digits, spaces and a leading +) and normalised to E.164 by `queue_join` itself with
  * the tenant's country: the country column has no client grant, so the app cannot read it (unlike the booking
  * page, whose config function returns it).
+ *
+ * The join, leave and subscribe functions are executable by the service role only (#255), so they are called through
+ * `guestRpc`, and only after `takeRateLimits` allowed the request. The parsed slug feeds both the limiter key and
+ * `p_slug`: the tenant that is counted is the tenant that is written.
  */
 
 const NULL_TEXT = null as unknown as string;
@@ -57,7 +61,7 @@ export async function joinQueue(
     };
   }
 
-  const { data, error } = await createPublicClient().rpc("queue_join", {
+  const { data, error } = await guestRpc("queue_join", {
     p_slug: s.data,
     p_name: parsed.data.name,
     p_party: parsed.data.party,
@@ -87,7 +91,7 @@ export async function leaveQueue(
   const s = tenantSlugSchema.safeParse(slug);
   const t = queueTokenInputSchema.safeParse(input);
   if (!s.success || !t.success) return { ok: false, error: queueError("invalid_input") };
-  const { data, error } = await createPublicClient().rpc("queue_leave", {
+  const { data, error } = await guestRpc("queue_leave", {
     p_slug: s.data,
     p_token: t.data.token,
   });
@@ -119,7 +123,7 @@ export async function subscribePush(
     }
     return { ok: false, error: queueError(field === "token" ? "not_found" : "invalid_input") };
   }
-  const { error } = await createPublicClient().rpc("queue_subscribe_push", {
+  const { error } = await guestRpc("queue_subscribe_push", {
     p_slug: s.data,
     p_token: parsed.data.token,
     p_endpoint: parsed.data.endpoint,

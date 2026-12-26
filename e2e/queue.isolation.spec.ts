@@ -13,6 +13,7 @@ import {
   cleanupQueue,
   groupName,
   insertEntry,
+  serviceClient,
   setHours,
   signIn,
   staffLogin,
@@ -125,6 +126,40 @@ test.describe("staff of one restaurant, another restaurant's queue", () => {
     });
     expect(call.error).not.toBeNull();
   });
+
+  test("the five guest write functions refuse the anon key with 42501 (#255: the rate limit cannot be skipped)", async () => {
+    const anon = anonClient();
+    const token = "a".repeat(32);
+    const calls = [
+      anon.rpc("reservation_create_guest", {
+        p_slug: SLUG,
+        p_starts_at: new Date(Date.now() + 3 * 86_400_000).toISOString(),
+        p_party: 2,
+        p_name: "Direct",
+        p_phone: "+40722000001",
+        p_email: "direct@example.com",
+        p_channel: "email",
+        p_note: "",
+      }),
+      anon.rpc("reservation_cancel_guest", { p_slug: SLUG, p_token: token }),
+      anon.rpc("queue_join", { p_slug: SLUG, p_name: "Direct", p_party: 2 }),
+      anon.rpc("queue_leave", { p_slug: SLUG, p_token: token }),
+      anon.rpc("queue_subscribe_push", {
+        p_slug: SLUG,
+        p_token: token,
+        p_endpoint: "https://fcm.googleapis.com/fcm/send/x",
+        p_p256dh: "x",
+        p_auth: "x",
+      }),
+    ];
+    for (const res of await Promise.all(calls)) {
+      expect(res.error?.code).toBe("42501");
+    }
+    // nothing was written
+    const owner = await signIn(STAFF.manager);
+    const rows = await owner.from("queue_entries").select("id").eq("name", "Direct");
+    expect(rows.data ?? []).toEqual([]);
+  });
 });
 
 test.describe("a guest's token belongs to one restaurant", () => {
@@ -152,16 +187,19 @@ test.describe("a guest's token belongs to one restaurant", () => {
     await expect(page.getByRole("heading", { name: GONE })).toBeVisible();
 
     const anon = anonClient();
+    // the guest writes are server-only since #255: the service client stands in for the Server Action, which
+    // is the only caller that reaches them
+    const service = serviceClient();
     const live = await anon.rpc("queue_live", { p_slug: DOOR_SLUG, p_token: token });
     expect(live.error).not.toBeNull();
-    const leave = await anon.rpc("queue_leave", { p_slug: DOOR_SLUG, p_token: token });
+    const leave = await service.rpc("queue_leave", { p_slug: DOOR_SLUG, p_token: token });
     expect(leave.error).not.toBeNull();
     // the same token on its own restaurant still works: nothing was left
     await page.goto(`/r/${SLUG}/queue/${token}`);
     await expect(page.getByTestId("position")).toHaveText("1");
 
     // and Barul Vechi's token cannot leave through e2e-queue's slug
-    const other = await anon.rpc("queue_leave", { p_slug: SLUG, p_token: DARIA.token });
+    const other = await service.rpc("queue_leave", { p_slug: SLUG, p_token: DARIA.token });
     expect(other.error).not.toBeNull();
     await page.goto(`/r/${DOOR_SLUG}/queue/${DARIA.token}`);
     await expect(page.getByTestId("position")).toHaveText("1");

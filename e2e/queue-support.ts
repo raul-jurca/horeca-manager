@@ -51,7 +51,8 @@ function key(name: string): string {
   return v;
 }
 
-function service(): SupabaseClient {
+/** The service-role client, as the app's `guest-rpc` helper uses it: the only caller the five guest writes accept (#255). */
+export function serviceClient(): SupabaseClient {
   return createClient(localSupabaseUrl(), key("SUPABASE_SERVICE_ROLE_KEY"), {
     auth: { persistSession: false, autoRefreshToken: false },
   });
@@ -73,7 +74,7 @@ export const groupName = (tag: string) => `E2E-${tag}${randomBytes(2).toString("
 
 /** Remove every "E2E..." group of a restaurant, reset its queue settings, and clear the orders Seat opened. */
 export async function cleanupQueue(slug: string = SLUG): Promise<void> {
-  const res = await service().rpc("e2e_queue_cleanup", { p_slug: slug });
+  const res = await serviceClient().rpc("e2e_queue_cleanup", { p_slug: slug });
   if (res.error) throw new Error(`cleanup queue: ${res.error.message}`);
   // the orders that Seat opened (a host's Seat opens none): only e2e-queue has tables of the e2e
   if (slug === SLUG) await cleanTables(ALL_TABLES);
@@ -81,7 +82,7 @@ export async function cleanupQueue(slug: string = SLUG): Promise<void> {
 
 /** Open e2e-queue around the clock, or give it no opening hours at all (closed). */
 export async function setHours(open: boolean): Promise<void> {
-  const res = await service().rpc("e2e_queue_hours", { p_open: open });
+  const res = await serviceClient().rpc("e2e_queue_hours", { p_open: open });
   if (res.error) throw new Error(`set hours: ${res.error.message}`);
 }
 
@@ -97,7 +98,7 @@ export type NewEntry = {
 /** A group created directly (also on a restaurant without the feature). Returns its private token. */
 export async function insertEntry(e: NewEntry): Promise<{ id: string; token: string }> {
   const token = randomBytes(16).toString("hex");
-  const res = await service().rpc("e2e_queue_insert", {
+  const res = await serviceClient().rpc("e2e_queue_insert", {
     p_slug: e.slug ?? SLUG,
     p_name: e.name,
     p_party: e.party ?? 2,

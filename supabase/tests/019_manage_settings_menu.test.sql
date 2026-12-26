@@ -519,7 +519,7 @@ select pg_temp.set_hours('Q', (select jsonb_agg(r) from (
   union all select (extract(isodow from d)::int - 1), '12:00', '00:00' from (values (current_date), (current_date + 1)) v(d)) r));
 select is(pg_temp.fmt(private.qu_service_end(pg_temp.t('Q'), now())), pg_temp.fmt((current_date + 2)::timestamp at time zone 'UTC'), 'queue: the service end of an all-day restaurant is the end of the merged period, not 12:00 or 24:00 of today');
 select is((select open_now from public.queue_status('ms-q')), true, 'queue_status: open now');
-select set_config('request.jwt.claims', '', true), set_config('role', 'anon', true);
+select set_config('request.jwt.claims', json_build_object('role', 'service_role')::text, true), set_config('role', 'service_role', true);
 select lives_ok($$select public.queue_join('ms-q', 'Dana', 2)$$, 'a guest joins the queue of the all-day restaurant');
 reset role;
 select is(pg_temp.fmt((select expires_at from public.queue_entries where tenant_id = pg_temp.t('Q') and name = 'Dana')), pg_temp.fmt((current_date + 2)::timestamp at time zone 'UTC'), 'the entry stores that end at join (expires_at is the spec''s service_ends_at)');
@@ -529,7 +529,7 @@ select is((select status from public.queue_entries where tenant_id = pg_temp.t('
 -- a whole week open all day: no end, joined_at + 12 hours
 select pg_temp.set_hours('Q', (select jsonb_agg(r) from (select d as weekday, '00:00' as opens_at, '12:00' as closes_at from generate_series(0, 6) d union all select d, '12:00', '00:00' from generate_series(0, 6) d) r));
 select is(pg_temp.fmt(private.qu_service_end(pg_temp.t('Q'), '2027-03-03T10:00:00Z')), '2027-03-03T22:00:00Z', 'a whole week of touching rows has no end: the service end is the instant + 12 hours');
-select set_config('request.jwt.claims', '', true), set_config('role', 'anon', true);
+select set_config('request.jwt.claims', json_build_object('role', 'service_role')::text, true), set_config('role', 'service_role', true);
 select lives_ok($$select public.queue_join('ms-q', 'Eli', 2)$$, 'a guest joins when the restaurant is open all week, all day');
 reset role;
 select is((select expires_at - joined_at from public.queue_entries where tenant_id = pg_temp.t('Q') and name = 'Eli'), interval '12 hours', 'service_ends_at = joined_at + 12 hours');

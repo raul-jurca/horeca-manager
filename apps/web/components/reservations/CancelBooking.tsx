@@ -43,7 +43,13 @@ export function CancelBooking({ slug, token }: { slug: string; token: string }) 
           router.refresh();
           return;
         }
-        setError(res.error.code === "already_started" ? copy.alreadyStarted : copy.cancelFailed);
+        setError(
+          res.error.code === "already_started"
+            ? copy.alreadyStarted
+            : res.error.code === "RATE_LIMITED"
+              ? res.error.message
+              : copy.cancelFailed,
+        );
       } catch {
         setError(copy.cancelFailed);
       }

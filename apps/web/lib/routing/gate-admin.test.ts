@@ -7,6 +7,7 @@ import { gateAdminRequest } from "./gate-admin";
 const PORT = "3119";
 const USER = "55555555-5555-4555-8555-555555555555";
 const SECRET = "test-secret-test-secret-test-secret-0123";
+const SID = "session-1";
 
 function req(path: string, opts: { host?: string; method?: string; cookie?: string } = {}) {
   const headers: Record<string, string> = { host: opts.host ?? `localhost:${PORT}` };
@@ -30,13 +31,16 @@ function session(
     rpcError ? { data: null, error: { message: "boom" } } : { data: admin, error: null },
   );
   const supabase = {
-    auth: { getUser: vi.fn(async () => ({ data: { user }, error: authError })) },
+    auth: {
+      getUser: vi.fn(async () => ({ data: { user }, error: authError })),
+      getClaims: vi.fn(async () => ({ data: { claims: { session_id: SID } }, error: null })),
+    },
     rpc,
   };
   return { supabase: supabase as never, requestHeaders: new Headers(), spies: { rpc, supabase } };
 }
-const token = (sub = USER, now = Date.now()) =>
-  `${REAUTH_COOKIES.admin.name}=${signReauthToken({ sub, scope: "admin" }, { now })}`;
+const token = (sub = USER, now = Date.now(), sid = SID) =>
+  `${REAUTH_COOKIES.admin.name}=${signReauthToken({ sub, scope: "admin", sid }, { now })}`;
 
 const location = (r: Response | null) => r?.headers.get("location");
 
@@ -183,6 +187,23 @@ describe("gateAdminRequest: /admin on the root host", () => {
     expect(location(res)).toBe(
       `http://localhost:${PORT}/admin/reauth?next=${encodeURIComponent("/admin/tenants/abc")}`,
     );
+  });
+
+  it("a token of ANOTHER Supabase session (signed in again), or a session without an id, goes to reauth (spec 007 AC 14)", async () => {
+    const stale = token(USER, Date.now(), "an-older-session");
+    const other = await gateAdminRequest(
+      req("/admin", { cookie: stale }),
+      session({ user: { id: USER }, admin: true }),
+    );
+    expect(new URL(location(other)!).pathname).toBe("/admin/reauth");
+
+    const noSid = session({ user: { id: USER }, admin: true });
+    noSid.spies.supabase.auth.getClaims.mockResolvedValue({
+      data: { claims: {} as { session_id: string } },
+      error: null,
+    });
+    const none = await gateAdminRequest(req("/admin", { cookie: token() }), noSid);
+    expect(new URL(location(none)!).pathname).toBe("/admin/reauth");
   });
 
   it("admin with a token of ANOTHER user, a bad one or an idle-expired one -> reauth", async () => {

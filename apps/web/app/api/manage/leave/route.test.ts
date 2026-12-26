@@ -104,7 +104,7 @@ describe("POST /api/manage/leave (pagehide beacon)", () => {
   });
 
   it("is a quiet 204 with no cookie for no token, a junk token, an admin token or an expired one", async () => {
-    const admin = signReauthToken({ sub: USER, scope: "admin" });
+    const admin = signReauthToken({ sub: USER, scope: "admin", sid: "sess-x" });
     const expired = signReauthToken(manage, { now: Date.now() - IDLE_TIMEOUT_MS - 1000 });
     for (const t of [undefined, "junk", admin, expired]) {
       const res = await call(SAME, t);

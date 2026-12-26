@@ -6,8 +6,8 @@ import { createHmac, timingSafeEqual } from "node:crypto";
  *
  * Format: `base64url(JSON payload) "." base64url(HMAC-SHA256(secret, first part))`.
  * Payload: `{ sub, scope, iat, last }` (user id, area, issued-at and last-use, ms since epoch), plus
- * `tid` (the tenant id) and `sid` (the Supabase session id, `session_id` claim) for the `manage` scope. Valid while the signature matches, `scope`, `sub` (and for
- * `manage` `tid`) are the expected ones, the last use is at most the idle timeout ago and the token is at
+ * `sid` (the Supabase session id, `session_id` claim) for both scopes and `tid` (the tenant id) for the `manage` scope.
+ * Valid while the signature matches, `scope`, `sub`, `sid` (and for `manage` `tid`) are the expected ones, the last use is at most the idle timeout ago and the token is at
  * most `MAX_AGE_MS` old. Using it slides `last` forward.
  *
  * The expected `tid` is always the tenant the ROUTE resolved to (spec 006 AC 2), never one read from the
@@ -24,9 +24,13 @@ export type ReauthPayload = {
   tid?: string;
   sid?: string;
 };
-/** Who a token is for: `manage` tokens are also bound to one tenant and to one Supabase session. */
+/**
+ * Who a token is for: every token is bound to one Supabase session (a sign-out or a new sign-in invalidates it,
+ * spec 007 AC 14), and `manage` tokens also to one tenant.
+ */
 export type ReauthSubject =
-  { sub: string; scope: "admin" } | { sub: string; scope: "manage"; tid: string; sid: string };
+  | { sub: string; scope: "admin"; sid: string }
+  | { sub: string; scope: "manage"; tid: string; sid: string };
 
 export const IDLE_TIMEOUT_MS = 10 * 60 * 1000;
 /**
@@ -81,7 +85,8 @@ export function signReauthToken(
     scope: input.scope,
     iat: input.iat ?? now,
     last: input.last ?? now,
-    ...(input.scope === "manage" ? { tid: input.tid, sid: input.sid } : {}),
+    sid: input.sid,
+    ...(input.scope === "manage" ? { tid: input.tid } : {}),
   };
   const body = b64(JSON.stringify(payload));
   return `${body}.${b64(mac(opts.secret ?? reauthSecret(), body))}`;
@@ -135,11 +140,12 @@ export function verifyReauthToken(
   }
 
   if (payload.scope !== expected.scope || payload.sub !== expected.sub) return null;
+  // Bound to the Supabase session it was issued in: any sign-out or sign-in invalidates it. Fail closed: an empty
+  // expected session (a caller bug, or no session id) or a token without one never matches.
+  if (!expected.sid || payload.sid !== expected.sid) return null;
   if (expected.scope === "manage") {
-    // Fail closed: an empty expected tenant (a caller bug) or a token without one never matches.
+    // Same for the tenant: an empty expected one or a token without one never matches.
     if (!expected.tid || payload.tid !== expected.tid) return null;
-    // Bound to the Supabase session it was issued in: any sign-out or sign-in invalidates it.
-    if (!expected.sid || payload.sid !== expected.sid) return null;
   }
   const now = opts.now ?? Date.now();
   if (payload.last > now || payload.iat > now) return null;

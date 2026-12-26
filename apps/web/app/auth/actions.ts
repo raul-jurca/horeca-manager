@@ -11,8 +11,12 @@ import type { AccountResult, ResetDestination } from "@/lib/account/types";
 import { confirmNext } from "@/lib/auth/confirm-next";
 import { isDemoAccountEmail } from "@/lib/auth/demo";
 import { homePathForRole } from "@/lib/auth/roles";
+import { currentSessionId } from "@/lib/auth/session-id";
 import { hasRecoverySession } from "@/lib/auth/recovery-check";
 import { issueReauthToken } from "@/lib/auth/reauth-token";
+import { emailKey } from "@/lib/rate-limit/key";
+import { refusal, type RateLimitedResult } from "@/lib/rate-limit/result";
+import { requestIp, takeRateLimits } from "@/lib/rate-limit/take";
 import { requestOrigin } from "@/lib/routing/gate-tenant";
 import { tenantHref } from "@/lib/routing/tenant-path.server";
 import { siteUrl } from "@/lib/site-url";
@@ -27,7 +31,8 @@ function text(formData: FormData, name: string): string | undefined {
 /**
  * "Forgot password" (spec 010 AC 5). The answer is the same whatever happens: an unknown email, a demo
  * account, a rate limit or a mail failure all return `{ ok: true }`, so the form never reveals whether an
- * account exists. Only a malformed email is an error (it reveals nothing).
+ * account exists. Only a malformed email is an error (it reveals nothing), and so is a rate limit (spec 007 AC 10:
+ * 5 per hour per IP, 3 per hour per email, every request counting, so the limit says nothing about the account).
  *
  * Demo accounts get no email (AC 7). They are recognised by their reserved `.demo` address
  * (`isDemoAccountEmail`), not by a lookup: a lookup by email would need the service role and would be an
@@ -38,14 +43,20 @@ function text(formData: FormData, name: string): string | undefined {
  * allowed redirect URL.
  */
 export async function requestPasswordReset(
-  _prev: AccountResult | null,
+  _prev: AccountResult | RateLimitedResult | null,
   formData: FormData,
-): Promise<AccountResult> {
+): Promise<AccountResult | RateLimitedResult> {
   const parsed = forgotPasswordInputSchema.safeParse({
     email: text(formData, "email"),
     tenant: text(formData, "tenant"),
   });
   if (!parsed.success) return { ok: false, error: "invalid_input" };
+
+  const limited = await takeRateLimits(
+    { bucket: "forgot-password.ip", value: await requestIp() },
+    { bucket: "forgot-password.email", value: emailKey(parsed.data.email) },
+  );
+  if (!limited.ok) return refusal(limited, { ok: false, error: "unavailable" });
 
   if (!isDemoAccountEmail(parsed.data.email)) {
     const email = parsed.data.email;
@@ -94,7 +105,9 @@ export async function resetPassword(
 
   const admin = await supabase.rpc("is_platform_admin");
   if (admin.data === true) {
-    await issueReauthToken("admin", userId);
+    const sessionId = await currentSessionId(supabase);
+    if (!sessionId) return { ok: false, error: "unavailable" };
+    await issueReauthToken("admin", userId, sessionId);
     redirect("/admin");
   }
   const places = await Promise.all(

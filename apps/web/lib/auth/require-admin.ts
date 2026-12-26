@@ -4,6 +4,7 @@ import { createClient } from "@/lib/supabase/server";
 import { ADMIN_HOME, safeAdminNext } from "./admin-next";
 import type { AdminActionResult, AdminContext } from "./admin-types";
 import { hasValidReauthToken } from "./reauth-token";
+import { currentSessionId } from "./session-id";
 
 type Gate =
   | { ok: true; ctx: AdminContext }
@@ -25,7 +26,9 @@ async function check(): Promise<Gate> {
   const admin = await supabase.rpc("is_platform_admin");
   if (admin.error) return { ok: false, error: "unavailable" };
   if (admin.data !== true) return { ok: false, error: "forbidden" };
-  if (!(await hasValidReauthToken("admin", data.user.id))) {
+  // The token is bound to the Auth session (spec 007 AC 14); no session id means no valid token.
+  const sessionId = await currentSessionId(supabase);
+  if (!sessionId || !(await hasValidReauthToken("admin", data.user.id, sessionId))) {
     return { ok: false, error: "reauth_required" };
   }
   // The one place an AdminContext is made (see its brand).

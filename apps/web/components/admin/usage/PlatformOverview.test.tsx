@@ -129,4 +129,14 @@ describe("PlatformOverview", () => {
     ).toEqual(["10.00\u00a0EUR", "12,345.00\u00a0RON"]);
     expect(screen.queryByText("No history yet")).toBeNull();
   });
+
+  it("shows an inline error, not a crash, when the data cannot load", async () => {
+    const spy = vi.spyOn(console, "error").mockImplementation(() => {});
+    getAll.mockRejectedValue(new Error("db down"));
+    getHistory.mockResolvedValue([]);
+    await renderOverview();
+    expect(screen.getByTestId("platform-overview-error").textContent).toContain("could not load");
+    expect(screen.queryByTestId("platform-overview")).toBeNull();
+    spy.mockRestore();
+  });
 });

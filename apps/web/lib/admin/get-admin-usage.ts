@@ -35,9 +35,12 @@ export const getAdminUsage = async (
   tenantId: string,
   days: UsageWindowDays,
 ): Promise<AdminUsageRow> => {
+  // A malformed id is a 404, like an unknown one.
+  const id = idSchema.safeParse(tenantId);
+  if (!id.success) notFound();
   const { data, error } = await adminRpc(ctx, "admin_usage", {
     p_days: days,
-    p_tenant_id: idSchema.parse(tenantId),
+    p_tenant_id: id.data,
   });
   if (error) fail("usage", error);
   const row = adminUsageRowSchema.array().parse(data)[0];

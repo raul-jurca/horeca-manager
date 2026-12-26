@@ -14,11 +14,18 @@ const CONTAINER = process.env.SUPABASE_DB_CONTAINER ?? "supabase_db_horeca-manag
 
 function psql(sql: string): void {
   localSupabaseUrl(); // refuses a non-local Supabase
-  execFileSync(
-    "docker",
-    ["exec", "-i", CONTAINER, "psql", "-U", "postgres", "-v", "ON_ERROR_STOP=1", "-q", "-c", sql],
-    { stdio: ["ignore", "pipe", "pipe"] },
-  );
+  try {
+    execFileSync(
+      "docker",
+      ["exec", "-i", CONTAINER, "psql", "-U", "postgres", "-v", "ON_ERROR_STOP=1", "-q", "-c", sql],
+      { stdio: ["ignore", "pipe", "pipe"] },
+    );
+  } catch (error) {
+    throw new Error(
+      `Could not run psql in the container "${CONTAINER}". Is the local Supabase running? ` +
+        `Set SUPABASE_DB_CONTAINER if its name differs. ${(error as Error).message}`,
+    );
+  }
 }
 
 /** The first day of the current month in UTC, as `admin_usage_history` groups it. */

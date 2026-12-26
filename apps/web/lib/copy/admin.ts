@@ -286,6 +286,8 @@ export const ADMIN_COPY = {
   },
   overview: {
     heading: "Platform overview",
+    loadError:
+      "The platform overview could not load. The restaurant list below still works. Reload to try again.",
     period: "Last 30 days",
     restaurants: "Restaurants",
     active: "Active",

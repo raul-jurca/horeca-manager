@@ -1,12 +1,13 @@
 import type { ReactNode } from "react";
 import Link from "next/link";
-import type { AdminUsageHistoryRow, AdminUsageRow, RevenueByCurrency } from "@repo/shared";
-import { Card, DataTable, EmptyState, type DataTableColumn } from "@/components/ui";
-import { formatRevenue } from "@/lib/admin/format-revenue";
+import { unstable_rethrow } from "next/navigation";
+import type { AdminUsageHistoryRow, AdminUsageRow } from "@repo/shared";
+import { Card, DataTable, EmptyState, Notice, type DataTableColumn } from "@/components/ui";
 import { getAdminUsageAll, getAdminUsageHistory } from "@/lib/admin/get-admin-usage";
 import type { AdminContext } from "@/lib/auth/admin-types";
 import { ADMIN_COPY } from "@/lib/copy/admin";
-import { activityOf, platformTotals, rankActivity, revenueEntries } from "@/lib/domain/admin-usage";
+import { activityOf, platformTotals, rankActivity } from "@/lib/domain/admin-usage";
+import { RevenueList } from "./RevenueList";
 
 /** The history table shows this many months (spec 009 amendment 3, AC 17). */
 const HISTORY_MONTHS = 12;
@@ -16,21 +17,6 @@ const MONTH = new Intl.DateTimeFormat("en-GB", {
   year: "numeric",
   timeZone: "UTC",
 });
-
-/** One line per currency, each with its ISO code; never a sum across currencies. */
-function RevenueList({ revenue, empty }: { revenue: RevenueByCurrency; empty: string }) {
-  const entries = revenueEntries(revenue);
-  if (entries.length === 0) return <span className="text-ink-muted">{empty}</span>;
-  return (
-    <ul className="space-y-0.5">
-      {entries.map(([code, minor]) => (
-        <li key={code} className="font-mono text-price whitespace-nowrap tabular-nums">
-          {formatRevenue(minor, code)}
-        </li>
-      ))}
-    </ul>
-  );
-}
 
 function Figure({ label, children }: { label: string; children: ReactNode }) {
   return (
@@ -97,6 +83,7 @@ const historyColumns: DataTableColumn<AdminUsageHistoryRow>[] = [
   {
     key: "month",
     header: ADMIN_COPY.overview.month,
+    // `month` is "YYYY-MM-DD" (UTC), which `Date` parses as UTC midnight, and MONTH is pinned to UTC: do not localise.
     cell: (r) => <span className="font-medium">{MONTH.format(new Date(r.month))}</span>,
   },
   {
@@ -147,11 +134,24 @@ const historyColumns: DataTableColumn<AdminUsageHistoryRow>[] = [
  * the rows of `admin_usage`; the history comes from the nightly snapshots.
  */
 export async function PlatformOverview({ admin }: { admin: AdminContext }) {
-  const [rows, history] = await Promise.all([
-    getAdminUsageAll(admin, 30),
-    getAdminUsageHistory(admin, HISTORY_MONTHS),
-  ]);
   const o = ADMIN_COPY.overview;
+  let rows: AdminUsageRow[];
+  let history: AdminUsageHistoryRow[];
+  try {
+    [rows, history] = await Promise.all([
+      getAdminUsageAll(admin, 30),
+      getAdminUsageHistory(admin, HISTORY_MONTHS),
+    ]);
+  } catch (error) {
+    // A 403 or 404 from the loaders must still reach Next; any other failure leaves the restaurant list usable.
+    unstable_rethrow(error);
+    console.error("Failed to load the platform overview", error);
+    return (
+      <Notice tone="danger" data-testid="platform-overview-error">
+        {o.loadError}
+      </Notice>
+    );
+  }
   const totals = platformTotals(rows);
   const { most, least } = rankActivity(rows);
   return (

@@ -1,10 +1,9 @@
-import type { AdminUsageRow, UsageWindowDays } from "@repo/shared";
+import { USAGE_WINDOW_DAYS, type AdminUsageRow, type UsageWindowDays } from "@repo/shared";
 import { Badge, Card, DescriptionList, LinkTabs, type DescriptionItem } from "@/components/ui";
-import { revenueEntries, staffLine } from "@/lib/domain/admin-usage";
-import { USAGE_WINDOW_DAYS } from "@repo/shared";
+import { staffLine } from "@/lib/domain/admin-usage";
 import { formatAdminDateTime } from "@/lib/admin/format-date";
-import { formatRevenue } from "@/lib/admin/format-revenue";
 import { ADMIN_COPY } from "@/lib/copy/admin";
+import { RevenueList } from "./RevenueList";
 
 /** The 7, 30 or 90 days switch: links to `?days=`, so the choice survives a reload and a shared link. */
 export function UsageWindowSwitch({ tenantId, days }: { tenantId: string; days: UsageWindowDays }) {
@@ -19,23 +18,6 @@ export function UsageWindowSwitch({ tenantId, days }: { tenantId: string; days: 
         href: `/admin/tenants/${tenantId}/usage?days=${d}`,
       }))}
     />
-  );
-}
-
-/** One revenue line per currency, each with its own ISO code; never a sum across currencies. */
-function RevenueLines({ revenue }: { revenue: AdminUsageRow["revenue"] }) {
-  const entries = revenueEntries(revenue);
-  if (entries.length === 0) {
-    return <span className="text-ink-muted">{ADMIN_COPY.usage.noRevenue}</span>;
-  }
-  return (
-    <ul className="space-y-0.5">
-      {entries.map(([code, minor]) => (
-        <li key={code} className="font-mono text-price whitespace-nowrap tabular-nums">
-          {formatRevenue(minor, code)}
-        </li>
-      ))}
-    </ul>
   );
 }
 
@@ -54,7 +36,11 @@ export function UsageView({ usage, days }: { usage: AdminUsageRow; days: UsageWi
       ),
     },
     { key: "orders", term: c.orders, details: usage.orders },
-    { key: "revenue", term: c.revenue, details: <RevenueLines revenue={usage.revenue} /> },
+    {
+      key: "revenue",
+      term: c.revenue,
+      details: <RevenueList revenue={usage.revenue} empty={c.noRevenue} />,
+    },
     { key: "reservations", term: c.reservations, details: usage.reservations },
     { key: "queue", term: c.queueJoins, details: usage.queue_joins },
     {

@@ -4,8 +4,8 @@
  * - `push` shows the notification the server sent, and `notificationclick` brings the guest back to the queue page
  *   (spec 005);
  * - `fetch` (spec 007, ADR 0023): cache-first for static files only (`/_next/static/*`, `/icons/*`,
- *   `/offline.html`), and `/offline.html` for a navigation of the staff areas or the queue live page that fails
- *   because the device is offline. It acts on nothing else: every other request, and so every public page (the menu,
+ *   `/offline.html`), and `/offline.html` for a navigation of the staff areas or the queue live page while the
+ *   device is offline (online, such a navigation is left to the browser, untouched). It acts on nothing else: every other request, and so every public page (the menu,
  *   the booking and queue forms, the home page), passes through untouched (no `respondWith`). It never stores an HTML
  *   page, an RSC payload, a Server Action answer, a non-GET request or a `Cache-Control: no-store` answer (which
  *   includes the 503 of a closed restaurant), so nothing private outlives a sign-out on a shared tablet.
@@ -230,8 +230,11 @@ self.addEventListener("fetch", function (event) {
   var kind = decideRequest(request.method, request.url, self.location.origin, request.mode);
   if (kind === "static") {
     event.respondWith(cacheFirst(request));
-  } else if (kind === "navigate") {
-    event.respondWith(fetch(request).catch(offlineFallback));
+  } else if (kind === "navigate" && self.navigator && self.navigator.onLine === false) {
+    // Only when the browser says it is offline. While online the worker does not answer at all: a page load it
+    // re-issued with `fetch(request)` loses `Sec-Fetch-Mode: navigate` and `Sec-Fetch-Dest: document`, which the proxy
+    // reads to tell a full page load from a router fetch (it revokes the /manage token on one, spec 006 AC 3).
+    event.respondWith(offlineFallback());
   }
 });
 

@@ -66,6 +66,7 @@ export type StaffReservationRow = Pick<
   | "status"
   | "table_id"
   | "source"
+  | "erased_at"
 >;
 
 export type MessageRow = Pick<Notification, "id" | "attempts" | "last_error" | "created_at"> & {
@@ -75,6 +76,8 @@ export type MessageRow = Pick<Notification, "id" | "attempts" | "last_error" | "
   template: NotificationTemplate;
   /** `queued` or `sending` for more than 5 minutes is shown as `failed`. */
   status: Notification["status"];
+  /** Set once the address was cleared (spec 007 AC 4): the list says "Address erased". */
+  redacted_at: string | null;
   /** The booking's name and time, so the list reads without a second lookup. */
   reservation: Pick<Reservation, "name" | "starts_at" | "phone"> | null;
 };

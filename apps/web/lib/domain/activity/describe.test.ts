@@ -238,6 +238,7 @@ describe("describeActivity: bookings and queue", () => {
       attention: true,
     });
     expect(book("cancelled").text).toBe("Booking cancelled");
+    expect(book("erased")).toMatchObject({ text: "Guest details erased", attention: false });
     expect(book("no_show", { party: 2 })).toMatchObject({
       text: "Booking marked no-show — party 2",
       attention: true,

@@ -313,6 +313,9 @@ function describeBooking(row: ActivityRow, s: Summary, ctx: DescribeContext): De
       return done(`Booking marked no-show${partyBit(s)}`, null, true);
     case "cancelled":
       return done(withReason("Booking cancelled", s), null, true);
+    case "erased":
+      // spec 007 AC 6: staff erased the guest's details; the event has no details
+      return done("Guest details erased");
     default:
       return done(`Booking: ${words(row.action)}`);
   }

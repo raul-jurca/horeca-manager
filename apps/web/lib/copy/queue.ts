@@ -80,6 +80,8 @@ export const queueCopy = {
     left: "You left the queue",
     removed: "You were removed from the queue",
     expired: "The queue has closed",
+    /** An erased entry (spec 007 AC 5): its details are gone. */
+    ended: "This place in the queue has ended.",
     menu: "See the menu",
     leave: "Leave the queue",
     leaveConfirm: "Leave the queue? You will lose your place.",

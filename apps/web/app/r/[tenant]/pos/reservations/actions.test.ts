@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { RESERVATION_ERROR_CODES } from "@repo/shared";
 
 const m = vi.hoisted(() => ({
@@ -40,6 +40,7 @@ import {
   confirmReservation,
   createStaffBooking,
   declineReservation,
+  eraseReservationGuest,
   markArrived,
   markNoShow,
   updateReservationSettings,
@@ -298,6 +299,73 @@ describe("delivery and the unsent-message decision", () => {
     m.rpc.mockResolvedValue({ data: null, error: { message: "slot_taken", details: "" } });
     await changeReservation("bistro", { id: RES, party: 3 });
     expect(m.after).not.toHaveBeenCalled();
+  });
+});
+
+describe("a configured email provider releases the message (spec 007 AC 18)", () => {
+  afterEach(() => vi.unstubAllEnvs());
+
+  it("does not warn for an email booking of a real tenant, and still warns for the demo", async () => {
+    vi.stubEnv("RESEND_API_KEY", "re_key");
+    vi.stubEnv("EMAIL_FROM", "Platform <hi@example.com>");
+    m.rpc.mockResolvedValue({ data: writeRow(), error: null });
+    expect(await cancelReservation("bistro", { id: RES, reason: "x" })).toMatchObject({
+      ok: true,
+      data: { messageNotSent: null },
+    });
+    member({}, true);
+    expect(await cancelReservation("bistro", { id: RES, reason: "x" })).toMatchObject({
+      data: { messageNotSent: { phone: "+40721234567" } },
+    });
+  });
+});
+
+describe("eraseReservationGuest (spec 007 AC 6)", () => {
+  it("calls reservation_erase_guest with the route tenant, for owner and manager only", async () => {
+    m.rpc.mockResolvedValue({ data: writeRow({ notification_ids: [] }), error: null });
+    const res = await eraseReservationGuest("bistro", {
+      id: RES,
+      tenant_id: OTHER_TENANT,
+    });
+    expect(res).toMatchObject({ ok: true, data: { id: RES, messageNotSent: null } });
+    expect(m.requireMember).toHaveBeenCalledWith("bistro", ["owner", "manager"], {});
+    expect(m.rpc).toHaveBeenCalledWith("reservation_erase_guest", {
+      p_tenant_id: TENANT,
+      p_reservation_id: RES,
+    });
+    expect(JSON.stringify(m.rpc.mock.calls[0])).not.toContain(OTHER_TENANT);
+    expect(m.after).not.toHaveBeenCalled(); // no guest message
+  });
+
+  it("rejects invalid input before the session check", async () => {
+    expect(await eraseReservationGuest("bistro", { id: "nope" })).toMatchObject({
+      ok: false,
+      error: { code: "invalid_input" },
+    });
+    expect(m.requireMember).not.toHaveBeenCalled();
+    expect(m.rpc).not.toHaveBeenCalled();
+  });
+
+  it("does not call the database when requireMember refuses a waiter or host", async () => {
+    m.requireMember.mockRejectedValue(new Error("NEXT_HTTP_ERROR_FALLBACK;403"));
+    await expect(eraseReservationGuest("bistro", { id: RES })).rejects.toThrow("403");
+    expect(m.rpc).not.toHaveBeenCalled();
+  });
+
+  it("maps RS012 to 'Cancel the booking first.'", async () => {
+    m.rpc.mockResolvedValue({ data: null, error: { message: "booking_not_ended", details: "" } });
+    expect(await eraseReservationGuest("bistro", { id: RES })).toMatchObject({
+      ok: false,
+      error: { code: "booking_not_ended", message: "Cancel the booking first." },
+    });
+  });
+
+  it("maps a database refusal of the role (42501) without leaking text", async () => {
+    m.rpc.mockResolvedValue({ data: null, error: { message: "forbidden", details: "" } });
+    expect(await eraseReservationGuest("bistro", { id: RES })).toMatchObject({
+      ok: false,
+      error: { code: "forbidden" },
+    });
   });
 });
 

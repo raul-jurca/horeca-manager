@@ -33,14 +33,23 @@ describe("GET calendar.ics", () => {
     expect(body).not.toContain("Ana");
     expect(m.lookupReservation).toHaveBeenCalledWith("bistro", TOKEN);
   });
+  it("is a 404 for an erased booking (status ended, no name), with the private-link headers", async () => {
+    m.lookupReservation.mockResolvedValue({ ...booking, status: "ended", first_name: null });
+    const res = await GET(new Request("http://x"), ctx());
+    expect(res.status).toBe(404);
+    expect(res.headers.get("referrer-policy")).toBe("no-referrer");
+  });
   it("is a 404 for an unknown token (same as another tenant's)", async () => {
     m.lookupReservation.mockResolvedValue(null);
     const res = await GET(new Request("http://x"), ctx());
     expect(res.status).toBe(404);
     expect(res.headers.get("referrer-policy")).toBe("no-referrer");
   });
-  it.each(["cancelled", "declined", "no_show"])("is a 404 for a %s booking", async (status) => {
-    m.lookupReservation.mockResolvedValue({ ...booking, status });
-    expect((await GET(new Request("http://x"), ctx())).status).toBe(404);
-  });
+  it.each(["cancelled", "declined", "no_show", "ended"])(
+    "is a 404 for a %s booking",
+    async (status) => {
+      m.lookupReservation.mockResolvedValue({ ...booking, status });
+      expect((await GET(new Request("http://x"), ctx())).status).toBe(404);
+    },
+  );
 });

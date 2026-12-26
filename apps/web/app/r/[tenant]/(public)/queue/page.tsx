@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
+import { ConsentLine } from "@/components/legal/ConsentLine";
 import { JoinForm } from "@/components/queue/JoinForm";
 import { isDemoTenant } from "@/lib/auth/demo";
 import { queueCopy } from "@/lib/copy/queue";
@@ -88,6 +89,7 @@ export default async function QueueJoinPage({ params }: PageProps<"/r/[tenant]/q
         closesAt={closesAt}
         demoName={isDemoTenant(tenant) ? queueCopy.join.demoName : null}
         publicKey={getPushConfig().publicKey}
+        consent={<ConsentLine />}
       />
     </main>
   );

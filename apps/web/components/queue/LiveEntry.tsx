@@ -47,6 +47,7 @@ const FINAL_TEXT: Record<string, string> = {
   left: copy.left,
   removed: copy.removed,
   expired: copy.expired,
+  ended: copy.ended,
 };
 
 export function LiveEntry({
@@ -135,6 +136,12 @@ export function LiveEntry({
           >
             {FINAL_TEXT[live.status] ?? copy.expired}
           </h1>
+          {/* An erased entry has nothing else to show but the restaurant (spec 007 AC 5). */}
+          {live.status === "ended" ? (
+            <p className="text-body text-ink-muted" data-testid="ended-restaurant">
+              {live.restaurant_name}
+            </p>
+          ) : null}
         </section>
       ) : (
         <>
@@ -180,7 +187,7 @@ export function LiveEntry({
         <ClosedNotice phone={live.restaurant_phone} className="text-left" />
       ) : null}
 
-      {!gone ? (
+      {!gone && live.status !== "ended" ? (
         <DescriptionList
           layout="inline"
           className="rounded-card border border-line bg-surface px-5 text-left [&_dd]:font-medium"

@@ -6,10 +6,9 @@ import type { AdminTenantDetail } from "@repo/shared";
 import { updateTenant } from "@/app/admin/tenants/actions";
 import type { AdminActionError } from "@/lib/auth/admin-types";
 import { ADMIN_COPY } from "@/lib/copy/admin";
-import { Button, Input } from "@/components/ui";
+import { Input, PendingButton, Select } from "@/components/ui";
+import { FormNotice, notice, type FormNoticeValue } from "@/components/manage/FormNotice";
 import { AdminError } from "./AdminError";
-import { SelectField } from "./SelectField";
-import { SuccessNote } from "./SuccessNote";
 
 /** Edit the name and timezone (spec 009 amendment 2, AC 17). The slug is shown but cannot change. */
 export function EditTenantForm({
@@ -23,7 +22,7 @@ export function EditTenantForm({
   const c = ADMIN_COPY.edit;
   const [name, setName] = useState(tenant.name);
   const [timezone, setTimezone] = useState(tenant.timezone);
-  const [saved, setSaved] = useState(false);
+  const [saved, setSaved] = useState<FormNoticeValue>(null);
   const [error, setError] = useState<AdminActionError | null>(null);
   const [pending, startTransition] = useTransition();
 
@@ -36,13 +35,13 @@ export function EditTenantForm({
   function save(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     if (!nameOk || unchanged || pending) return;
-    setSaved(false);
+    setSaved(null);
     setError(null);
     startTransition(async () => {
       const result = await updateTenant({ tenant_id: tenant.id, name, timezone });
       if (result.ok) {
         setName(result.data.name);
-        setSaved(true);
+        setSaved(notice("ok", c.saved));
         router.refresh();
       } else {
         setError(result.error);
@@ -67,10 +66,10 @@ export function EditTenantForm({
           error={!nameOk ? ADMIN_COPY.errors.invalid_input : undefined}
           onChange={(e) => {
             setName(e.target.value);
-            setSaved(false);
+            setSaved(null);
           }}
         />
-        <SelectField
+        <Select
           id="edit-timezone"
           name="timezone"
           label={c.timezone}
@@ -78,7 +77,7 @@ export function EditTenantForm({
           value={timezone}
           onChange={(e) => {
             setTimezone(e.target.value);
-            setSaved(false);
+            setSaved(null);
           }}
         >
           {zones.map((z) => (
@@ -86,15 +85,24 @@ export function EditTenantForm({
               {z}
             </option>
           ))}
-        </SelectField>
+        </Select>
         <p className="text-body-sm text-ink-subtle">
           <span className="font-mono">{tenant.slug}</span>. {c.slugNote}
         </p>
-        <Button type="submit" disabled={!nameOk || unchanged} loading={pending}>
-          {pending ? c.pending : c.submit}
-        </Button>
+        <PendingButton
+          type="submit"
+          disabled={!nameOk || unchanged}
+          pending={pending}
+          pendingLabel={c.pending}
+        >
+          {c.submit}
+        </PendingButton>
       </form>
-      <SuccessNote>{saved ? c.saved : null}</SuccessNote>
+      <FormNotice
+        value={saved}
+        okPrefix={ADMIN_COPY.successPrefix}
+        errorPrefix={ADMIN_COPY.errorPrefix}
+      />
       {error ? <AdminError error={error} next={`/admin/tenants/${tenant.id}`} /> : null}
     </section>
   );

@@ -91,7 +91,7 @@ test.describe("demo login", () => {
     await page.getByLabel("Email").fill("manager@bistro.demo");
     await page.getByLabel("Password").fill("not-the-password");
     await page.getByRole("button", { name: "Sign in", exact: true }).click();
-    await expect(page.getByRole("alert").filter({ hasText: /⚠/ })).toContainText(
+    await expect(page.getByRole("alert").filter({ hasText: /^Error/ })).toContainText(
       "Incorrect email or password",
     );
     await expect(page).toHaveURL(/\/r\/bistro\/login/);
@@ -118,7 +118,7 @@ test.describe("demo login", () => {
 test.describe("cross-tenant access", () => {
   test("barul-vechi staff cannot sign in on bistro (email form)", async ({ page }) => {
     await emailLogin(page, "bistro", "staff@barul-vechi.demo");
-    await expect(page.getByRole("alert").filter({ hasText: /⚠/ })).toContainText(
+    await expect(page.getByRole("alert").filter({ hasText: /^Error/ })).toContainText(
       "not staff at Bistro Central",
     );
     await expect(page).toHaveURL(/\/r\/bistro\/login/);

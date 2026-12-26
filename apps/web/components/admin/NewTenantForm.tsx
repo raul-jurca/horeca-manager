@@ -8,9 +8,8 @@ import { slugFromName, slugProblem } from "@/lib/domain/admin-onboarding";
 import { isKnownCurrency, normalizeCurrencyInput } from "@/lib/domain/currency-preview";
 import type { AdminActionError } from "@/lib/auth/admin-types";
 import { ADMIN_COPY } from "@/lib/copy/admin";
-import { Button, Input, buttonClasses } from "@/components/ui";
+import { Input, PendingButton, Select, buttonClasses } from "@/components/ui";
 import { AdminError } from "./AdminError";
-import { SelectField } from "./SelectField";
 
 /**
  * "New restaurant" (spec 009 amendment 2, AC 13). The slug is checked as you type (format and reserved
@@ -123,7 +122,7 @@ export function NewTenantForm({
         </p>
       </div>
 
-      <SelectField
+      <Select
         id="new-timezone"
         name="timezone"
         label={c.timezone}
@@ -136,7 +135,7 @@ export function NewTenantForm({
             {z}
           </option>
         ))}
-      </SelectField>
+      </Select>
 
       <div>
         <Input
@@ -165,7 +164,7 @@ export function NewTenantForm({
         </datalist>
       </div>
 
-      <SelectField
+      <Select
         id="new-plan"
         name="plan_code"
         label={c.plan}
@@ -186,14 +185,14 @@ export function NewTenantForm({
             {PLAN_NAMES[p]}
           </option>
         ))}
-      </SelectField>
+      </Select>
 
       {formError ? <AdminError error={formError} next="/admin/tenants/new" /> : null}
 
       <div className="flex flex-wrap gap-3">
-        <Button type="submit" loading={pending}>
-          {pending ? c.pending : c.submit}
-        </Button>
+        <PendingButton type="submit" pending={pending} pendingLabel={c.pending}>
+          {c.submit}
+        </PendingButton>
         <Link href="/admin" className={buttonClasses({ variant: "ghost", size: "md" })}>
           {c.cancel}
         </Link>

@@ -6,7 +6,7 @@ import { adminSignIn } from "@/app/admin/actions";
 import type { AdminFormResult } from "@/lib/auth/admin-types";
 import { ACCOUNT_COPY } from "@/lib/copy/account";
 import { ADMIN_COPY } from "@/lib/copy/admin";
-import { Button, Input } from "@/components/ui";
+import { Input, PendingButton } from "@/components/ui";
 import { AdminError } from "./AdminError";
 
 /** Email and password sign-in for the platform admin. `next` is the raw value; the action sanitises it. */
@@ -41,9 +41,9 @@ export function AdminLoginForm({ next }: { next?: string }) {
         autoComplete="current-password"
         required
       />
-      <Button type="submit" size="block" loading={pending}>
-        {pending ? copy.pending : copy.submit}
-      </Button>
+      <PendingButton type="submit" size="block" pending={pending} pendingLabel={copy.pending}>
+        {copy.submit}
+      </PendingButton>
       <p className="text-center">
         <Link
           href="/admin/forgot-password"

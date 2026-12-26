@@ -5,8 +5,8 @@ import { DISPLAY_NAME_MAX } from "@repo/shared";
 import { updateDisplayName } from "@/app/r/[tenant]/account/actions";
 import type { AccountResult } from "@/lib/account/types";
 import { ACCOUNT_COPY } from "@/lib/copy/account";
-import { Button, Input } from "@/components/ui";
-import { Notice } from "./Notice";
+import { Input, PendingButton } from "@/components/ui";
+import { ResultNotice } from "./ResultNotice";
 
 /**
  * Display name for this restaurant (spec 010 AC 2). For a demo-only account it is disabled with the note
@@ -42,11 +42,11 @@ export function DisplayNameForm({
         required={!locked}
         hint={locked ? copy.nameLockedNote : copy.nameHint}
       />
-      <Notice outcome={pending ? null : state} successText={copy.saved} />
+      <ResultNotice outcome={pending ? null : state} successText={copy.saved} />
       {locked ? null : (
-        <Button type="submit" loading={pending}>
-          {pending ? copy.pending : copy.submit}
-        </Button>
+        <PendingButton type="submit" pending={pending} pendingLabel={copy.pending}>
+          {copy.submit}
+        </PendingButton>
       )}
     </form>
   );

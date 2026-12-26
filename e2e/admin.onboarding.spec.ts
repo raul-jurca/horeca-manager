@@ -1,6 +1,12 @@
 import { expect, test, type Browser, type Page } from "@playwright/test";
 import { emailLogin } from "./helpers";
-import { FORMAT_SLUG, FORMAT_TENANT_ID, OWNER_EMAIL, adminSignIn } from "./admin-support";
+import {
+  FORMAT_SLUG,
+  FORMAT_TENANT_ID,
+  OWNER_EMAIL,
+  adminSignIn,
+  tenantRows,
+} from "./admin-support";
 
 // Spec 009 amendment 2, AC 20 (E2E). The restaurant of the serial block is created and deleted through the
 // admin UI itself (no service-role teardown). Its slug is unique to the run and never starts with `e2e-`
@@ -74,7 +80,7 @@ test.describe("restaurant onboarding", () => {
 
   test("search by slug finds the new restaurant", async () => {
     await page.goto(`/admin?q=${encodeURIComponent(SLUG)}`);
-    const card = page.locator("main:visible").getByRole("article").filter({ hasText: NAME });
+    const card = tenantRows(page).filter({ hasText: NAME });
     await expect(card).toHaveCount(1);
     await expect(card).toContainText("No owner");
     // The form works too, not only the URL.
@@ -82,7 +88,7 @@ test.describe("restaurant onboarding", () => {
     await page.getByLabel("Search by name or slug").fill(SLUG);
     await page.getByRole("button", { name: "Search", exact: true }).click();
     await expect(page).toHaveURL(new RegExp(`q=${SLUG}`));
-    await expect(page.locator("main:visible").getByRole("article")).toHaveCount(1);
+    await expect(tenantRows(page)).toHaveCount(1);
   });
 
   test("change the plan to Service: details show the plan and an audit row", async () => {
@@ -115,9 +121,7 @@ test.describe("restaurant onboarding", () => {
     await expect(invite).toContainText("Open, not sent yet");
 
     await page.goto(`/admin?q=${encodeURIComponent(SLUG)}`);
-    await expect(
-      page.locator("main:visible").getByRole("article").filter({ hasText: NAME }),
-    ).toContainText("Invite open");
+    await expect(tenantRows(page).filter({ hasText: NAME })).toContainText("Invite open");
   });
 
   test("revoking the invite shows Revoked and the list says 'No owner'", async () => {
@@ -132,9 +136,7 @@ test.describe("restaurant onboarding", () => {
     ).toHaveCount(0);
 
     await page.goto(`/admin?q=${encodeURIComponent(SLUG)}`);
-    await expect(
-      page.locator("main:visible").getByRole("article").filter({ hasText: NAME }),
-    ).toContainText("No owner");
+    await expect(tenantRows(page).filter({ hasText: NAME })).toContainText("No owner");
   });
 
   test("delete the restaurant through the admin action: it is gone from the list and its page", async () => {
@@ -145,7 +147,7 @@ test.describe("restaurant onboarding", () => {
     await expect(page).toHaveURL(/\/admin$/);
 
     await page.goto(`/admin?q=${encodeURIComponent(SLUG)}`);
-    await expect(page.locator("main:visible").getByRole("article")).toHaveCount(0);
+    await expect(tenantRows(page)).toHaveCount(0);
     await page.goto(detailsUrl);
     await expect(
       page.getByRole("heading", { level: 1, name: "Restaurant not found" }),
@@ -188,9 +190,7 @@ test.describe("onboarding refusals", () => {
     await expect(page).toHaveURL(new RegExp(`${details}$`));
 
     await page.goto(`/admin?q=${FORMAT_SLUG}`);
-    await expect(
-      page.locator("main:visible").getByRole("article").filter({ hasText: "E2E Format" }),
-    ).toHaveCount(1);
+    await expect(tenantRows(page).filter({ hasText: "E2E Format" })).toHaveCount(1);
     expect((await page.goto(`/r/${FORMAT_SLUG}/menu`))?.status()).toBe(200);
   });
 });

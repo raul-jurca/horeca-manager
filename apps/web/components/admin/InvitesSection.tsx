@@ -15,12 +15,14 @@ import {
   CheckIcon,
   ClockIcon,
   CloseIcon,
+  EmptyState,
   Input,
+  PendingButton,
   type BadgeTone,
 } from "@/components/ui";
 import type { ReactNode } from "react";
+import { FormNotice, notice, type FormNoticeValue } from "@/components/manage/FormNotice";
 import { AdminError } from "./AdminError";
-import { SuccessNote } from "./SuccessNote";
 
 const STATE_BADGE: Record<InviteState, { tone: BadgeTone; icon: ReactNode }> = {
   open_unsent: { tone: "info", icon: <ClockIcon size={14} aria-hidden="true" /> },
@@ -58,7 +60,7 @@ export function InvitesSection({
   const c = ADMIN_COPY.invites;
   const [email, setEmail] = useState("");
   const [submitted, setSubmitted] = useState(false);
-  const [note, setNote] = useState<string | null>(null);
+  const [note, setNote] = useState<FormNoticeValue>(null);
   const [error, setError] = useState<AdminActionError | null>(null);
   const [pending, startTransition] = useTransition();
 
@@ -72,7 +74,7 @@ export function InvitesSection({
     startTransition(async () => {
       const result = await task();
       if (result.ok) {
-        setNote(result.message);
+        setNote(notice("ok", result.message));
         router.refresh();
       } else {
         setError(result.error);
@@ -102,7 +104,7 @@ export function InvitesSection({
       <p className="text-body-sm text-ink-muted">{c.intro}</p>
 
       {invites.length === 0 ? (
-        <p className="text-body text-ink-muted">{c.empty}</p>
+        <EmptyState compact as="p" title={c.empty} />
       ) : (
         <ul aria-label={c.list} className="divide-y divide-line rounded-field border border-line">
           {invites.map((i) => {
@@ -206,12 +208,16 @@ export function InvitesSection({
             setError(null);
           }}
         />
-        <Button type="submit" loading={pending}>
-          {pending ? c.pending : c.submit}
-        </Button>
+        <PendingButton type="submit" pending={pending} pendingLabel={c.pending}>
+          {c.submit}
+        </PendingButton>
       </form>
 
-      <SuccessNote>{note}</SuccessNote>
+      <FormNotice
+        value={note}
+        okPrefix={ADMIN_COPY.successPrefix}
+        errorPrefix={ADMIN_COPY.errorPrefix}
+      />
       {error ? <AdminError error={error} next={`/admin/tenants/${tenantId}`} /> : null}
     </section>
   );

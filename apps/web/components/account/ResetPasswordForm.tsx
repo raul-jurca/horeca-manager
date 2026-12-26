@@ -5,8 +5,8 @@ import { PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH } from "@repo/shared";
 import { resetPassword } from "@/app/auth/actions";
 import type { AccountResult, ResetDestination } from "@/lib/account/types";
 import { ACCOUNT_COPY } from "@/lib/copy/account";
-import { buttonClasses, Button, Input } from "@/components/ui";
-import { Notice } from "./Notice";
+import { buttonClasses, Input, PendingButton } from "@/components/ui";
+import { ResultNotice } from "./ResultNotice";
 
 /**
  * New password from the emailed link (spec 010 AC 6). One restaurant or the admin area redirects from the
@@ -59,10 +59,10 @@ export function ResetPasswordForm() {
         autoComplete="new-password"
         required
       />
-      <Notice outcome={pending ? null : state} successText="" />
-      <Button type="submit" size="block" loading={pending}>
-        {pending ? copy.pending : copy.submit}
-      </Button>
+      <ResultNotice outcome={pending ? null : state} successText="" />
+      <PendingButton type="submit" size="block" pending={pending} pendingLabel={copy.pending}>
+        {copy.submit}
+      </PendingButton>
     </form>
   );
 }

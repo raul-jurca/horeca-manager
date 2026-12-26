@@ -4,8 +4,8 @@ import { useActionState, useEffect, useRef } from "react";
 import { PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH } from "@repo/shared";
 import type { AccountResult } from "@/lib/account/types";
 import { ACCOUNT_COPY } from "@/lib/copy/account";
-import { Button, Input } from "@/components/ui";
-import { Notice } from "./Notice";
+import { Input, PendingButton } from "@/components/ui";
+import { ResultNotice } from "./ResultNotice";
 
 type Action = (prev: AccountResult | null, formData: FormData) => Promise<AccountResult>;
 
@@ -64,11 +64,11 @@ export function PasswordForm({
         disabled={locked}
         required={!locked}
       />
-      <Notice outcome={pending ? null : state} successText={copy.saved} />
+      <ResultNotice outcome={pending ? null : state} successText={copy.saved} />
       {locked ? null : (
-        <Button type="submit" loading={pending}>
-          {pending ? copy.pending : copy.submit}
-        </Button>
+        <PendingButton type="submit" pending={pending} pendingLabel={copy.pending}>
+          {copy.submit}
+        </PendingButton>
       )}
     </form>
   );

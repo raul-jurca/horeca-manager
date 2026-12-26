@@ -5,8 +5,8 @@ import { THEMES, type Theme } from "@repo/shared";
 import type { AccountResult } from "@/lib/account/types";
 import { ACCOUNT_COPY } from "@/lib/copy/account";
 import { readLocalTheme, subscribeLocalTheme, writeLocalTheme } from "@/lib/theme-local";
-import { Button, cn } from "@/components/ui";
-import { Notice } from "./Notice";
+import { PendingButton, cn } from "@/components/ui";
+import { ResultNotice } from "./ResultNotice";
 
 type Action = (
   prev: AccountResult<{ theme: Theme; persisted: boolean }> | null,
@@ -74,10 +74,10 @@ export function ThemeForm({
         </div>
       </fieldset>
       {locked ? <p className="text-body-sm text-ink-muted">{copy.lockedNote}</p> : null}
-      <Notice outcome={pending ? null : state} successText={copy.saved} />
-      <Button type="submit" loading={pending}>
-        {pending ? copy.pending : copy.submit}
-      </Button>
+      <ResultNotice outcome={pending ? null : state} successText={copy.saved} />
+      <PendingButton type="submit" pending={pending} pendingLabel={copy.pending}>
+        {copy.submit}
+      </PendingButton>
     </form>
   );
 }

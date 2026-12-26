@@ -217,7 +217,7 @@ describe("PlanForm", () => {
   it("lists every exceeded limit before saving, and still allows saving", () => {
     render(<PlanForm tenant={tenant} usage={usage()} />);
     change(/Change plan/, "menu");
-    const status = screen.getAllByRole("status")[0]!;
+    const status = screen.getByRole("alert");
     expect(status.textContent).toContain("Warning:");
     expect(status.textContent).toContain("Staff: 3 now, limit 2");
     expect(status.textContent).toContain("Areas: 2 now, limit 1");
@@ -247,7 +247,7 @@ describe("PlanForm", () => {
     render(<PlanForm tenant={tenant} usage={usage()} />);
     change(/Change plan/, "menu");
     fireEvent.click(screen.getByRole("button", { name: "Save plan" }));
-    expect((await screen.findByRole("alert")).textContent).toContain("does not exist");
+    expect((await screen.findByText(/does not exist/)).closest('[role="alert"]')).toBeTruthy();
   });
 
   it("notes that the demo restaurant's visitors can switch it again", () => {

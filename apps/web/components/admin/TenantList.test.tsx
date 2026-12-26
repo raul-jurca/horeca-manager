@@ -14,7 +14,8 @@ describe("TenantList", () => {
 
   it("shows name, slug, timezone, plan, money format and a details link", () => {
     render(<TenantList tenants={[tenantRow()]} />);
-    const card = screen.getByRole("article", { name: "E2E Format" });
+    const card = screen.getByTestId("tenant-row-e2e-format");
+    expect(within(card).getByRole("rowheader").textContent).toContain("E2E Format");
     expect(within(card).getByText("e2e-format")).toBeTruthy();
     expect(within(card).getByText("Europe/Bucharest")).toBeTruthy();
     expect(within(card).getByText("1.234,50\u00a0lei", { normalizer: keepSpaces })).toBeTruthy();
@@ -47,7 +48,7 @@ describe("TenantList", () => {
 
   it("shows the plan, owner state as text and the created date", () => {
     render(<TenantList tenants={[tenantRow({ plan_code: "menu", owner_state: "invite_open" })]} />);
-    const card = screen.getByRole("article", { name: "E2E Format" });
+    const card = screen.getByTestId("tenant-row-e2e-format");
     expect(within(card).getByText("Menu")).toBeTruthy();
     expect(within(card).getByText("Invite open")).toBeTruthy();
     expect(within(card).getByText("29 Dec 2026")).toBeTruthy();

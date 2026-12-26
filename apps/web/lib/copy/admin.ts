@@ -27,6 +27,8 @@ export const ADMIN_COPY = {
   signOut: "Sign out",
   /** Prefix of an error line, so it is not shown by colour alone. */
   errorPrefix: "Error:",
+  /** Tone word of a success line, the counterpart of `errorPrefix`. */
+  successPrefix: "Done:",
   /** Error line per action error code. `invalid_credentials` is the same for a wrong password and a non-admin. */
   errors: {
     invalid_input: "Some of the values are not valid.",

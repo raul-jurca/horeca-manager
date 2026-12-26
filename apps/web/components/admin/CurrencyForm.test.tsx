@@ -31,7 +31,7 @@ describe("CurrencyForm", () => {
     expect(screen.getByText(/relabels the menu without converting prices/)).toBeTruthy();
     expect(screen.getByText(/refused while an order is open/)).toBeTruthy();
     expect((save() as HTMLButtonElement).disabled).toBe(true);
-    expect(screen.getByRole("status").textContent).toBe("");
+    expect(screen.queryByRole("status")).toBeNull();
   });
 
   it("offers ISO codes in a datalist", () => {
@@ -76,7 +76,7 @@ describe("CurrencyForm", () => {
     type("ZZZ");
     const input = screen.getByLabelText(/Currency code/);
     expect(input.getAttribute("aria-invalid")).toBe("true");
-    expect(screen.getByRole("alert").textContent).toContain("Choose a code from the list.");
+    expect(screen.getByText("Choose a code from the list.").closest('[role="alert"]')).toBeTruthy();
     expect((save() as HTMLButtonElement).disabled).toBe(true);
   });
 
@@ -107,9 +107,8 @@ describe("CurrencyForm", () => {
     render(<CurrencyForm tenant={tenant} />);
     type("EUR");
     fireEvent.click(save());
-    const alert = await screen.findByRole("alert");
+    const alert = (await screen.findByText(/open orders/)).closest('[role="alert"]')!;
     expect(alert.textContent).toContain("Error:");
-    expect(alert.textContent).toContain("open orders");
     expect(refresh).not.toHaveBeenCalled();
   });
 

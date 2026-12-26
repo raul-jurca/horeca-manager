@@ -1140,15 +1140,16 @@ Copy `.env.example` to `apps/web/.env.local` for local work. Variables that star
 `NEXT_PUBLIC_` are written into the browser bundle. Every other variable is read on the
 server only.
 
-| Variable                        | Public          | Required           | Purpose                                                                                                                                                                   |
-| ------------------------------- | --------------- | ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `NEXT_PUBLIC_SUPABASE_URL`      | yes             | yes                | Supabase API URL. Local: `http://127.0.0.1:54321`                                                                                                                         |
-| `NEXT_PUBLIC_SUPABASE_ANON_KEY` | yes             | yes                | Supabase anon key. Safe in the browser, because RLS limits what it can read                                                                                               |
-| `SUPABASE_SERVICE_ROLE_KEY`     | no, server only | no                 | Bypasses RLS. The app does not read it in any request path. Only the demo reset job (`lib/demo/reset.ts`) uses it. Never add a `NEXT_PUBLIC_` prefix                      |
-| `ROOT_DOMAIN`                   | no              | for subdomains     | Root domain for tenant subdomains, for example `localhost:3000` or `example.com`. When it is unset in production, subdomains are off and the `/r/<slug>` form still works |
-| `NEXT_PUBLIC_SITE_URL`          | yes             | yes, in production | Public origin for canonical URLs, sitemap, robots.txt, JSON-LD and QR codes. Origin only, for example `https://example.com`. Unset in dev: `http://localhost:3000`        |
-| `REAUTH_TOKEN_SECRET`           | no, server only | yes, in production | Signs the re-auth tokens of `/admin` and `/manage` alike. At least 32 bytes, e.g. `openssl rand -base64 48`. Dev uses a fixed value if unset                              |
-| `E2E_PORT`                      | no              | no, tests only     | Port for Playwright and its dev server. Default `3000`                                                                                                                    |
+| Variable                        | Public          | Required           | Purpose                                                                                                                                                                          |
+| ------------------------------- | --------------- | ------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `NEXT_PUBLIC_SUPABASE_URL`      | yes             | yes                | Supabase API URL. Local: `http://127.0.0.1:54321`                                                                                                                                |
+| `NEXT_PUBLIC_SUPABASE_ANON_KEY` | yes             | yes                | Supabase anon key. Safe in the browser, because RLS limits what it can read                                                                                                      |
+| `SUPABASE_SERVICE_ROLE_KEY`     | no, server only | no                 | Bypasses RLS. The app does not read it in any request path. Only the demo reset job (`lib/demo/reset.ts`) uses it. Never add a `NEXT_PUBLIC_` prefix                             |
+| `ROOT_DOMAIN`                   | no              | for subdomains     | Root domain for tenant subdomains, for example `localhost:3000` or `example.com`. When it is unset in production, subdomains are off and the `/r/<slug>` form still works        |
+| `NEXT_PUBLIC_SITE_URL`          | yes             | yes, in production | Public origin for canonical URLs, sitemap, robots.txt, JSON-LD and QR codes. Origin only, for example `https://example.com`. Unset in dev: `http://localhost:3000`               |
+| `REAUTH_TOKEN_SECRET`           | no, server only | yes, in production | Signs the re-auth tokens of `/admin` and `/manage` alike. At least 32 bytes, e.g. `openssl rand -base64 48`. Dev uses a fixed value if unset                                     |
+| `RATE_LIMIT_SECRET`             | no, server only | yes                | Keys the rate limiter: IPs, emails and user ids are stored only as an HMAC under it (ADR 0021). At least 32 bytes. Without it the rate-limited forms refuse with a generic error |
+| `E2E_PORT`                      | no              | no, tests only     | Port for Playwright and its dev server. Default `3000`                                                                                                                           |
 
 `MANAGE_IDLE_MS_FOR_TESTS` is a test-only setting. It replaces the 10-minute idle timeout of
 `/manage`, in milliseconds, so the end-to-end tests can check the timeout in seconds. The app reads

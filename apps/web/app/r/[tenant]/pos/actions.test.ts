@@ -5,7 +5,7 @@ const m = vi.hoisted(() => ({
   requireMember: vi.fn(),
   rpc: vi.fn(),
   loadPosSnapshot: vi.fn(),
-  getOrderDetail: vi.fn(),
+  loadOrderDetail: vi.fn(),
 }));
 
 vi.mock("server-only", () => ({}));
@@ -13,7 +13,7 @@ vi.mock("next/navigation", () => ({ unstable_rethrow: vi.fn() }));
 vi.mock("@/lib/auth/require-member", () => ({ requireMember: m.requireMember }));
 vi.mock("@/lib/supabase/server", () => ({ createClient: async () => ({ rpc: m.rpc }) }));
 vi.mock("@/lib/pos/get-pos-snapshot", () => ({ loadPosSnapshot: m.loadPosSnapshot }));
-vi.mock("@/lib/pos/get-order-detail", () => ({ getOrderDetail: m.getOrderDetail }));
+vi.mock("@/lib/pos/get-order-detail", () => ({ loadOrderDetail: m.loadOrderDetail }));
 
 import {
   addLine,
@@ -337,7 +337,7 @@ describe("a locked plan, seen by an action in flight", () => {
       error: { code: "feature_not_in_plan" },
     });
     expect(m.loadPosSnapshot).not.toHaveBeenCalled();
-    expect(m.getOrderDetail).not.toHaveBeenCalled();
+    expect(m.loadOrderDetail).not.toHaveBeenCalled();
   });
 
   it("maps the database's PL001 for a plan that changed after the check", async () => {
@@ -406,9 +406,10 @@ describe("reload actions", () => {
   });
 
   it("returns null data for an unknown table and rejects a non-uuid", async () => {
-    m.getOrderDetail.mockResolvedValue(null);
+    m.loadOrderDetail.mockResolvedValue(null);
     await expect(getOrderDetailAction("bistro", TABLE)).resolves.toEqual({ ok: true, data: null });
-    expect(m.getOrderDetail).toHaveBeenCalledWith("bistro", TABLE);
+    expect(m.requireMember).toHaveBeenCalledTimes(1); // one gate
+    expect(m.loadOrderDetail).toHaveBeenCalledWith(expect.objectContaining({ id: TENANT }), TABLE); // the tenant the one gate resolved
     await expect(getOrderDetailAction("bistro", "x")).resolves.toMatchObject({
       ok: false,
       error: { code: "invalid_input" },

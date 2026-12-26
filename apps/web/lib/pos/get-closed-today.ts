@@ -12,6 +12,7 @@ import { z } from "zod";
 import { billTotal, isActivePayment, tipsTotal } from "@/lib/domain/bill";
 import { dayBounds } from "@/lib/domain/day-bounds";
 import { requireFeature } from "@/lib/plans/require-feature";
+import type { TenantWithFormat } from "@/lib/tenant/get-tenant";
 import { createClient } from "@/lib/supabase/server";
 import type { ClosedOrderRow, ClosedTodaySnapshot } from "./types";
 
@@ -45,6 +46,17 @@ const tableRow = diningTableSchema.pick({ id: true, label: true });
  */
 export async function getClosedToday(slug: string): Promise<ClosedTodaySnapshot> {
   const { tenant } = await requireFeature(slug, "pos", ["owner", "manager"]);
+  return loadClosedToday(tenant);
+}
+
+/**
+ * The same read for a caller that has already passed the gate (the reload action). It must not gate again: a
+ * second plan read can see a plan that changed in between, and its `forbidden()` would replace the whole page
+ * with the 403 view instead of returning "Not in your plan" as a value. `tenant` is the one the gate resolved.
+ */
+export async function loadClosedToday(
+  tenant: Pick<TenantWithFormat, "id" | "format" | "timezone">,
+): Promise<ClosedTodaySnapshot> {
   const supabase = await createClient();
   const now = new Date();
   const day = dayBounds(now, tenant.timezone);

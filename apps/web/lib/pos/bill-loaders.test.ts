@@ -32,9 +32,9 @@ vi.mock("server-only", () => ({}));
 vi.mock("@/lib/auth/require-member", () => ({ requireMember: h.requireMember }));
 vi.mock("@/lib/supabase/server", () => ({ createClient: async () => ({ from: h.from }) }));
 
-import { getBill } from "./get-bill";
-import { getClosedToday } from "./get-closed-today";
-import { getOpenOrders } from "./get-open-orders";
+import { getBill, loadBill } from "./get-bill";
+import { getClosedToday, loadClosedToday } from "./get-closed-today";
+import { getOpenOrders, loadOpenOrders } from "./get-open-orders";
 
 const ok = (data: unknown) => ({ data, error: null });
 const tenant = {
@@ -437,5 +437,30 @@ describe("getBill", () => {
   it("throws on a database error", async () => {
     h.results.orders = { data: null, error: { message: "boom" } };
     await expect(getBill("bistro", TABLE)).rejects.toThrow("boom");
+  });
+});
+
+describe("the tenant loaders do not gate (issue 228)", () => {
+  it("loads from the tenant it is given and never reads the plan again", async () => {
+    h.results.orders = ok([]);
+    h.results.dining_tables = ok([]);
+    h.results.tenant_members = ok([]);
+    const snap = await loadOpenOrders(tenant);
+    expect(snap.tenantId).toBe(T);
+    expect(h.requireMember).not.toHaveBeenCalled();
+
+    h.results.orders = ok(null);
+    await expect(loadBill(tenant, TABLE)).resolves.toBeNull();
+    h.results.orders = ok([]);
+    await expect(loadClosedToday(tenant)).resolves.toBeTruthy();
+    expect(h.requireMember).not.toHaveBeenCalled();
+  });
+
+  it("the gated versions still gate once", async () => {
+    h.results.orders = ok([]);
+    h.results.dining_tables = ok([]);
+    h.results.tenant_members = ok([]);
+    await getOpenOrders("bistro");
+    expect(h.requireMember).toHaveBeenCalledTimes(1);
   });
 });

@@ -21,9 +21,9 @@ import { updateTag } from "next/cache";
 import { unstable_rethrow } from "next/navigation";
 import { requireFeatureResult } from "@/lib/plans/require-feature";
 import { posError } from "@/lib/pos/errors";
-import { getBill } from "@/lib/pos/get-bill";
-import { getClosedToday } from "@/lib/pos/get-closed-today";
-import { getOpenOrders } from "@/lib/pos/get-open-orders";
+import { loadBill } from "@/lib/pos/get-bill";
+import { loadClosedToday } from "@/lib/pos/get-closed-today";
+import { loadOpenOrders } from "@/lib/pos/get-open-orders";
 import {
   POS_AVAILABILITY_ROLES,
   POS_READ_ROLES,
@@ -201,8 +201,8 @@ async function readAction<T>(load: () => Promise<T>): Promise<PosActionResult<T>
   }
 }
 
-// The loaders gate again with `requireFeature`: `requireMember` reads role, plan and features in one
-// `member_context` RPC that React caches per request, so the second call costs no query.
+// The gate runs once, here: the loaders it calls (`loadBill`, ...) never gate again, because a second plan read
+// can see a plan that changed in between and its `forbidden()` would replace the whole page with the 403 view.
 async function gateRead(slug: string, roles: readonly TenantRole[] = POS_READ_ROLES) {
   const parsed = tenantSlugSchema.safeParse(slug);
   if (!parsed.success) return { ok: false as const, error: posError("invalid_input") };
@@ -210,7 +210,7 @@ async function gateRead(slug: string, roles: readonly TenantRole[] = POS_READ_RO
   if (!gate.ok) {
     return { ok: false as const, error: posError("feature_not_in_plan", gate.denied.feature) };
   }
-  return { ok: true as const, slug: parsed.data };
+  return { ok: true as const, tenant: gate.gate.tenant };
 }
 
 /** `data` is null when the table is unknown, another tenant's, or has no open order. */
@@ -222,7 +222,7 @@ export async function getBillAction(
   const id = idSchema.safeParse(tableId);
   if (!gate.ok) return gate;
   if (!id.success) return { ok: false, error: posError("invalid_input") };
-  return readAction(() => getBill(gate.slug, id.data));
+  return readAction(() => loadBill(gate.tenant, id.data));
 }
 
 export async function getOpenOrdersAction(
@@ -230,7 +230,7 @@ export async function getOpenOrdersAction(
 ): Promise<PosActionResult<OpenOrdersSnapshot>> {
   const gate = await gateRead(slug);
   if (!gate.ok) return gate;
-  return readAction(() => getOpenOrders(gate.slug));
+  return readAction(() => loadOpenOrders(gate.tenant));
 }
 
 /** Owners and managers only: anyone else gets the 403 from `requireMember`, never closed data. */
@@ -239,5 +239,5 @@ export async function getClosedTodayAction(
 ): Promise<PosActionResult<ClosedTodaySnapshot>> {
   const gate = await gateRead(slug, ["owner", "manager"]);
   if (!gate.ok) return gate;
-  return readAction(() => getClosedToday(gate.slug));
+  return readAction(() => loadClosedToday(gate.tenant));
 }

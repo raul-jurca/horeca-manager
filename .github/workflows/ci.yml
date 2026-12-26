@@ -96,6 +96,8 @@ jobs:
       # Set here in the job env, so the "Export Supabase connection settings" step and its
       # 3-line check on supabase.env are untouched.
       REAUTH_TOKEN_SECRET: ci-test-reauth-token-secret-0123456789abcdef
+      # Fixed test value (not a secret): without it every rate-limited form fails closed (spec 007 AC 12).
+      RATE_LIMIT_SECRET: ci-test-rate-limit-secret-0123456789abcdef
     steps:
       - uses: actions/checkout@v7
       - uses: pnpm/action-setup@v6

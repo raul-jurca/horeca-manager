@@ -7,15 +7,27 @@
  *
  * Import `test` from here instead of `@playwright/test` (`expect` and the types still come from there). A spec that
  * needs a chosen address (`rate-limits.spec.ts`) passes its own `extraHTTPHeaders` to the context it creates.
+ *
+ * The per-email and per-user limits (10 sign-ins in 15 minutes for one address) do not depend on the IP, and the
+ * fixture accounts sign in many times per run, so an automatic fixture clears those counters before each test
+ * (`clearAccountLimits`).
  */
 import { test as base } from "@playwright/test";
+import { clearAccountLimits } from "./rate-limits";
 
 /** A random host of 198.51.100.0/24, avoiding the network and broadcast addresses. */
 export function randomTestIp(): string {
   return `198.51.100.${1 + Math.floor(Math.random() * 254)}`;
 }
 
-export const test = base.extend({
+export const test = base.extend<{ accountLimitsCleared: void }>({
+  accountLimitsCleared: [
+    async ({}, use) => {
+      clearAccountLimits();
+      await use();
+    },
+    { auto: true },
+  ],
   extraHTTPHeaders: async ({}, use) => {
     await use({ "x-real-ip": randomTestIp() });
   },

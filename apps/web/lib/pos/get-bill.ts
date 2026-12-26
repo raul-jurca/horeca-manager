@@ -10,6 +10,7 @@ import {
 } from "@repo/shared";
 import { billSummary, equalSplitParts, isBillable } from "@/lib/domain/bill";
 import { requireFeature } from "@/lib/plans/require-feature";
+import type { TenantWithFormat } from "@/lib/tenant/get-tenant";
 import { POS_READ_ROLES } from "./run-pos-action";
 import { createClient } from "@/lib/supabase/server";
 import type { BillView } from "./types";
@@ -27,6 +28,18 @@ const tableRow = diningTableSchema.pick({ id: true, label: true });
  */
 export async function getBill(slug: string, tableId: string): Promise<BillView | null> {
   const { tenant } = await requireFeature(slug, "pos", POS_READ_ROLES);
+  return loadBill(tenant, tableId);
+}
+
+/**
+ * The same read for a caller that has already passed the gate (the reload action). It must not gate again: a
+ * second plan read can see a plan that changed in between, and its `forbidden()` would replace the whole page
+ * with the 403 view instead of returning "Not in your plan" as a value. `tenant` is the one the gate resolved.
+ */
+export async function loadBill(
+  tenant: Pick<TenantWithFormat, "id" | "format">,
+  tableId: string,
+): Promise<BillView | null> {
   const id = idSchema.safeParse(tableId);
   if (!id.success) return null;
 

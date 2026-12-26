@@ -11,7 +11,7 @@ import {
 import { z } from "zod";
 import { unstable_rethrow } from "next/navigation";
 import { requireFeatureResult } from "@/lib/plans/require-feature";
-import { getStationSnapshot, type StationSnapshot } from "@/lib/pos/get-station-snapshot";
+import { loadStationSnapshot, type StationSnapshot } from "@/lib/pos/get-station-snapshot";
 import { posError } from "@/lib/pos/errors";
 import { POS_STATION_ROLES, runPosAction } from "@/lib/pos/run-pos-action";
 import type { PosActionResult } from "@/lib/pos/types";
@@ -126,8 +126,9 @@ export async function getStationSnapshotAction(
   }
   const gate = await requireFeatureResult(parsedSlug.data, "kds");
   if (!gate.ok) return { ok: false, error: posError("feature_not_in_plan", gate.denied.feature) };
+  // One gate: the loader must not check the plan again (see `loadStationSnapshot`).
   try {
-    return { ok: true, data: await getStationSnapshot(parsedSlug.data, parsedStation.data) };
+    return { ok: true, data: await loadStationSnapshot(gate.gate.tenant, parsedStation.data) };
   } catch (e) {
     unstable_rethrow(e); // auth control flow (redirect, 403, 404) must reach Next
     console.error("Station read failed", e);

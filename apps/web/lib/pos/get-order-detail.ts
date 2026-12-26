@@ -10,6 +10,7 @@ import {
 import { z } from "zod";
 import { shortName } from "@/lib/domain/short-name";
 import { requireFeature } from "@/lib/plans/require-feature";
+import type { TenantWithFormat } from "@/lib/tenant/get-tenant";
 import { POS_READ_ROLES } from "./run-pos-action";
 import { createClient } from "@/lib/supabase/server";
 import type { PosMenuCategory, PosOrderDetail } from "./types";
@@ -40,6 +41,18 @@ export async function getOrderDetail(
   tableId: string,
 ): Promise<PosOrderDetail | null> {
   const { tenant } = await requireFeature(slug, "pos", POS_READ_ROLES);
+  return loadOrderDetail(tenant, tableId);
+}
+
+/**
+ * The same read for a caller that has already passed the gate (the reload action). It must not gate again: a
+ * second plan read can see a plan that changed in between, and its `forbidden()` would replace the whole page
+ * with the 403 view instead of returning "Not in your plan" as a value. `tenant` is the one the gate resolved.
+ */
+export async function loadOrderDetail(
+  tenant: Pick<TenantWithFormat, "id" | "format">,
+  tableId: string,
+): Promise<PosOrderDetail | null> {
   const id = idSchema.safeParse(tableId);
   if (!id.success) return null;
 

@@ -18,9 +18,9 @@ const m = vi.hoisted(() => {
     ownItem,
     eqCalls,
     updateTag: vi.fn(),
-    getBill: vi.fn(),
-    getOpenOrders: vi.fn(),
-    getClosedToday: vi.fn(),
+    loadBill: vi.fn(),
+    loadOpenOrders: vi.fn(),
+    loadClosedToday: vi.fn(),
   };
 });
 
@@ -31,9 +31,9 @@ vi.mock("@/lib/auth/require-member", () => ({ requireMember: m.requireMember }))
 vi.mock("@/lib/supabase/server", () => ({
   createClient: async () => ({ rpc: m.rpc, from: m.from }),
 }));
-vi.mock("@/lib/pos/get-bill", () => ({ getBill: m.getBill }));
-vi.mock("@/lib/pos/get-open-orders", () => ({ getOpenOrders: m.getOpenOrders }));
-vi.mock("@/lib/pos/get-closed-today", () => ({ getClosedToday: m.getClosedToday }));
+vi.mock("@/lib/pos/get-bill", () => ({ loadBill: m.loadBill }));
+vi.mock("@/lib/pos/get-open-orders", () => ({ loadOpenOrders: m.loadOpenOrders }));
+vi.mock("@/lib/pos/get-closed-today", () => ({ loadClosedToday: m.loadClosedToday }));
 
 import {
   clearSplit,
@@ -474,13 +474,14 @@ describe("setMenuItemAvailable", () => {
 
 describe("reload actions", () => {
   it("returns the bill of the route tenant, null for an unknown table", async () => {
-    m.getBill.mockResolvedValue({ tenantId: TENANT });
+    m.loadBill.mockResolvedValue({ tenantId: TENANT });
     await expect(getBillAction("bistro", TABLE)).resolves.toEqual({
       ok: true,
       data: { tenantId: TENANT },
     });
-    expect(m.getBill).toHaveBeenCalledWith("bistro", TABLE);
-    m.getBill.mockResolvedValue(null);
+    expect(m.requireMember).toHaveBeenCalledTimes(1); // one gate
+    expect(m.loadBill).toHaveBeenCalledWith(expect.objectContaining({ id: TENANT }), TABLE); // the tenant the one gate resolved
+    m.loadBill.mockResolvedValue(null);
     await expect(getBillAction("bistro", TABLE)).resolves.toEqual({ ok: true, data: null });
   });
 
@@ -490,7 +491,7 @@ describe("reload actions", () => {
       ok: false,
       error: { code: "invalid_input" },
     });
-    expect(m.getBill).not.toHaveBeenCalled();
+    expect(m.loadBill).not.toHaveBeenCalled();
     m.requireMember.mockResolvedValue({
       tenant: { id: TENANT },
       role: "waiter",
@@ -500,38 +501,41 @@ describe("reload actions", () => {
       ok: false,
       error: { code: "feature_not_in_plan" },
     });
-    expect(m.getOpenOrders).not.toHaveBeenCalled();
+    expect(m.loadOpenOrders).not.toHaveBeenCalled();
   });
 
   it("lets any member read the open orders", async () => {
-    m.getOpenOrders.mockResolvedValue({ orders: [] });
+    m.loadOpenOrders.mockResolvedValue({ orders: [] });
     await expect(getOpenOrdersAction("bistro")).resolves.toEqual({
       ok: true,
       data: { orders: [] },
     });
+    expect(m.requireMember).toHaveBeenCalledTimes(1); // one gate, the loader does not gate again
     expect(m.requireMember).toHaveBeenCalledWith(
       "bistro",
       ["owner", "manager", "host", "waiter"],
       {},
     );
+    expect(m.loadOpenOrders).toHaveBeenCalledWith(expect.objectContaining({ id: TENANT }));
   });
 
   it("loads closed orders only after requireMember(owner, manager)", async () => {
-    m.getClosedToday.mockResolvedValue({ orders: [] });
+    m.loadClosedToday.mockResolvedValue({ orders: [] });
     await getClosedTodayAction("bistro");
     expect(m.requireMember).toHaveBeenCalledWith("bistro", ["owner", "manager"], {});
-    expect(m.getClosedToday).toHaveBeenCalledWith("bistro");
+    expect(m.requireMember).toHaveBeenCalledTimes(1);
+    expect(m.loadClosedToday).toHaveBeenCalledWith(expect.objectContaining({ id: TENANT }));
   });
 
   it("never loads closed orders for a waiter or host (the gate throws)", async () => {
     m.requireMember.mockRejectedValue(new Error("NEXT_HTTP_ERROR_FALLBACK;403"));
     await expect(getClosedTodayAction("bistro")).rejects.toThrow("403");
-    expect(m.getClosedToday).not.toHaveBeenCalled();
+    expect(m.loadClosedToday).not.toHaveBeenCalled();
   });
 
   it("reports a loader failure as internal without its text", async () => {
     vi.spyOn(console, "error").mockImplementation(() => {});
-    m.getOpenOrders.mockRejectedValue(new Error("password=hunter2"));
+    m.loadOpenOrders.mockRejectedValue(new Error("password=hunter2"));
     const res = await getOpenOrdersAction("bistro");
     expect(res).toMatchObject({ ok: false, error: { code: "internal" } });
     expect(JSON.stringify(res)).not.toContain("hunter2");

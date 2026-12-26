@@ -9,6 +9,7 @@ import {
 } from "@repo/shared";
 import { z } from "zod";
 import { requireFeature } from "@/lib/plans/require-feature";
+import type { TenantWithFormat } from "@/lib/tenant/get-tenant";
 import { groupTickets, type Ticket, type TicketOrder } from "@/lib/domain/tickets";
 import { shortName } from "@/lib/domain/short-name";
 import { createClient } from "@/lib/supabase/server";
@@ -69,6 +70,18 @@ export async function getStationSnapshot(
 ): Promise<StationSnapshot> {
   const station = stationSchema.parse(stationInput);
   const { tenant } = await requireFeature(slug, "kds");
+  return loadStationSnapshot(tenant, station);
+}
+
+/**
+ * The same read for a caller that has already passed the gate (the reload action). It must not gate again: a
+ * second plan read can see a plan that changed in between, and its `forbidden()` would replace the whole page
+ * with the 403 view instead of returning "Not in your plan" as a value. `tenant` is the one the gate resolved.
+ */
+export async function loadStationSnapshot(
+  tenant: Pick<TenantWithFormat, "id" | "timezone">,
+  station: Station,
+): Promise<StationSnapshot> {
   const supabase = await createClient();
   const serverNow = new Date();
   const since = new Date(serverNow.getTime() - RECALL_LOOKBACK_MS).toISOString();

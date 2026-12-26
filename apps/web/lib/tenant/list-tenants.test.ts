@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const m = vi.hoisted(() => ({
   result: { data: null as unknown, error: null as unknown },
   tenants: { data: null as unknown, error: null as unknown },
+  isFilter: null as unknown,
   items: ((): { data: unknown; error: unknown } => ({ data: [], error: null })) as (id: string) => {
     data: unknown;
     error: unknown;
@@ -21,7 +22,13 @@ vi.mock("@/lib/supabase/public", () => ({
                 eq: () => ({ is: () => ({ limit: () => Promise.resolve(m.items(id)) }) }),
               }),
             }
-          : { order: () => Promise.resolve(m.tenants.data ? m.tenants : m.result) },
+          : {
+              order: () => Promise.resolve(m.tenants.data ? m.tenants : m.result),
+              is: (column: string, value: unknown) => {
+                m.isFilter = [column, value];
+                return { order: () => Promise.resolve(m.tenants.data ? m.tenants : m.result) };
+              },
+            },
     }),
   }),
 }));
@@ -31,6 +38,7 @@ import { listIndexableTenantSlugs, listTenantSlugs } from "./list-tenants";
 beforeEach(() => {
   m.result = { data: null, error: null };
   m.tenants = { data: null, error: null };
+  m.isFilter = null;
 });
 
 describe("listTenantSlugs", () => {
@@ -69,6 +77,13 @@ describe("listIndexableTenantSlugs", () => {
     };
     m.items = (id) => ({ data: id === A ? [{ id: "i" }] : [], error: null });
     expect(await listIndexableTenantSlugs()).toEqual(["bistro"]);
+  });
+
+  it("asks only for tenants that are not deactivated (the sitemap, spec 009 amendment 3, AC 10)", async () => {
+    m.tenants = { data: [{ id: A, slug: "bistro" }], error: null };
+    m.items = () => ({ data: [{ id: "i" }], error: null });
+    await listIndexableTenantSlugs();
+    expect(m.isFilter).toEqual(["deactivated_at", null]);
   });
 
   it("throws on a database error", async () => {

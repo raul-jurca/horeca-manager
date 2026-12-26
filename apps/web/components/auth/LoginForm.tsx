@@ -27,6 +27,8 @@ function messageFor(error: SignInError, tenantName: string): string {
       return WRONG_CREDENTIALS_MESSAGE;
     case "access_off":
       return `Your access to ${tenantName} is off.`;
+    case "tenant_deactivated":
+      return `${tenantName} is deactivated on this platform. Contact the platform administrator.`;
     case "not_a_member":
       return `This account is not staff at ${tenantName}.`;
     case "demo_disabled":

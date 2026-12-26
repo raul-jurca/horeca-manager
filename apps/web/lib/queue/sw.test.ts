@@ -41,6 +41,19 @@ describe("sw.js", () => {
     expect([...listeners.keys()].sort()).toEqual(["notificationclick", "push"]);
   });
 
+  // Spec 009 amendment 3, AC 10: the 503 "temporarily closed" page of a deactivated restaurant must not be cached by the
+  // service worker. It has no fetch listener and never touches the Cache API, so no response is stored; whoever adds a
+  // fetch handler later has to keep non-2xx answers out of the cache and update this test.
+  it("has no fetch handler and uses no cache, so a 503 is never stored", () => {
+    const { listeners } = loadWorker();
+    expect(listeners.has("fetch")).toBe(false);
+    const code = readFileSync(
+      join(dirname(fileURLToPath(import.meta.url)), "..", "..", "public", "sw.js"),
+      "utf8",
+    );
+    expect(code).not.toMatch(/\bcaches\b|\bCache\b|cache\.put|cache\.add/);
+  });
+
   describe("push", () => {
     it("shows the title, body and url of the payload", async () => {
       const { listeners, showNotification } = loadWorker();

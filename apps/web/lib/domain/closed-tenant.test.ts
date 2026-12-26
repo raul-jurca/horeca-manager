@@ -1,0 +1,58 @@
+import { describe, expect, it } from "vitest";
+import { closedTenantPath } from "./closed-tenant";
+
+const TOKEN = "0123456789abcdef0123456789abcdef";
+
+describe("closedTenantPath", () => {
+  it("keeps the guest's private booking and queue links", () => {
+    for (const p of [
+      `/book/${TOKEN}`,
+      `/book/${TOKEN}/`,
+      `/book/${TOKEN}/calendar.ics`,
+      `/queue/${TOKEN}`,
+      `/queue/${TOKEN}/`,
+    ]) {
+      expect(closedTenantPath(p), p).toBe("guest_link");
+    }
+  });
+
+  it("keeps the sign-in pages reachable", () => {
+    for (const p of ["/login", "/login/", "/forgot-password"]) {
+      expect(closedTenantPath(p), p).toBe("sign_in");
+    }
+  });
+
+  it("closes the public pages of the spec: home, menu, menu item, booking, queue and its screen", () => {
+    for (const p of [
+      "/",
+      "/menu",
+      `/menu/${"1".repeat(8)}-1111-4111-8111-${"1".repeat(12)}`,
+      "/book",
+      "/queue",
+      "/queue/screen",
+      "/queue/screen/",
+    ]) {
+      expect(closedTenantPath(p), p).toBe("closed");
+    }
+  });
+
+  it("closes anything that is not exactly a guest link, including encoded or traversal tricks", () => {
+    for (const p of [
+      "/queue/%73creen",
+      `/book/%2e%2e/${TOKEN}`,
+      `/book/${TOKEN}/other`,
+      `/book/${TOKEN}/calendar.ics/x`,
+      `/queue/${TOKEN}/x`,
+      `/queue/${TOKEN.toUpperCase()}`,
+      "/book/short",
+      "/queue/screen/extra",
+      `/BOOK/${TOKEN}`,
+      `//book/${TOKEN}`,
+      "/login/extra",
+      "/loginx",
+      "/robots.txt",
+    ]) {
+      expect(closedTenantPath(p), p).toBe("closed");
+    }
+  });
+});

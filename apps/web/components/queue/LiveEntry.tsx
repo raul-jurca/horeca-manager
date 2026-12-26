@@ -17,6 +17,7 @@ import { formatClock, liveKind } from "@/lib/domain/queue/guest";
 import { clearStoredEntry, readStoredEntry } from "@/lib/queue/guest-storage";
 import { useQueueLive } from "@/lib/queue/poll";
 import type { LiveSnapshot } from "@/lib/queue/poll-fetch";
+import { ClosedNotice } from "@/components/public/ClosedNotice";
 import { LeaveQueue } from "./LeaveQueue";
 import { NotifyMe } from "./NotifyMe";
 
@@ -33,6 +34,11 @@ export type LiveEntryProps = {
   menuHref: string | null;
   homeHref: string;
   publicKey: string | null;
+  /**
+   * The restaurant is deactivated (spec 009 amendment 3, AC 11): the notice with its phone replaces the estimate, and
+   * the menu link and the notify control are left out. Leaving the queue still works.
+   */
+  closed?: boolean;
 };
 
 const FINAL_TEXT: Record<string, string> = {
@@ -51,8 +57,9 @@ export function LiveEntry({
   menuHref,
   homeHref,
   publicKey,
+  closed = false,
 }: LiveEntryProps) {
-  const poll = useQueueLive({ slug, token, initialData: initial });
+  const poll = useQueueLive({ slug, token, initialData: initial, estimate: !closed });
   const snap = poll.data ?? initial;
   const { live, estimate } = snap;
   const kind = liveKind(live.status);
@@ -152,20 +159,26 @@ export function LiveEntry({
             </span>
           </div>
           <div aria-live="polite" className="space-y-1">
-            <p
-              className="font-serif text-[48px] leading-[52px] text-ink tabular-nums"
-              data-testid="live-estimate"
-            >
-              {minutes === null
-                ? copy.askStaffShort
-                : minutes === 0
-                  ? queueCopy.card.waitNow
-                  : `~${formatWait(minutes)}`}
-            </p>
+            {closed ? null : (
+              <p
+                className="font-serif text-[48px] leading-[52px] text-ink tabular-nums"
+                data-testid="live-estimate"
+              >
+                {minutes === null
+                  ? copy.askStaffShort
+                  : minutes === 0
+                    ? queueCopy.card.waitNow
+                    : `~${formatWait(minutes)}`}
+              </p>
+            )}
             <p className="text-heading text-ink-muted">{copy.ahead(live.groups_ahead ?? 0)}</p>
           </div>
         </>
       )}
+
+      {closed && !gone ? (
+        <ClosedNotice phone={live.restaurant_phone} className="text-left" />
+      ) : null}
 
       {!gone ? (
         <DescriptionList
@@ -193,7 +206,7 @@ export function LiveEntry({
         />
       ) : null}
 
-      {kind === "waiting" ? (
+      {kind === "waiting" && !closed ? (
         <NotifyMe slug={slug} token={token} publicKey={publicKey} subscribed={subscribed} />
       ) : null}
 
@@ -212,7 +225,7 @@ export function LiveEntry({
       ) : null}
 
       <div className="mt-auto flex flex-col gap-2 pt-2">
-        {menuHref ? (
+        {menuHref && !closed ? (
           <Link
             href={menuHref}
             className={buttonClasses({ variant: "outline", size: "lg", className: "w-full" })}

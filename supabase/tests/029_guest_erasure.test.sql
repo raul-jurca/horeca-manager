@@ -319,12 +319,25 @@ select pg_temp.ntf('ab_fresh', pg_temp.k('bk_future'), 'sending', interval '1 ho
 select private.erase_guest_data();
 select is((select (status, last_error, recipient is null, redacted_at is not null)::text from public.notifications where id = pg_temp.k('ab_n')), '(failed,erased,t,t)', 'outbox: a sending row 24 hours old is abandoned, failed with erased and redacted');
 select ok(not pg_temp.redacted('ab_fresh'), 'outbox: a fresh sending row is still left alone');
+-- a queue removal reason that names the guest (queue_remove free text), and a queue message carrying it
+select pg_temp.qe('qrem', 'removed', now() - interval '24 hours', now() + interval '1 hour', 'Dorin Marinescu');
+insert into public.queue_events (tenant_id, entry_id, actor, action, details) values
+  ('a0000000-0000-0000-0029-000000000001', pg_temp.k('qrem'), '00000000-0000-0000-0029-0000000000a2', 'removed', '{"reason": "Dorin Marinescu was rude"}'),
+  ('a0000000-0000-0000-0029-000000000001', pg_temp.k('qrem'), '00000000-0000-0000-0029-0000000000a2', 'moved', '{"direction": "up", "reason": "Dorin asked"}');
+insert into public.notifications (tenant_id, queue_entry_id, channel, recipient, template, params, status, sent_at)
+values ('a0000000-0000-0000-0029-000000000001', pg_temp.k('qrem'), 'push', 'push', 'queue_called', '{"reason": "Dorin Marinescu"}', 'sent', now());
+select private.erase_guest_data();
+select is((select details from public.queue_events where entry_id = pg_temp.k('qrem') and action = 'removed'), '{"reason_erased": true}'::jsonb, 'queue reason: the removal reason naming the guest is replaced by {"reason_erased": true}');
+select is((select details from public.queue_events where entry_id = pg_temp.k('qrem') and action = 'moved'), '{"direction": "up", "reason_erased": true}'::jsonb, 'queue reason: the other details of an event stay');
+select is((select count(*)::int from public.queue_events e where e.entry_id = pg_temp.k('qrem') and e.details::text ~* '(dorin|marinescu)'), 0, 'queue reason: the guest''s name is in no queue event');
+select is((select count(*)::int from public.notifications n where n.queue_entry_id = pg_temp.k('qrem') and (row_to_json(n)::text ~* '(dorin|marinescu)' or n.redacted_at is null or n.params <> '{}')), 0, 'queue reason: the queue message is redacted, its params (and any reason) cleared');
+select is((select count(*)::int from public.queue_events e where e.entry_id = pg_temp.k('qs22') and e.details ? 'reason_erased'), 0, 'queue reason: a kept entry''s events are untouched');
 -- skip locked: pgTAP has one session, so this only proves the clause is present; the behaviour is the Postgres contract of the clause
 select ok((select pg_get_functiondef('private.redact_notifications(timestamptz,timestamptz,uuid)'::regprocedure) ~ 'for update skip locked'), 'outbox: the job takes its rows for update skip locked');
 select ok((select pg_get_functiondef('private.erase_guest_data()'::regprocedure) ~ 'for update skip locked'), 'runs: and the bookings and entries too');
 
 -- ================================================================== maintenance_runs
-select is((select count(*)::int from private.maintenance_runs where job = 'erase_guest_data'), 5, 'runs: each run wrote one maintenance_runs row');
+select is((select count(*)::int from private.maintenance_runs where job = 'erase_guest_data'), 6, 'runs: each run wrote one maintenance_runs row');
 select is((select count(*)::int from private.maintenance_runs, jsonb_each(counts) e where job = 'erase_guest_data' and jsonb_typeof(e.value) <> 'number'), 0, 'runs: the counts hold numbers only');
 select is((select array_agg(distinct e.key order by e.key) from private.maintenance_runs, jsonb_each(counts) e where job = 'erase_guest_data'), array['notifications', 'queue_entries', 'reservations'], 'runs: and only those three keys (no ids, names or tenants)');
 select is((select count(*)::int from private.maintenance_runs where finished_at < started_at), 0, 'runs: finished_at is not before started_at');

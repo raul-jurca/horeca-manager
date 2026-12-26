@@ -113,7 +113,7 @@ export function DetailPanel({
           {
             key: "phone",
             term: copy.detail.phone,
-            details: (
+            details: row.phone ? (
               <a
                 href={`tel:${row.phone}`}
                 aria-label={copy.detail.callGuest(row.phone)}
@@ -121,7 +121,7 @@ export function DetailPanel({
               >
                 {row.phone}
               </a>
-            ),
+            ) : null,
           },
           { key: "table", term: copy.detail.table, details: tableLabel ?? copy.noTable },
           {

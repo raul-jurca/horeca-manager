@@ -97,7 +97,9 @@ export async function deliver(
       .from("notifications")
       .select(CLAIM_COLUMNS)
       .in("id", wanted)
-      .eq("status", "queued");
+      .eq("status", "queued")
+      // a redacted row has no address left (spec 007 AC 4); the database refuses to claim one too
+      .is("redacted_at", null);
     if (queued.error) throw new Error(queued.error.message);
 
     const claimed: z.infer<typeof claimedRow>[] = [];
@@ -109,6 +111,7 @@ export async function deliver(
         .update({ status: "sending", attempts: row.data.attempts + 1 })
         .eq("id", row.data.id)
         .eq("status", "queued")
+        .is("redacted_at", null)
         .eq("attempts", row.data.attempts)
         .select("id");
       if (!won.error && (won.data?.length ?? 0) === 1) claimed.push(row.data);

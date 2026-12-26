@@ -196,6 +196,17 @@ describe("schemas", () => {
         table_label: "S3",
       }),
     ).toBeTruthy();
+    // an erased entry: ended, no name, position or table (spec 007 AC 5)
+    expect(
+      queueLiveSchema.parse({
+        ...base,
+        status: "ended",
+        name: null,
+        queue_position: null,
+        groups_ahead: null,
+        table_label: null,
+      }),
+    ).toBeTruthy();
     expect(() =>
       queueLiveSchema.parse({
         ...base,

@@ -68,6 +68,7 @@ export const reservationsCopy = {
     cancelledTitle: "Your booking is cancelled",
     declinedTitle: "Your booking was not confirmed",
     noShowTitle: "Booking closed",
+    endedTitle: "This booking has ended.",
     seatedTitle: "You are seated",
     notConfirmedCall: "Not confirmed, please call",
     addToCalendar: "Add to calendar",
@@ -81,6 +82,7 @@ export const reservationsCopy = {
     cancelledBody: "This booking was cancelled. You can book another table any time.",
     declinedBody:
       "The restaurant could not confirm this booking. Please call to find another time.",
+    endedBody: "Please call the restaurant if you have a question.",
     noShowBody: "This booking was closed. Please call the restaurant if this is a mistake.",
     seatedBody: "Enjoy your meal.",
     where: "Where",
@@ -266,6 +268,7 @@ export const reservationsCopy = {
     too_early: "A no-show can be recorded 15 minutes after the start time.",
     already_started: "This booking has started. Please call the restaurant.",
     tenant_deactivated: "This restaurant is temporarily closed.",
+    booking_not_ended: "Cancel the booking first.",
     feature_not_in_plan: "Not in your plan.",
     internal: "Something went wrong. Try again.",
   },

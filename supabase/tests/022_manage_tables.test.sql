@@ -699,7 +699,7 @@ reset role;
 
 -- ================================================================== lock order
 select is((select position('order_counters' in d) < position('from public.dining_tables' in d)
-           from (select pg_get_functiondef('public.pos_open_order(uuid,uuid,int)'::regprocedure) d) x), true,
+           from (select pg_get_functiondef('public.pos_open_order(uuid,uuid,int,uuid)'::regprocedure) d) x), true,
   'pos_open_order reads the table after it took the order-counter lock (so an archive made under that lock is seen)');
 select is((select position('private.qu_lock' in d) < position('private.res_lock' in d)
                   and position('private.res_lock' in d) < position('private.order_counters' in d)

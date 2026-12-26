@@ -374,7 +374,7 @@ select pg_temp.as_user('wtr');
 insert into probe_waiter select * from pg_temp.probe();
 reset role;
 select is((select array_agg(fname order by fname) from probe_waiter where outcome = '42501'),
-  (select array_agg(fname order by fname) from probe_waiter where (fname ~ '^manage_' and fname not in ('manage_close_session', 'manage_leave_session', 'manage_touch_session')) or fname in ('pos_void_line', 'pos_void_payment', 'queue_update_settings', 'reservation_update_settings')),
+  (select array_agg(fname order by fname) from probe_waiter where (fname ~ '^manage_' and fname not in ('manage_close_session', 'manage_leave_session', 'manage_touch_session')) or fname in ('pos_void_line', 'pos_void_payment', 'queue_update_settings', 'reservation_erase_guest', 'reservation_update_settings')),
   'catalog: a waiter is refused only by the manage functions and the owner/manager-only writers, so the dummies are valid');
 
 select * from finish();

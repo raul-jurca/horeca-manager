@@ -53,6 +53,7 @@ const orderRow = {
   version: 2,
   split_parts: null,
   split_base_minor: null,
+  client_key: null,
   split_seq: 0,
   created_at: ts,
   updated_at: ts,

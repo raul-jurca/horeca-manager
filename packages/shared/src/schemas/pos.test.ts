@@ -43,7 +43,12 @@ const sql = readFileSync(
   new URL("../../../../supabase/migrations/20261224000000_pos.sql", import.meta.url),
   "utf8",
 );
-/** The migration that last redefined `private.pos_raise` (new codes) and added the split columns. */
+/** The migration that last redefined `private.pos_raise` (spec 007: POS17). */
+const openKeySql = readFileSync(
+  new URL("../../../../supabase/migrations/20270114000200_pos_open_order_key.sql", import.meta.url),
+  "utf8",
+);
+/** The migration that added the split columns. */
 const splitSql = readFileSync(
   new URL(
     "../../../../supabase/migrations/20261227000000_split_payments_money_format.sql",
@@ -97,7 +102,8 @@ describe("constants match the SQL checks", () => {
     expect(sql).toContain(`check (length(void_reason) between 1 and ${MAX_VOID_REASON_LENGTH})`);
   });
   it("error codes and SQLSTATEs", () => {
-    const pairs = [...splitSql.matchAll(/when '([a-z_]+)' then '([0-9A-Z]{5})'/g)].map(
+    const raise = /create or replace function private\.pos_raise[\s\S]*?\$\$;/.exec(openKeySql)![0];
+    const pairs = [...raise.matchAll(/when '([a-z_]+)' then '([0-9A-Z]{5})'/g)].map(
       (m) => [m[1], m[2]] as const,
     );
     expect(Object.fromEntries(pairs)).toEqual(POS_ERROR_CODES);
@@ -117,6 +123,7 @@ describe("row schemas", () => {
     status: "open",
     guest_count: 4,
     bill_requested_at: null,
+    client_key: null,
     opened_by: id,
     opened_at: ts,
     closed_at: null,

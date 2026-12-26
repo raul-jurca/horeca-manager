@@ -25,6 +25,7 @@ export const POS_ERROR_MESSAGES: Record<PosActionErrorCode, string> = {
   invalid_split: "The bill cannot be split that way.",
   invalid_amount: "The amount must be the whole remaining balance.",
   part_amount_changed: "The split changed, refreshed.",
+  table_opened_elsewhere: "This table was opened on another device.",
   // Plan guards (spec 013). feature_not_in_plan is refined with the plan name by `posError`.
   feature_not_in_plan: "Not in your plan.",
   limit_reached: "Your plan's limit is reached.", // TODO: refine when phases 5 and 9 raise PL002

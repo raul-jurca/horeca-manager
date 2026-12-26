@@ -162,6 +162,8 @@ export const queueLiveSchema = z.object({
   /** The table of a called or seated entry (null when called without a table). */
   table_label: z.string().nullable(),
   restaurant_name: z.string(),
+  /** The restaurant's public phone (`tenants.phone`), null when none is set. Shown in the "temporarily closed" notice. */
+  restaurant_phone: z.string().nullable(),
 }) satisfies z.ZodType<NullableRow<Functions["queue_live"]["Returns"][number]>>;
 export type QueueLive = z.infer<typeof queueLiveSchema>;
 

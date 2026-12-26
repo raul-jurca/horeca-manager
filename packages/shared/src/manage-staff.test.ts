@@ -54,11 +54,13 @@ describe("manage error codes (parity with private.manage_raise)", () => {
   });
   it("the spec's MG001 to MG009 are exactly the documented ones", () => {
     const mg = Object.entries(MANAGE_ERROR_CODES).filter(([, c]) => c.startsWith("MG"));
-    // MG015 and MG016 are reserved for 006f (the activity log); MG017 is the manage session gate (#167).
+    // MG015 and MG016 are the activity log's; MG017 is the manage session gate (#167); MG018 is a deactivated
+    // restaurant (spec 009 amendment 3).
     const codes = mg.map(([, c]) => c);
-    expect(codes.filter((c) => c !== "MG017")).toEqual(
-      Array.from({ length: codes.length - 1 }, (_, i) => `MG${String(i + 1).padStart(3, "0")}`),
+    expect(codes.filter((c) => c !== "MG017" && c !== "MG018")).toEqual(
+      Array.from({ length: codes.length - 2 }, (_, i) => `MG${String(i + 1).padStart(3, "0")}`),
     );
+    expect(MANAGE_ERROR_CODES.tenant_deactivated).toBe("MG018");
     expect(MANAGE_ERROR_CODES.reauth_required).toBe("MG017");
     expect(MANAGE_ERROR_CODES.last_owner).toBe("MG007");
     expect(MANAGE_ERROR_CODES.timezone_blocked).toBe("MG008");

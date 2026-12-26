@@ -18,6 +18,13 @@ export function tenantRow(over: Partial<AdminTenantRow> = {}): AdminTenantRow {
     symbol_space: true,
     decimal_separator: ",",
     thousands_separator: ".",
+    billing_period: null,
+    next_billing_on: null,
+    billing_anchor_day: null,
+    complimentary: false,
+    deactivated_at: null,
+    billing_state: "not_set",
+    billing_days: null,
     ...over,
   };
 }

@@ -40,6 +40,8 @@ const read = (name: string) =>
 const schemaSql = read("20270104000000_queue_schema.sql");
 const fnSql = read("20270104000100_queue_functions.sql");
 const demoSql = read("20270104000200_queue_demo.sql");
+// spec 009 amendment 3 re-created private.qu_raise with QU010
+const deactivationSql = read("20270113000100_tenant_deactivation.sql");
 
 /** The quoted values of `<column> text ... check (<column> in (...))` for a column of the queue schema. */
 function checkValues(column: string): string[] {
@@ -101,7 +103,10 @@ describe("constants match the SQL", () => {
     expect(fnSql).toContain(`v.call_timeout_minutes := ${d.call_timeout_minutes};`);
   });
   it("error codes and SQLSTATEs of private.qu_raise", () => {
-    const pairs = [...fnSql.matchAll(/when '([a-z_]+)' then '([0-9A-Z]{5})'/g)].map(
+    const raise = /create or replace function private\.qu_raise[\s\S]*?\$\$;/.exec(
+      deactivationSql,
+    )![0];
+    const pairs = [...raise.matchAll(/when '([a-z_]+)' then '([0-9A-Z]{5})'/g)].map(
       (m) => [m[1], m[2]] as const,
     );
     expect(Object.fromEntries(pairs)).toEqual(QUEUE_ERROR_CODES);
@@ -166,7 +171,13 @@ const ts = "2026-12-25T18:00:00+00:00";
 
 describe("schemas", () => {
   it("queue_live: a waiting, a called and an expired row", () => {
-    const base = { party: 2, name: "Ana", joined_at: ts, restaurant_name: "Bistro" };
+    const base = {
+      party: 2,
+      name: "Ana",
+      joined_at: ts,
+      restaurant_name: "Bistro",
+      restaurant_phone: "+40 21 555 0001",
+    };
     expect(
       queueLiveSchema.parse({
         ...base,

@@ -270,6 +270,7 @@ export const queueCopy = {
     table_occupied: "That table is still occupied.",
     too_early: "A no-show can be recorded after the call timeout. Confirm to do it now.",
     invalid_subscription: "This browser's notification settings could not be saved.",
+    tenant_deactivated: "This restaurant is temporarily closed.",
     feature_not_in_plan: "Not in your plan.",
     internal: "Something went wrong. Try again.",
   } satisfies Record<QueueErrorCode | "feature_not_in_plan" | "internal", string>,

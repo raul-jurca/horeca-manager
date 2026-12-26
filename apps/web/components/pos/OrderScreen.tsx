@@ -409,7 +409,18 @@ export function OrderScreen({
             onOpen={(guestCount) => {
               const key = crypto.randomUUID();
               void run(
-                () => openOrder(slug, { table_id: tableId, guest_count: guestCount }),
+                async () => {
+                  // The key makes a retry after a lost answer return this very order. Another device that opened the
+                  // table first (POS17) is not a conflict online: the table's open order is joined, as before.
+                  const res = await openOrder(slug, {
+                    table_id: tableId,
+                    guest_count: guestCount,
+                    client_key: key,
+                  });
+                  if (!res.ok && res.error.code === "table_opened_elsewhere")
+                    return openOrder(slug, { table_id: tableId, guest_count: guestCount });
+                  return res;
+                },
                 true,
                 () => ({
                   kind: "enqueue",

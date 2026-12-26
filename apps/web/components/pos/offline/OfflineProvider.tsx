@@ -23,7 +23,7 @@ import {
   patchQueuedAdd,
   retryItem,
 } from "@/lib/offline/queue";
-import { replayQueue } from "@/lib/offline/replay";
+import { replayLockName, replayQueue } from "@/lib/offline/replay";
 import { checkBrowserSession } from "@/lib/offline/session";
 import {
   REPLAY_INTERVAL_MS,
@@ -230,6 +230,21 @@ export function OfflineController({ slug, tenantId, userId, loginHref }: Control
     onlineRef.current = online;
   }, [online]);
 
+  // Changes to stored items happen only while no replay holds the lock, in this tab or any other: a replay writes back
+  // items it read earlier, and would undo a quantity changed meanwhile. A busy lock is "try again in a moment".
+  const exclusive = useCallback(
+    async <T,>(work: () => Promise<T>, busy: T): Promise<T> => {
+      if (running.current) return busy;
+      const locks =
+        typeof navigator !== "undefined" && "locks" in navigator ? navigator.locks : null;
+      if (!locks) return work();
+      return locks.request(replayLockName(scope), { ifAvailable: true }, (lock) =>
+        lock ? work() : Promise.resolve(busy),
+      );
+    },
+    [scope],
+  );
+
   const api = useMemo<OfflineApi>(
     () => ({
       enabled: store !== null,
@@ -255,33 +270,33 @@ export function OfflineController({ slug, tenantId, userId, loginHref }: Control
         }
       },
       async patchAdd(key, patch) {
-        if (!store || running.current) return false;
-        const done = await patchQueuedAdd(store, scope, key, patch);
+        if (!store) return false;
+        const done = await exclusive(() => patchQueuedAdd(store, scope, key, patch), false);
         await changed();
         return done;
       },
       async dropAdd(key) {
-        if (!store || running.current) return false;
-        const done = await dropQueuedAdd(store, scope, key);
+        if (!store) return false;
+        const done = await exclusive(() => dropQueuedAdd(store, scope, key), false);
         await changed();
         return done;
       },
       async retry(key) {
         if (!store) return;
-        await retryItem(store, scope, key, Date.now());
+        await exclusive(() => retryItem(store, scope, key, Date.now()), undefined);
         await changed();
         void runReplay();
       },
       async discard(key) {
         if (!store) return 0;
-        const n = await discardItem(store, scope, key);
+        const n = await exclusive(() => discardItem(store, scope, key), 0);
         await changed();
         void runReplay();
         return n;
       },
       async addToThatOrder(key) {
         if (!store) return false;
-        const done = await addToOtherOrder(store, scope, key);
+        const done = await exclusive(() => addToOtherOrder(store, scope, key), false);
         await changed();
         void runReplay();
         return done;
@@ -293,7 +308,19 @@ export function OfflineController({ slug, tenantId, userId, loginHref }: Control
       },
       reportNetworkFailure: () => setNetFailed(true),
     }),
-    [store, online, items, replaying, signedOut, replayedAt, loginHref, scope, changed, runReplay],
+    [
+      store,
+      online,
+      items,
+      replaying,
+      signedOut,
+      replayedAt,
+      loginHref,
+      scope,
+      changed,
+      runReplay,
+      exclusive,
+    ],
   );
 
   useEffect(() => {

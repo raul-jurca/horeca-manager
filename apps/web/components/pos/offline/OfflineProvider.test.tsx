@@ -130,6 +130,34 @@ describe("OfflineProvider (spec 007 AC 30, 34)", () => {
     expect(res).toEqual({ ok: false, message: "Too many unsent changes; reconnect to continue" });
   });
 
+  it("refuses to change a queued line while another tab holds the replay lock, and does after it lets go (AC 34)", async () => {
+    let held = true;
+    Object.defineProperty(navigator, "locks", {
+      configurable: true,
+      value: {
+        request: async (_n: string, opts: unknown, cb?: (l: object | null) => Promise<unknown>) => {
+          const callback = (cb ?? opts) as (l: object | null) => Promise<unknown>;
+          return callback(held ? null : {});
+        },
+      },
+    });
+    try {
+      mount();
+      await waitFor(() => expect(current().enabled).toBe(true));
+      await act(async () => void (await current().enqueue(add("a1"))));
+      await waitFor(() => expect(m.addLine).toHaveBeenCalled());
+      // the add above replayed (no lock manager was in use for it); queue another while offline
+      setOnLine(false);
+      await act(async () => void window.dispatchEvent(new Event("offline")));
+      await act(async () => void (await current().enqueue(add("a2"))));
+      expect(await current().patchAdd("a2", { quantity: 3 })).toBe(false);
+      held = false;
+      expect(await current().patchAdd("a2", { quantity: 3 })).toBe(true);
+    } finally {
+      Reflect.deleteProperty(navigator, "locks");
+    }
+  });
+
   it("does not see another user's items", async () => {
     const store = createIdbStore(m.factory);
     await store.add({ tenantId: "t", userId: "someone-else" }, add("theirs"), 1, 200);

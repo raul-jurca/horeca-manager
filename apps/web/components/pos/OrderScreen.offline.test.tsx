@@ -124,6 +124,22 @@ describe("OrderScreen offline (spec 007 AC 31, 33)", () => {
     });
   });
 
+  it("opens online with a key, and joins the table's open order when another device opened it first", async () => {
+    m.openOrder.mockResolvedValueOnce({
+      ok: false,
+      error: { code: "table_opened_elsewhere", message: "elsewhere", detail: "o2" },
+    });
+    m.openOrder.mockResolvedValueOnce({ ok: true, data: { id: "o2" } });
+    setup(detail([], false), offlineApi({ online: true, shouldQueue: () => false }));
+    fireEvent.click(screen.getByRole("button", { name: "Open order" }));
+    await waitFor(() => expect(m.openOrder).toHaveBeenCalledTimes(2));
+    expect(m.openOrder.mock.calls[0]![1]).toMatchObject({
+      table_id: "tb",
+      client_key: expect.stringMatching(/^[0-9a-f-]{36}$/),
+    });
+    expect(m.openOrder.mock.calls[1]![1]).not.toHaveProperty("client_key");
+  });
+
   it("changes a queued line on its own queued add, with no edit item", async () => {
     const queuedAdd = queueItem({
       key: "add1",

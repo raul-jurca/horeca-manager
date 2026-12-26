@@ -159,7 +159,7 @@ async function runItem(item: QueueItem, deps: ReplayDeps): Promise<Step> {
 
 async function replayLocked(deps: ReplayDeps): Promise<ReplayOutcome> {
   const { store, scope, now } = deps;
-  const items = await store.list(scope);
+  let items = await store.list(scope);
   if (!items.some((i) => i.state === "pending")) return { status: "finished", sent: 0 };
   const session = await deps.checkSession();
   if (session !== "ok") return { status: session, sent: 0 };
@@ -170,7 +170,8 @@ async function replayLocked(deps: ReplayDeps): Promise<ReplayOutcome> {
   for (const item of items) {
     if (item.state === "attention") blocked.add(item.orderRef);
   }
-  for (const item of items) {
+  for (let at = 0; at < items.length; at++) {
+    const item = items[at]!;
     if (item.state !== "pending") continue;
     if (blocked.has(item.orderRef)) continue;
     // An item older than 12 hours is never sent on its own; it waits for the waiter's Retry.
@@ -193,10 +194,17 @@ async function replayLocked(deps: ReplayDeps): Promise<ReplayOutcome> {
     }
     if (item.action === "openOrder" && step.serverOrderId) {
       // Dependants first, then the open item: a crash in between replays the open item with the same key.
-      await rewriteDependents(store, items, item.key, step.serverOrderId);
+      // Read again: an item queued while this one was being sent (another add to the same new order) must be mapped too.
+      await rewriteDependents(store, await store.list(scope), item.key, step.serverOrderId);
     }
     await store.delete(item.key);
     sent += 1;
+    if (item.action === "openOrder") {
+      // Continue on the rewritten items. Everything before this point is done, in "Needs attention" (and then blocked)
+      // or skipped, so starting again from the top of the fresh list repeats nothing.
+      items = await store.list(scope);
+      at = -1;
+    }
   }
   return { status: "finished", sent };
 }

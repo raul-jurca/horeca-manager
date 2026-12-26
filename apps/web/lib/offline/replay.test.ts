@@ -124,6 +124,21 @@ describe("replay in order (spec 007 AC 34)", () => {
     ]);
   });
 
+  it("also maps a line queued while the open item was being sent (AC 34, no false 'not opened')", async () => {
+    await queue(open(), add("a1"));
+    const { ops, calls } = makeOps({
+      openOrder: async (input) => {
+        // another add to the new order is queued while the server call is in flight
+        await enqueue(store, SCOPE, add("late"), NOW - 500);
+        return ok({ id: `server-${(input as { client_key: string }).client_key}` });
+      },
+    });
+    const out = await replayQueue(deps(ops), null);
+    expect(out).toEqual({ status: "finished", sent: 3 });
+    expect(calls).toEqual(["open:k-open", "add:a1", "add:late"]);
+    expect(await store.list(SCOPE)).toEqual([]);
+  });
+
   it("stops at the first network failure and keeps every item, in order", async () => {
     await queue(open(), add("a1"), add("a2"));
     let first = true;

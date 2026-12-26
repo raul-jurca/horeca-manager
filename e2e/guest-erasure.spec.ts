@@ -2,7 +2,6 @@ import { expect } from "@playwright/test";
 import { test } from "./support/test";
 import {
   closeLongAgo,
-  ensureReservationSettings,
   expireLongAgo,
   queueEntryJson,
   removeBookings,
@@ -41,7 +40,6 @@ const entries: string[] = [];
 // day of the staff list (the day offset below) and the tests of a project do not overlap.
 test.describe.configure({ mode: "serial" });
 
-test.beforeAll(() => ensureReservationSettings(SLUG));
 test.afterEach(() => {
   removeBookings(bookings.splice(0));
   removeQueueEntries(entries.splice(0));

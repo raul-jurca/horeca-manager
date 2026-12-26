@@ -49,15 +49,6 @@ const uuid = (id: string) => {
   return `'${id}'`;
 };
 
-/** The settings row of a restaurant, if it has none (the staff reservations screen needs one). Idempotent. */
-export function ensureReservationSettings(slug: string): void {
-  ownerSql(
-    `insert into public.reservation_settings (tenant_id)
-     select t.id from public.tenants t where t.slug = '${slug.replace(/[^a-z0-9-]/g, "")}' and not t.is_demo
-     on conflict do nothing`,
-  );
-}
-
 /** Run the hourly job once. Returns its counts, for example `{"reservations": 1, ...}`. */
 export function runErasure(): Record<string, number> {
   return JSON.parse(ownerSql("select private.erase_guest_data()"));

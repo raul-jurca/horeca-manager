@@ -679,6 +679,7 @@ select is((select array_agg(distinct payload->>'action' order by payload->>'acti
 -- ================================================================== staff: settings, helpers
 select pg_temp.act_auth('00000000-0000-0000-0015-0000000000a3');
 select is((select (s.duration, s.min_lead, s.horizon_days, s.max_party, s.auto_confirm_max, s.accepting)::text from public.reservation_get_settings('a0000000-0000-0000-0015-000000000001') s), '(120,60,14,8,6,t)', 'settings: a host reads them (defaults while no row exists)');
+select ok((select s.created_at is not null and s.updated_at is not null from public.reservation_get_settings('a0000000-0000-0000-0015-000000000001') s), 'settings: the defaults of a missing row carry timestamps, so the staff screen can parse them (#247)');
 select is(split_part(pg_temp.err($$select public.reservation_update_settings('a0000000-0000-0000-0015-000000000001', 90, 60, 14, 8, 6, true)$$), '|', 1), '42501', 'settings: a host cannot change them');
 select pg_temp.act_auth('00000000-0000-0000-0015-0000000000a4');
 select is(split_part(pg_temp.err($$select public.reservation_update_settings('a0000000-0000-0000-0015-000000000001', 90, 60, 14, 8, 6, true)$$), '|', 1), '42501', 'settings: a waiter cannot change them');

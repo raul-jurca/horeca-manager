@@ -243,6 +243,8 @@ function describeActivityRow(row: ActivityRow, s: Summary, ctx: DescribeContext)
       return done(`Archived table${t}`);
     case "table_deleted":
       return done(`Deleted table${t}`, null, true);
+    case "table_code_replaced":
+      return done(`Replaced the QR code of table${t}`);
     case "area_created": {
       const n = str(s.name);
       return done(n ? `Created area ${n}` : "Created an area");

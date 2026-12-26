@@ -69,6 +69,38 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"guest_requests": {
+                  Row: {
+                    "assigned_to": string | null,"created_at": string,"extras": (string)[],"id": string,"kind": string,"order_id": string | null,"payment": string | null,"resolved_at": string | null,"resolved_by": string | null,"secret_hash": string | null,"separate": boolean | null,"set_bill_flag": boolean,"status": string,"table_id": string,"taken_at": string | null,"taken_by": string | null,"tenant_id": string,"updated_at": string,"version": number
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "assigned_to"?: string | null,"created_at"?: string,"extras"?: (string)[],"id"?: string,"kind": string,"order_id"?: string | null,"payment"?: string | null,"resolved_at"?: string | null,"resolved_by"?: string | null,"secret_hash"?: string | null,"separate"?: boolean | null,"set_bill_flag"?: boolean,"status"?: string,"table_id": string,"taken_at"?: string | null,"taken_by"?: string | null,"tenant_id": string,"updated_at"?: string,"version"?: number
+                  }
+                  Update: {
+                    "assigned_to"?: string | null,"created_at"?: string,"extras"?: (string)[],"id"?: string,"kind"?: string,"order_id"?: string | null,"payment"?: string | null,"resolved_at"?: string | null,"resolved_by"?: string | null,"secret_hash"?: string | null,"separate"?: boolean | null,"set_bill_flag"?: boolean,"status"?: string,"table_id"?: string,"taken_at"?: string | null,"taken_by"?: string | null,"tenant_id"?: string,"updated_at"?: string,"version"?: number
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "guest_requests_tenant_id_fkey"
+      columns: ["tenant_id"]
+isOneToOne: false
+      referencedRelation: "tenants"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "guest_requests_tenant_id_order_id_fkey"
+      columns: ["tenant_id","order_id"]
+isOneToOne: false
+      referencedRelation: "orders"
+      referencedColumns: ["tenant_id","id"]
+    },{
+      foreignKeyName: "guest_requests_tenant_id_table_id_fkey"
+      columns: ["tenant_id","table_id"]
+isOneToOne: false
+      referencedRelation: "dining_tables"
+      referencedColumns: ["tenant_id","id"]
+    }
+                  ]
                 },"map_elements": {
                   Row: {
                     "area_id": string,"created_at": string,"height": number,"id": string,"kind": string,"label": string | null,"pos_x": number,"pos_y": number,"tenant_id": string,"updated_at": string,"width": number
@@ -539,6 +571,32 @@ isOneToOne: false
       referencedColumns: ["tenant_id","id"]
     }
                   ]
+                },"table_codes": {
+                  Row: {
+                    "created_at": string,"replaced_at": string | null,"table_id": string,"tenant_id": string,"token": string,"updated_at": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"replaced_at"?: string | null,"table_id": string,"tenant_id": string,"token"?: string,"updated_at"?: string
+                  }
+                  Update: {
+                    "created_at"?: string,"replaced_at"?: string | null,"table_id"?: string,"tenant_id"?: string,"token"?: string,"updated_at"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "table_codes_tenant_id_fkey"
+      columns: ["tenant_id"]
+isOneToOne: false
+      referencedRelation: "tenants"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "table_codes_tenant_id_table_id_fkey"
+      columns: ["tenant_id","table_id"]
+isOneToOne: false
+      referencedRelation: "dining_tables"
+      referencedColumns: ["tenant_id","id"]
+    }
+                  ]
                 },"tenant_activity": {
                   Row: {
                     "action": string,"actor_kind": string,"actor_name": string | null,"actor_role": string | null,"actor_user_id": string | null,"entity": string,"entity_id": string | null,"id": number,"occurred_at": string,"order_id": string | null,"summary": NonNullable<Json>,"table_id": string | null,"table_label": string | null,"tenant_id": string
@@ -837,6 +895,11 @@ isOneToOne: false
 "demo_create_or_reset":
 { Args: Record<PropertyKey, never>; Returns: string
                            },
+"demo_guest_table":
+{ Args: { "p_slug": string }; Returns: {
+              "table_label": string,"token": string
+            }[]
+                           },
 "e2e_drop_tenant":
 { Args: { "p_slug": string }; Returns: undefined
                            },
@@ -860,6 +923,21 @@ isOneToOne: false
                            },
 "e2e_staff_tenant":
 { Args: { "p_members": Json,"p_plan": string,"p_slug": string }; Returns: Json
+                           },
+"guest_request_cancel":
+{ Args: { "p_request_id": string,"p_secret": string,"p_slug": string,"p_token": string }; Returns: {
+              "request_id": string,"status": string
+            }[]
+                           },
+"guest_request_create":
+{ Args: { "p_extras"?: (string)[],"p_kind": string,"p_payment"?: string,"p_separate"?: boolean,"p_slug": string,"p_token": string }; Returns: {
+              "extras": (string)[],"kind": string,"payment": string,"request_id": string,"secret": string,"separate": boolean,"status": string
+            }[]
+                           },
+"guest_request_status":
+{ Args: { "p_slug": string,"p_token": string }; Returns: {
+              "accepting": boolean,"feature_enabled": boolean,"requests": Json,"restaurant_name": string,"table_label": string
+            }[]
                            },
 "is_platform_admin":
 { Args: Record<PropertyKey, never>; Returns: boolean
@@ -1047,6 +1125,11 @@ isOneToOne: false
         isOneToOne: false
         isSetofReturn: true
       } },
+"manage_replace_table_code":
+{ Args: { "p_table_id": string,"p_tenant_id": string }; Returns: {
+              "replaced_at": string,"table_id": string,"token": string
+            }[]
+                           },
 "manage_resend_invite":
 { Args: { "p_invite_id": string,"p_tenant_id": string }; Returns: {
               "email": string,"expires_at": string,"invite_id": string,"role": string,"sent_at": string,"tenant_name": string,"tenant_slug": string
@@ -1136,6 +1219,11 @@ isOneToOne: false
 "manage_staff_summary":
 { Args: { "p_tenant_id": string }; Returns: {
               "active_members": number,"invitable_roles": (string)[],"is_demo": boolean,"max_staff": number,"open_invites": number,"plan_code": string
+            }[]
+                           },
+"manage_table_codes":
+{ Args: { "p_tenant_id": string }; Returns: {
+              "area_id": string,"area_name": string,"area_sort_order": number,"created_at": string,"label": string,"replaced_at": string,"table_id": string,"token": string
             }[]
                            },
 "manage_touch_session":
@@ -1912,6 +2000,36 @@ isOneToOne: false
               "allowed": boolean,"retry_after_seconds": number
             }[]
                            },
+"requests_assign":
+{ Args: { "p_assignee": string,"p_expected_version": number,"p_request_id": string,"p_tenant_id": string }; Returns: Database["public"]['CompositeTypes']["guest_request_view"]
+                          SetofOptions: {
+        from: "*"
+        to: "guest_request_view"
+        isOneToOne: true
+        isSetofReturn: false
+      } },
+"requests_done":
+{ Args: { "p_expected_version": number,"p_request_id": string,"p_tenant_id": string }; Returns: Database["public"]['CompositeTypes']["guest_request_view"]
+                          SetofOptions: {
+        from: "*"
+        to: "guest_request_view"
+        isOneToOne: true
+        isSetofReturn: false
+      } },
+"requests_inbox":
+{ Args: { "p_tenant_id": string }; Returns: Json
+                           },
+"requests_serve_ready":
+{ Args: { "p_order_id": string,"p_tenant_id": string }; Returns: number
+                           },
+"requests_take":
+{ Args: { "p_request_id": string,"p_tenant_id": string }; Returns: Database["public"]['CompositeTypes']["guest_request_view"]
+                          SetofOptions: {
+        from: "*"
+        to: "guest_request_view"
+        isOneToOne: true
+        isSetofReturn: false
+      } },
 "reservation_arrived":
 { Args: { "p_id": string,"p_tenant_id": string }; Returns: Database["public"]['CompositeTypes']["reservation_write_result"]
                           SetofOptions: {
@@ -2113,7 +2231,9 @@ isOneToOne: false
             "tenant_role": "owner"|"manager"|"waiter"|"host"|"kitchen"
           }
           CompositeTypes: {
-            "manage_money_display": {
+            "guest_request_view": {
+                        "id": string | null,"tenant_id": string | null,"table_id": string | null,"order_id": string | null,"kind": string | null,"extras": (string)[] | null,"payment": string | null,"separate": boolean | null,"status": string | null,"taken_by": string | null,"assigned_to": string | null,"resolved_by": string | null,"created_at": string | null,"taken_at": string | null,"resolved_at": string | null,"version": number | null
+                      },"manage_money_display": {
                         "currency": string | null,"currency_symbol": string | null,"symbol_position": string | null,"symbol_space": boolean | null,"decimal_separator": string | null,"thousands_separator": string | null
                       },"manage_profile": {
                         "id": string | null,"slug": string | null,"name": string | null,"description": string | null,"address": string | null,"phone": string | null,"timezone": string | null,"country": string | null

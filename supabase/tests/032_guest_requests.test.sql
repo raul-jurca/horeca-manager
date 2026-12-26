@@ -260,12 +260,15 @@ select is((select count(*)::int from public.guest_requests where tenant_id = pg_
 select pg_temp.act_service();
 select set_config('t.ex1', (select request_id::text from public.guest_request_create('gr-a', pg_temp.tok('gr-a', 'T1'), 'extras', array['water'])), false);
 select is((select r.extras::text from public.guest_request_create('gr-a', pg_temp.tok('gr-a', 'T1'), 'extras', array['napkins', 'water', 'napkins']) r), '{napkins,water}', 'extras: a second request adds its items to the open one (sorted, no duplicates)');
+select pg_temp.act_pg();
 select is((select count(*)::int from public.guest_requests where table_id = pg_temp.tb('A', 1) and kind = 'extras'), 1, 'extras: still one row');
+select pg_temp.act_service();
 select is((select r.request_id::text from public.guest_request_create('gr-a', pg_temp.tok('gr-a', 'T1'), 'extras', array['water']) r), pg_temp.g('ex1'), 'extras: asking again for the same items returns the same request');
 select pg_temp.act_auth('wa');
 select is((select t.status from public.requests_take(pg_temp.tn('A'), pg_temp.g('ex1')::uuid) t), 'taken', 'extras: a waiter takes it');
 select pg_temp.act_service();
 select isnt((select r.request_id::text from public.guest_request_create('gr-a', pg_temp.tok('gr-a', 'T1'), 'extras', array['cutlery']) r), pg_temp.g('ex1'), 'extras: once taken, a new request makes a new row');
+select pg_temp.act_pg();
 select is((select r.extras::text from public.guest_requests r where r.id = pg_temp.g('ex1')::uuid), '{napkins,water}', 'extras: and the taken one is unchanged');
 -- stale rows are persisted first, so an expired open call does not block a new one
 select pg_temp.act_pg();
@@ -291,7 +294,9 @@ select is((select (o.bill_requested_at is not null) || '/' || o.version from pub
 select is((select r.set_bill_flag || '/' || r.order_id::text from public.guest_requests r where r.id = pg_temp.mid('bill2')), 'true/' || pg_temp.g('o2'), 'bill: the request remembers that it set the flag, and its order');
 select pg_temp.act_service();
 select is((select r.request_id::text || '/' || r.payment || '/' || r.separate from public.guest_request_create('gr-a', pg_temp.tok('gr-a', 'T2'), 'bill', null, 'cash', true) r), pg_temp.mid('bill2')::text || '/cash/true', 'bill: a second request changes the payment of the open one');
+select pg_temp.act_pg();
 select is((select count(*)::int from public.guest_requests where table_id = pg_temp.tb('A', 2) and kind = 'bill'), 1, 'bill: still one row');
+select pg_temp.act_service();
 select pg_temp.act_auth('wa');
 select is((select t.status from public.requests_take(pg_temp.tn('A'), pg_temp.mid('bill2')) t), 'taken', 'bill: a waiter takes it');
 select pg_temp.act_service();
@@ -437,7 +442,7 @@ select pg_temp.act_auth('wb');
 select is(pg_temp.st(format($$select * from public.requests_take(pg_temp.tn('A'), %L)$$, pg_temp.g('r1'))), '42501', 'staff: B''s waiter cannot take A''s request');
 select is(pg_temp.err(format($$select * from public.requests_take(pg_temp.tn('B'), %L)$$, pg_temp.g('r1'))), 'POS10|not_found|', 'staff: and with B''s own tenant id the request does not exist (not_found)');
 select pg_temp.act_auth('wc');
-select is(pg_temp.st(format($$select * from public.requests_take(pg_temp.tn('C'), %L)$$, pg_temp.g('r1'))), 'POS10', 'staff: C''s waiter hits not_found');
+select is(pg_temp.st(format($$select * from public.requests_take(pg_temp.tn('C'), %L)$$, pg_temp.g('r1'))), 'PL001', 'staff: a waiter of a plan without guest_requests gets feature_not_in_plan');
 select pg_temp.act_anon();
 select is(pg_temp.st(format($$select * from public.requests_take(pg_temp.tn('A'), %L)$$, pg_temp.g('r1'))), '42501', 'staff: anon cannot take');
 select pg_temp.act_auth('wa');
@@ -524,7 +529,7 @@ select is((select (public.requests_inbox(pg_temp.tn('A')) -> 'resolved_today' ->
 select is((select string_agg(x ->> 'kind', ',' order by x ->> 'at' desc) from jsonb_array_elements(public.requests_inbox(pg_temp.tn('A')) -> 'recent') x), 'request,order,order', 'inbox: recently resolved, newest first');
 select is((select string_agg(c ->> 'display_name', ',' order by c ->> 'display_name') from jsonb_array_elements(public.requests_inbox(pg_temp.tn('A')) -> 'colleagues') c), 'Mara,Olga,Walt,Wanda', 'inbox: the hand-off list is the active owner, manager and waiters');
 select is((select public.requests_inbox(pg_temp.tn('A')) ->> 'now' is not null), true, 'inbox: carries the database clock');
-select is((select (public.requests_inbox(pg_temp.tn('A'))::text ~ 'secret') , false, 'inbox: no secret in it');
+select is((public.requests_inbox(pg_temp.tn('A'))::text ~ 'secret'), false, 'inbox: no secret in it');
 select pg_temp.act_auth('ma');
 select is((select jsonb_array_length(public.requests_inbox(pg_temp.tn('A')) -> 'requests')), 3, 'inbox: the manager sees it');
 select pg_temp.act_auth('oa');

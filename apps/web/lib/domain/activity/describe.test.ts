@@ -182,6 +182,9 @@ describe("describeActivity: tables, areas and map", () => {
       detail: "4 → 6",
     });
     expect(say("table_archived", {}, at).text).toBe("Archived table T4");
+    expect(say("table_code_replaced", { label: "T4" }, at).text).toBe(
+      "Replaced the QR code of table T4",
+    );
     expect(say("table_deleted", {}, at)).toMatchObject({
       text: "Deleted table T4",
       attention: true,

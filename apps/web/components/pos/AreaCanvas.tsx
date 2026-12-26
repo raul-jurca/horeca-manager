@@ -10,7 +10,6 @@ import {
   MIN_MAP_HEIGHT_PX,
   computeMapLayout,
   mapFitViewport,
-  tableDensity,
   type Rect,
   type Size,
 } from "@/lib/domain/map-geometry";
@@ -164,9 +163,9 @@ export function AreaCanvas({
 }
 
 /**
- * The "Calling" marker: a link on the tile's top-right corner, at least 44 px, separate from the tile's own button
- * (a link cannot sit inside a button). Bell icon and the word; on a compact tile the word stays for screen readers
- * and the bell carries it visually, as the state word does in `TableShape`. Colour is never the only signal.
+ * The "Calling" marker: a link hung just below the tile (so it covers neither the seat count nor the state row), at
+ * least 44 px high, separate from the tile's own button (a link cannot sit inside a button). It always shows the bell
+ * and the word "Calling": colour is never the only signal, and nobody has to know what the icon means.
  */
 function CallingMarker({
   label,
@@ -177,20 +176,19 @@ function CallingMarker({
   box: { hit: Rect; drawn: Rect };
   href: string;
 }) {
-  const wide = tableDensity(box.drawn) === "wide";
   return (
     <div
-      style={{ left: box.hit.x, top: box.hit.y, width: box.hit.width }}
-      className="pointer-events-none absolute z-10 flex justify-end"
+      style={{ left: box.hit.x, top: box.hit.y + box.hit.height }}
+      className="pointer-events-none absolute z-10 flex"
     >
       <Link
         href={href}
         data-testid="calling-marker"
         aria-label={requestsCopy.calling.link(label)}
-        className="pointer-events-auto flex min-h-11 min-w-11 items-center justify-center gap-1 rounded-md border-2 border-table-attention bg-danger-soft px-1.5 text-label font-semibold text-danger-ink focus-ring"
+        className="pointer-events-auto flex min-h-11 min-w-11 items-center justify-center gap-1 whitespace-nowrap rounded-md border-2 border-table-attention bg-danger-soft px-2 text-label font-semibold text-danger-ink focus-ring"
       >
         <BellIcon size={16} className="shrink-0" />
-        <span className={cn(!wide && "sr-only")}>{requestsCopy.calling.word}</span>
+        <span>{requestsCopy.calling.word}</span>
       </Link>
     </div>
   );

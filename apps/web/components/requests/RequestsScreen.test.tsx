@@ -123,7 +123,7 @@ describe("RequestsScreen: the list (AC 18)", () => {
       "Table 8 is calling",
       "Table 14 needs Water, Cutlery",
     ]);
-    expect(row(0).textContent).toContain("On the pass 4 min ago");
+    expect(row(0).textContent).toContain("On the pass · 4 min ago");
     expect(row(0).textContent).toContain("#48");
     expect(row(0).textContent).toContain("Burger ×2, Fries and 1 more");
     expect(row(1).textContent).toContain("3 min ago");

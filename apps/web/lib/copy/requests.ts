@@ -69,7 +69,7 @@ export const requestsCopy = {
       payment === null
         ? null
         : `${PAYMENT_LABELS[payment]}, ${separate ? "separately" : "one bill"}`,
-    readySince: (age: string) => `On the pass ${age}`,
+    readySince: (age: string) => `On the pass · ${age}`,
     orderNumber: (n: number) => `#${n}`,
     summary: (lines: readonly { name: string; quantity: number }[], more: number) => {
       const text = lines

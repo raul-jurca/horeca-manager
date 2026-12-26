@@ -120,13 +120,13 @@ describe("AreaCanvas: the Calling marker (spec 008 AC 26)", () => {
     expect(t2.getAttribute("href")).toBe("/r/bistro/pos/requests?table=t2");
   });
 
-  it("is an icon and the word, never colour alone: visible on a wide table, for screen readers on a small one", () => {
+  it("is an icon and the visible word on every table, never colour alone", () => {
     withCalling(["r", "t1"]);
-    const wide = screen.getByRole("link", { name: /Table S5 is calling/ });
-    expect(within(wide).getByText("Calling").className).not.toContain("sr-only");
-    const small = screen.getByRole("link", { name: /Table S1 is calling/ });
-    expect(within(small).getByText("Calling").className).toContain("sr-only");
-    expect(wide.querySelector("svg")).not.toBeNull();
+    for (const name of [/Table S5 is calling/, /Table S1 is calling/]) {
+      const link = screen.getByRole("link", { name });
+      expect(within(link).getByText("Calling").className).not.toContain("sr-only");
+      expect(link.querySelector("svg")).not.toBeNull();
+    }
   });
 
   it("is a touch target of at least 44 px and sits beside the tile's own button, not inside it", () => {

@@ -300,7 +300,17 @@ test.describe("the Calling marker on the table map", () => {
       expect(box.height).toBeGreaterThanOrEqual(44);
       expect(box.width).toBeGreaterThanOrEqual(44);
       expect(await marker.locator("svg").count()).toBe(1);
-      expect(await marker.textContent()).toContain("Calling");
+      await expect(marker.getByText("Calling")).toBeVisible();
+      // it covers nothing: not the tile it belongs to (seat count, state row), nor any other tile
+      for (const tile of await page.getByTestId("map-table").all()) {
+        const t = (await tile.boundingBox())!;
+        const overlaps =
+          box.x < t.x + t.width &&
+          t.x < box.x + box.width &&
+          box.y < t.y + t.height &&
+          t.y < box.y + box.height;
+        expect(overlaps, "marker overlaps a table").toBe(false);
+      }
     }
     // the tile still shows its own state
     await expect(page.getByTestId("map-table").filter({ hasText: "Q1" })).toHaveAttribute(

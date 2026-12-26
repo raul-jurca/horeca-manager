@@ -139,11 +139,13 @@ export function useQueueLive(opts: {
   token: string;
   initialData?: LiveSnapshot | null;
   intervalMs?: number;
+  /** False for a deactivated restaurant: no estimate is asked for. Default true. */
+  estimate?: boolean;
 }): PollResult<LiveSnapshot> {
   const client = useClient();
-  const { slug, token } = opts;
-  return usePoll(() => pollLive(client, slug, token), {
-    resetKey: `${slug}/${token}`,
+  const { slug, token, estimate = true } = opts;
+  return usePoll(() => pollLive(client, slug, token, estimate), {
+    resetKey: `${slug}/${token}/${estimate}`,
     intervalMs: opts.intervalMs ?? QUEUE_LIVE_POLL_MS,
     initialData: opts.initialData,
   });

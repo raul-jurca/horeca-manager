@@ -10,9 +10,12 @@ import { TENANT_COLUMNS } from "./tenantColumns";
 export function TenantList({
   tenants,
   search = "",
+  filtered = false,
 }: {
   tenants: AdminTenantRow[];
   search?: string;
+  /** A status or billing filter is on, so an empty list means "no match", not "no restaurants yet". */
+  filtered?: boolean;
 }) {
   const c = ADMIN_COPY.tenants;
   return (
@@ -23,7 +26,9 @@ export function TenantList({
       getRowTestId={(t) => `tenant-row-${t.slug}`}
       caption={c.title}
       captionHidden
-      empty={<EmptyState title={search ? c.noResults(search) : c.empty} as="p" />}
+      empty={
+        <EmptyState title={search ? c.noResults(search) : filtered ? c.noMatch : c.empty} as="p" />
+      }
     />
   );
 }

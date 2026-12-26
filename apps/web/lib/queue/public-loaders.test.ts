@@ -113,6 +113,17 @@ describe("getQueueLive", () => {
     expect(m.rpc).toHaveBeenCalledWith("queue_live", { p_slug: "bistro", p_token: TOKEN });
   });
 
+  it("for a deactivated restaurant reads queue_live alone, even while waiting (spec 009 amendment 3, AC 11)", async () => {
+    rpcs({
+      queue_live: { data: [live({ restaurant_phone: "+40 21 555 0100" })] },
+      queue_eta_inputs: { error: { message: "tenant_deactivated", details: "" } },
+    });
+    const res = await getQueueLive("bistro", TOKEN, { closed: true });
+    expect(res).toMatchObject({ inputs: null, estimate: null });
+    expect(res?.live.restaurant_phone).toBe("+40 21 555 0100");
+    expect(m.rpc.mock.calls.map((c) => c[0])).toEqual(["queue_live"]);
+  });
+
   it("does not read the estimate for a called or closed entry", async () => {
     rpcs({
       queue_live: { data: [live({ status: "called", queue_position: null, table_label: "7" })] },

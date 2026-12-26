@@ -21,7 +21,7 @@ import {
 import { unstable_rethrow } from "next/navigation";
 import { requireFeatureResult } from "@/lib/plans/require-feature";
 import { getOrderDetail } from "@/lib/pos/get-order-detail";
-import { getPosSnapshot } from "@/lib/pos/get-pos-snapshot";
+import { loadPosSnapshot } from "@/lib/pos/get-pos-snapshot";
 import { posError } from "@/lib/pos/errors";
 import {
   POS_READ_ROLES,
@@ -240,7 +240,8 @@ export async function getPosSnapshotAction(slug: string): Promise<PosActionResul
   if (!parsed.success) return { ok: false, error: posError("invalid_input") };
   const gate = await requireFeatureResult(parsed.data, "pos", POS_READ_ROLES);
   if (!gate.ok) return { ok: false, error: posError("feature_not_in_plan", gate.denied.feature) };
-  return readAction(() => getPosSnapshot(parsed.data));
+  // The gate above is the only plan read: the loader must not gate a second time (see `loadPosSnapshot`).
+  return readAction(() => loadPosSnapshot(gate.gate.tenant.id));
 }
 
 /** `data` is null when the table is unknown or belongs to another tenant. */

@@ -7,19 +7,21 @@ import {
   adminAuditRowSchema,
   adminInviteRowSchema,
   adminPlanUsageRowSchema,
+  adminTenantBillingDetailSchema,
   adminTenantDetailSchema,
   adminTenantRowSchema,
   idSchema,
   type AdminAuditRow,
   type AdminInviteRow,
   type AdminPlanUsageRow,
+  type AdminTenantBillingDetail,
   type AdminTenantDetail,
   type AdminTenantRow,
 } from "@repo/shared";
 import type { AdminContext } from "@/lib/auth/admin-types";
 import { createClient } from "@/lib/supabase/server";
 import { adminRpc } from "./admin-rpc";
-import { pageOffset } from "./list-params";
+import { pageOffset, type AdminListParams } from "./list-params";
 
 /** The columns of `tenants` any signed-in user may read (no `created_at`). Never `select *`: it is denied. */
 export const TENANT_DETAIL_COLUMNS =
@@ -36,17 +38,19 @@ export type AdminTenantPage = { rows: AdminTenantRow[]; total: number; page: num
 
 /**
  * One page of restaurants, oldest first, 50 per page, filtered by a search on name or slug
- * (`admin_list_tenants(search, limit, offset)`, platform admin only: it raises 42501 for anyone else).
+ * (`admin_list_tenants(search, status, billing, limit, offset)`, platform admin only: it raises 42501 for anyone
+ * else). The status filter is Active unless the URL says otherwise; the billing filter is All.
  * Never cached (not even per request): the answer depends on the caller and the page must show a change at once.
  * Call `requireAdmin()` first; this is the data read, not the guard.
  */
 export const getAdminTenants = async (
   ctx: AdminContext,
-  search: string,
-  page: number,
+  { search, page, status, billing }: AdminListParams,
 ): Promise<AdminTenantPage> => {
   const { data, error } = await adminRpc(ctx, "admin_list_tenants", {
     p_search: search || undefined,
+    p_status: status,
+    p_billing: billing,
     p_limit: ADMIN_LIST_PAGE_SIZE,
     p_offset: pageOffset(page),
   });
@@ -109,4 +113,21 @@ export const getAdminPlanUsage = async (
   });
   if (error) fail("plan usage", error);
   return adminPlanUsageRowSchema.array().parse(data);
+};
+
+/**
+ * The billing fields, `deactivated_at`, the derived billing state and the latest "Mark as paid" of one restaurant
+ * (`admin_get_tenant`; no client may read those columns). An unknown id is a 404.
+ */
+export const getAdminTenantBilling = async (
+  ctx: AdminContext,
+  tenantId: string,
+): Promise<AdminTenantBillingDetail> => {
+  const { data, error } = await adminRpc(ctx, "admin_get_tenant", {
+    p_tenant_id: idSchema.parse(tenantId),
+  });
+  if (error) fail("tenant billing", error);
+  const row = adminTenantBillingDetailSchema.array().parse(data)[0];
+  if (!row) notFound();
+  return row;
 };

@@ -12,17 +12,16 @@ vi.mock("@/app/r/[tenant]/queue/actions", () => ({
   leaveQueue: (...a: unknown[]) => leaveQueue(...a),
   subscribePush: (...a: unknown[]) => subscribePush(...a),
 }));
+const useQueueLive = vi.fn();
 let polled: LiveSnapshot | null = null;
 let terminal: "not_found" | null = null;
 let pollError = false;
 const refresh = vi.fn();
 vi.mock("@/lib/queue/poll", () => ({
-  useQueueLive: ({ initialData }: { initialData: LiveSnapshot }) => ({
-    data: polled ?? initialData,
-    error: pollError,
-    terminal,
-    refresh,
-  }),
+  useQueueLive: (opts: { initialData: LiveSnapshot }) => {
+    useQueueLive(opts);
+    return { data: polled ?? opts.initialData, error: pollError, terminal, refresh };
+  },
 }));
 const subscribeBrowser = vi.fn();
 vi.mock("@/lib/queue/push-client", async (importOriginal) => ({
@@ -62,6 +61,49 @@ describe("LiveEntry polling (spec 014 AC 10)", () => {
     expect(container.querySelector("main")).toBe(main); // the same element: nothing remounted
     expect(container.querySelector('[aria-busy="true"], [data-testid="skeleton"]')).toBeNull();
     expect(screen.getByTestId("position").textContent).toBe("1");
+  });
+});
+
+describe("LiveEntry of a deactivated restaurant (spec 009 amendment 3, AC 11)", () => {
+  const closed = (phone: string | null = "+40 21 555 0100") =>
+    props({
+      closed: true,
+      initial: liveSnapshot({ restaurant_phone: phone }, null),
+    });
+
+  it("shows the notice with the phone, no ETA, no notify control and no menu link", async () => {
+    setPushSupport("full");
+    // control: the same props on an active restaurant do show the notify button
+    const active = render(<LiveEntry {...props({ publicKey: "KEY" })} />);
+    expect(await screen.findByRole("button", { name: "Notify me when it's my turn" })).toBeTruthy();
+    active.unmount();
+    render(<LiveEntry {...{ ...closed(), publicKey: "KEY" }} />);
+    await act(async () => {});
+    expect(screen.getByTestId("closed-notice").textContent).toContain(
+      "The restaurant is temporarily closed online. Contact it directly: +40 21 555 0100.",
+    );
+    expect(screen.queryByTestId("live-estimate")).toBeNull();
+    expect(screen.queryByRole("link", { name: "See the menu" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Notify me when it's my turn" })).toBeNull();
+    expect(screen.getByTestId("position").textContent).toBe("3");
+  });
+
+  it("ends at 'directly.' without a phone", () => {
+    render(<LiveEntry {...closed(null)} />);
+    expect(screen.getByTestId("closed-notice").textContent).toContain("Contact it directly.");
+  });
+
+  it("keeps leaving the queue", () => {
+    render(<LiveEntry {...closed()} />);
+    expect(screen.getByRole("button", { name: /leave/i })).toBeTruthy();
+  });
+
+  it("asks the poller for no estimate, and an active restaurant for one", () => {
+    render(<LiveEntry {...closed()} />);
+    expect(useQueueLive).toHaveBeenLastCalledWith(expect.objectContaining({ estimate: false }));
+    render(<LiveEntry {...props()} />);
+    expect(useQueueLive).toHaveBeenLastCalledWith(expect.objectContaining({ estimate: true }));
+    expect(screen.getAllByTestId("closed-notice")).toHaveLength(1);
   });
 });
 

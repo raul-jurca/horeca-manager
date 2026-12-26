@@ -7,6 +7,7 @@ import { requestNow } from "@/lib/reservations/now";
 import { lookupReservation } from "@/lib/reservations/public-loaders";
 import { tenantHref } from "@/lib/routing/tenant-path.server";
 import { getTenantProfile } from "@/lib/tenant/get-tenant-profile";
+import { isTenantDeactivated } from "@/lib/tenant/get-tenant-status";
 import { PLACEHOLDER_ITEM, PLACEHOLDER_TENANT } from "../../static-params";
 
 // See (public)/page.tsx: the tenant layout owns notFound(), so skip instant validation here.
@@ -25,13 +26,18 @@ export const metadata: Metadata = {
 
 /**
  * The private booking link (spec 004 AC 7): the booking behind the token, its state, add to calendar and
- * cancel. No plan check, so it outlives a downgrade. An unknown or another tenant's token is a 404.
+ * cancel. No plan check, so it outlives a downgrade, and it outlives a deactivation too (with a notice). An unknown or another tenant's token is a 404.
  */
 export default async function BookingLinkPage({ params }: PageProps<"/r/[tenant]/book/[token]">) {
   const { tenant: slug, token } = await params;
   const booking = await lookupReservation(slug, token);
   if (!booking) notFound();
-  const profile = await getTenantProfile({ slug });
+  // A deactivated restaurant (spec 009 amendment 3, AC 11): the booking still shows, with a notice. Only
+  // `reservation_lookup` (above) and the cancel action are used; `reservation_public_config` would be refused.
+  const [profile, closed] = await Promise.all([
+    getTenantProfile({ slug }),
+    isTenantDeactivated(slug),
+  ]);
   const view = linkView(booking, requestNow());
   const [calendarHref, bookHref] = await Promise.all([
     tenantHref(slug, `/book/${token}/calendar.ics`),
@@ -45,6 +51,7 @@ export default async function BookingLinkPage({ params }: PageProps<"/r/[tenant]
       calendarHref={calendarHref}
       bookHref={bookHref}
       cancel={<CancelBooking slug={slug} token={token} />}
+      closed={closed}
     />
   );
 }

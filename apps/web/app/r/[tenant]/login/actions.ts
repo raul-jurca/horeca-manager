@@ -13,6 +13,7 @@ import { signOutEndingManageSessions } from "@/lib/auth/sign-out";
 import { createClient } from "@/lib/supabase/server";
 import { getMembership } from "@/lib/tenant/get-membership";
 import { getTenantBySlug } from "@/lib/tenant/get-tenant";
+import { isTenantDeactivated } from "@/lib/tenant/get-tenant-status";
 
 /** Empty or missing form field -> undefined. */
 function field(formData: FormData, name: string): string | undefined {
@@ -21,7 +22,7 @@ function field(formData: FormData, name: string): string | undefined {
 }
 
 /**
- * Shared tail of both sign-in paths. Signs in with the cookie-bound client,
+ * Shared tail of both sign-in paths. Refuses a deactivated restaurant first. Signs in with the cookie-bound client,
  * then requires membership of THIS tenant: a valid account that is not staff
  * here is signed out again (decision: no half-signed-in state on a tenant
  * where the user is nobody, and the form can say why). On success redirects
@@ -32,6 +33,15 @@ async function signInAndRedirect(
   credentials: { email: string; password: string },
   next: string | undefined,
 ): Promise<SignInResult> {
+  // A deactivated restaurant (spec 009 amendment 3, AC 9) signs nobody in. This comes first, so the refusal does not
+  // count as a password attempt and no session is created: a user who is already signed in keeps theirs, because they
+  // may belong to other restaurants. The state is read fresh, not from the cached tenant.
+  try {
+    if (await isTenantDeactivated(tenant.slug)) return { ok: false, error: "tenant_deactivated" };
+  } catch {
+    return { ok: false, error: "unavailable" };
+  }
+
   const supabase = await createClient();
   const { error } = await supabase.auth.signInWithPassword(credentials);
   if (error) {

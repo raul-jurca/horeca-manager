@@ -18,7 +18,9 @@ export default function TenantLoading() {
           </div>
           <Skeleton.Block radius="sm" className="h-6 w-28" />
         </div>
+        <Skeleton.Block radius="pill" className="h-14 w-72 max-w-full" />
         <CardSkeleton lines={3} />
+        <CardSkeleton lines={4} />
         <CardSkeleton lines={4} />
         <CardSkeleton lines={4} />
         <CardSkeleton lines={5} />

@@ -187,8 +187,14 @@ async function watchForSkeletons(page: Page) {
   });
 }
 
+/** Throws when the observer is gone: a full document load during the refresh would wipe it and hide a failure. */
 const skeletonsSeen = (page: Page) =>
-  page.evaluate(() => (window as SkeletonWindow).__skeletonSeen ?? []);
+  page.evaluate(() => {
+    const seen = (window as SkeletonWindow).__skeletonSeen;
+    if (!seen)
+      throw new Error("The skeleton observer is gone: the page was reloaded during the refresh");
+    return seen;
+  });
 
 /** Proves the observer is not blind: a busy region added and removed is recorded. Then the list is emptied. */
 async function checkObserverSeesABusyRegion(page: Page) {

@@ -68,33 +68,42 @@ export function countLines(lines: readonly { status: LineStatus }[]): LineCounts
  */
 export async function getPosSnapshot(slug: string): Promise<PosSnapshot> {
   const { tenant } = await requireFeature(slug, "pos", POS_READ_ROLES);
+  return loadPosSnapshot(tenant.id);
+}
+
+/**
+ * The same snapshot for a caller that has already passed the gate (`getPosSnapshotAction`). It must not gate
+ * again: a second plan read can see a plan that changed in between, and its `forbidden()` would replace the
+ * whole page with the 403 view instead of returning "Not in your plan" as a value.
+ */
+export async function loadPosSnapshot(tenantId: string): Promise<PosSnapshot> {
   const supabase = await createClient();
 
   const [areas, tables, elements, orders] = await Promise.all([
     supabase
       .from("areas")
       .select("id,name,grid_width,grid_height")
-      .eq("tenant_id", tenant.id)
+      .eq("tenant_id", tenantId)
       .order("sort_order")
       .order("name"),
     supabase
       .from("dining_tables")
       .select("id,area_id,label,seats,shape,width,height,pos_x,pos_y")
-      .eq("tenant_id", tenant.id)
+      .eq("tenant_id", tenantId)
       // spec 003 amendment 6 AC 2: an archived table is on no map (it stays readable for history elsewhere)
       .is("archived_at", null)
       .order("label"),
     supabase
       .from("map_elements")
       .select("id,area_id,kind,pos_x,pos_y,width,height,label")
-      .eq("tenant_id", tenant.id)
+      .eq("tenant_id", tenantId)
       .order("id"),
     supabase
       .from("orders")
       .select(
         "id,table_id,status,guest_count,bill_requested_at,opened_at,version,order_lines(status)",
       )
-      .eq("tenant_id", tenant.id)
+      .eq("tenant_id", tenantId)
       .eq("status", "open"),
   ]);
   for (const r of [areas, tables, elements, orders]) {
@@ -142,7 +151,7 @@ export async function getPosSnapshot(slug: string): Promise<PosSnapshot> {
   }
 
   return {
-    tenantId: tenant.id,
+    tenantId: tenantId,
     serverTime: new Date().toISOString(),
     areas: areaRow
       .array()

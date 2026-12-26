@@ -1,4 +1,5 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, type Page } from "@playwright/test";
+import { test } from "./support/test";
 import { PORT, subdomain } from "./helpers";
 import { clearMailTo, mailBody, waitForMailTo } from "./support/mailpit";
 import {

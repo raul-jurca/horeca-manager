@@ -40,7 +40,7 @@ export function StaffNav({
                 prefetch={item.prefetch}
                 aria-current={active ? "page" : undefined}
                 className={cn(
-                  "relative inline-flex min-h-11 items-center gap-2 rounded-pill px-3 text-body font-medium",
+                  "relative inline-flex min-h-11 items-center gap-1.5 rounded-pill px-2.5 text-body font-medium",
                   "focus-ring",
                   active
                     ? "bg-ink font-semibold text-canvas"

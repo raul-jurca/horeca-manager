@@ -26,7 +26,7 @@ const c = ADMIN_COPY.tenants;
 /**
  * The columns of the restaurants table. `TenantList` renders them and the `/admin` `loading.tsx` draws the same
  * layout through `DataTableSkeleton`, so the placeholder and the table have the same columns. On a phone only the
- * name, the plan and the Details link stay; the rest shows from `md` or `lg` up.
+ * name, the plan, the owner state and the Details link stay; the rest shows from `md` or `lg` up.
  */
 export const TENANT_COLUMNS: readonly DataTableColumn<AdminTenantRow>[] = [
   {
@@ -49,7 +49,6 @@ export const TENANT_COLUMNS: readonly DataTableColumn<AdminTenantRow>[] = [
   {
     key: "owner",
     header: c.columns2.owner,
-    hideBelow: "sm",
     cell: (t) => (
       <Badge tone={OWNER_BADGE[t.owner_state].tone} icon={OWNER_BADGE[t.owner_state].icon}>
         {c.ownerState[t.owner_state]}

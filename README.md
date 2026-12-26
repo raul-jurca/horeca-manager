@@ -207,6 +207,8 @@ stored:
   (29 in a leap year), 31 Mar, 30 Apr. Pressing it twice moves the date once, because the button
   carries the date the admin saw.
 - **Overdue is a badge only.** It locks nothing.
+- The Billing tab shows "Last marked paid" with its date and who did it: "you (<email>)" for the
+  signed-in admin, "another platform admin" for anyone else, or "Never marked paid".
 - The list shows the badge and filters by billing state. Every change is an audit entry.
 - One function, `private.tenant_billing_apply`, writes the billing fields, and
   `private.tenant_plan_apply` writes the plan. A later Stripe webhook will call the same two.
@@ -219,8 +221,10 @@ deactivated. Nothing is deleted or cancelled.
 - Staff lose access at once. Open `/manage` sessions end, open `/pos` and `/manage` screens
   refresh to a "deactivated" page, and sign-in is refused. After a reactivation, owners and
   managers enter their password again.
-- The public page, menu, booking and queue answer 503 "temporarily closed", with `noindex`, and
-  the restaurant leaves the sitemap.
+- Staff areas answer 403 with a "deactivated" page (`tenant-off`). The public page, menu, booking
+  and queue answer 503 "temporarily closed" (`tenant-closed`), with `noindex`, and the restaurant
+  leaves the sitemap. Both are internal routes of the proxy and answer 404 for an active
+  restaurant. A booking or queue form still posts to the server, which refuses it.
 - A guest who already has a private booking or queue link still sees it and can cancel or leave,
   with a notice and the restaurant's phone. Nobody can book or join.
 - The confirmation shows the open orders, upcoming bookings, people waiting and active staff, so

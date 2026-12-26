@@ -1,11 +1,10 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { connection } from "next/server";
-import { AdminHeader } from "@/components/admin/AdminHeader";
+import { TenantShell } from "@/components/admin/TenantShell";
 import { UsageView, UsageWindowSwitch } from "@/components/admin/usage/UsageView";
+import { getAdminTenant, getAdminTenantBilling } from "@/lib/admin/get-admin-tenants";
 import { getAdminUsage } from "@/lib/admin/get-admin-usage";
 import { requireAdmin } from "@/lib/auth/require-admin";
-import { ADMIN_COPY } from "@/lib/copy/admin";
 import { parseUsageDays } from "@/lib/domain/admin-usage";
 
 export const instant = false;
@@ -23,28 +22,21 @@ export default async function AdminTenantUsagePage({
   const admin = await requireAdmin({
     next: `/admin/tenants/${encodeURIComponent(id)}/usage?days=${days}`,
   });
-  // The usage row carries the name, and an unknown or malformed id is a 404.
-  const usage = await getAdminUsage(admin, id, days);
-  const c = ADMIN_COPY.usage;
+  // An unknown or malformed id is a 404 here, before anything else is read.
+  const tenant = await getAdminTenant(id);
+  const [billing, usage] = await Promise.all([
+    getAdminTenantBilling(admin, tenant.id),
+    getAdminUsage(admin, tenant.id, days),
+  ]);
   return (
-    <>
-      <AdminHeader email={admin.email} />
-      <main className="mx-auto w-full max-w-5xl flex-1 space-y-6 px-5 py-6 sm:px-8">
-        <Link
-          href={`/admin/tenants/${usage.tenant_id}`}
-          className="inline-flex min-h-11 items-center rounded-md text-body-sm font-medium text-brand-ink underline focus-ring"
-        >
-          {c.back}
-        </Link>
-        <header className="space-y-1">
-          <h1 className="text-title font-semibold text-ink">
-            {c.title}
-            <span className="font-normal text-ink-muted">: {usage.name}</span>
-          </h1>
-        </header>
-        <UsageWindowSwitch tenantId={usage.tenant_id} days={days} />
-        <UsageView usage={usage} days={days} />
-      </main>
-    </>
+    <TenantShell
+      email={admin.email}
+      tenant={tenant}
+      deactivatedAt={billing.deactivated_at}
+      active="usage"
+    >
+      <UsageWindowSwitch tenantId={tenant.id} days={days} />
+      <UsageView usage={usage} days={days} />
+    </TenantShell>
   );
 }

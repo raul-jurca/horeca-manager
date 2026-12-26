@@ -94,7 +94,11 @@ for (const [name, device] of Object.entries(VIEWPORTS)) {
       // a ranked row opens that restaurant's Usage page
       await most.getByRole("link").first().click();
       await expect(page).toHaveURL(/\/admin\/tenants\/[0-9a-f-]{36}\/usage$/);
-      await expect(page.getByRole("heading", { level: 1 })).toContainText("Usage");
+      await expect(
+        page
+          .getByRole("navigation", { name: "Restaurant sections" })
+          .getByRole("link", { name: "Usage" }),
+      ).toHaveAttribute("aria-current", "page");
     });
 
     test("the Last 12 months table shows a month from the nightly snapshots", async ({ page }) => {

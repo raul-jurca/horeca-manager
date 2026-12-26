@@ -39,7 +39,12 @@ checked there is enforced everywhere. This record extends that rule from the mem
 - **The gate.** For a staff area of a deactivated tenant the proxy answers 403 with `tenant-off`,
   before it looks at membership, so even a member sees "deactivated" and not "access denied". For
   a public path it rewrites to `tenant-closed`: 503, `Retry-After`, `noindex`, `no-store`, so a
-  search engine treats it as an outage. The sitemap leaves the tenant out. The sign-in action
+  search engine treats it as an outage. `tenant-off` and `tenant-closed` are internal targets of the
+  proxy: for an active restaurant both answer 404, so a shared link cannot call an open restaurant
+  closed. A public Server Action POST (book, join the queue) is not rewritten, because the 503 HTML
+  would break the client's parse. It passes through the gate and the database refuses it (RS011,
+  QU010), and the form shows that. A staff-area POST gets the 403 page like any other staff request.
+  The sitemap leaves the tenant out. The sign-in action
   refuses the tenant without using up the password-attempt limit.
 - **Guest links are exempt.**
   - `/book/<token>` and `/queue/<token>` keep working through four readers and writers only:

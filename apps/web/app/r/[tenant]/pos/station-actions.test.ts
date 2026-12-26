@@ -4,7 +4,7 @@ import { POS_ERROR_CODES } from "@repo/shared";
 const m = vi.hoisted(() => ({
   requireMember: vi.fn(),
   rpc: vi.fn(),
-  getStationSnapshot: vi.fn(),
+  loadStationSnapshot: vi.fn(),
 }));
 
 vi.mock("server-only", () => ({}));
@@ -15,7 +15,7 @@ vi.mock("next/navigation", () => ({
 }));
 vi.mock("@/lib/auth/require-member", () => ({ requireMember: m.requireMember }));
 vi.mock("@/lib/supabase/server", () => ({ createClient: async () => ({ rpc: m.rpc }) }));
-vi.mock("@/lib/pos/get-station-snapshot", () => ({ getStationSnapshot: m.getStationSnapshot }));
+vi.mock("@/lib/pos/get-station-snapshot", () => ({ loadStationSnapshot: m.loadStationSnapshot }));
 
 import {
   bumpTicket,
@@ -188,12 +188,16 @@ it("surfaces why a bump was refused", async () => {
 
 describe("getStationSnapshotAction", () => {
   it("returns the snapshot", async () => {
-    m.getStationSnapshot.mockResolvedValue({ tickets: [] });
+    m.loadStationSnapshot.mockResolvedValue({ tickets: [] });
     await expect(getStationSnapshotAction("bistro", "bar")).resolves.toEqual({
       ok: true,
       data: { tickets: [] },
     });
-    expect(m.getStationSnapshot).toHaveBeenCalledWith("bistro", "bar");
+    expect(m.requireMember).toHaveBeenCalledTimes(1); // one gate
+    expect(m.loadStationSnapshot).toHaveBeenCalledWith(
+      expect.objectContaining({ id: TENANT }),
+      "bar",
+    );
   });
 
   it("answers feature_not_in_plan without loading when the plan lacks kds", async () => {
@@ -202,7 +206,7 @@ describe("getStationSnapshotAction", () => {
       ok: false,
       error: { code: "feature_not_in_plan" },
     });
-    expect(m.getStationSnapshot).not.toHaveBeenCalled();
+    expect(m.loadStationSnapshot).not.toHaveBeenCalled();
   });
 
   it("rejects a bad slug or station without loading", async () => {
@@ -211,19 +215,19 @@ describe("getStationSnapshotAction", () => {
       error: { code: "invalid_input" },
     });
     await expect(getStationSnapshotAction("Bad Slug", "bar")).resolves.toMatchObject({ ok: false });
-    expect(m.getStationSnapshot).not.toHaveBeenCalled();
+    expect(m.loadStationSnapshot).not.toHaveBeenCalled();
   });
 
   it("logs a load failure and returns internal without its text", async () => {
     vi.spyOn(console, "error").mockImplementation(() => {});
-    m.getStationSnapshot.mockRejectedValue(new Error("secret db text"));
+    m.loadStationSnapshot.mockRejectedValue(new Error("secret db text"));
     const res = await getStationSnapshotAction("bistro", "kitchen");
     expect(JSON.stringify(res)).not.toContain("secret");
     expect(res).toMatchObject({ ok: false, error: { code: "internal" } });
   });
 
   it("lets auth control flow reach Next", async () => {
-    m.getStationSnapshot.mockRejectedValue(new Error("NEXT_REDIRECT"));
+    m.loadStationSnapshot.mockRejectedValue(new Error("NEXT_REDIRECT"));
     await expect(getStationSnapshotAction("bistro", "kitchen")).rejects.toThrow("NEXT_REDIRECT");
   });
 });

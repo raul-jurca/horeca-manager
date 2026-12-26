@@ -20,7 +20,7 @@ import {
 } from "@repo/shared";
 import { unstable_rethrow } from "next/navigation";
 import { requireFeatureResult } from "@/lib/plans/require-feature";
-import { getOrderDetail } from "@/lib/pos/get-order-detail";
+import { loadOrderDetail } from "@/lib/pos/get-order-detail";
 import { loadPosSnapshot } from "@/lib/pos/get-pos-snapshot";
 import { posError } from "@/lib/pos/errors";
 import {
@@ -256,5 +256,6 @@ export async function getOrderDetailAction(
   }
   const gate = await requireFeatureResult(parsedSlug.data, "pos", POS_READ_ROLES);
   if (!gate.ok) return { ok: false, error: posError("feature_not_in_plan", gate.denied.feature) };
-  return readAction(() => getOrderDetail(parsedSlug.data, parsedId.data));
+  // One gate: the loader must not check the plan again (see `loadOrderDetail`).
+  return readAction(() => loadOrderDetail(gate.gate.tenant, parsedId.data));
 }

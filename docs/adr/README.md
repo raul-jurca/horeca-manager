@@ -29,3 +29,4 @@ and are not rewritten. A new decision that replaces an old one gets a new number
 | [0021](0021-rate-limiting.md) | Rate limiting through a service-role counter, keyed by HMAC | Accepted |
 | [0022](0022-scheduled-jobs-erasure-and-email.md) | Scheduled jobs, guest-data erasure and production email | Accepted |
 | [0023](0023-offline-order-queue-and-service-worker.md) | The offline order queue lives in IndexedDB, and the service worker caches only static files | Accepted |
+| [0024](0024-guest-request-expiry-and-realtime-channel-store.md) | Guest request expiry is computed on read, and one Realtime subscriber per tab feeds the /pos screens | Accepted |

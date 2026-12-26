@@ -130,8 +130,9 @@ Later phases (see [docs/ROADMAP.md](docs/ROADMAP.md)):
   [the Loading rules](docs/design/README.md#loading) and
   [the deviations as built](docs/plans/9b-design-system-and-loading.md)
 - Phase 10: offline order queue (PWA), nightly demo reset, rate limiting, deploy
-- Phase 11 to 13: guest requests from table QR codes, floor and POS extras, and
-  multi-language UI (always last)
+- Phase 12 (done): guest requests from a QR code per table, and the **To resolve** inbox for
+  staff. See [Guest requests](#guest-requests-phase-12)
+- Phase 13 to 14: floor and POS extras, and multi-language UI (always last)
 
 ## Plans
 
@@ -1093,6 +1094,73 @@ Everything else passes through untouched. It stores no HTML, no data and nothing
 `Cache-Control: no-store`, so a page cannot outlive a sign-out. It registers in production builds
 only. The Vitest tests for the policy include a public path.
 
+## Guest requests (phase 12)
+
+Phase 12 is done (spec 008, parts 008a to 008d). Each table has its own QR code. A guest at the
+table can call the waiter, ask for the bill or ask for a few small things. Staff see every
+request in one inbox, **To resolve**, at `/r/<restaurant>/pos/requests`. The feature
+`guest_requests` belongs to the Full plan.
+
+- **Table codes.** Every dining table has one code: a random token of 128 bits, written as 22
+  characters. The code is made with the table and deleted with it. Owners and managers see the
+  codes in `/manage/qr`, under the menu code. They download each one as SVG or PNG, or open a
+  print view with one A6 card per table. **Replace code** stops the old code at once. Waiters,
+  hosts and kitchen staff never see the codes.
+- **The guest page (`/r/<restaurant>/t/<token>`).** No login is needed. The page shows the
+  restaurant and the table label, with four parts:
+  - **Call the waiter.**
+  - **Ask for the bill**, by card or by cash, for one bill or for separate ones. The request
+    also marks the table's open order as Bill on the table map. A table with no open order
+    cannot ask for the bill.
+  - **We also need:** water, cutlery, napkins or a high chair. There is no free text.
+  - **See the menu**, a link to the public menu.
+
+  The page never shows a staff name. It says "A waiter is coming" once a waiter takes the
+  request. It polls the request status every 10 seconds while the tab is visible.
+
+- **Cancel.** The guest can cancel from the phone that sent the request, until a waiter takes
+  it. The proof is a secret in an httpOnly cookie that lasts 2 hours. Another phone at the same
+  table sees the request but cannot cancel it.
+- **One open request per table and kind.** A second call returns the open one. A second bill
+  request changes the payment choice while the first is still open. Extras are added to the
+  open extras request.
+- **Closed hours.** Outside the opening hours a request is refused with "We're closed now". A
+  table that has an open order can still call and ask for things. The demo is always open.
+- **The inbox.** Owners, managers and waiters see the open requests and the orders that are
+  ready at the pass, oldest first. A row can be taken (**I'll take it**), handed to a colleague,
+  marked **Done**, or opened at its bill (**Open the bill**). A ready order is marked
+  **Served**. **Only my tables** shows the requests handed to you and the open orders you
+  opened. **Recently resolved** lists the last 10 items of the day. The inbox updates live
+  through the private topic `tenant:<id>:requests`. A new request plays no sound.
+- **Expiry.** An open request expires after 30 minutes. A taken request closes as done 60
+  minutes after it was taken. Nothing is scheduled: the expiry is worked out when the data is
+  read, and the next write or the nightly prune saves it. See
+  [ADR 0024](docs/adr/0024-guest-request-expiry-and-realtime-channel-store.md).
+- **Order end.** When the table's order is closed or cancelled, its open requests close as done.
+- **Plan downgrade.** The codes stay on the tables. The guest page still opens with its menu
+  link and says "Ask a member of staff". Open requests stay in the database, but they are not
+  shown and cannot change until the plan is upgraded again.
+- **Demo.** The demo login page has a link, "Try it as a guest at table <label>", that opens the
+  guest page of the table with the seated sample order. The nightly reset issues that table a
+  new code.
+- **Rate limits.** A guest's requests are limited per IP address and restaurant: 30 an hour.
+  Per IP address, creates are limited to 60 an hour and cancels to 30 an hour. The restaurant
+  takes at most 300 new requests an hour. Over a limit the guest sees "Too many requests from
+  this network. Please ask a member of staff." The limits use the same counter as the other
+  public forms ([ADR 0021](docs/adr/0021-rate-limiting.md)).
+- **Data.** A request keeps the table, the times and what was asked. It holds no name, phone,
+  email or free text. A request that is closed is pruned 30 days later.
+
+### Run the guest-request tests locally
+
+- The database tests are in `supabase/tests/032_guest_requests.test.sql`. `pnpm db:test` runs them
+  with the others. Run `supabase start` and `pnpm db:reset` first.
+- The Playwright tests are `e2e/guest-requests.spec.ts` (the guest page),
+  `e2e/manage-table-codes.spec.ts` (the codes and the print view), `e2e/requests.staff.spec.ts`
+  (the inbox) and `e2e/guest-requests.journey.spec.ts` (the end-to-end flow). Run
+  `pnpm test:e2e`. The inbox spec also runs in the `queue` projects, because its file name
+  matches their pattern: `pnpm test:e2e --project=queue`.
+
 ## Architecture
 
 ```mermaid
@@ -1106,7 +1174,7 @@ flowchart LR
   subgraph supa ["Supabase"]
     auth["Auth<br/>email and password"]
     db[("Postgres<br/>tenant_id on every table, RLS<br/>POS writes through functions only")]
-    rt["Realtime<br/>private topics tenant:id:orders, tenant:id:tables and tenant:id:plan"]
+    rt["Realtime<br/>private topics tenant:id:orders, tenant:id:tables, tenant:id:requests and tenant:id:plan"]
   end
   browser --> proxy
   proxy --> rsc

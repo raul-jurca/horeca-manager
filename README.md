@@ -6,7 +6,7 @@ waiters, a kitchen display, online reservations and a queue that mixes online an
 guests. The plan decides which features a restaurant can use. It is a portfolio project
 and a learning project for Next.js and for agent-driven development. All data is fictional.
 
-Status: phase 9 (`/manage`) is done. Parts 006a (access and staff), 006k (kitchen role), 006b (settings and menu), 006e (the menu on the public page), 006c (tables), 006d (stats) and 006f (activity log) are all in. Phases 1 to 8 are done too. Next is phase 9b (design system), then phase 10. See
+Status: phase 9b (design system and loading states) is done, on top of phase 9 (`/manage`). Every screen uses the shared components in `apps/web/components/ui` and every route has an animated loading skeleton. Phases 1 to 9 are done too. Next is phase 10. See
 [docs/ROADMAP.md](docs/ROADMAP.md).
 
 ## Live demo
@@ -120,6 +120,15 @@ Later phases (see [docs/ROADMAP.md](docs/ROADMAP.md)):
     [The menu on the public page](#the-menu-on-the-public-page-part-006e)
   - Part 006c (the tables editor) and part 006d (stats, see [Stats](#stats-part-006d)) are done too
   - Part 006f (the activity log, see [Activity log](#activity-log-part-006f)) is done too
+- Phase 9b (done): the design system and loading states. Every screen is built from the shared
+  components in `apps/web/components/ui` (tables, selects, notices, tabs, empty states, form pieces),
+  styled only with the design tokens (`docs/design/`). Every route with a `loading.tsx` shows a skeleton
+  shaped like its page, which fades in after 150 ms (a faster load shows nothing), pulses, and is still
+  under reduced motion. It is announced once ("Loading orders…"), and a refresh, a Realtime update or a
+  button press never shows one: the page updates in place and a pending button keeps its width. Layout
+  shift is checked at 0.1 or less on the public menu, the POS map and the `/manage` stats. See
+  [the Loading rules](docs/design/README.md#loading) and
+  [the deviations as built](docs/plans/9b-design-system-and-loading.md)
 - Phase 10: offline order queue (PWA), nightly demo reset, rate limiting, deploy
 - Phase 11 to 13: guest requests from table QR codes, floor and POS extras, and
   multi-language UI (always last)

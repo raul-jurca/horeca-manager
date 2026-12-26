@@ -1,7 +1,8 @@
 # Spec 007: PWA, offline orders, nightly jobs, rate limits, email, legal pages and guest-data erasure
 
 Author: product owner (roadmap phase 11; Q-D and Q-K accepted 2026-12-25; guest-data erasure scope and defaults
-confirmed 2026-12-26), drafted by the tech lead · Status: draft
+confirmed 2026-12-26), drafted by the tech lead · Status: approved 2026-12-26 with edits applied (product-owner and
+tech reviews, 14 edits; Q1 and Q2 on the recommended answers, see "Owner choices")
 
 ## Problem
 
@@ -66,29 +67,58 @@ anonymous, for stats and the activity feed.
        visit has ended (AC 5).
    - **Notification outbox (`public.notifications`):** `recipient` and `params` are cleared and `redacted_at` is set
      (AC 4).
+   - **Free text in events:** on that booking's `reservation_events`, `details.reason` (the staff's 1–200 character
+     cancel or decline reason, which often names the guest) is replaced by `{"reason_erased": true}`. The other
+     details (`changed` holds only times) stay. The same reason in `notifications.params` goes with AC 4.
    - **What stays:** the time, party size, table, area, status, source, the events (`reservation_events`,
-     `queue_events`), and the links to orders.
-2. **When.** A booking or queue entry is erased by the first hourly run (AC 13) at least 24 hours after its end:
-   - a booking that is `cancelled`, `declined` or `no_show`: 24 hours after `updated_at`, whatever its date. A
-     cancelled booking for next month is erased the day after the cancel;
-   - any other booking (`seated`, and `booked` or `requested` rows nobody closed): 24 hours after `ends_at`;
-   - a queue entry that is `seated`, `no_show`, `left`, `removed` or `expired`: 24 hours after `closed_at`;
-   - a `waiting` or `called` entry past `expires_at`, which spec 005 expires lazily: 24 hours after `expires_at`;
-   - a booking or entry that hasn't ended is never erased.
-   - **Why hourly, not nightly:** a nightly run would keep data up to 48 hours, and the owner chose 24. The privacy
-     page says "within 25 hours" (AC 22).
+     `queue_events`, minus the reason above), and the links to orders. Realtime payloads (`res_notify`, `qu_notify`)
+     and `tenant_activity` carry no guest fields, so they need no change.
+2. **When.** The hourly job (AC 15) erases every row whose end is **at least 23 hours** old, so each row is gone
+   between 23 and 24 hours after its end. Every guest-facing text (the email, the form line and `/privacy`) makes one
+   promise: **"within 24 hours after your visit"** (or after the cancel, decline or no-show).
+   - **The end of a booking:**
+     - 007a adds `reservations.closed_at`. It is set by the definers that move a booking to a final state:
+       `reservation_cancel` and `reservation_cancel_guest` (cancelled), `reservation_decline` (declined),
+       `reservation_no_show` (no_show) and `reservation_arrived` (seated), in its latest body
+       (`20270112000100_activity_log_reads.sql`).
+     - Existing rows are backfilled from the last final `reservation_events.at` (action `cancelled`, `declined`,
+       `no_show` or `arrived`).
+     - A booking is erased 23 hours after `closed_at` when that is set, whatever its date: a cancelled booking for
+       next month is erased the day after the cancel. A `booked` or `requested` booking nobody closed is erased 23
+       hours after `ends_at`.
+     - Never from `updated_at`: the `set_updated_at` trigger moves it on any later write.
+   - **The end of a queue entry:**
+     - a `seated`, `no_show`, `left`, `removed` or `expired` entry: 23 hours after `closed_at`;
+     - a `waiting` or `called` entry past its service end, which spec 005 expires lazily: 23 hours after `expires_at`.
+       On main, `expires_at` is the column spec 005 calls `service_ends_at` (set at join by `private.qu_service_end`),
+       and for the demo it already holds the earlier of that and joined_at + 30 minutes, so the demo's 30-minute rule
+       needs nothing more.
+   - A booking or entry that hasn't ended is never erased.
+   - **Indexes:** 007a adds partial indexes `where erased_at is null` on `reservations (closed_at)` and
+     `(ends_at)`, and on `queue_entries (closed_at)` and `(expires_at)`, for the hourly scan.
+   - **Time zones play no part:** every comparison is a `timestamptz` against one `now()` taken at the start of the
+     run.
+   - **Why hourly, not nightly:** a nightly run would keep data up to 48 hours, and the owner chose 24.
+   - **Late runs:** GitHub can start a scheduled run late or skip one under load. The README says so (AC 16); the
+     next run still catches everything due.
 3. **Initials.**
    - The first character of each of the first two words of the name, upper-cased, each followed by a full stop and
-     separated by a space: "Ana Maria Pop" becomes "A. M."; "ion" becomes "I."; "Élodie" becomes "É.".
+     separated by a space: "Ana Maria Pop" becomes "A. M."; "ion" becomes "I."; "Élodie" becomes "É.". "Character"
+     means a character of `text` (`substr`), never a byte.
    - A name whose first word starts with a non-letter keeps that character, for example "2 friends" becomes "2. F.".
    - The rule is one SQL function, `private.initials(text)`, with its cases in pgTAP. The result always meets the
      existing name checks (1–60 characters for bookings, 1–30 for the queue).
 4. **Notification outbox.**
-   - `recipient` and `params` are cleared:
+   - `recipient` and `params` are cleared (this also clears the free-text `reason` in `params`):
      - in the same run, for every message of an erased booking or entry;
-     - and 24 hours after `created_at` for every message in a final state (`sent`, `failed` or `held`), even when its
+     - and 23 hours after `created_at` for every message in a final state (`sent`, `failed` or `held`), even when its
        booking hasn't ended yet. A booking made today for next month keeps its address on the booking row, not in the
        outbox.
+   - **Racing `deliver`:** the job takes the outbox rows `for update skip locked`.
+     - A `queued` message of an erased row is first set to `failed` with `last_error = 'erased'`, then cleared, so
+       `deliver` never sends to an empty address.
+     - A row in `sending` (claimed by `deliver`, spec 004) is left for the next run.
+     - `deliver` claims only rows that aren't redacted (`redacted_at is null`), on top of `status = 'queued'`.
    - `deliver` (ADR 0012) still writes only status fields. Clearing happens in the hourly job, so the service-role
      scope of `deliver` doesn't grow.
    - Staff's "Messages" view (spec 004, AC 9) shows "Address erased" for a redacted row.
@@ -103,21 +133,31 @@ anonymous, for stats and the activity feed.
    - On `/pos/reservations`, a booking that has ended or is cancelled, declined or no-show gets "Erase guest details".
    - A confirm dialog reads: "Erase this guest's name, phone and email now? This can't be undone."
    - The action calls `public.reservation_erase_guest(p_tenant_id, p_reservation_id)`, which:
-     - applies the same erasure as AC 1;
+     - locks the booking row `for update`, so it can't race the hourly job;
+     - applies the same erasure as AC 1, including the event reasons;
+     - redacts that booking's notifications as in AC 4 (skip-locked, a queued one set to `failed` with `erased`
+       first);
      - is for owner and manager only;
-     - refuses a booking that hasn't ended: RS012 "Cancel the booking first";
+     - refuses a booking that hasn't ended: RS012 "Cancel the booking first" (RS012 is free; RS011 is the last used);
      - is idempotent;
      - writes the event `erased` (a new action value in `reservation_events`) with the member as actor and no
-       details.
+       details;
+     - sends one `res_notify(…, 'erased')`, so open `/pos/reservations` lists refetch and drop the name.
    - Waiters and hosts don't see the button, and the function refuses them (42501).
    - Queue entries get no such button: `/pos/queue` lists no closed entries, and a closed entry is erased
-     automatically within 25 hours anyway.
+     automatically within 24 hours anyway.
 7. **Constraints.** 007a relaxes the checks that require personal data, only for erased rows:
    - `reservations.phone`: `not null` becomes `check ((phone is not null) or (erased_at is not null))`;
    - `reservations_email_channel_has_email` also accepts `erased_at is not null`;
    - the matching rule on `notifications.recipient` accepts `redacted_at is not null`.
 
-   A row can't be "un-erased": a trigger refuses any update that clears `erased_at` or `redacted_at`.
+   An erased row stays erased. Triggers on `reservations`, `queue_entries` and `notifications` refuse:
+   - any update that clears `erased_at` or `redacted_at`;
+   - any change to `name`, `phone`, `email` or `note` on an erased booking, and to `name` or `phone` on an erased
+     queue entry;
+   - any change to `recipient` or `params` on a redacted notification.
+
+   Without this, a later staff edit could write personal data back.
 8. **Audit.**
    - Each run writes one row to `private.maintenance_runs` (AC 15) with counts only, for example
      `{"reservations": 4, "queue_entries": 11, "notifications": 9}`. It has no ids, names or tenants.
@@ -142,10 +182,12 @@ anonymous, for stats and the activity feed.
     | Demo login buttons | 30 per hour | — |
     | Booking (`/book`) | 10 per hour per restaurant, 30 per hour across all | the existing 2 per phone or email (spec 004, AC 8) |
     | Guest cancel from the booking link | 30 per hour | — |
-    | Queue join | 6 per hour per restaurant, 30 per hour across all | the existing caps (spec 005, AC 6) |
+    | Queue join | 30 per hour per restaurant, 30 per hour across all | the existing caps (spec 005, AC 6: 60 per hour per tenant) |
     | Queue leave and push subscribe | 30 per hour | — |
 
-    The numbers live in one table in `packages/shared` (`RATE_LIMITS`), so changing one is a one-line edit.
+    The numbers live in one table in `packages/shared` (`RATE_LIMITS`), so changing one is a one-line edit. The queue
+    join limit is 30, not 6: guests join at the door, often behind the restaurant's guest Wi-Fi or a mobile network's
+    shared IP, and spec 005's 60 per hour per tenant still bounds a bot.
 11. **Over the limit.**
     - The form shows "Too many attempts. Try again in N minutes." as its error notice (`role="alert"`). N is rounded
       up from the window's end.
@@ -159,10 +201,19 @@ anonymous, for stats and the activity feed.
         server secret `RATE_LIMIT_SECRET`.
       - Rows are pruned 24 hours after their window (AC 15).
     - `public.rate_limit_take(p_bucket text, p_key_hash bytea, p_limit int, p_window_seconds int)` returns whether
-      the attempt is allowed and, when it isn't, the seconds until the window ends. It increments the counter
-      atomically and refuses a key that isn't 32 bytes.
-      - It is executable by `service_role` only, never `anon` or `authenticated`. If anon could call it, a client
-        could fill a victim's bucket.
+      the attempt is allowed and, when it isn't, the seconds until the window ends. It refuses a key that isn't 32
+      bytes.
+      - **Fixed window:** `window_start = to_timestamp(floor(extract(epoch from now()) / p_window_seconds) *
+        p_window_seconds)`.
+      - **Atomic count:** `insert … on conflict (bucket, key_hash, window_start) do update set hits = hits + 1
+        returning hits`, so concurrent calls count exactly.
+      - **Grants:** `revoke all on function public.rate_limit_take(…) from public, anon, authenticated;` then `grant
+        execute … to service_role`. Postgres grants execute to `public` by default and Supabase's default privileges
+        grant it to `anon` and `authenticated`, so the revoke is explicit. If anon could call it, a client could fill a
+        victim's bucket.
+    - **Known lockout, accepted for now:** a per-email bucket that counts successes lets anyone lock a known owner out
+      by sending 10 attempts every 15 minutes. ADR 0021 records this. The later fix is to count failures only, which
+      reveals no more about whether an account exists.
     - The app calls it from `lib/rate-limit/take.ts`, which imports `server-only` and uses the service client for
       this call only.
     - **Without `RATE_LIMIT_SECRET`**, the limiter fails closed: the form answers with a generic error and the
@@ -199,16 +250,24 @@ anonymous, for stats and the activity feed.
       - Plus `workflow_dispatch`, with a choice of `hourly`, `nightly` or one job.
     - **How it connects (spec 009, amendment 3, edit 10):** `psql "$SUPABASE_DB_URL" -v ON_ERROR_STOP=1 -q -c "select …;"`,
       one `psql` call per job, using the repository or environment secret `SUPABASE_DB_URL`.
+      - **Which URL:** `SUPABASE_DB_URL` must be the Supavisor **session-mode** pooler URL (user
+        `postgres.<project-ref>`, port 5432). Never the transaction pooler (port 6543), and never the direct database
+        host, which is IPv6-only and unreachable from GitHub-hosted runners (they have no IPv6). The README says so
+        too.
       - It runs as the database owner. No public wrapper is added, so nothing new is reachable through the API.
       - A failing job doesn't stop the next one; the workflow fails at the end if any job failed.
     - **No secret yet.** Until phase 15 sets the secret, each run prints the notice "SUPABASE_DB_URL is not set:
       skipped" and succeeds, so the schedule doesn't go red.
-    - **Concurrency:** group `maintenance`, no overlapping runs, a 10-minute timeout.
+    - **Concurrency:** one group per schedule, `maintenance-hourly` and `maintenance-nightly`, with
+      `cancel-in-progress: false` and a 10-minute timeout. A single shared group would keep only one pending run, so a
+      third run would silently replace the pending one.
     - **Logs:** only the job names and their counts. The connection string is never echoed.
-    - **CI test:** `ci.yml` (dispatch-only) runs the same commands once against the local stack, using the local
-      `db` URL, and checks that each writes a `maintenance_runs` row.
-    - The README notes two platform limits:
+    - **CI test:** the existing `db` job of `ci.yml` runs the same `psql` commands once against the local stack, using
+      the local database URL, and checks that each writes a `maintenance_runs` row. `ci.yml` is dispatch-only since
+      #207, so the merge rule (CONTRIBUTING.md) runs the same check locally whenever 007's SQL changes.
+    - The README notes three platform limits:
       - GitHub disables scheduled workflows of a public repository after 60 days without activity;
+      - GitHub can start a scheduled run late or skip it under load; the next run catches up (AC 2);
       - the hourly job keeps a free Supabase project from pausing.
 17. **By hand.** The README lists each job's `psql` line, as spec 009 amendment 3 already does for the snapshot.
 
@@ -216,11 +275,11 @@ anonymous, for stats and the activity feed.
 
 18. **Adapter.**
     - `sendEmail` gets a real adapter, chosen by the environment:
-      - `RESEND_API_KEY` and `EMAIL_FROM` set: the provider adapter (Q1). It calls the provider's HTTP API with
-        `fetch`, so no new package is needed;
-      - otherwise `MAILPIT_URL` set (local and CI only): the local mail catcher, if the planning check confirms that
-        the bundled Mailpit accepts sends over HTTP; otherwise this branch is dropped and e2e checks the adapter
-        through Vitest only;
+      - `RESEND_API_KEY` and `EMAIL_FROM` set: the Resend adapter (Q1). It calls Resend's HTTP API in its EU region
+        with `fetch`, so no new package is needed. The adapter interface stays provider-neutral: another provider with
+        an HTTP send API is a second adapter behind the same `sendEmail`;
+      - otherwise `MAILPIT_URL` set (local and CI only): the local mail catcher, through Mailpit's HTTP send API
+        (`/api/v1/send`), so the e2e privacy-line check (`legal.spec.ts`) runs;
       - neither set: as today, the row is logged and marked `held`.
     - The demo tenant stays `held` whatever is set (spec 004, AC 13; Q-D).
     - The adapter gets the rendered message from `lib/notifications/templates.ts` and returns `sent`, `held` or
@@ -232,7 +291,7 @@ anonymous, for stats and the activity feed.
     - There is no automatic retry: a `failed` row stays visible to staff, as today. Spec 004 allowed a retry by the
       scheduled job, but a retry a day later would be worse than staff calling the guest.
 20. **Message content.**
-    - Every booking email ends with: "Your contact details are erased automatically 24 hours after your visit.
+    - Every booking email ends with: "Your contact details are erased automatically within 24 hours after your visit.
       Privacy: <link>".
     - `EMAIL_FROM` is the sender. There is no reply-to; the body already carries the restaurant's phone.
 21. **Auth emails** (invites, recovery and sign-in links) keep going through Supabase Auth SMTP (spec 010).
@@ -251,16 +310,23 @@ anonymous, for stats and the activity feed.
       - when joining the queue: name, an optional phone and party size;
       - for staff: email, display name, and the activity on orders and tables.
     - **Why:** to confirm the visit and contact the guest about it, and to run the restaurant.
+    - **Who processes it:** the hosting, database and email providers. They are named from settings at phase 15, like
+      the operator, and until then described by role ("our hosting provider", "our database provider", "our email
+      provider").
     - **How long:**
-      - guest contact details are erased automatically within 25 hours after the visit ends, or after it is cancelled,
+      - guest contact details are erased automatically within 24 hours after the visit, or after it is cancelled,
         declined or a no-show. Only initials remain, with the time and party size, for the restaurant's statistics;
       - staff activity is kept for 12 months (spec 006, amendment 1);
-      - rate-limit records keep a one-way hash of the IP or email for at most 24 hours after their window;
+      - rate-limit records keep a one-way hash (HMAC) of the IP or email, which is pseudonymous personal data, for at
+        most 24 hours after their window;
       - accounts are kept until they are deleted;
       - backups keep data until they expire. The hosting provider's backup window is filled in at deploy (phase 15),
         and until then the text reads "until the backups expire".
     - **Earlier deletion:** a guest asks the restaurant, by the phone on its page, and the restaurant erases the
       details at once (AC 6). Staff ask the platform contact (Q2).
+    - **Your rights:** access, correction and deletion of your data, and a complaint to the data protection authority
+      (in Romania, ANSPDCP). A guest's deletion request goes through the restaurant (AC 6), because the restaurant is
+      the controller.
     - **Cookies:** only strictly necessary ones (the sign-in session and the `/manage` unlock token), so there is no
       cookie banner. The theme choice is stored on the device, not in a cookie.
     - **Push:** a queue notification subscription is erased with the queue entry.
@@ -274,12 +340,13 @@ anonymous, for stats and the activity feed.
     - the operator and contact (Q2), and a "Last updated" date.
 24. **Consent wording.**
     - Under the booking form's and the queue join form's submit button: "We use your details only for this visit and
-      erase them 24 hours after it. Privacy · Terms". The text is plain links, not a checkbox: the legal basis is the
-      visit itself, not consent.
+      erase them within 24 hours after it. Privacy · Terms". The text is plain links, not a checkbox: the legal basis
+      is the visit itself, not consent.
     - The platform landing page footer links both pages.
 25. **Text ownership.** The texts live in `lib/copy/legal.ts`, so phase 14 can translate them. The operator name and
-    contact come from `LEGAL_OPERATOR_NAME` and `LEGAL_CONTACT_EMAIL` (Q2). Until they are set, the pages say "the
-    platform operator" and leave out the contact line.
+    contact come from `LEGAL_OPERATOR_NAME` and `LEGAL_CONTACT_EMAIL` (Q2), and the named providers of "Who processes
+    it" from `LEGAL_PROCESSORS` (for example `hosting=…;database=…;email=…`). Until they are set, the pages say "the
+    platform operator", leave out the contact line, and describe the providers by role.
 
 ### F. PWA (007d)
 
@@ -307,6 +374,11 @@ anonymous, for stats and the activity feed.
     - On iPad Safari it shows "Add to Home Screen" with the same Share hint.
     - Nothing shows once the app runs standalone.
 29. **Service worker caching** (`public/sw.js`, extending spec 005's file).
+    - **Scope of the fetch handler.** The worker sits at `/`, so it sees every path of the origin, including the public
+      menu, which doesn't register it. The fetch handler therefore acts only on the tenant's `/pos` and `/manage`
+      paths (path and subdomain forms), on the queue live page (`/queue/<token>`), and on the static files below. It
+      passes every other request through untouched (no `respondWith`), so the cache policy and the offline fallback
+      never apply to guest pages. The policy is a pure function, tested in Vitest, including a public path.
     - Cache-first for `/_next/static/*`, the icons and `/offline.html`. These files are immutable or static.
     - Never cached: HTML pages, RSC payloads, Server Action responses, API or Supabase calls, any non-GET request, and
       any response with `Cache-Control: no-store`, which includes the tenant-closed 503 of spec 009, amendment 3.
@@ -352,11 +424,23 @@ anonymous, for stats and the activity feed.
     - A table opened offline shows on the map as "Opening…".
 34. **Replay.**
     - Starts on the `online` event, then retries every 15 seconds while items remain and the device is online.
+    - **One replayer per device:** the replay loop runs inside `navigator.locks.request('pos-replay:<tenant>:<user>')`,
+      so two POS tabs of the same user never replay the same queue at once. A Vitest test runs two replayers.
     - Runs strictly in creation order, one at a time, through the same Server Actions as online.
-      - Every replayable action is idempotent for its client key. `pos_add_line` already takes a `client_key` (POS07
-        on a different payload). `pos_open_order` returns the open order of the table. A draft line already removed,
-        or an order with nothing left to send, counts as done.
-      - Where an action has no idempotency today, 007a adds a `p_client_key` with the same POS07 rule.
+      - Replay calls the action reference from the **current** bundle, by its name in the queue item, never a stored
+        Server Action id: ids change between deployments, and an item replayed after a deploy would otherwise fail.
+    - **Idempotency, action by action:**
+      - `pos_add_line`: its existing `p_client_key` (unique per tenant; POS07 when reused with a different payload).
+      - Quantity and note changes (`pos_edit_line`): absolute values, so a replay sets the same value again.
+      - `pos_remove_line`: a draft line that is already gone counts as done.
+      - `pos_send_order`: an order with nothing left to send counts as done.
+      - `pos_open_order` is the one action that needs a key. 007a adds `p_client_key uuid default null` and stores
+        it on `orders.client_key` (nullable, unique per tenant where set):
+        - if the table's open order was created with the same key, it is returned (a replay);
+        - if a **different** open order is on the table, the call raises POS17 (`table_opened_elsewhere`, free; POS16
+          is the last used) with that order's id, and the item goes to "Needs attention" (AC 35). It never joins that
+          order silently;
+        - online calls (no key) keep today's behaviour of returning the table's open order.
     - A line added to an order opened offline refers to it by the open item's client key; replay maps it to the
       server id.
     - After the last item the POS reloads its snapshot, and Realtime takes over.
@@ -365,6 +449,10 @@ anonymous, for stats and the activity feed.
     - When the server refuses an item, it moves to "Needs attention", with the server's message and Retry and Discard.
       This covers an item turned off, an order closed or cancelled on another device, a plan without the POS, a
       deactivated restaurant and a duplicate key.
+    - **A table opened on another device** while this one was offline: the open-order item shows "Table N was opened
+      on another device", with "Add to that order" and "Discard". "Add to that order" maps the offline order's client
+      key to that open order and continues; "Discard" drops the open item and the items that depend on it, after a
+      confirm that says how many. Nothing is merged without that choice.
     - Later items for the same order wait until it is resolved. Items for other orders continue.
     - An expired session pauses the replay and shows "Sign in again to send N changes". The items are kept for the
       same user.
@@ -379,7 +467,8 @@ anonymous, for stats and the activity feed.
 37. **README "Launch preparation (phase 11)"** covers:
     - the jobs and their `psql` lines;
     - the environment variables: `RATE_LIMIT_SECRET`, `RESEND_API_KEY`, `EMAIL_FROM`, `MAILPIT_URL`,
-      `LEGAL_OPERATOR_NAME`, `LEGAL_CONTACT_EMAIL`, and the `SUPABASE_DB_URL` secret;
+      `LEGAL_OPERATOR_NAME`, `LEGAL_CONTACT_EMAIL`, `LEGAL_PROCESSORS`, and the `SUPABASE_DB_URL` secret (the
+      session-mode pooler URL, AC 16);
     - the limits table;
     - what offline does and doesn't do;
     - how to install the POS;
@@ -398,32 +487,40 @@ anonymous, for stats and the activity feed.
 ### pgTAP
 
 - **`029_guest_erasure.test.sql`**
-  - **Timing:**
-    - a booking 25 hours after `ends_at` is erased; one 23 hours after it is not;
-    - a cancelled booking 25 hours after `updated_at` is erased, even when it is for next month;
+  - **Timing (boundaries: 22 hours after the end is kept, 24 hours is erased):**
+    - a seated booking 24 hours after `closed_at` is erased; one 22 hours after it is kept;
+    - a cancelled booking 24 hours after `closed_at` is erased, even when it is for next month;
+    - a cancelled booking whose `updated_at` was moved by a later write is still erased from `closed_at`;
     - a no-show and a declined booking are erased;
-    - a `booked` or `requested` booking nobody closed is erased 25 hours after `ends_at`;
-    - a closed queue entry 25 hours after `closed_at`, and a lazily expired waiting entry 25 hours after `expires_at`,
-      are erased;
-    - a future booking and a waiting entry are untouched.
+    - a `booked` or `requested` booking nobody closed is erased 24 hours after `ends_at`, and kept at 22;
+    - a closed queue entry 24 hours after `closed_at`, and a lazily expired waiting entry 24 hours after `expires_at`,
+      are erased; at 22 hours both are kept;
+    - a future booking and a waiting entry are untouched;
+    - `closed_at` is set by each of the five definers of AC 2, and the backfill fills it from the last final event.
   - **Initials:** the cases of AC 3, run through `private.initials`.
   - **No personal data left:**
     - nothing remains: the original name, phone, email or note appears nowhere in the erased row's `row_to_json`, in
       its events or in its notifications;
+    - a booking cancelled with a reason that contains the guest's name ("Ana Pop called, can't come"): after erasure
+      the event's `details` is `{"reason_erased": true}` and the name is in no event and no notification;
     - the push subscription is null.
   - **Outbox:**
-    - notifications 25 hours after creation in a final state are redacted; a `queued` one is not;
-    - the notifications of an erased row are redacted in the same run.
+    - notifications 24 hours after creation in a final state are redacted; at 22 hours they are kept; a `queued` one
+      of a booking that hasn't ended is not;
+    - the notifications of an erased row are redacted in the same run;
+    - a `queued` message of an erased booking ends `failed` with `last_error = 'erased'` and redacted;
+    - a `sending` message is left alone and redacted by the next run.
   - **Runs:**
     - the second run erases nothing (count 0);
     - each run writes one `maintenance_runs` row whose `counts` holds numbers only;
-    - the triggers refuse an update that clears `erased_at` or `redacted_at`.
+    - the triggers refuse an update that clears `erased_at` or `redacted_at`, a change to `name`, `phone`, `email` or
+      `note` on an erased row, and a change to `recipient` or `params` on a redacted one.
   - **Guest lookups:** `reservation_lookup` and `queue_live` return `ended` and no personal field for an erased row.
   - **Erase now:**
     - an owner and a manager can erase an ended booking;
     - a future booking is refused (RS012);
     - a waiter or host is refused (42501), and so is tenant B's owner on tenant A's row;
-    - each call writes an `erased` event.
+    - each call writes an `erased` event and redacts that booking's notifications.
   - **Grants:** `anon` and `authenticated` can't execute `erase_guest_data`, `prune_expired_data` or `initials`.
 - **`030_rate_limits_maintenance.test.sql`**
   - **`rate_limit_take`:**
@@ -431,10 +528,12 @@ anonymous, for stats and the activity feed.
     - a new window starts at 0;
     - two keys or buckets are independent;
     - a key that isn't 32 bytes is refused;
-    - only `service_role` can execute it.
+    - only `service_role` can execute it: `public`, `anon` and `authenticated` can't;
+    - `window_start` is the fixed-window boundary of AC 12.
   - **`private.rate_limits` and `private.maintenance_runs`:** no client grants.
   - **`prune_expired_data`:** it deletes each kind of old row it covers, keeps the fresh ones, and returns the counts.
-  - **Idempotency:** the new `p_client_key` parameters (AC 34) follow the POS07 rule.
+  - **`pos_open_order` with `p_client_key`:** the same key returns the same order; a different open order on the
+    table raises POS17; no key keeps today's behaviour.
 - **Existing tests:** 004 and 016 are updated for the relaxed constraints (AC 7), and for the `erased` event value and
   the `ended` lookup state.
 
@@ -455,10 +554,12 @@ anonymous, for stats and the activity feed.
   - ordering and the client-key mapping;
   - the per-user isolation;
   - the 200-item and 12-hour rules;
-  - conflict blocking per order;
+  - conflict blocking per order, and the "opened on another device" choice;
+  - two replayers under the Web Lock: each item is sent once, in order;
+  - replay resolves actions by name from the current bundle;
   - delete on sign-out.
 - **Service worker:** the cache policy, run as pure functions, as spec 005 does for `parsePayload`. Nothing is cached
-  for HTML, RSC, POST or `no-store`.
+  for HTML, RSC, POST or `no-store`. A public path (the menu) is passed through untouched.
 - **`legal.ts`:** the operator fallback.
 
 ### Playwright (desktop and tablet unless noted)
@@ -488,6 +589,9 @@ anonymous, for stats and the activity feed.
     changes, and the lines show "Not sent". Going online empties the banner, the kitchen display shows the ticket
     once, and a second replay sends nothing twice.
   - **Conflict:** an item turned off by a manager while the waiter is offline ends in "Needs attention".
+  - **Table opened elsewhere:** a second browser context opens the table while the first is offline; the first ends
+    in "Needs attention" with "Table N was opened on another device", and "Add to that order" puts its lines on that
+    order.
   - **Shared tablet:** another user signing in on the same context doesn't replay the first user's items.
 - **Maintenance:** run in CI as `psql` steps, not Playwright (AC 16).
 
@@ -521,30 +625,32 @@ header and order screen layout already built. Nothing in the screens conflicts w
 
 | Object | Change | Read by | Written by |
 | --- | --- | --- | --- |
-| `public.reservations` | `erased_at`; `phone` nullable for erased rows; email-channel check relaxed | as today | definers; `erase_guest_data`, `reservation_erase_guest` |
-| `public.queue_entries` | `erased_at`; name kept as initials | as today | definers; `erase_guest_data` |
+| `public.reservations` | `erased_at`; `closed_at` (set by the five final-state definers, backfilled from events); `phone` nullable for erased rows; email-channel check relaxed; partial indexes on `closed_at` and `ends_at` where `erased_at is null`; guard trigger | as today | definers; `erase_guest_data`, `reservation_erase_guest` |
+| `public.queue_entries` | `erased_at`; name kept as initials; partial indexes on `closed_at` and `expires_at` where `erased_at is null`; guard trigger | as today | definers; `erase_guest_data` |
 | `public.queue_entry_secrets` | `push_subscription` cleared at erasure | as today | as above |
-| `public.notifications` | `redacted_at`; `recipient` check relaxed; `params` cleared | as today; "Address erased" | `erase_guest_data` |
-| `reservation_events` | new action `erased` | as today | `reservation_erase_guest` |
+| `public.notifications` | `redacted_at`; `recipient` check relaxed; `params` cleared; guard trigger | as today; "Address erased"; `deliver` claims only unredacted rows | `erase_guest_data`, `reservation_erase_guest` |
+| `reservation_events` | new action `erased`; `details.reason` replaced by `{"reason_erased": true}` at erasure | as today | `reservation_erase_guest`, `erase_guest_data` |
+| `public.orders` | `client_key uuid` (nullable, unique per tenant where set) | as today | `pos_open_order` |
+| `public.pos_open_order` | new `p_client_key uuid default null`; POS17 for a different open order | as today | — |
 | `private.rate_limits` | new: `bucket`, `key_hash` (32 bytes), `window_start`, `hits` | nobody | `rate_limit_take` (service role), `prune_expired_data` |
 | `private.maintenance_runs` | new: `job`, `started_at`, `finished_at`, `counts` | nobody (README query) | the job functions |
 | `public.rate_limit_take` | new | service role only | — |
 | `private.initials`, `private.erase_guest_data`, `private.prune_expired_data` | new | database owner (psql) | — |
 | `public.reservation_erase_guest` | new | owner and manager of the tenant | — |
-| `pos_*` replayable actions | a `p_client_key` added where missing (AC 34) | as today | — |
 
 Every new table is outside tenant data (`private`, no `tenant_id`) and has no client grants, which pgTAP 030 proves.
 `reset_demo_tenant` is unchanged (AC 9).
 
-New error codes: RS012 (`booking_not_ended`) and the app-level `RATE_LIMITED`. 007a checks the number is free.
+New error codes: RS012 (`booking_not_ended`; RS011 is the last used), POS17 (`table_opened_elsewhere`; POS16 is the
+last used) and the app-level `RATE_LIMITED`.
 
 New environment variables:
 - `RATE_LIMIT_SECRET`, required;
 - `RESEND_API_KEY` and `EMAIL_FROM`, optional (Q1);
 - `MAILPIT_URL`, local and CI only;
-- `LEGAL_OPERATOR_NAME` and `LEGAL_CONTACT_EMAIL`, optional (Q2).
+- `LEGAL_OPERATOR_NAME`, `LEGAL_CONTACT_EMAIL` and `LEGAL_PROCESSORS`, optional (Q2, AC 25).
 
-New repository secret: `SUPABASE_DB_URL`, set in phase 15.
+New repository secret: `SUPABASE_DB_URL`, the Supavisor session-mode pooler URL (AC 16), set in phase 15.
 
 ## PR split
 
@@ -552,7 +658,8 @@ Each PR stays under 50 files.
 
 - **007a, database (about 14 files):**
   - migrations for erasure, the erase-now function, the outbox redaction, the rate-limit store, the maintenance
-    jobs and runs, and the `p_client_key` additions;
+    jobs and runs, `reservations.closed_at` with its backfill and indexes, the guard triggers, the `deliver` claim
+    filter, and `orders.client_key` with the `pos_open_order` key;
   - pgTAP 029 and 030, plus the updates to 004 and 016;
   - `db.types.ts`, shared Zod schemas, `RATE_LIMITS`, and the error codes.
 - **007b, rate limiting (about 35 files):**
@@ -598,15 +705,18 @@ Each PR stays under 50 files.
 - If abuse grows past the IP limits, a CAPTCHA can be added to the booking and queue forms. It would be a new
   dependency, behind the same limiter check.
 
-## Open questions
+## Owner choices (decided 2026-12-26; Q1/Q2 recommended answers, owner's 24h runs out 2026-12-27)
 
-- **Q1. Email provider (Q-D left it unnamed).**
-  - Recommended: Resend, called through its HTTP API with `fetch`, so no new package is needed.
-  - Its SMTP serves Supabase Auth in phase 15.
-  - Any provider with an HTTP send API fits the same adapter.
-- **Q2. Operator identity on the legal pages.**
-  - Which name and privacy contact email should `/privacy` and `/terms` show, and does the owner want the texts
-    reviewed by a lawyer before real tenants?
-  - Recommended: the pages read `LEGAL_OPERATOR_NAME` and `LEGAL_CONTACT_EMAIL`, which are set in phase 15, and show
-    "the platform operator" until then.
-  - The owner approves the wording in the 007c PR. A legal review stays an item in #117 before the first real tenant.
+Both reviewers accepted every draft choice, with the edits applied above. Q1 and Q2 were put to the owner; until the
+owner answers (the 24-hour rule ends on 2026-12-27), the work goes ahead on the recommended answers. A different answer
+from the owner is applied as an edit to this spec.
+
+- **Q1. Email provider:** Resend, called through its HTTP API with `fetch` (no new package), in Resend's EU region.
+  The adapter stays provider-neutral. The Mailpit branch of AC 18 stays, so the e2e privacy-line check runs. Resend's
+  SMTP serves Supabase Auth in phase 15.
+- **Q2. Operator identity on the legal pages:** `LEGAL_OPERATOR_NAME`, `LEGAL_CONTACT_EMAIL` and `LEGAL_PROCESSORS`
+  are set in phase 15; until then the pages say "the platform operator" and describe the providers by role. The owner
+  approves the wording in the 007c PR. A legal review stays an item in #117 before the first real tenant.
+- **Accepted draft choices:** hourly erasure (with the single "within 24 hours" promise of AC 2), the "Erase guest
+  details" button, the service-role limiter with ADR 0021, admin re-auth bound to the session, the maintenance
+  workflow skipping until phase 15, old `held` messages never sent, no cookie banner, and the offline scope.

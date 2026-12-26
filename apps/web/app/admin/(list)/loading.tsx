@@ -1,4 +1,5 @@
 import { AdminHeaderSkeleton } from "@/components/admin/AdminHeaderSkeleton";
+import { PlatformOverviewSkeleton } from "@/components/admin/usage/PlatformOverviewSkeleton";
 import { TENANT_COLUMNS } from "@/components/admin/tenantColumns";
 import { DataTableSkeleton, LoadingRegion, Skeleton } from "@/components/ui";
 
@@ -23,6 +24,7 @@ export default function AdminLoading() {
           </div>
           <Skeleton.Block radius="pill" className="h-12 w-44" />
         </div>
+        <PlatformOverviewSkeleton />
         <div className="flex flex-wrap items-end gap-3">
           <div className="flex min-w-0 flex-1 basis-64 flex-col gap-1.5">
             <Skeleton.Line text="body-sm" width={40} />

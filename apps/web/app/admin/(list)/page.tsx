@@ -1,8 +1,11 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
+import { Suspense } from "react";
 import { connection } from "next/server";
 import { AdminHeader } from "@/components/admin/AdminHeader";
+import { PlatformOverview } from "@/components/admin/usage/PlatformOverview";
+import { PlatformOverviewSkeleton } from "@/components/admin/usage/PlatformOverviewSkeleton";
 import { TenantList } from "@/components/admin/TenantList";
 import { TenantPager } from "@/components/admin/TenantPager";
 import { TenantSearch } from "@/components/admin/TenantSearch";
@@ -41,6 +44,9 @@ export default async function AdminHomePage({ searchParams }: PageProps<"/admin"
             {ADMIN_COPY.tenants.newRestaurant}
           </Link>
         </header>
+        <Suspense fallback={<PlatformOverviewSkeleton />}>
+          <PlatformOverview admin={admin} />
+        </Suspense>
         <TenantSearch query={params.search} status={params.status} billing={params.billing} />
         <TenantList
           tenants={rows}

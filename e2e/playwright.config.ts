@@ -3,7 +3,7 @@ const PORT = process.env.E2E_PORT ?? "3000";
 const BASE_URL = `http://localhost:${PORT}`;
 
 // POS specs write orders on shared tables, so they run only in the `pos` project, after its setup.
-const POS_FILES = /(^|\/)pos([.-][\w-]+)?\.(spec|setup)\.ts$/;
+const POS_FILES = /(^|\/)(pos([.-][\w-]+)?|offline-orders)\.(spec|setup)\.ts$/;
 // The demo plan switch changes bistro's plan, and the sample floor guard checks the end state, so they run
 // alone after everything else (a deliberate deviation from the spec's wording: bistro staff specs stay in
 // `desktop`/`tablet`/`pos`, all of which assume Full, and nothing changes the plan until they have finished) (projects `demo-switch`, then `sample-floor-guard`).
@@ -52,7 +52,7 @@ export default defineConfig({
     // sharing the global worker pool never touch the same rows.
     {
       name: "pos",
-      testMatch: /(^|\/)pos(-[\w-]+)?\.spec\.ts$/,
+      testMatch: /(^|\/)(pos(-[\w-]+)?|offline-orders)\.spec\.ts$/,
       fullyParallel: false,
       dependencies: ["pos-setup", "sample-floor-setup"],
       use: { ...devices["Desktop Chrome"] },

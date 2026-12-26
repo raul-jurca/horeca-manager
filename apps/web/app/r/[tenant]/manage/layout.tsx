@@ -25,7 +25,7 @@ export default async function ManageLayout({
   // Supabase's session check reads Date.now(); wait for a real request first.
   await connection();
   const { tenant: slug } = await params;
-  const { tenant, displayName, role, features, planCode } = await requireFeature(
+  const { tenant, user, displayName, role, features, planCode } = await requireFeature(
     slug,
     "menu_admin",
     areaRoles("manage"),
@@ -57,6 +57,7 @@ export default async function ManageLayout({
         role={role}
         features={features}
         inManage
+        offlineScope={{ tenantId: tenant.id, userId: user.id }}
       />
       <main className="mx-auto w-full max-w-5xl flex-1 px-5 py-6 sm:px-8">{children}</main>
     </>

@@ -289,6 +289,18 @@ describe("openOrder defaults", () => {
       p_table_id: TABLE,
     });
   });
+
+  it("passes the offline queue's key on, so a replay returns its order and another open order is POS17 (spec 007 AC 34)", async () => {
+    m.rpc.mockResolvedValue({ data: orderRow, error: null });
+    const key = "5d1ff7ee-0000-4000-8000-000000000001";
+    await openOrder("bistro", { table_id: TABLE, guest_count: 3, client_key: key });
+    expect(m.rpc).toHaveBeenCalledWith("pos_open_order", {
+      p_tenant_id: TENANT,
+      p_table_id: TABLE,
+      p_guest_count: 3,
+      p_client_key: key,
+    });
+  });
 });
 
 describe("stale version", () => {

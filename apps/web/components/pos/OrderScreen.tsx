@@ -3,7 +3,7 @@
 import type { OrderLine, TenantRole } from "@repo/shared";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   addLine,
   cancelOrder,
@@ -29,7 +29,12 @@ import {
   buttonClasses,
   cn,
 } from "@/components/ui";
+import { pwaCopy } from "@/lib/copy/pwa";
 import { deriveTableState, TABLE_STATE_LABELS } from "@/lib/domain/table-state";
+import { isNetworkError } from "@/lib/offline/network";
+import { applyQueue, isQueuedId, queuedKey } from "@/lib/offline/overlay";
+import { orderRefOf } from "@/lib/offline/queue";
+import type { NewQueueItem } from "@/lib/offline/types";
 import { posError } from "@/lib/pos/errors";
 import type { PosActionResult, PosMenuItem, PosOrderDetail } from "@/lib/pos/types";
 import { useTenantChannel } from "@/lib/realtime/use-tenant-channel";
@@ -38,6 +43,7 @@ import { MenuPicker } from "./MenuPicker";
 import { orderByline } from "@/lib/copy/pos";
 import { OpenOrderForm } from "./OpenOrderForm";
 import { OrderPanel } from "./OrderPanel";
+import { useOffline } from "./offline/OfflineProvider";
 import { VoidDialog } from "./VoidDialog";
 import { orderControls, roleMayToggleAvailable, roleMayWrite } from "./order-rules";
 import { pluralize } from "./table-view";
@@ -46,6 +52,15 @@ import { pluralize } from "./table-view";
 const RELOAD_ON = new Set(["stale_version", "order_not_open", "invalid_transition", "not_found"]);
 
 type Op = (detail: PosOrderDetail) => Promise<PosActionResult<unknown>>;
+
+/**
+ * What a write becomes when it goes through the offline queue (spec 007 AC 31): a new queued item, or a change to a queued
+ * "add" that has not reached the server (its line has no server id yet), or removing that add.
+ */
+type Queued =
+  | { kind: "enqueue"; item: NewQueueItem }
+  | { kind: "patch"; key: string; patch: { quantity?: number; note?: string | null } }
+  | { kind: "drop"; key: string };
 
 /**
  * The order screen of one table. The server renders the first detail; every write goes through a
@@ -64,6 +79,7 @@ export function OrderScreen({
   mapHref: string;
 }) {
   const router = useRouter();
+  const offline = useOffline();
   const tableId = initial.table.id;
   const [detail, setDetail] = useState(initial);
   const [error, setError] = useState<string | null>(null);
@@ -73,6 +89,10 @@ export function OrderScreen({
   const [confirmCancel, setConfirmCancel] = useState(false);
   const [sending, setSending] = useState(false);
   const [cancelling, setCancelling] = useState(false);
+  const offlineRef = useRef(offline);
+  useEffect(() => {
+    offlineRef.current = offline;
+  });
   const latest = useRef(initial);
   const queue = useRef<Promise<unknown>>(Promise.resolve());
 
@@ -94,8 +114,10 @@ export function OrderScreen({
         latest.current = res.data;
         setDetail(res.data);
         setError(null);
-      } catch {
-        setError(posError("internal").message);
+      } catch (e) {
+        // The network failing is "offline" (the banner says so), not an error of this screen.
+        if (isNetworkError(e)) offlineRef.current.reportNetworkFailure();
+        else setError(posError("internal").message);
       }
     };
     const next = reloads.current.then(load);
@@ -109,12 +131,42 @@ export function OrderScreen({
     onSubscribed: reload,
   });
 
+  // A change replay sent: the screen shows the server's data again.
+  const replayedAt = offline.replayedAt;
+  useEffect(() => {
+    if (replayedAt > 0) void reload();
+  }, [replayedAt, reload]);
+
+  // The server's detail with this table's queued changes laid over it (spec 007 AC 33).
+  const overlay = useMemo(() => applyQueue(detail, offline.items), [detail, offline.items]);
+
+  const applyQueued = useCallback(
+    async (q: Queued): Promise<string | null> => {
+      if (q.kind === "enqueue") {
+        const res = await offline.enqueue(q.item);
+        return res.ok ? null : res.message;
+      }
+      const done =
+        q.kind === "patch" ? await offline.patchAdd(q.key, q.patch) : await offline.dropAdd(q.key);
+      return done ? null : pwaCopy.offline.busy;
+    },
+    [offline],
+  );
+
   // Queue a write; resolves to an error message or null. Reloads afterwards either way.
+  // `queued` says how the same write goes into the offline queue: used when the device is offline, when changes of this
+  // table are already waiting (so order is kept), and when the call fails because the network does.
   const run = useCallback(
-    (op: Op, report = true): Promise<string | null> => {
+    (
+      op: Op,
+      report = true,
+      queued?: (current: ReturnType<typeof applyQueue>) => Queued | null,
+    ): Promise<string | null> => {
       setPending((n) => n + 1);
       if (report) setError(null);
       const task = queue.current.then(async (): Promise<string | null> => {
+        const fallback = queued?.(applyQueue(latest.current, offline.getItems())) ?? null;
+        if (fallback && offline.shouldQueue(tableId)) return applyQueued(fallback);
         try {
           const res = await op(latest.current);
           if (!res.ok) {
@@ -123,7 +175,11 @@ export function OrderScreen({
           }
           await reload();
           return null;
-        } catch {
+        } catch (e) {
+          if (fallback && isNetworkError(e)) {
+            offline.reportNetworkFailure();
+            return applyQueued(fallback);
+          }
           return posError("internal").message;
         }
       });
@@ -134,32 +190,79 @@ export function OrderScreen({
         return message;
       });
     },
-    [reload],
+    [reload, offline, tableId, applyQueued],
   );
 
-  const { order, lines, table } = detail;
+  const { order, lines, table } = overlay.detail;
   const controls = orderControls(role, order, lines);
   const busy = pending > 0;
   const state = deriveTableState(order ? { ...order, lines } : null);
 
+  // The item a queued change is made of. `orderRef` is `id:…`, or `key:…` while the order is only an open item.
+  const itemOf = (
+    current: ReturnType<typeof applyQueue>,
+    key: string,
+    action: NewQueueItem["action"],
+    input: Record<string, unknown>,
+  ): NewQueueItem | null => {
+    if (!current.orderRef || !current.detail.order) return null;
+    const ref = current.orderRef.startsWith("key:")
+      ? { order_key: current.orderRef.slice(4) }
+      : { order_id: current.detail.order.id };
+    return {
+      key,
+      action,
+      input: action === "editLine" || action === "removeLine" ? input : { ...ref, ...input },
+      tableId,
+      tableLabel: current.detail.table.label,
+      orderRef: current.orderRef,
+    };
+  };
+  const enqueueOf = (item: NewQueueItem | null): Queued | null =>
+    item ? { kind: "enqueue", item } : null;
+
   // Tapping an item adds one; a second tap on the same plain draft raises its quantity.
-  const addItem = (item: PosMenuItem) =>
-    void run((d) => {
-      if (!d.order) return Promise.resolve({ ok: false, error: posError("order_not_open") });
-      const same = d.lines.find(
-        (l) => l.status === "draft" && l.menu_item_id === item.id && l.note === null,
-      );
-      if (same && same.quantity < 99) {
-        return editLine(slug, { line_id: same.id, quantity: same.quantity + 1, note: null });
-      }
-      return addLine(slug, {
-        order_id: d.order.id,
-        menu_item_id: item.id,
-        quantity: 1,
-        note: null,
-        client_key: crypto.randomUUID(),
-      });
-    });
+  const addItem = (item: PosMenuItem) => {
+    const key = crypto.randomUUID(); // the same key online and, after a network failure, in the queue
+    void run(
+      (d) => {
+        if (!d.order) return Promise.resolve({ ok: false, error: posError("order_not_open") });
+        const same = d.lines.find(
+          (l) => l.status === "draft" && l.menu_item_id === item.id && l.note === null,
+        );
+        if (same && same.quantity < 99) {
+          return editLine(slug, { line_id: same.id, quantity: same.quantity + 1, note: null });
+        }
+        return addLine(slug, {
+          order_id: d.order.id,
+          menu_item_id: item.id,
+          quantity: 1,
+          note: null,
+          client_key: key,
+        });
+      },
+      true,
+      (current) => {
+        const same = current.detail.lines.find(
+          (l) => l.status === "draft" && l.menu_item_id === item.id && l.note === null,
+        );
+        if (same && same.quantity < 99) {
+          return isQueuedId(same.id)
+            ? { kind: "patch", key: queuedKey(same.id), patch: { quantity: same.quantity + 1 } }
+            : enqueueOf(
+                itemOf(current, crypto.randomUUID(), "editLine", {
+                  line_id: same.id,
+                  quantity: same.quantity + 1,
+                  note: null,
+                }),
+              );
+        }
+        return enqueueOf(
+          itemOf(current, key, "addLine", { menu_item_id: item.id, quantity: 1, note: null }),
+        );
+      },
+    );
+  };
 
   // Run an action that needs the open order and its current version.
   const onOrder =
@@ -169,30 +272,60 @@ export function OrderScreen({
         ? fn(d.order.id, d.order.version)
         : Promise.resolve({ ok: false as const, error: posError("order_not_open") });
 
+  // A line the queue has not sent yet has no server id: its quantity and note are changed on its queued "add".
+  const editQueued = (
+    line: OrderLine,
+    next: (cur: OrderLine) => { quantity: number; note: string | null },
+  ) =>
+    void run(
+      (d) => {
+        const cur = d.lines.find((l) => l.id === line.id);
+        if (!cur) return Promise.resolve({ ok: false, error: posError("not_found") });
+        const { quantity, note } = next(cur);
+        return editLine(slug, { line_id: cur.id, quantity, note });
+      },
+      true,
+      (current) => {
+        const cur = current.detail.lines.find((l) => l.id === line.id);
+        if (!cur) return null;
+        const values = next(cur);
+        return isQueuedId(cur.id)
+          ? { kind: "patch", key: queuedKey(cur.id), patch: values }
+          : enqueueOf(
+              itemOf(current, crypto.randomUUID(), "editLine", { line_id: cur.id, ...values }),
+            );
+      },
+    );
+
   const handlers = {
     // Values are resolved from the latest detail inside the queued op, so two quick taps add up.
     onQuantity: (line: OrderLine, delta: number) =>
-      void run((d) => {
-        const cur = d.lines.find((l) => l.id === line.id);
-        if (!cur) return Promise.resolve({ ok: false, error: posError("not_found") });
-        const quantity = Math.min(99, Math.max(1, cur.quantity + delta));
-        return editLine(slug, { line_id: cur.id, quantity, note: cur.note });
-      }),
+      editQueued(line, (cur) => ({
+        quantity: Math.min(99, Math.max(1, cur.quantity + delta)),
+        note: cur.note,
+      })),
     onNote: (line: OrderLine, note: string | null) =>
-      void run((d) => {
-        const cur = d.lines.find((l) => l.id === line.id);
-        if (!cur) return Promise.resolve({ ok: false, error: posError("not_found") });
-        return editLine(slug, { line_id: cur.id, quantity: cur.quantity, note });
-      }),
-    onRemove: (line: OrderLine) => void run(() => removeLine(slug, { line_id: line.id })),
+      editQueued(line, (cur) => ({ quantity: cur.quantity, note })),
+    onRemove: (line: OrderLine) =>
+      void run(
+        () => removeLine(slug, { line_id: line.id }),
+        true,
+        (current) =>
+          isQueuedId(line.id)
+            ? { kind: "drop", key: queuedKey(line.id) }
+            : enqueueOf(itemOf(current, crypto.randomUUID(), "removeLine", { line_id: line.id })),
+      ),
     onServed: (line: OrderLine) =>
       void run(() => setLineStatus(slug, { line_id: line.id, status: "served" })),
     onVoid: (line: OrderLine) => setVoidTarget(line),
     onSend: () => {
       setSending(true);
-      void run(onOrder((id, v) => sendOrder(slug, { order_id: id, expected_version: v }))).finally(
-        () => setSending(false),
-      );
+      void run(
+        onOrder((id, v) => sendOrder(slug, { order_id: id, expected_version: v })),
+        true,
+        // the version is read when the queue replays it: only the order is named
+        (current) => enqueueOf(itemOf(current, crypto.randomUUID(), "sendOrder", {})),
+      ).finally(() => setSending(false));
     },
     onToggleBill: () =>
       void run((d) =>
@@ -244,11 +377,15 @@ export function OrderScreen({
         <h1 className="text-title font-semibold text-ink">Table {table.label}</h1>
         {order ? (
           <span data-testid="order-byline" className="font-mono text-body text-ink-muted tn">
-            {orderByline(order.number, detail.openerName)}
+            {overlay.opening
+              ? pwaCopy.offline.openingHint
+              : orderByline(order.number, detail.openerName)}
           </span>
         ) : null}
         <span className="text-body text-ink-muted">{pluralize(table.seats, "seat")}</span>
-        <Badge tone={order ? "brand" : "success"}>{TABLE_STATE_LABELS[state]}</Badge>
+        <Badge tone={order ? "brand" : "success"}>
+          {overlay.opening ? pwaCopy.offline.opening : TABLE_STATE_LABELS[state]}
+        </Badge>
         <div className="ml-auto" role="status">
           {status === "live" ? (
             <Badge tone="success" icon={<CheckIcon size={14} />}>
@@ -269,9 +406,35 @@ export function OrderScreen({
           <OpenOrderForm
             seats={table.seats}
             busy={busy}
-            onOpen={(guestCount) =>
-              void run(() => openOrder(slug, { table_id: tableId, guest_count: guestCount }))
-            }
+            onOpen={(guestCount) => {
+              const key = crypto.randomUUID();
+              void run(
+                async () => {
+                  // The key makes a retry after a lost answer return this very order. Another device that opened the
+                  // table first (POS17) is not a conflict online: the table's open order is joined, as before.
+                  const res = await openOrder(slug, {
+                    table_id: tableId,
+                    guest_count: guestCount,
+                    client_key: key,
+                  });
+                  if (!res.ok && res.error.code === "table_opened_elsewhere")
+                    return openOrder(slug, { table_id: tableId, guest_count: guestCount });
+                  return res;
+                },
+                true,
+                () => ({
+                  kind: "enqueue",
+                  item: {
+                    key,
+                    action: "openOrder",
+                    input: { table_id: tableId, guest_count: guestCount },
+                    tableId,
+                    tableLabel: table.label,
+                    orderRef: orderRefOf.key(key),
+                  },
+                }),
+              );
+            }}
           />
         ) : (
           <EmptyState
@@ -305,11 +468,11 @@ export function OrderScreen({
           <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_24rem]">
             <div className={cn(view === "menu" ? "block" : "hidden", "lg:block")}>
               <MenuPicker
-                menu={detail.menu}
-                format={detail.format}
+                menu={overlay.detail.menu}
+                format={overlay.detail.format}
                 readOnly={!controls.canWrite}
                 onAdd={addItem}
-                canToggleAvailable={roleMayToggleAvailable(role)}
+                canToggleAvailable={roleMayToggleAvailable(role) && offline.online}
                 busy={busy}
                 onToggleAvailable={(item) =>
                   void run(() =>
@@ -327,11 +490,14 @@ export function OrderScreen({
               <OrderPanel
                 order={order}
                 lines={lines}
-                format={detail.format}
+                format={overlay.detail.format}
                 role={role}
                 busy={busy}
                 sending={sending}
                 handlers={handlers}
+                offline={!offline.online}
+                pendingLineIds={overlay.pendingLineIds}
+                sendQueued={overlay.sendQueued}
                 billHref={`${mapHref}/tables/${tableId}/bill`}
               />
             </div>

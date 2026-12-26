@@ -356,6 +356,60 @@ export async function ensureLoadingTables(): Promise<void> {
   if (res.error) throw new Error(`loading tables: ${res.error.message}`);
 }
 
+// The offline-orders spec (spec 007 AC 34, 35) writes orders on tables of its own in the Bistro "E2E" area. Four tests
+// run in two projects (desktop and tablet) side by side: 4 x 2 tables, none shared with another spec.
+export const OFFLINE_TABLES = Array.from({ length: 8 }, (_, i) => i + 1).map((n) => ({
+  id: `d0000000-0000-0000-0001-0000000000${70 + n}`,
+  label: `E2E-OF${n}`,
+}));
+
+/** Create the offline-orders tables when missing (service role, local only). Orders are cleared per test. */
+export async function ensureOfflineTables(): Promise<void> {
+  const db = serviceClient();
+  const res = await db.from("dining_tables").upsert(
+    OFFLINE_TABLES.map((t, i) => ({
+      id: t.id,
+      tenant_id: TENANT_ID.bistro,
+      area_id: BISTRO_E2E_AREA,
+      label: t.label,
+      seats: 4,
+      shape: "square",
+      width: 1,
+      height: 1,
+      pos_x: i,
+      pos_y: 4,
+    })),
+    { onConflict: "id", ignoreDuplicates: true },
+  );
+  if (res.error) throw new Error(`offline tables: ${res.error.message}`);
+}
+
+/** The lines of every order on a table, read with the service role (assertions only). */
+export async function linesOn(tableId: string) {
+  const db = serviceClient();
+  const orders = await db.from("orders").select("id").eq("table_id", tableId);
+  if (orders.error) throw new Error(orders.error.message);
+  if (orders.data.length === 0) return [];
+  const res = await db
+    .from("order_lines")
+    .select("id,order_id,menu_item_id,name,quantity,status,send_batch,client_key")
+    .in(
+      "order_id",
+      orders.data.map((o) => o.id as string),
+    );
+  if (res.error) throw new Error(res.error.message);
+  return res.data as {
+    id: string;
+    order_id: string;
+    menu_item_id: string;
+    name: string;
+    quantity: number;
+    status: string;
+    send_batch: number | null;
+    client_key: string;
+  }[];
+}
+
 /** Kitchen prepares and readies a line, then a waiter serves it: the order can then be closed. */
 export async function serveLines(slug: Slug, lineIds: string[]): Promise<void> {
   const waiter = await signedIn(`waiter@${slug}.demo`);

@@ -6,7 +6,6 @@ import { featuresForPath, roleMayOpen, roleMayOpenPath } from "@/lib/domain/staf
 import { tenantHref } from "@/lib/routing/tenant-path.server";
 import {
   Badge,
-  Button,
   CalendarIcon,
   ChefIcon,
   GridIcon,
@@ -17,6 +16,8 @@ import {
   UserIcon,
 } from "@/components/ui";
 import { InstallApp } from "@/components/pwa/InstallApp";
+import type { QueueScope } from "@/lib/offline/types";
+import { SignOutButton } from "./SignOutButton";
 import { StaffNavLinks } from "./StaffNavLinks";
 
 /**
@@ -28,6 +29,7 @@ import { StaffNavLinks } from "./StaffNavLinks";
  * - `displayName`: the member's display name (amendment 1), shown with the role. The chip links to
  *   "My account" (spec 010 AC 1).
  * - `role`: the user's role at this tenant, shown as a text badge.
+ * - `offlineScope`: the tenant and user ids; sign-out asks before it deletes that user's unsent offline changes.
  * - `inManage`: the header is shown on a `/manage` page. Then no link out of `/manage` is prefetched: in a
  *   production build the proxy cannot tell a prefetch from a real navigation (Next.js strips the prefetch headers
  *   before it), so a prefetched `/pos` page would revoke the manage token (spec 006 AC 3).
@@ -45,6 +47,7 @@ export async function StaffHeader({
   role,
   features,
   inManage = false,
+  offlineScope,
 }: {
   tenantName: string;
   tenantSlug: string;
@@ -52,6 +55,10 @@ export async function StaffHeader({
   role: TenantRole;
   features: readonly Feature[];
   inManage?: boolean;
+  /**
+   * Whose unsent offline changes (spec 007) sign-out must delete, after a confirm. Without it, sign-out is the plain form.
+   */
+  offlineScope?: QueueScope;
 }) {
   const candidates = [
     { path: "/pos", label: "POS", icon: <GridIcon />, show: true },
@@ -106,12 +113,7 @@ export async function StaffHeader({
             </Badge>
             <span className="max-w-[16rem] truncate">{displayName}</span>
           </Link>
-          <form action={signOut}>
-            <input type="hidden" name="tenant" value={tenantSlug} />
-            <Button type="submit" variant="outline" size="sm">
-              Sign out
-            </Button>
-          </form>
+          <SignOutButton action={signOut} tenantSlug={tenantSlug} scope={offlineScope} />
         </>
       }
     />

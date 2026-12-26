@@ -2,6 +2,7 @@ import type { CSSProperties } from "react";
 import { AlertIcon, CheckIcon, ClockIcon, ReceiptIcon, UserIcon, cn } from "@/components/ui";
 import { reservationsCopy } from "@/lib/copy/reservations";
 import { posCopy } from "@/lib/copy/pos";
+import { pwaCopy } from "@/lib/copy/pwa";
 import { tableDensity, type TableBox } from "@/lib/domain/map-geometry";
 import { TABLE_STATE_LABELS, type TableState } from "@/lib/domain/table-state";
 import type { PosMapTable } from "@/lib/pos/types";
@@ -34,7 +35,7 @@ export function TableShape({
   selected,
   onSelect,
 }: {
-  table: Pick<PosMapTable, "id" | "label" | "seats" | "shape" | "order">;
+  table: Pick<PosMapTable, "id" | "label" | "seats" | "shape" | "order" | "opening">;
   box: TableBox;
   state: TableState;
   elapsed: string | null;
@@ -43,11 +44,11 @@ export function TableShape({
   selected: boolean;
   onSelect: (tableId: string) => void;
 }) {
-  const Icon = STATE_ICONS[state];
+  const Icon = table.opening ? ClockIcon : STATE_ICONS[state];
   const { order } = table;
   const stool = table.shape === "stool";
   const wide = tableDensity(box.drawn) === "wide";
-  const stateWord = TABLE_STATE_LABELS[state];
+  const stateWord = table.opening ? pwaCopy.offline.opening : TABLE_STATE_LABELS[state];
   const hitStyle: CSSProperties = {
     left: box.hit.x,
     top: box.hit.y,

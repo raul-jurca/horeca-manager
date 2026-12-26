@@ -51,6 +51,9 @@ export async function openOrder(slug: string, input: unknown): Promise<PosAction
         p_tenant_id: tenantId,
         p_table_id: input.table_id,
         ...(input.guest_count === undefined ? {} : { p_guest_count: input.guest_count }),
+        // The key of a retry or of the offline queue (spec 007 AC 34): the same key returns the same order, another open
+        // order on the table is POS17. Without a key the table's open order is returned, as before.
+        ...(input.client_key === undefined ? {} : { p_client_key: input.client_key }),
       }),
   });
 }

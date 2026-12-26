@@ -11,6 +11,7 @@ import {
 import { reservationsCopy } from "@/lib/copy/reservations";
 import { TABLE_STATE_LABELS, type TableState } from "@/lib/domain/table-state";
 import { posCopy } from "@/lib/copy/pos";
+import { pwaCopy } from "@/lib/copy/pwa";
 import type { PosMapTable } from "@/lib/pos/types";
 
 const STATE_TONES: Record<TableState, BadgeTone> = {
@@ -31,6 +32,8 @@ export function TableSummary({
   orderHref,
   readOnly = false,
   reservedAt = null,
+  connected = true,
+  onOpenOffline,
   onClose,
 }: {
   table: PosMapTable | null;
@@ -41,6 +44,10 @@ export function TableSummary({
   readOnly?: boolean;
   /** "20:30" when a booking on this table starts soon. */
   reservedAt?: string | null;
+  /** The device can reach the server. Offline, the order screen can't load: a free table is opened in the queue instead. */
+  connected?: boolean;
+  /** Queue an open item for this free table (spec 007 AC 31). */
+  onOpenOffline?: () => void;
   onClose: () => void;
 }) {
   const base =
@@ -72,7 +79,12 @@ export function TableSummary({
           <p className="text-body-sm text-ink-muted">{posCopy.seats(table.seats)}</p>
         </div>
         <div className="flex items-center gap-2">
-          <Badge tone={STATE_TONES[state]}>{TABLE_STATE_LABELS[state]}</Badge>
+          <Badge
+            tone={table.opening ? "warning" : STATE_TONES[state]}
+            icon={table.opening ? <ClockIcon size={14} /> : undefined}
+          >
+            {table.opening ? pwaCopy.offline.opening : TABLE_STATE_LABELS[state]}
+          </Badge>
           <Button
             variant="ghost"
             size="icon"
@@ -109,7 +121,17 @@ export function TableSummary({
       ) : (
         <p className="mt-3 text-body text-ink-muted">{posCopy.summary.noOrder}</p>
       )}
-      {orderHref ? (
+      {!connected && orderHref ? (
+        table.opening ? (
+          <p className="mt-4 text-body-sm text-ink-muted">{pwaCopy.offline.openingHint}</p>
+        ) : !order && !readOnly && onOpenOffline ? (
+          <Button size="md" className="mt-4 w-full" onClick={onOpenOffline}>
+            {pwaCopy.offline.openOffline}
+          </Button>
+        ) : (
+          <p className="mt-4 text-body-sm text-ink-muted">{pwaCopy.offline.needsConnection}</p>
+        )
+      ) : orderHref ? (
         <Link href={orderHref} className={buttonClasses({ size: "md", className: "mt-4 w-full" })}>
           {readOnly
             ? posCopy.summary.view

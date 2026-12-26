@@ -358,6 +358,7 @@ insert into active_readers_allowlist values
   ('private.seed_activity_log', 'demo seed'),
   ('private.reset_demo_tenant', 'demo reset; the demo cannot be deactivated (AD011)'),
   ('private.manage_sessions_revoke', 'trigger that revokes manage sessions when a member is turned off or demoted; it never grants'),
+  ('private.gr_member_left', 'trigger that returns a member''s guest requests to open when they are turned off, demoted or removed; it never grants'),
   ('public.admin_list_tenants', 'platform admin list: owner_state; not a staff access decision'),
   ('public.admin_tenant_deactivation_impact', 'platform admin counts for the confirmation dialog (active staff); not a staff access decision'),
   ('public.admin_usage', 'platform admin usage counts (active staff); not a staff access decision'),
@@ -374,8 +375,8 @@ $$;
 select is((select coalesce(array_agg(r.fn order by r.fn), '{}') from pg_temp.readers() r where not r.gated and r.fn not in (select fn from active_readers_allowlist)),
   '{}'::text[], 'no function reads tenant_members.active without calling tenant_is_active or being on the allowlist');
 select is((select array_agg(r.fn order by r.fn) from pg_temp.readers() r where r.gated),
-  array['private.has_role', 'private.is_member', 'private.manage_access', 'public.manage_open_session', 'public.member_context', 'public.touch_member_seen', 'public.update_my_display_name'],
-  'the gated readers are exactly is_member, has_role, member_context, manage_access, manage_open_session, touch_member_seen and update_my_display_name');
+  array['private.gr_colleagues', 'private.has_role', 'private.is_member', 'private.manage_access', 'public.manage_open_session', 'public.member_context', 'public.touch_member_seen', 'public.update_my_display_name'],
+  'the gated readers are exactly is_member, has_role, member_context, manage_access, manage_open_session, touch_member_seen, update_my_display_name and gr_colleagues (the hand-off list of spec 008)');
 select is((select coalesce(array_agg(a.fn order by a.fn), '{}') from active_readers_allowlist a where a.fn not in (select r.fn from pg_temp.readers() r)),
   '{}'::text[], 'every allowlist entry still reads the column (no stale entry)');
 select is((select coalesce(array_agg(a.fn order by a.fn), '{}') from active_readers_allowlist a join pg_temp.readers() r on r.fn = a.fn where r.gated),

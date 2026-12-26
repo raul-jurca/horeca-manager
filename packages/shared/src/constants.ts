@@ -744,6 +744,7 @@ export const ACTIVITY_ACTIONS = [
   "seats_changed",
   "table_archived",
   "table_deleted",
+  "table_code_replaced",
   "area_created",
   "area_renamed",
   "area_resized",
@@ -777,6 +778,7 @@ export const ACTIVITY_GROUP_ACTIONS = {
     "seats_changed",
     "table_archived",
     "table_deleted",
+    "table_code_replaced",
     "area_created",
     "area_renamed",
     "area_resized",
@@ -858,3 +860,48 @@ export type RateLimitBucket = keyof typeof RATE_LIMITS;
 
 /** The app-level error a Server Action returns over the limit (never an HTML 429): spec 007 AC 11. */
 export const RATE_LIMITED_CODE = "RATE_LIMITED";
+
+/**
+ * Spec 008 (guest requests; migrations 20270116000000 to 20270116000300): errors raised by `private.gr_raise`.
+ * `message` is the name, `code` the SQLSTATE; `forbidden`, `invalid_input` and the plan and tenant errors
+ * (`feature_not_in_plan` PL001, `tenant_deactivated` QU010) are the existing ones. The staff functions also
+ * raise `POS01` stale_version, `POS02` invalid_transition and `POS10` not_found (POS_ERROR_CODES); the manage
+ * functions `MG017` reauth_required and `MG010` not_found (detail `table`).
+ * `already_taken` carries the taker's display name in `detail`. `not_cancellable` is also a wrong secret or an unknown request.
+ */
+export const GUEST_REQUEST_ERROR_CODES = {
+  forbidden: "42501",
+  invalid_input: "22023",
+  /** Unknown, replaced or another restaurant's table token, an archived or deleted table, an unknown slug. */
+  not_found: "GR001",
+  /** Outside the opening hours and the table has no open order (not for the demo). */
+  closed: "GR002",
+  /** A bill request at a table with no open order. */
+  no_open_order: "GR003",
+  already_taken: "GR004",
+  not_cancellable: "GR005",
+  /** More than `GUEST_REQUEST_TENANT_HOURLY_CAP` new requests in the restaurant within an hour. */
+  limit_reached: "GR006",
+  invalid_assignee: "GR007",
+} as const;
+export type GuestRequestErrorCode = keyof typeof GUEST_REQUEST_ERROR_CODES;
+
+export const GUEST_REQUEST_KINDS = ["call", "bill", "extras"] as const;
+export type GuestRequestKind = (typeof GUEST_REQUEST_KINDS)[number];
+export const GUEST_REQUEST_STATUSES = ["open", "taken", "done", "cancelled", "expired"] as const;
+export type GuestRequestStatus = (typeof GUEST_REQUEST_STATUSES)[number];
+export const GUEST_REQUEST_EXTRAS = ["water", "cutlery", "napkins", "high_chair"] as const;
+export type GuestRequestExtra = (typeof GUEST_REQUEST_EXTRAS)[number];
+export const GUEST_REQUEST_PAYMENTS = ["card", "cash"] as const;
+export type GuestRequestPayment = (typeof GUEST_REQUEST_PAYMENTS)[number];
+
+/** AC 20: an open request nobody took expires after this many minutes; a taken one is closed as done after the second. Mirrors `private.guest_request_state`. */
+export const GUEST_REQUEST_OPEN_EXPIRY_MINUTES = 30;
+export const GUEST_REQUEST_TAKEN_EXPIRY_MINUTES = 60;
+/** AC 14: new requests per restaurant per hour, merges not counted. Mirrors `guest_request_create`. */
+export const GUEST_REQUEST_TENANT_HOURLY_CAP = 300;
+/** AC 9: how long the guest page shows "Done at ..." after a request is done. */
+export const GUEST_REQUEST_DONE_VISIBLE_MINUTES = 10;
+
+/** AC 1: 128 random bits as 22 base64url characters. Mirrors the check of `table_codes.token`. */
+export const TABLE_CODE_TOKEN_PATTERN = /^[A-Za-z0-9_-]{22}$/;

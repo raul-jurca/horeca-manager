@@ -21,6 +21,9 @@ select private.seed_demo_reservations(id) from public.tenants where slug = 'bist
 
 select private.seed_demo_queue(id) from public.tenants where slug = 'bistro' and is_demo;
 
+-- Spec 008: the demo's guest requests (the table codes come from the trigger on dining_tables).
+select private.seed_demo_guest_requests(id) from public.tenants where slug = 'bistro' and is_demo;
+
 -- Staff (spec 006): "Last active" times for the demo members, so /manage/staff is not empty. The members and their
 -- roles come from private.seed_demo_tenant (bistro) and seed-fixtures.sql (barul-vechi), which repeats this call.
 select private.demo_last_seen(id) from public.tenants where is_demo;

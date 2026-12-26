@@ -130,7 +130,7 @@ begin
     from pg_proc p
     where p.pronamespace = 'public'::regnamespace and p.prokind = 'f'
       and has_function_privilege('authenticated', p.oid, 'execute')
-      and ((p.proname ~ '^(pos_|reservation_|queue_|manage_)' and p.proargtypes[0] = 'uuid'::regtype and p.proargnames[1] = 'p_tenant_id')
+      and ((p.proname ~ '^(pos_|reservation_|queue_|manage_|requests_)' and p.proargtypes[0] = 'uuid'::regtype and p.proargnames[1] = 'p_tenant_id')
            or p.proname = 'set_menu_item_available')
     order by p.proname
   loop
@@ -179,11 +179,11 @@ select cmp_ok((select count(*)::int from probe_kitchen), '>=', 40, 'catalog: the
 select is((select array_agg(fname order by fname) from probe_kitchen where outcome <> '42501'),
   array['manage_close_session', 'manage_leave_session', 'manage_touch_session', 'pos_bump_ticket', 'pos_set_line_status', 'pos_set_ticket_status', 'pos_unbump_ticket'],
   'catalog: kitchen gets 42501 from every function except the four station functions and the three own-session ones (close, leave, touch: no-ops without a manage session of their own)');
-select is((select count(*)::int from probe_kitchen where fname in ('pos_open_order', 'pos_add_line', 'pos_record_payment', 'pos_void_line', 'pos_void_payment', 'set_menu_item_available', 'reservation_confirm', 'queue_seat', 'queue_staff_list', 'manage_invite_staff') and outcome = '42501'), 10,
-  'catalog: the probe really reaches the named writers (open order, add line, payment, voids, sold-out switch, reservation, queue, manage)');
+select is((select count(*)::int from probe_kitchen where fname in ('pos_open_order', 'pos_add_line', 'pos_record_payment', 'pos_void_line', 'pos_void_payment', 'set_menu_item_available', 'reservation_confirm', 'queue_seat', 'queue_staff_list', 'manage_invite_staff', 'requests_serve_ready', 'requests_take') and outcome = '42501'), 12,
+  'catalog: the probe really reaches the named writers (open order, add line, payment, voids, sold-out switch, reservation, queue, manage, guest requests)');
 -- the same for every function that names kitchen: its source says so
 select is((select array_agg(p.proname::text order by p.proname) from pg_proc p
-  where p.pronamespace in ('public'::regnamespace, 'private'::regnamespace) and p.prokind = 'f' and p.prosrc ~ $re$array\[[^]]*'kitchen'[^]]*\]$re$ and p.proname ~ '^(pos_|reservation_|queue_|manage_|qu_|res_)'),
+  where p.pronamespace in ('public'::regnamespace, 'private'::regnamespace) and p.prokind = 'f' and p.prosrc ~ $re$array\[[^]]*'kitchen'[^]]*\]$re$ and p.proname ~ '^(pos_|reservation_|queue_|manage_|requests_|qu_|res_)'),
   array['pos_bump_ticket', 'pos_set_line_status', 'pos_set_ticket_status', 'pos_unbump_ticket'],
   'catalog: of the POS, reservation, queue and manage functions only the four station functions name kitchen in a role list');
 
@@ -191,7 +191,7 @@ select is((select array_agg(p.proname::text order by p.proname) from pg_proc p
 -- other executable public function may write the POS, reservation or queue tables.
 select is((select array_agg(p.proname::text order by p.proname) from pg_proc p
   where p.pronamespace = 'public'::regnamespace and p.prokind = 'f' and has_function_privilege('authenticated', p.oid, 'execute')
-    and p.proname !~ '^(pos_|reservation_|queue_|manage_)' and p.proname <> 'set_menu_item_available'
+    and p.proname !~ '^(pos_|reservation_|queue_|manage_|requests_)' and p.proname <> 'set_menu_item_available'
     and p.prosrc ~* '(insert\s+into|update|delete\s+from)\s+(public\.)?(orders|order_lines|payments|payment_lines|reservations|reservation_events|reservation_settings|queue_entries|queue_events|queue_settings|queue_entry_secrets|notifications)\M'),
   null, 'catalog: no function outside the probed names writes the POS, reservation or queue tables');
 

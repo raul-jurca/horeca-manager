@@ -101,6 +101,15 @@ for (const [name, device] of Object.entries(VIEWPORTS)) {
       ).toHaveAttribute("aria-current", "page");
     });
 
+    test("the restaurant list never makes the page wider than the screen (#229)", async ({
+      page,
+    }) => {
+      await adminSignIn(page);
+      await expect(page.getByRole("heading", { level: 1, name: "Restaurants" })).toBeVisible();
+      const scrollWidth = await page.evaluate(() => document.documentElement.scrollWidth);
+      expect(scrollWidth).toBeLessThanOrEqual(device.viewport.width);
+    });
+
     test("the Last 12 months table shows a month from the nightly snapshots", async ({ page }) => {
       insertUsageSnapshot();
       try {

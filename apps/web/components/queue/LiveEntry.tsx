@@ -18,6 +18,7 @@ import { clearStoredEntry, readStoredEntry } from "@/lib/queue/guest-storage";
 import { useQueueLive } from "@/lib/queue/poll";
 import type { LiveSnapshot } from "@/lib/queue/poll-fetch";
 import { ClosedNotice } from "@/components/public/ClosedNotice";
+import { RegisterServiceWorker } from "@/components/pwa/RegisterServiceWorker";
 import { LeaveQueue } from "./LeaveQueue";
 import { NotifyMe } from "./NotifyMe";
 
@@ -39,6 +40,8 @@ export type LiveEntryProps = {
    * the menu link and the notify control are left out. Leaving the queue still works.
    */
   closed?: boolean;
+  /** The guest manifest of this place (spec 007 AC 27); with it the page can be added to the Home Screen. */
+  manifestHref?: string;
 };
 
 const FINAL_TEXT: Record<string, string> = {
@@ -57,6 +60,7 @@ export function LiveEntry({
   menuHref,
   homeHref,
   publicKey,
+  manifestHref,
   closed = false,
 }: LiveEntryProps) {
   const poll = useQueueLive({ slug, token, initialData: initial, estimate: !closed });
@@ -92,6 +96,10 @@ export function LiveEntry({
 
   return (
     <main className="mx-auto flex w-full max-w-xl flex-1 flex-col gap-5 px-5 pt-2 pb-12 text-center sm:px-8">
+      {/* React hoists these to <head>. */}
+      {manifestHref ? <link rel="manifest" href={manifestHref} /> : null}
+      {manifestHref ? <link rel="apple-touch-icon" href="/icons/icon-192.png" /> : null}
+      <RegisterServiceWorker />
       {gone ? (
         <div className="space-y-3 rounded-card border border-line bg-surface p-6">
           <h1 className="font-serif text-[36px] leading-[40px] text-ink">{copy.linkGone}</h1>

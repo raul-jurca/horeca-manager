@@ -121,8 +121,14 @@ export function canonicalPath(pathname: string): string {
   return out.join("/") || "/";
 }
 
-/** Public-folder style files: served as-is, never rewritten under /r/<slug>. */
-const STATIC_FILE = /\.(?:svg|png|jpe?g|gif|webp|avif|ico|css|js|map|txt|xml|woff2?|webmanifest)$/;
+/**
+ * Public-folder style files: served as-is, never rewritten under /r/<slug>. `.webmanifest` is not one of them: a
+ * restaurant's manifests are routes (`/r/<slug>/manifest.webmanifest`, spec 007 AC 26), and the public folder has none.
+ */
+const STATIC_FILE = /\.(?:svg|png|jpe?g|gif|webp|avif|ico|css|js|map|txt|xml|woff2?)$/;
+
+/** The service worker's offline page (spec 007 AC 29): one static file, the same on every host. */
+const OFFLINE_PAGE = "/offline.html";
 
 /**
  * What the proxy should do.
@@ -140,7 +146,7 @@ export function decideRoute(input: TenantRouteInput): RouteDecision {
   if (route.kind === "tenant" && route.source === "subdomain") {
     const canonical = canonicalPath(input.pathname);
     if (canonical === "/r" || canonical.startsWith("/r/")) return { action: "notFound" };
-    if (STATIC_FILE.test(canonical)) return { action: "next" };
+    if (STATIC_FILE.test(canonical) || canonical === OFFLINE_PAGE) return { action: "next" };
     const rest = input.pathname === "/" ? "" : input.pathname;
     return { action: "rewrite", pathname: `/r/${route.slug}${rest}` };
   }

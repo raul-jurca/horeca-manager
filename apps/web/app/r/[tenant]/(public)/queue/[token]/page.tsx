@@ -41,10 +41,12 @@ export default async function QueueLivePage({ params }: PageProps<"/r/[tenant]/q
     estimate: found.estimate,
     serverNow: found.inputs?.server_now ?? null,
   };
-  const [profile, tenant, home] = await Promise.all([
+  const [profile, tenant, home, manifestHref] = await Promise.all([
     getTenantProfile({ slug }),
     getTenantBySlug(slug),
     tenantHref(slug, "/"),
+    // The guest manifest (spec 007 AC 27) makes the page installable, which iPhone Safari needs before Web Push.
+    tenantHref(slug, `/queue/${token}/manifest.webmanifest`),
   ]);
   const menuHref = tenant.has_menu && !closed ? await tenantHref(slug, "/menu") : null;
   return (
@@ -57,6 +59,7 @@ export default async function QueueLivePage({ params }: PageProps<"/r/[tenant]/q
       homeHref={home}
       publicKey={getPushConfig().publicKey}
       closed={closed}
+      manifestHref={manifestHref}
     />
   );
 }

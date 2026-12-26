@@ -200,6 +200,17 @@ describe("decideRoute", () => {
   it("404s static-looking paths under /r on a subdomain, passes other static files", () => {
     expect(d("bistro.localhost:3000", "/r/other/icon.png")).toEqual({ action: "notFound" });
     expect(d("bistro.localhost:3000", "/logo.png")).toEqual({ action: "next" });
+    // the service worker's offline page is one static file on every host (spec 007 AC 29)
+    expect(d("bistro.localhost:3000", "/offline.html")).toEqual({ action: "next" });
+    // the manifests are routes: a restaurant's own, and a queue place's
+    expect(d("bistro.localhost:3000", "/manifest.webmanifest")).toEqual({
+      action: "rewrite",
+      pathname: "/r/bistro/manifest.webmanifest",
+    });
+    expect(d("bistro.localhost:3000", "/queue/abc/manifest.webmanifest")).toEqual({
+      action: "rewrite",
+      pathname: "/r/bistro/queue/abc/manifest.webmanifest",
+    });
   });
   it("does not decode path-form slugs: encoded slug is invalid -> 404", () => {
     expect(d("localhost:3000", "/r/%62istro")).toEqual({ action: "notFound" });

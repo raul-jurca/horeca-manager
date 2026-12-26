@@ -5,6 +5,7 @@ import { subscribePush } from "@/app/r/[tenant]/queue/actions";
 import { CheckIcon, PendingButton } from "@/components/ui";
 import { queueCopy } from "@/lib/copy/queue";
 import { storeEntry } from "@/lib/queue/guest-storage";
+import { browserIphoneNeedsInstall } from "@/lib/pwa/install";
 import { askPermission, browserPushSupported, subscribeBrowser } from "@/lib/queue/push-client";
 
 const noSubscribe = () => () => {};
@@ -29,9 +30,18 @@ export function NotifyMe({
   subscribed: boolean;
 }) {
   const supported = useSyncExternalStore(noSubscribe, browserPushSupported, () => false);
+  const iphoneInstall = useSyncExternalStore(noSubscribe, browserIphoneNeedsInstall, () => false);
   const [state, setState] = useState<State>("idle");
   const copy = queueCopy.notify;
 
+  // iPhone Safari allows Web Push only for an installed web app (spec 007 AC 27): say how, instead of the button.
+  if (publicKey && iphoneInstall && !subscribed) {
+    return (
+      <p data-testid="iphone-install-hint" className="text-body text-ink-muted">
+        {copy.iphoneInstall}
+      </p>
+    );
+  }
   if (!publicKey || !supported) {
     return <p className="text-body text-ink-muted">{queueCopy.live.keepOpen}</p>;
   }

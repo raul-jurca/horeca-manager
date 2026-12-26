@@ -11,6 +11,7 @@ describe("closedTenantPath", () => {
       `/book/${TOKEN}/calendar.ics`,
       `/queue/${TOKEN}`,
       `/queue/${TOKEN}/`,
+      `/queue/${TOKEN}/manifest.webmanifest`,
     ]) {
       expect(closedTenantPath(p), p).toBe("guest_link");
     }
@@ -20,6 +21,12 @@ describe("closedTenantPath", () => {
     for (const p of ["/login", "/login/", "/forgot-password"]) {
       expect(closedTenantPath(p), p).toBe("sign_in");
     }
+  });
+
+  it("lets the staff manifest reach its route handler, which answers 404 (spec 007 AC 26)", () => {
+    expect(closedTenantPath("/manifest.webmanifest")).toBe("manifest");
+    expect(closedTenantPath("/manifest.webmanifest/x")).toBe("closed");
+    expect(closedTenantPath("/%6danifest.webmanifest")).toBe("closed");
   });
 
   it("closes the public pages of the spec: home, menu, menu item, booking, queue and its screen", () => {

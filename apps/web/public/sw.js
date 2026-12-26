@@ -1,9 +1,16 @@
 /*
- * Service worker of the restaurant platform (spec 005 AC 9, plan 005 U6). It handles only two events and
- * nothing else (no fetch handler, no cache): `push` shows the notification the server sent, and
- * `notificationclick` brings the guest back to the queue page. Phase 10's PWA work extends this file.
+ * Service worker of the restaurant platform (spec 005 AC 9; spec 007 AC 29). Four jobs:
  *
- * The payload is JSON: { title, body, url }. It is untrusted input from the push channel, so every field is
+ * - `push` shows the notification the server sent, and `notificationclick` brings the guest back to the queue page
+ *   (spec 005);
+ * - `fetch` (spec 007, ADR 0023): cache-first for static files only (`/_next/static/*`, `/icons/*`,
+ *   `/offline.html`), and `/offline.html` for a navigation of the staff areas or the queue live page that fails
+ *   because the device is offline. It acts on nothing else: every other request, and so every public page (the menu,
+ *   the booking and queue forms, the home page), passes through untouched (no `respondWith`). It never stores an HTML
+ *   page, an RSC payload, a Server Action answer, a non-GET request or a `Cache-Control: no-store` answer (which
+ *   includes the 503 of a closed restaurant), so nothing private outlives a sign-out on a shared tablet.
+ *
+ * The push payload is JSON: { title, body, url }. It is untrusted input from the push channel, so every field is
  * checked: a missing or non-string title falls back to a generic one, and `url` is only ever opened when it is on
  * this worker's own origin.
  */
@@ -66,6 +73,152 @@ function chooseTarget(url, origin, windowUrls) {
   // not same-origin (or unparsable): never open it; the origin's own home is the safe place to land
   return { focus: null, open: target !== null ? target : origin + "/" };
 }
+
+// ------------------------------------------------------------------------------------------------ caching (spec 007)
+
+var CACHE_PREFIX = "hm-static-";
+/** Bump the number to drop every cached file at the next activation. */
+var CACHE_NAME = CACHE_PREFIX + "v1";
+var OFFLINE_URL = "/offline.html";
+/** Immutable build files pile up across deploys: keep the newest entries only. */
+var MAX_CACHE_ENTRIES = 300;
+
+// The tenant prefix (`/r/<slug>`) is the path form; the subdomain form has none. A slug is lower-case letters,
+// digits and hyphens.
+var STAFF_PATH = /^(?:\/r\/[a-z0-9][a-z0-9-]*)?\/(?:pos|manage)(?:\/|$)/;
+var QUEUE_LIVE_PATH = /^(?:\/r\/[a-z0-9][a-z0-9-]*)?\/queue\/[0-9a-f]{32}\/?$/;
+var STATIC_PATH = /^\/(?:_next\/static\/[^?#]+|icons\/[A-Za-z0-9._-]+|offline\.html)$/;
+
+/**
+ * What the worker does with a request. Pure.
+ * - `static`: cache-first (an immutable or static file of this origin).
+ * - `navigate`: a page navigation of a staff area or the queue live page: network, `/offline.html` when the network
+ *   fails. The page itself is never stored.
+ * - `pass`: not ours. No `respondWith`, so the browser handles the request as if there were no worker.
+ * Anything but a same-origin GET is `pass`, and so is a path with an encoded or dot segment (it could dodge the
+ * patterns above), which only makes the worker stricter.
+ */
+function decideRequest(method, url, origin, mode) {
+  if (method !== "GET") return "pass";
+  var parsed;
+  try {
+    parsed = new URL(url);
+  } catch {
+    return "pass";
+  }
+  if (parsed.origin !== origin) return "pass";
+  var path = parsed.pathname;
+  if (path.indexOf("%") !== -1 || path.indexOf("..") !== -1 || path.indexOf("//") !== -1)
+    return "pass";
+  if (STATIC_PATH.test(path)) return "static";
+  if (mode === "navigate" && (STAFF_PATH.test(path) || QUEUE_LIVE_PATH.test(path)))
+    return "navigate";
+  return "pass";
+}
+
+/** Whether an answer may be stored: a plain 200 of this origin that is not `no-store` or `private`. Pure. */
+function isCacheable(status, type, cacheControl) {
+  if (status !== 200 || type !== "basic") return false;
+  return !/no-store|private/i.test(cacheControl || "");
+}
+
+function trimCache(cache) {
+  return cache.keys().then(function (keys) {
+    var extra = keys.length - MAX_CACHE_ENTRIES;
+    var work = [];
+    for (var i = 0; i < extra; i++) work.push(cache.delete(keys[i]));
+    return Promise.all(work);
+  });
+}
+
+function cacheFirst(request) {
+  return caches.open(CACHE_NAME).then(function (cache) {
+    return cache.match(request).then(function (hit) {
+      if (hit) return hit;
+      return fetch(request).then(function (response) {
+        if (isCacheable(response.status, response.type, response.headers.get("cache-control"))) {
+          return cache
+            .put(request, response.clone())
+            .then(function () {
+              return trimCache(cache);
+            })
+            .then(
+              function () {
+                return response;
+              },
+              function () {
+                return response;
+              },
+            );
+        }
+        return response;
+      });
+    });
+  });
+}
+
+function offlineFallback() {
+  return caches
+    .open(CACHE_NAME)
+    .then(function (cache) {
+      return cache.match(OFFLINE_URL);
+    })
+    .then(function (page) {
+      return page || fetch(OFFLINE_URL);
+    })
+    .catch(function () {
+      return new Response("You're offline.", {
+        status: 503,
+        headers: { "content-type": "text/plain; charset=utf-8" },
+      });
+    });
+}
+
+self.addEventListener("install", function (event) {
+  // A failed precache must not block the worker: the fallback then fetches the page, or answers plain text.
+  event.waitUntil(
+    caches
+      .open(CACHE_NAME)
+      .then(function (cache) {
+        return cache.add(OFFLINE_URL);
+      })
+      .catch(function () {})
+      .then(function () {
+        return self.skipWaiting();
+      }),
+  );
+});
+
+self.addEventListener("activate", function (event) {
+  event.waitUntil(
+    caches
+      .keys()
+      .then(function (names) {
+        return Promise.all(
+          names
+            .filter(function (name) {
+              return name.indexOf(CACHE_PREFIX) === 0 && name !== CACHE_NAME;
+            })
+            .map(function (name) {
+              return caches.delete(name);
+            }),
+        );
+      })
+      .then(function () {
+        return self.clients.claim();
+      }),
+  );
+});
+
+self.addEventListener("fetch", function (event) {
+  var request = event.request;
+  var kind = decideRequest(request.method, request.url, self.location.origin, request.mode);
+  if (kind === "static") {
+    event.respondWith(cacheFirst(request));
+  } else if (kind === "navigate") {
+    event.respondWith(fetch(request).catch(offlineFallback));
+  }
+});
 
 self.addEventListener("push", function (event) {
   var shown = parsePayload(event.data);

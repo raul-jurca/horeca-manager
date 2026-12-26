@@ -19,8 +19,9 @@ import {
   guestRequestError,
   guestRequestRefusal,
   mapGuestRequestError,
+  type GuestRequestActionResult,
+  type GuestRequestCreated,
 } from "@/lib/guest-request/errors";
-import type { GuestRequestActionResult, GuestRequestCreated } from "@/lib/guest-request/types";
 import { ipTenantKey } from "@/lib/rate-limit/key";
 import { requestIp, takeRateLimits } from "@/lib/rate-limit/take";
 

@@ -10,7 +10,7 @@ import { tenantHref } from "@/lib/routing/tenant-path.server";
 import { tableCodesCopy as copy } from "@/lib/copy/guest-request";
 import { buttonClasses } from "@/components/ui";
 import { PrintButton } from "@/components/manage/PrintButton";
-import { TableCodeCard } from "@/components/manage/qr/TableCodeCard";
+import { TableCodeCard } from "@/components/manage/qr/TableCodesSection";
 
 export const instant = false;
 

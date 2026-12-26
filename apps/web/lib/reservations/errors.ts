@@ -4,9 +4,11 @@ import {
   RESERVATION_ERROR_CODES,
   featureSchema,
   lowestPlanFor,
+  type RateLimitedError,
 } from "@repo/shared";
 import { PLAN_COPY } from "@/lib/copy/plans";
 import { reservationsCopy } from "@/lib/copy/reservations";
+import { rateLimitedMessage } from "@/lib/rate-limit/result";
 import type { ReservationActionError, ReservationActionErrorCode } from "./types";
 
 type DbError = { message?: string | null; details?: string | null; code?: string | null };
@@ -29,6 +31,24 @@ export function reservationError(
   }
   if (code === "table_occupied" && detail) message = reservationsCopy.staff.tableOccupied(detail);
   return detail ? { code, message, detail } : { code, message };
+}
+
+/** The refusal of the rate limiter (spec 007 AC 11). */
+export function reservationRateLimited(retryAfterSeconds: number): ReservationActionError {
+  return {
+    code: "RATE_LIMITED",
+    message: rateLimitedMessage(retryAfterSeconds),
+    retryAfterSeconds,
+  };
+}
+
+/** A refusal of `takeRateLimits` as the action's error: the limit, or `internal` when the limiter could not decide. */
+export function reservationRefusal(outcome: {
+  error: RateLimitedError | "unavailable";
+}): ReservationActionError {
+  return outcome.error === "unavailable"
+    ? reservationError("internal")
+    : reservationRateLimited(outcome.error.retryAfterSeconds);
 }
 
 /**

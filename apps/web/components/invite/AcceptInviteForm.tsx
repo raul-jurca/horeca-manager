@@ -7,6 +7,7 @@ import { Input, PendingButton } from "@/components/ui";
 import { FormNotice, notice } from "@/components/manage/FormNotice";
 import { DEFAULT_OWNER_NAME, INVITE_COPY, inviteErrorMessage } from "@/lib/copy/invite";
 import type { InviteResult } from "@/lib/invite/errors";
+import { isRateLimited, rateLimitedMessage } from "@/lib/rate-limit/result";
 
 /**
  * Accept form of `/invite/<id>` (spec 010 AC 10). Someone without a password also sets a password (typed twice, AC 3
@@ -35,10 +36,7 @@ export function AcceptInviteForm({
   const [password, setPassword] = useState("");
   const [confirm, setConfirm] = useState("");
   const failed = !pending && state && !state.ok ? state : null;
-  const failure = useMemo(
-    () => (failed ? notice("error", failed.detail ?? inviteErrorMessage(failed.error)) : null),
-    [failed],
-  );
+  const failure = useMemo(() => (failed ? notice("error", failureText(failed)) : null), [failed]);
   return (
     <form action={action} className="space-y-4">
       <p className="text-body text-ink-muted">{c.body(restaurant)}</p>
@@ -88,4 +86,9 @@ export function AcceptInviteForm({
       </PendingButton>
     </form>
   );
+}
+
+function failureText(failed: Extract<InviteResult, { ok: false }>): string {
+  if (isRateLimited(failed)) return rateLimitedMessage(failed.error.retryAfterSeconds);
+  return failed.detail ?? inviteErrorMessage(failed.error);
 }

@@ -9,6 +9,7 @@ const m = vi.hoisted(() => ({
   signIn: vi.fn(),
   signOut: vi.fn(),
   getUser: vi.fn(),
+  getClaims: vi.fn(),
   rpc: vi.fn(),
   slugRead: vi.fn(),
   issue: vi.fn(),
@@ -19,6 +20,11 @@ const m = vi.hoisted(() => ({
   }),
 }));
 
+const rl = vi.hoisted(() => ({ take: vi.fn() }));
+vi.mock("@/lib/rate-limit/take", () => ({
+  takeRateLimits: rl.take,
+  requestIp: async () => "198.51.100.7",
+}));
 vi.mock("server-only", () => ({}));
 vi.mock("next/cache", () => ({
   updateTag: (tag: string) => {
@@ -32,7 +38,12 @@ vi.mock("next/cache", () => ({
 vi.mock("next/navigation", () => ({ redirect: m.redirect }));
 vi.mock("@/lib/supabase/server", () => ({
   createClient: async () => ({
-    auth: { signInWithPassword: m.signIn, signOut: m.signOut, getUser: m.getUser },
+    auth: {
+      signInWithPassword: m.signIn,
+      signOut: m.signOut,
+      getUser: m.getUser,
+      getClaims: m.getClaims,
+    },
     rpc: (name: string, args?: unknown) => {
       m.calls.push(`rpc:${name}`);
       return m.rpc(name, args);
@@ -78,9 +89,11 @@ const eurFormat = {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  rl.take.mockResolvedValue({ ok: true });
   m.calls.length = 0;
   m.signIn.mockResolvedValue({ data: { user: { id: USER } }, error: null });
   m.signOut.mockResolvedValue({ error: null });
+  m.getClaims.mockResolvedValue({ data: { claims: { session_id: "sess-a" } }, error: null });
   m.getUser.mockResolvedValue({
     data: { user: { id: USER, email: "admin@platform.test" } },
     error: null,
@@ -99,7 +112,14 @@ describe("adminSignIn", () => {
     );
     expect(m.signIn).toHaveBeenCalledWith(good);
     expect(m.rpc).toHaveBeenCalledWith("is_platform_admin", undefined);
-    expect(m.issue).toHaveBeenCalledWith("admin", USER);
+    expect(m.issue).toHaveBeenCalledWith("admin", USER, "sess-a");
+  });
+
+  it("a session without an id gets no token and is signed out again (spec 007 AC 14)", async () => {
+    m.getClaims.mockResolvedValue({ data: { claims: {} }, error: null });
+    expect(await adminSignIn(null, form(good))).toEqual({ ok: false, error: "unavailable" });
+    expect(m.signOut).toHaveBeenCalledWith({ scope: "local" });
+    expect(m.issue).not.toHaveBeenCalled();
   });
 
   it("falls back to /admin for an unsafe next", async () => {
@@ -153,7 +173,7 @@ describe("adminReauth", () => {
       email: "admin@platform.test",
       password: "Password@123!",
     });
-    expect(m.issue).toHaveBeenCalledWith("admin", USER);
+    expect(m.issue).toHaveBeenCalledWith("admin", USER, "sess-a");
   });
 
   it("wrong password -> invalid_credentials, no token", async () => {
@@ -303,5 +323,60 @@ describe("setTenantCurrency", () => {
       error: "forbidden",
     });
     expect(m.updateTag).not.toHaveBeenCalled();
+  });
+});
+
+describe("rate limits (spec 007 AC 10, 11)", () => {
+  const limited = { ok: false, error: { code: "RATE_LIMITED", retryAfterSeconds: 61 } };
+  const refused = { ok: false, error: { code: "RATE_LIMITED", retryAfterSeconds: 61 } };
+
+  it("adminSignIn counts the IP, then the lower-cased email, before any Auth call", async () => {
+    await adminSignIn(
+      null,
+      form({ email: "Admin@Platform.test", password: "Password@123!" }),
+    ).catch(() => undefined);
+    expect(rl.take).toHaveBeenCalledWith(
+      { bucket: "admin-signin.ip", value: "198.51.100.7" },
+      { bucket: "admin-signin.email", value: "admin@platform.test" },
+    );
+  });
+
+  it("adminSignIn over the limit: RATE_LIMITED, no Auth call, no definer call, no token", async () => {
+    rl.take.mockResolvedValue(limited);
+    const res = await adminSignIn(
+      null,
+      form({ email: "admin@platform.test", password: "Password@123!" }),
+    );
+    expect(res).toEqual(refused);
+    expect(m.signIn).not.toHaveBeenCalled();
+    expect(m.rpc).not.toHaveBeenCalled();
+    expect(m.issue).not.toHaveBeenCalled();
+  });
+
+  it("adminSignIn with the limiter down answers unavailable and does nothing else (fail closed)", async () => {
+    rl.take.mockResolvedValue({ ok: false, error: "unavailable" });
+    const res = await adminSignIn(
+      null,
+      form({ email: "admin@platform.test", password: "Password@123!" }),
+    );
+    expect(res).toEqual({ ok: false, error: "unavailable" });
+    expect(m.signIn).not.toHaveBeenCalled();
+  });
+
+  it("adminReauth: the IP bucket comes before getUser, the signed-in user's email bucket before the password", async () => {
+    rl.take.mockResolvedValueOnce(limited);
+    expect(await adminReauth(null, form({ password: "x" }))).toEqual(refused);
+    expect(m.getUser).not.toHaveBeenCalled();
+
+    rl.take.mockReset();
+    rl.take.mockResolvedValueOnce({ ok: true }).mockResolvedValueOnce(limited);
+    expect(await adminReauth(null, form({ password: "x", email: "evil@x.test" }))).toEqual(refused);
+    expect(rl.take).toHaveBeenLastCalledWith({
+      bucket: "admin-signin.email",
+      value: "admin@platform.test",
+    });
+    expect(m.signIn).not.toHaveBeenCalled();
+    expect(m.rpc).not.toHaveBeenCalled();
+    expect(m.issue).not.toHaveBeenCalled();
   });
 });

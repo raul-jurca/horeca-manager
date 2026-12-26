@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const m = vi.hoisted(() => ({
   getUser: vi.fn(),
+  getClaims: vi.fn(),
   rpc: vi.fn(),
   hasToken: vi.fn(),
   redirect: vi.fn((url: string) => {
@@ -15,7 +16,7 @@ const m = vi.hoisted(() => ({
 vi.mock("server-only", () => ({}));
 vi.mock("next/navigation", () => ({ redirect: m.redirect, forbidden: m.forbidden }));
 vi.mock("@/lib/supabase/server", () => ({
-  createClient: async () => ({ auth: { getUser: m.getUser }, rpc: m.rpc }),
+  createClient: async () => ({ auth: { getUser: m.getUser, getClaims: m.getClaims }, rpc: m.rpc }),
 }));
 vi.mock("./reauth-token", () => ({ hasValidReauthToken: m.hasToken }));
 
@@ -26,6 +27,7 @@ const user = { id: "55555555-5555-4555-8555-555555555555", email: "admin@platfor
 beforeEach(() => {
   vi.clearAllMocks();
   m.getUser.mockResolvedValue({ data: { user }, error: null });
+  m.getClaims.mockResolvedValue({ data: { claims: { session_id: "sess-1" } }, error: null });
   m.rpc.mockResolvedValue({ data: true, error: null });
   m.hasToken.mockResolvedValue(true);
 });
@@ -34,7 +36,7 @@ describe("requireAdmin", () => {
   it("returns the admin when session, role and token are all fine", async () => {
     await expect(requireAdmin()).resolves.toEqual({ userId: user.id, email: user.email });
     expect(m.rpc).toHaveBeenCalledWith("is_platform_admin");
-    expect(m.hasToken).toHaveBeenCalledWith("admin", user.id);
+    expect(m.hasToken).toHaveBeenCalledWith("admin", user.id, "sess-1");
   });
 
   it("signed out -> login with next", async () => {
@@ -54,6 +56,12 @@ describe("requireAdmin", () => {
   it("admin without a valid token -> reauth, an unsafe next is dropped", async () => {
     m.hasToken.mockResolvedValue(false);
     await expect(requireAdmin({ next: "//evil.com" })).rejects.toThrow("REDIRECT:/admin/reauth");
+  });
+
+  it("a session without an id has no valid token (spec 007 AC 14): reauth, and the token is not checked", async () => {
+    m.getClaims.mockResolvedValue({ data: { claims: {} }, error: null });
+    expect(await requireAdminResult()).toEqual({ ok: false, error: "reauth_required" });
+    expect(m.hasToken).not.toHaveBeenCalled();
   });
 
   it("never opens when Auth or the RPC fails", async () => {

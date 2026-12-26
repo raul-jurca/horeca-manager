@@ -14,6 +14,11 @@ const m = vi.hoisted(() => ({
   }),
 }));
 
+const rl = vi.hoisted(() => ({ take: vi.fn() }));
+vi.mock("@/lib/rate-limit/take", () => ({
+  takeRateLimits: rl.take,
+  requestIp: async () => "198.51.100.7",
+}));
 vi.mock("server-only", () => ({}));
 vi.mock("next/navigation", () => ({ redirect: m.redirect }));
 vi.mock("@/lib/tenant/get-tenant", () => ({ getTenantBySlug: m.getTenantBySlug }));
@@ -48,6 +53,7 @@ const creds = { email: "w@bistro.demo", password: "pw", tenant: "bistro" };
 
 beforeEach(() => {
   vi.clearAllMocks();
+  rl.take.mockResolvedValue({ ok: true });
   m.getTenantBySlug.mockResolvedValue(tenant);
   m.isTenantDeactivated.mockResolvedValue(false);
   m.signInWithPassword.mockResolvedValue({ data: {}, error: null });
@@ -290,5 +296,45 @@ describe("signOut", () => {
     await expect(signOut(form({}))).rejects.toThrow("NEXT_NOT_FOUND");
     expect(m.getTenantBySlug).toHaveBeenCalledWith("");
     expect(m.signOut).not.toHaveBeenCalled();
+  });
+});
+
+describe("rate limits (spec 007 AC 10, 11)", () => {
+  const limited = { ok: false, error: { code: "RATE_LIMITED", retryAfterSeconds: 540 } };
+
+  it("signIn counts the IP, then the lower-cased email", async () => {
+    await signIn(null, form({ ...creds, email: "W@Bistro.demo" })).catch(() => undefined);
+    expect(rl.take).toHaveBeenCalledWith(
+      { bucket: "signin.ip", value: "198.51.100.7" },
+      { bucket: "signin.email", value: "w@bistro.demo" },
+    );
+  });
+
+  it("signIn over the limit: RATE_LIMITED, even with the right password, and nothing else runs", async () => {
+    rl.take.mockResolvedValue(limited);
+    expect(await signIn(null, form(creds))).toEqual(limited);
+    expect(m.getTenantBySlug).not.toHaveBeenCalled();
+    expect(m.isTenantDeactivated).not.toHaveBeenCalled();
+    expect(m.signInWithPassword).not.toHaveBeenCalled();
+  });
+
+  it("signIn with the limiter down is `unavailable` (fail closed)", async () => {
+    rl.take.mockResolvedValue({ ok: false, error: "unavailable" });
+    expect(await signIn(null, form(creds))).toEqual({ ok: false, error: "unavailable" });
+    expect(m.signInWithPassword).not.toHaveBeenCalled();
+  });
+
+  it("a malformed form is refused before it is counted", async () => {
+    await signIn(null, form({ ...creds, email: "x" }));
+    expect(rl.take).not.toHaveBeenCalled();
+  });
+
+  it("demoSignIn counts the IP only (30 per hour), and is refused over the limit", async () => {
+    vi.stubEnv("DEMO_WAITER_PASSWORD", "x");
+    rl.take.mockResolvedValue(limited);
+    expect(await demoSignIn(form({ tenant: "bistro", role: "waiter" }))).toEqual(limited);
+    expect(rl.take).toHaveBeenCalledWith({ bucket: "demo-login.ip", value: "198.51.100.7" });
+    expect(m.signInWithPassword).not.toHaveBeenCalled();
+    vi.unstubAllEnvs();
   });
 });

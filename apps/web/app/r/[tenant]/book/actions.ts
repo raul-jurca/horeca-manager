@@ -11,7 +11,13 @@ import {
 import { deliver } from "@/lib/notifications/deliver";
 import { canonicalUrl } from "@/lib/seo/canonical";
 import { HONEYPOT_FIELD } from "@/lib/reservations/honeypot";
-import { mapReservationError, reservationError } from "@/lib/reservations/errors";
+import { ipTenantKey } from "@/lib/rate-limit/key";
+import { requestIp, takeRateLimits } from "@/lib/rate-limit/take";
+import {
+  mapReservationError,
+  reservationError,
+  reservationRefusal,
+} from "@/lib/reservations/errors";
 import { getAvailability, getPublicConfig } from "@/lib/reservations/public-loaders";
 import type {
   Availability,
@@ -48,6 +54,13 @@ export async function createGuestBooking(
 ): Promise<ReservationActionResult<GuestCreateData>> {
   const s = tenantSlugSchema.safeParse(slug);
   if (!s.success) return { ok: false, error: reservationError("invalid_input") };
+  // Before anything else, a filled honeypot included: it counts as an attempt (spec 007 AC 10, 11).
+  const ip = await requestIp();
+  const limited = await takeRateLimits(
+    { bucket: "booking.ip-tenant", value: ipTenantKey(ip, s.data) },
+    { bucket: "booking.ip", value: ip },
+  );
+  if (!limited.ok) return { ok: false, error: reservationRefusal(limited) };
   const filled = (input as Record<string, unknown> | null)?.[HONEYPOT_FIELD];
   if (typeof filled === "string" && filled.trim() !== "") {
     // a bot: nothing is written, and the answer does not say why
@@ -106,6 +119,8 @@ export async function cancelGuestBooking(
   slug: string,
   input: unknown,
 ): Promise<ReservationActionResult<{ status: "cancelled" }>> {
+  const limited = await takeRateLimits({ bucket: "guest-cancel.ip", value: await requestIp() });
+  if (!limited.ok) return { ok: false, error: reservationRefusal(limited) };
   const s = tenantSlugSchema.safeParse(slug);
   const t = guestTokenInputSchema.safeParse(input);
   if (!s.success || !t.success) return { ok: false, error: reservationError("invalid_input") };

@@ -6,13 +6,17 @@ import type {
   QueueScreenRow,
   QueueStaffRow,
   QueueStatusResult,
+  RateLimitedError,
   TenantRole,
 } from "@repo/shared";
 import type { EntryEstimate, QueueEtaInputs } from "@/lib/domain/queue/eta";
 
 /** Codes a client may see: the database codes (QU001-QU009, 42501, 22023), the plan guard, and `internal`. */
 export type QueueActionErrorCode =
-  QueueErrorCode | Extract<PlanErrorCode, "feature_not_in_plan"> | "internal";
+  | QueueErrorCode
+  | Extract<PlanErrorCode, "feature_not_in_plan">
+  | "internal"
+  | RateLimitedError["code"];
 
 export type QueueActionError = {
   code: QueueActionErrorCode;
@@ -20,6 +24,8 @@ export type QueueActionError = {
   message: string;
   /** The database's machine-readable reason: the field, the table label, the closed reason, ... */
   detail?: string;
+  /** Only for `RATE_LIMITED` (spec 007 AC 11): the seconds until the limit's window ends. */
+  retryAfterSeconds?: number;
 };
 
 /** Server Action result: expected failures are values, not exceptions. */

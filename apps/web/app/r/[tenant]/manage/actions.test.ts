@@ -20,6 +20,11 @@ const m = vi.hoisted(() => ({
   }),
 }));
 
+const rl = vi.hoisted(() => ({ take: vi.fn() }));
+vi.mock("@/lib/rate-limit/take", () => ({
+  takeRateLimits: rl.take,
+  requestIp: async () => "198.51.100.7",
+}));
 vi.mock("server-only", () => ({}));
 vi.mock("next/navigation", () => ({ redirect: m.redirect }));
 vi.mock("@/lib/auth/reauth-token", () => ({
@@ -44,6 +49,7 @@ const good = { tenant: "bistro", password: "hunter2" };
 
 beforeEach(() => {
   vi.clearAllMocks();
+  rl.take.mockResolvedValue({ ok: true });
   m.checkManageAccess.mockResolvedValue({
     ok: true,
     supabase: { rpc: m.rpc },
@@ -172,5 +178,49 @@ describe("manageClose", () => {
     expect(m.getTenantBySlug).toHaveBeenCalledWith("");
     expect(m.clear).not.toHaveBeenCalled();
     expect(m.closeRpc).not.toHaveBeenCalled();
+  });
+});
+
+describe("manageUnlock rate limits (spec 007 AC 10, 11)", () => {
+  const limited = { ok: false, error: { code: "RATE_LIMITED", retryAfterSeconds: 120 } };
+
+  it("counts the IP before the access check and the user before the password", async () => {
+    const order: string[] = [];
+    rl.take.mockImplementation(async (c: { bucket: string }) => {
+      order.push(c.bucket);
+      return { ok: true };
+    });
+    m.checkManageAccess.mockImplementation(async () => {
+      order.push("access");
+      return {
+        ok: true,
+        supabase: { rpc: m.rpc },
+        sessionId: "sess-1",
+        data: { tenant: TENANT, user: USER, role: "manager" },
+      };
+    });
+    await manageUnlock(null, form(good)).catch(() => undefined);
+    expect(order).toEqual(["manage-reauth.ip", "access", "manage-reauth.user"]);
+    expect(rl.take).toHaveBeenLastCalledWith({ bucket: "manage-reauth.user", value: USER.id });
+  });
+
+  it("over the IP limit: RATE_LIMITED before the access check", async () => {
+    rl.take.mockResolvedValue(limited);
+    expect(await manageUnlock(null, form(good))).toEqual(limited);
+    expect(m.checkManageAccess).not.toHaveBeenCalled();
+    expect(m.rpc).not.toHaveBeenCalled();
+  });
+
+  it("over the user limit: RATE_LIMITED, and the password never reaches the database", async () => {
+    rl.take.mockResolvedValueOnce({ ok: true }).mockResolvedValueOnce(limited);
+    expect(await manageUnlock(null, form(good))).toEqual(limited);
+    expect(m.rpc).not.toHaveBeenCalled();
+    expect(m.issue).not.toHaveBeenCalled();
+  });
+
+  it("the limiter being down is `unavailable` and the password is not checked (fail closed)", async () => {
+    rl.take.mockResolvedValue({ ok: false, error: "unavailable" });
+    expect(await manageUnlock(null, form(good))).toEqual({ ok: false, error: "unavailable" });
+    expect(m.rpc).not.toHaveBeenCalled();
   });
 });

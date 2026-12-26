@@ -1,5 +1,6 @@
 import { INVITE_ERROR_CODES } from "@repo/shared";
 import type { AccountError } from "@/lib/account/types";
+import type { RateLimitedResult } from "@/lib/rate-limit/result";
 
 /**
  * Why accepting an invite failed. The invitee never learns more than this (spec 010 AC 10):
@@ -12,7 +13,7 @@ import type { AccountError } from "@/lib/account/types";
 export type InviteError = AccountError | "email_mismatch" | "invite_unusable" | "password_required";
 
 export type InviteResult<T = undefined> =
-  { ok: true; data: T } | { ok: false; error: InviteError; detail?: string };
+  { ok: true; data: T } | { ok: false; error: InviteError; detail?: string } | RateLimitedResult;
 
 /** A database error code (SQLSTATE) from `accept_invite` or `my_open_invites` -> the invite error. */
 export function mapInviteRpcError(code: string | undefined): InviteError {

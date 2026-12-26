@@ -14,6 +14,11 @@ const m = vi.hoisted(() => ({
   }),
 }));
 
+const rl = vi.hoisted(() => ({ take: vi.fn() }));
+vi.mock("@/lib/rate-limit/take", () => ({
+  takeRateLimits: rl.take,
+  requestIp: async () => "198.51.100.7",
+}));
 vi.mock("server-only", () => ({}));
 vi.mock("next/navigation", () => ({ redirect: m.redirect }));
 vi.mock("@/lib/supabase/server", () => ({
@@ -38,6 +43,7 @@ const accepted = { tenant_slug: "run-xyz", tenant_name: "Run Xyz", member_role: 
 
 beforeEach(() => {
   vi.clearAllMocks();
+  rl.take.mockResolvedValue({ ok: true });
   m.invitee.mockResolvedValue({ userId: USER, email: "a@b.test", needsPassword: false });
   m.rpc.mockResolvedValue({ data: [accepted], error: null });
   m.setPassword.mockResolvedValue({ ok: true, data: undefined });
@@ -178,5 +184,32 @@ describe("signOutOfInvite", () => {
   it("goes to / for a bad id, never to a path from the form", async () => {
     await expect(signOutOfInvite(form({ invite_id: "//evil.test" }))).rejects.toThrow("REDIRECT:/");
     expect(m.redirect).toHaveBeenCalledWith("/");
+  });
+});
+
+describe("acceptInvite rate limit (spec 007 AC 10, 11)", () => {
+  it("counts the IP, then does the work", async () => {
+    await acceptInvite(null, form(good)).catch(() => undefined);
+    expect(rl.take).toHaveBeenCalledWith({ bucket: "invite-accept.ip", value: "198.51.100.7" });
+  });
+
+  it("over the limit: RATE_LIMITED before the session, the password and the definer call", async () => {
+    const limited = { ok: false, error: { code: "RATE_LIMITED", retryAfterSeconds: 1800 } };
+    rl.take.mockResolvedValue(limited);
+    expect(await acceptInvite(null, form(good))).toEqual(limited);
+    expect(m.invitee).not.toHaveBeenCalled();
+    expect(m.setPassword).not.toHaveBeenCalled();
+    expect(m.rpc).not.toHaveBeenCalled();
+  });
+
+  it("the limiter being down is `unavailable` and nothing else runs (fail closed)", async () => {
+    rl.take.mockResolvedValue({ ok: false, error: "unavailable" });
+    expect(await acceptInvite(null, form(good))).toEqual({ ok: false, error: "unavailable" });
+    expect(m.rpc).not.toHaveBeenCalled();
+  });
+
+  it("a malformed invite is refused before it is counted", async () => {
+    await acceptInvite(null, form({ invite_id: "nope", display_name: "Ana" }));
+    expect(rl.take).not.toHaveBeenCalled();
   });
 });

@@ -8,6 +8,8 @@ import { homePathForRole } from "@/lib/auth/roles";
 import { mapInviteRpcError, type InviteResult } from "@/lib/invite/errors";
 import { currentInvitee } from "@/lib/invite/load";
 import { tenantHref } from "@/lib/routing/tenant-path.server";
+import { refusal } from "@/lib/rate-limit/result";
+import { requestIp, takeRateLimits } from "@/lib/rate-limit/take";
 import { signOutEndingManageSessions } from "@/lib/auth/sign-out";
 import { createClient } from "@/lib/supabase/server";
 
@@ -43,6 +45,10 @@ export async function acceptInvite(
   if (!parsed.success) {
     return { ok: false, error: "invalid_input", detail: parsed.error.issues[0]?.message };
   }
+
+  // Before the session lookup, the password and the definer call (spec 007 AC 10, 11).
+  const limited = await takeRateLimits({ bucket: "invite-accept.ip", value: await requestIp() });
+  if (!limited.ok) return refusal(limited, { ok: false, error: "unavailable" });
 
   const supabase = await createClient();
   const me = await currentInvitee(supabase);

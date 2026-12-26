@@ -1,3 +1,5 @@
+import type { RateLimitedResult } from "@/lib/rate-limit/result";
+
 /** Server Action result: expected failures are values, not exceptions. */
 export type ActionResult<T = undefined> = { ok: true; data: T } | { ok: false; error: string };
 
@@ -10,4 +12,4 @@ export type SignInError =
   | "demo_disabled"
   | "unavailable";
 
-export type SignInResult = { ok: false; error: SignInError };
+export type SignInResult = { ok: false; error: SignInError } | RateLimitedResult;

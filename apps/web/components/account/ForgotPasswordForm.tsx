@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useActionState, useState } from "react";
 import { requestPasswordReset } from "@/app/auth/actions";
 import type { AccountResult } from "@/lib/account/types";
+import type { RateLimitedResult } from "@/lib/rate-limit/result";
 import { ACCOUNT_COPY } from "@/lib/copy/account";
 import { Input, PendingButton } from "@/components/ui";
 import { ResultNotice } from "./ResultNotice";
@@ -14,10 +15,10 @@ import { ResultNotice } from "./ResultNotice";
  * `backHref` goes back to that login.
  */
 export function ForgotPasswordForm({ tenant, backHref }: { tenant?: string; backHref: string }) {
-  const [state, action, pending] = useActionState<AccountResult | null, FormData>(
-    requestPasswordReset,
-    null,
-  );
+  const [state, action, pending] = useActionState<
+    AccountResult | RateLimitedResult | null,
+    FormData
+  >(requestPasswordReset, null);
   // Controlled so a refused submit (React resets the form) keeps what was typed.
   const [email, setEmail] = useState("");
   const copy = ACCOUNT_COPY.forgot;

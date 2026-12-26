@@ -1,4 +1,11 @@
-import { PLAN_ERROR_CODES, QUEUE_ERROR_CODES, featureSchema, lowestPlanFor } from "@repo/shared";
+import {
+  PLAN_ERROR_CODES,
+  QUEUE_ERROR_CODES,
+  featureSchema,
+  lowestPlanFor,
+  type RateLimitedError,
+} from "@repo/shared";
+import { rateLimitedMessage } from "@/lib/rate-limit/result";
 import { PLAN_COPY } from "@/lib/copy/plans";
 import { queueCopy } from "@/lib/copy/queue";
 import type { QueueActionError, QueueActionErrorCode } from "./types";
@@ -23,6 +30,19 @@ export function queueError(code: QueueActionErrorCode, detail?: string | null): 
   const precise = detail && group && Object.hasOwn(group, detail) ? group[detail] : undefined;
   if (typeof precise === "string") message = precise;
   return detail ? { code, message, detail } : { code, message };
+}
+
+/** A refusal of `takeRateLimits` as the action's error: the limit (spec 007 AC 11), or `internal` when the limiter could not decide. */
+export function queueRefusal(outcome: {
+  error: RateLimitedError | "unavailable";
+}): QueueActionError {
+  if (outcome.error === "unavailable") return queueError("internal");
+  const { retryAfterSeconds } = outcome.error;
+  return {
+    code: "RATE_LIMITED",
+    message: rateLimitedMessage(retryAfterSeconds),
+    retryAfterSeconds,
+  };
 }
 
 /**

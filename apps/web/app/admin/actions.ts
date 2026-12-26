@@ -17,6 +17,10 @@ import type { AdminActionError, AdminActionResult, AdminFormResult } from "@/lib
 import { clearReauthToken, issueReauthToken } from "@/lib/auth/reauth-token";
 import { requireAdminResult } from "@/lib/auth/require-admin";
 import { signOutEndingManageSessions } from "@/lib/auth/sign-out";
+import { emailKey } from "@/lib/rate-limit/key";
+import { refusal } from "@/lib/rate-limit/result";
+import { requestIp, takeRateLimits } from "@/lib/rate-limit/take";
+import { currentSessionId } from "@/lib/auth/session-id";
 import { createClient } from "@/lib/supabase/server";
 
 /** Empty or missing form field -> undefined. */
@@ -48,6 +52,13 @@ export async function adminSignIn(
   });
   if (!parsed.success) return { ok: false, error: "invalid_input" };
 
+  // Before any Auth call (spec 007 AC 10, 11). `adminSignIn` and `adminReauth` share their buckets.
+  const limited = await takeRateLimits(
+    { bucket: "admin-signin.ip", value: await requestIp() },
+    { bucket: "admin-signin.email", value: emailKey(parsed.data.email) },
+  );
+  if (!limited.ok) return refusal(limited, { ok: false, error: "unavailable" });
+
   const supabase = await createClient();
   const { data, error } = await supabase.auth.signInWithPassword(parsed.data);
   if (error || !data.user) return { ok: false, error: authError(error?.status) };
@@ -63,7 +74,12 @@ export async function adminSignIn(
     return { ok: false, error: "invalid_credentials" };
   }
 
-  await issueReauthToken("admin", data.user.id);
+  const sessionId = await currentSessionId(supabase);
+  if (!sessionId) {
+    await supabase.auth.signOut({ scope: "local" }); // no half-signed-in state without a token to go with it
+    return { ok: false, error: "unavailable" };
+  }
+  await issueReauthToken("admin", data.user.id, sessionId);
   redirect(safeAdminNext(field(formData, "next")) ?? ADMIN_HOME);
 }
 
@@ -79,6 +95,11 @@ export async function adminReauth(
   const parsed = adminReauthSchema.safeParse({ password: field(formData, "password") });
   if (!parsed.success) return { ok: false, error: "invalid_input" };
 
+  // The IP bucket first, before any Auth call. The email bucket needs the signed-in user's own address (never one
+  // from the form), so it follows `getUser` and still comes before the role check and the password.
+  const ipLimit = await takeRateLimits({ bucket: "admin-signin.ip", value: await requestIp() });
+  if (!ipLimit.ok) return refusal(ipLimit, { ok: false, error: "unavailable" });
+
   const supabase = await createClient();
   const { data: current, error: userError } = await supabase.auth.getUser();
   if (!current.user?.email) {
@@ -88,6 +109,11 @@ export async function adminReauth(
         userError && (!userError.status || userError.status >= 500) ? "unavailable" : "signed_out",
     };
   }
+  const emailLimit = await takeRateLimits({
+    bucket: "admin-signin.email",
+    value: emailKey(current.user.email),
+  });
+  if (!emailLimit.ok) return refusal(emailLimit, { ok: false, error: "unavailable" });
   const admin = await supabase.rpc("is_platform_admin");
   if (admin.error) return { ok: false, error: "unavailable" };
   if (admin.data !== true) return { ok: false, error: "forbidden" };
@@ -99,7 +125,10 @@ export async function adminReauth(
   if (error || data.user?.id !== current.user.id)
     return { ok: false, error: authError(error?.status) };
 
-  await issueReauthToken("admin", current.user.id);
+  // `signInWithPassword` above started a new session: the token is bound to that one.
+  const sessionId = await currentSessionId(supabase);
+  if (!sessionId) return { ok: false, error: "unavailable" };
+  await issueReauthToken("admin", current.user.id, sessionId);
   redirect(safeAdminNext(field(formData, "next")) ?? ADMIN_HOME);
 }
 

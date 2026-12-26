@@ -7,6 +7,7 @@ const m = vi.hoisted(() => ({
   hasRecoverySession: vi.fn(),
   loadMyTenants: vi.fn(),
   rpc: vi.fn(),
+  getClaims: vi.fn(),
   updateUser: vi.fn(),
   signOut: vi.fn(),
   issueReauthToken: vi.fn(),
@@ -16,6 +17,11 @@ const m = vi.hoisted(() => ({
   }),
 }));
 
+const rl = vi.hoisted(() => ({ take: vi.fn() }));
+vi.mock("@/lib/rate-limit/take", () => ({
+  takeRateLimits: rl.take,
+  requestIp: async () => "198.51.100.7",
+}));
 vi.mock("server-only", () => ({}));
 vi.mock("next/server", () => ({ after: (fn: () => Promise<void>) => m.afterTasks.push(fn()) }));
 vi.mock("next/headers", () => ({ headers: async () => new Headers({ host: "localhost:3000" }) }));
@@ -33,7 +39,12 @@ vi.mock("@/lib/account/memberships", async (orig) => ({
 vi.mock("@/lib/supabase/server", () => ({
   createClient: async () => ({
     rpc: m.rpc,
-    auth: { updateUser: m.updateUser, signOut: m.signOut, verifyOtp: m.verifyOtp },
+    auth: {
+      updateUser: m.updateUser,
+      signOut: m.signOut,
+      verifyOtp: m.verifyOtp,
+      getClaims: m.getClaims,
+    },
   }),
 }));
 
@@ -51,12 +62,14 @@ const set = { new_password: "new-password-12", confirm_password: "new-password-1
 
 beforeEach(() => {
   vi.clearAllMocks();
+  rl.take.mockResolvedValue({ ok: true });
   m.afterTasks.length = 0;
   vi.spyOn(console, "error").mockImplementation(() => {});
   m.resetForEmail.mockResolvedValue({ error: null });
   m.hasRecoverySession.mockResolvedValue({ userId: "u1" });
   m.loadMyTenants.mockResolvedValue([real()]);
   m.rpc.mockResolvedValue({ data: false, error: null });
+  m.getClaims.mockResolvedValue({ data: { claims: { session_id: "sess-r" } }, error: null });
   m.updateUser.mockResolvedValue({ error: null });
   m.verifyOtp.mockResolvedValue({ error: null });
   m.signOut.mockResolvedValue({ error: null });
@@ -201,7 +214,7 @@ describe("resetPassword", () => {
     m.rpc.mockResolvedValue({ data: true, error: null });
     m.loadMyTenants.mockResolvedValue([]);
     await expect(resetPassword(null, form(set))).rejects.toThrow("REDIRECT:/admin");
-    expect(m.issueReauthToken).toHaveBeenCalledWith("admin", "u1");
+    expect(m.issueReauthToken).toHaveBeenCalledWith("admin", "u1", "sess-r");
   });
 
   it("no restaurant and not an admin goes to the start page", async () => {
@@ -267,5 +280,42 @@ describe("confirmLink", () => {
   ])("%s never reaches verifyOtp", async (_n, o) => {
     await expect(confirmLink(link(o))).rejects.toThrow("REDIRECT:/auth/reset?error=expired");
     expect(m.verifyOtp).not.toHaveBeenCalled();
+  });
+});
+
+describe("requestPasswordReset rate limits (spec 007 AC 10, 11)", () => {
+  const limited = { ok: false, error: { code: "RATE_LIMITED", retryAfterSeconds: 3000 } };
+
+  it("counts the IP and the lower-cased email, demo and unknown addresses included", async () => {
+    await requestPasswordReset(null, form({ email: "Ana@Bar.test" }));
+    await requestPasswordReset(null, form({ email: "waiter@bistro.demo" }));
+    expect(rl.take).toHaveBeenNthCalledWith(
+      1,
+      { bucket: "forgot-password.ip", value: "198.51.100.7" },
+      { bucket: "forgot-password.email", value: "ana@bar.test" },
+    );
+    expect(rl.take).toHaveBeenCalledTimes(2);
+  });
+
+  it("over the limit: RATE_LIMITED and no mail", async () => {
+    rl.take.mockResolvedValue(limited);
+    expect(await requestPasswordReset(null, form({ email: "ana@bar.test" }))).toEqual(limited);
+    await flush();
+    expect(m.resetForEmail).not.toHaveBeenCalled();
+  });
+
+  it("the limiter being down is a generic error and no mail (fail closed)", async () => {
+    rl.take.mockResolvedValue({ ok: false, error: "unavailable" });
+    expect(await requestPasswordReset(null, form({ email: "ana@bar.test" }))).toEqual({
+      ok: false,
+      error: "unavailable",
+    });
+    await flush();
+    expect(m.resetForEmail).not.toHaveBeenCalled();
+  });
+
+  it("a malformed email is refused before it is counted", async () => {
+    await requestPasswordReset(null, form({ email: "nope" }));
+    expect(rl.take).not.toHaveBeenCalled();
   });
 });

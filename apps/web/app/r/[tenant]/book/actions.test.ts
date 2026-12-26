@@ -4,6 +4,11 @@ import { HONEYPOT_FIELD } from "@/lib/reservations/honeypot";
 
 const m = vi.hoisted(() => ({ rpc: vi.fn(), after: vi.fn(), deliver: vi.fn() }));
 
+const rl = vi.hoisted(() => ({ take: vi.fn() }));
+vi.mock("@/lib/rate-limit/take", () => ({
+  takeRateLimits: rl.take,
+  requestIp: async () => "198.51.100.7",
+}));
 vi.mock("server-only", () => ({}));
 vi.mock("next/server", () => ({ after: m.after }));
 vi.mock("@/lib/notifications/deliver", () => ({ deliver: m.deliver }));
@@ -48,6 +53,7 @@ function rpcs(map: Record<string, { data: unknown; error: unknown }>) {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  rl.take.mockResolvedValue({ ok: true });
   process.env.NEXT_PUBLIC_SITE_URL = "https://site.test";
   rpcs({
     reservation_public_config: { data: config, error: null },
@@ -239,5 +245,61 @@ describe("public reads", () => {
     expect(await getAvailabilityAction("bistro", { day: "10/01", party: 2 })).toMatchObject({
       ok: false,
     });
+  });
+});
+
+describe("rate limits (spec 007 AC 10, 11)", () => {
+  const limited = { ok: false, error: { code: "RATE_LIMITED", retryAfterSeconds: 61 } };
+  const refused = {
+    ok: false,
+    error: {
+      code: "RATE_LIMITED",
+      message: "Too many attempts. Try again in 2 minutes.",
+      retryAfterSeconds: 61,
+    },
+  };
+
+  it("a booking counts the IP and restaurant, then the IP across restaurants", async () => {
+    await createGuestBooking("bistro", input);
+    expect(rl.take).toHaveBeenCalledWith(
+      { bucket: "booking.ip-tenant", value: "198.51.100.7|bistro" },
+      { bucket: "booking.ip", value: "198.51.100.7" },
+    );
+  });
+
+  it("over the limit: RATE_LIMITED before any database call", async () => {
+    rl.take.mockResolvedValue(limited);
+    expect(await createGuestBooking("bistro", input)).toEqual(refused);
+    expect(m.rpc).not.toHaveBeenCalled();
+    expect(m.after).not.toHaveBeenCalled();
+  });
+
+  it("a filled honeypot counts as an attempt", async () => {
+    await createGuestBooking("bistro", { ...input, [HONEYPOT_FIELD]: "http://spam" });
+    expect(rl.take).toHaveBeenCalledTimes(1);
+    expect(m.rpc).not.toHaveBeenCalled();
+  });
+
+  it("the limiter being down is `internal` and nothing is written (fail closed)", async () => {
+    rl.take.mockResolvedValue({ ok: false, error: "unavailable" });
+    expect(await createGuestBooking("bistro", input)).toMatchObject({
+      ok: false,
+      error: { code: "internal" },
+    });
+    expect(m.rpc).not.toHaveBeenCalled();
+  });
+
+  it("a bad slug is refused before it is counted", async () => {
+    await createGuestBooking("WWW", input);
+    expect(rl.take).not.toHaveBeenCalled();
+  });
+
+  it("a guest cancel counts the IP and is refused over the limit", async () => {
+    await cancelGuestBooking("bistro", { token: TOKEN });
+    expect(rl.take).toHaveBeenCalledWith({ bucket: "guest-cancel.ip", value: "198.51.100.7" });
+    m.rpc.mockClear();
+    rl.take.mockResolvedValue(limited);
+    expect(await cancelGuestBooking("bistro", { token: TOKEN })).toEqual(refused);
+    expect(m.rpc).not.toHaveBeenCalled();
   });
 });

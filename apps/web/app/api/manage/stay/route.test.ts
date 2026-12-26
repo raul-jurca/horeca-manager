@@ -124,7 +124,12 @@ describe("POST /api/manage/stay", () => {
 
   it("cannot revive a lapsed or invalid token", async () => {
     const lapsed = signReauthToken(manage, { now: Date.now() - IDLE_TIMEOUT_MS - 1000 });
-    for (const t of [undefined, "junk", lapsed, signReauthToken({ sub: USER, scope: "admin" })]) {
+    for (const t of [
+      undefined,
+      "junk",
+      lapsed,
+      signReauthToken({ sub: USER, scope: "admin", sid: "sess-x" }),
+    ]) {
       const res = await call(SAME, t);
       expect(res.status).toBe(401);
       expect(res.cookies.get(NAME)).toBeUndefined();

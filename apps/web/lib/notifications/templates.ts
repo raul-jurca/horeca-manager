@@ -25,6 +25,8 @@ export type RenderInput = {
   tenant: MessageTenant;
   /** The private link: only in messages created by a guest booking (the raw token exists only then). */
   link: string | null;
+  /** The platform's `/privacy` page, absolute (spec 007 AC 20): every message ends with it. */
+  privacyUrl: string;
 };
 export type RenderedMessage = { subject: string; text: string; html: string };
 
@@ -71,7 +73,7 @@ function str(v: unknown): string | null {
 }
 
 export function renderMessage(input: RenderInput): RenderedMessage {
-  const { template, params, reservation, tenant, link } = input;
+  const { template, params, reservation, tenant, link, privacyUrl } = input;
   const restaurant = clean(tenant.name, 80);
   const name = clean(reservation.name, NAME_MAX_IN_MESSAGE);
   const note = reservation.note ? clean(reservation.note, NOTE_MAX_IN_MESSAGE) : null;
@@ -104,6 +106,7 @@ export function renderMessage(input: RenderInput): RenderedMessage {
   const textParts = [lines.filter(Boolean).join("\n"), details.join("\n")];
   if (link) textParts.push(`${messageCopy.linkLine}\n${link}`);
   if (tail.length) textParts.push(tail.join("\n"));
+  textParts.push(`${messageCopy.privacyLine}\n${messageCopy.privacyLabel} ${privacyUrl}`);
   const text = textParts.join("\n\n");
 
   const p = (s: string) => `<p>${escapeHtml(s)}</p>`;
@@ -117,6 +120,7 @@ export function renderMessage(input: RenderInput): RenderedMessage {
         ]
       : []),
     ...tail.map(p),
+    `<p>${escapeHtml(messageCopy.privacyLine)}<br>${escapeHtml(messageCopy.privacyLabel)} <a href="${escapeHtml(privacyUrl)}">${escapeHtml(privacyUrl)}</a></p>`,
     "</body></html>",
   ].join("");
 

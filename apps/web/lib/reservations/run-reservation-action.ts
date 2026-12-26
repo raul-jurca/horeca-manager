@@ -8,6 +8,7 @@ import {
   type TenantRole,
 } from "@repo/shared";
 import { deliver } from "@/lib/notifications/deliver";
+import { emailProviderConfigured } from "@/lib/notifications/email-provider";
 import { messageWillBeHeld } from "@/lib/notifications/policy";
 import { requireFeatureResult, type FeatureGate } from "@/lib/plans/require-feature";
 import { createClient } from "@/lib/supabase/server";
@@ -23,6 +24,8 @@ export const RESERVATION_STAFF_ROLES = [
 ] as const satisfies TenantRole[];
 /** Who edits the settings. */
 export const RESERVATION_SETTINGS_ROLES = ["owner", "manager"] as const satisfies TenantRole[];
+/** Who erases a guest's details on request (spec 007 AC 6): owner and manager. */
+export const RESERVATION_ERASE_ROLES = ["owner", "manager"] as const satisfies TenantRole[];
 export const RESERVATION_FEATURE: Feature = "reservations";
 
 type Supabase = Awaited<ReturnType<typeof createClient>>;
@@ -104,6 +107,7 @@ export async function runReservationWrite<S extends z.ZodType>(opts: {
       messageWillBeHeld({
         isDemo: gate.tenant.is_demo,
         channel: guest.notify_channel === "phone" ? "phone" : "email",
+        emailProviderConfigured: emailProviderConfigured(),
       })
     ) {
       messageNotSent = { phone: guest.phone };

@@ -6,7 +6,7 @@ waiters, a kitchen display, online reservations and a queue that mixes online an
 guests. The plan decides which features a restaurant can use. It is a portfolio project
 and a learning project for Next.js and for agent-driven development. All data is fictional.
 
-Status: phase 9b (design system and loading states) is done, on top of phase 9 (`/manage`). Every screen uses the shared components in `apps/web/components/ui` and every route has an animated loading skeleton. Phases 1 to 9 are done too. Next is phase 10. See
+Status: phases 1 to 12 are done, the last being guest requests from a QR code at the table (phase 12). Every screen uses the shared components in `apps/web/components/ui` and every route has an animated loading skeleton. Next is phase 13 (floor and POS extras), then phase 14 (multi-language UI). See
 [docs/ROADMAP.md](docs/ROADMAP.md).
 
 ## Live demo

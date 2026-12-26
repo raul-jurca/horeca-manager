@@ -293,10 +293,11 @@ or hands it to a colleague. The guest sees on their phone that someone is coming
     (`20270113000000_billing.sql`). It creates table codes for the sample floor; if the
     reset keeps the tables, it regenerates their codes explicitly, so a printed demo code
     stops working the next night.
-    - Table 3 is seeded seated, with an open order and **no** open request, so a visitor can
-      try call, bill and extras. Two open requests (a call, and a bill request on a seated
+    - Table S2 is seeded seated, with an open order and **no** open request, so a visitor can
+      try call, bill and extras. (Clarification 2026-12-26: the sample floor has no table "3";
+      the product owner accepted S2.) Two open requests (a call, and a bill request on a seated
       table) go on other tables, plus three resolved ones today.
-    - The demo login page (spec 013) gains **Try it as a guest at table 3**, which opens that
+    - The demo login page (spec 013) gains **Try it as a guest at table S2**, which opens that
       table's guest page in a new tab. The page reads the code through a server-only
       service-role call to a private function that answers only when the tenant is flagged
       `is_demo`. (The review said "when DEMO_MODE is on"; the project has no demo

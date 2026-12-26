@@ -182,6 +182,86 @@ Phase 5 is done (spec 009, amendments 1 and 2). The admin:
 - reads the last 20 audit entries of a restaurant. Every admin write adds one entry. The log
   holds no passwords or secrets, and it keeps its entries after a restaurant is deleted.
 
+### Billing, deactivation and usage (phase 10)
+
+Spec 009, amendment 3. There are no payments, invoices or billing emails. The admin records by
+hand whether a restaurant pays. The design is in [ADR 0019](docs/adr/0019-deactivated-tenants.md)
+and [ADR 0020](docs/adr/0020-billing-and-plan-write-paths.md).
+
+#### Billing
+
+Each restaurant has a billing period (monthly or yearly), a next billing date and a
+Complimentary switch. The state is worked out from the restaurant's own local date and is never
+stored:
+
+| State                    | Badge                                  |
+| ------------------------ | -------------------------------------- |
+| Complimentary            | Complimentary                          |
+| No period and date       | Billing not set                        |
+| Date passed              | Overdue by N days                      |
+| Today up to 7 days ahead | Due today, Due tomorrow, Due in N days |
+| Later                    | no badge, only the date                |
+
+- **Mark as paid** moves the date one period after the current date, not after today. The day
+  stays on the day the date was first set, clamped to the end of short months: 31 Jan, 28 Feb
+  (29 in a leap year), 31 Mar, 30 Apr. Pressing it twice moves the date once, because the button
+  carries the date the admin saw.
+- **Overdue is a badge only.** It locks nothing.
+- The list shows the badge and filters by billing state. Every change is an audit entry.
+- One function, `private.tenant_billing_apply`, writes the billing fields, and
+  `private.tenant_plan_apply` writes the plan. A later Stripe webhook will call the same two.
+
+#### Deactivating a restaurant
+
+The admin can deactivate a restaurant without deleting it, and reactivate it. The demo cannot be
+deactivated. Nothing is deleted or cancelled.
+
+- Staff lose access at once. Open `/manage` sessions end, open `/pos` and `/manage` screens
+  refresh to a "deactivated" page, and sign-in is refused. After a reactivation, owners and
+  managers enter their password again.
+- The public page, menu, booking and queue answer 503 "temporarily closed", with `noindex`, and
+  the restaurant leaves the sitemap.
+- A guest who already has a private booking or queue link still sees it and can cancel or leave,
+  with a notice and the restaurant's phone. Nobody can book or join.
+- The confirmation shows the open orders, upcoming bookings, people waiting and active staff, so
+  the admin can tell the restaurant. Upcoming bookings are kept.
+
+#### Usage
+
+- **One restaurant.** `/admin/tenants/<id>/usage` shows 7, 30 or 90 days (`?days=`):
+  - closed orders and revenue, one line per currency with its ISO code (never added across
+    currencies; tips are not counted);
+  - reservations created and queue joins;
+  - outbox messages, with a count per status;
+  - active staff against the plan limit ("3 of 5", or "3 (no limit)");
+  - menu items, tables and the last activity.
+
+  Orders and revenue are counted the same way as the manage dashboard
+  ([ADR 0017](docs/adr/0017-archive-and-stats-known-limit.md)). The page shows no guest or staff
+  names.
+
+- **The platform.** `/admin` shows an overview above the list, for the last 30 days: restaurants
+  (active, deactivated, complimentary, overdue), totals of orders, reservations, queue joins and
+  revenue per currency, and the 5 most and 5 least active restaurants. Activity is orders plus
+  reservations plus queue joins. The demo and deactivated restaurants are left out of the
+  rankings, and ties go to the oldest restaurant. The totals and the ranking are computed on the
+  server.
+- **History.** A "Last 12 months" table of monthly totals comes from a nightly snapshot,
+  `private.tenant_usage_daily`. It keeps deleted restaurants and leaves out the demo. Until the
+  snapshot has run, the table says "No history yet". The figures above it are live and do not
+  depend on it.
+
+The snapshot is not scheduled yet: the phase 11 nightly workflow will run it. PostgREST does not
+expose the `private` schema, so it runs with `psql` as the database owner. To run it by hand
+(for yesterday in each restaurant's time zone; running it again the same day gives the same
+rows):
+
+```sh
+psql "$SUPABASE_DB_URL" -c "select private.snapshot_tenant_usage();"
+```
+
+Locally, the connection string is `postgresql://postgres:postgres@127.0.0.1:54322/postgres`.
+
 ### Reach it locally
 
 Run `pnpm db:reset` so the fixture admin exists, then `pnpm dev`, and open

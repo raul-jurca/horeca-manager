@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   addDays,
+  canEraseGuest,
   dayTotals,
   dayWindow,
   formatClock,
@@ -95,5 +96,43 @@ describe("formatWhen", () => {
     expect(formatWhen("2026-12-25T18:30:00Z", "Europe/Bucharest")).toBe("Fri 25 Dec, 20:30");
     // 22:30 UTC is already the next local day
     expect(formatWhen("2026-12-25T22:30:00Z", "Europe/Bucharest")).toBe("Sat 26 Dec, 00:30");
+  });
+});
+
+describe("canEraseGuest (spec 007 AC 6)", () => {
+  const NOW = Date.parse("2027-01-10T20:00:00Z");
+  const row = (
+    status: Parameters<typeof canEraseGuest>[0]["status"],
+    endsAt: string,
+    erased: string | null = null,
+  ) => ({
+    status,
+    ends_at: endsAt,
+    erased_at: erased,
+  });
+  const past = "2027-01-10T19:00:00Z";
+  const future = "2027-02-10T19:00:00Z";
+
+  it.each(["cancelled", "declined", "no_show"] as const)(
+    "%s is eligible even when it ends in the future",
+    (s) => {
+      expect(canEraseGuest(row(s, future), NOW)).toBe(true);
+    },
+  );
+  it.each(["booked", "requested", "seated"] as const)(
+    "%s is eligible only once it has ended",
+    (s) => {
+      expect(canEraseGuest(row(s, past), NOW)).toBe(true);
+      expect(canEraseGuest(row(s, future), NOW)).toBe(false);
+    },
+  );
+  it("counts the end instant itself as ended", () => {
+    expect(canEraseGuest(row("booked", "2027-01-10T20:00:00Z"), NOW)).toBe(true);
+    expect(canEraseGuest(row("booked", "2027-01-10T20:00:01Z"), NOW)).toBe(false);
+  });
+  it("is never eligible once erased", () => {
+    for (const s of ["cancelled", "booked", "seated"] as const) {
+      expect(canEraseGuest(row(s, past, "2027-01-10T00:00:00Z"), NOW)).toBe(false);
+    }
   });
 });

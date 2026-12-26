@@ -18,6 +18,7 @@ const m = vi.hoisted(() => ({
   markArrived: vi.fn(),
   markNoShow: vi.fn(),
   cancelReservation: vi.fn(),
+  eraseReservationGuest: vi.fn(),
   createStaffBooking: vi.fn(),
   updateReservationSettings: vi.fn(),
   getFreeTablesAction: vi.fn(),
@@ -32,6 +33,7 @@ vi.mock("@/app/r/[tenant]/pos/reservations/actions", () => ({
   markArrived: m.markArrived,
   markNoShow: m.markNoShow,
   cancelReservation: m.cancelReservation,
+  eraseReservationGuest: m.eraseReservationGuest,
   createStaffBooking: m.createStaffBooking,
   updateReservationSettings: m.updateReservationSettings,
   getFreeTablesAction: m.getFreeTablesAction,
@@ -392,6 +394,122 @@ describe("decline and cancel need a reason", () => {
       expect(m[action]).toHaveBeenCalledWith("bistro", { id: "r1", reason: "Closed" }),
     );
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  });
+});
+
+describe("erase guest details (spec 007 AC 6)", () => {
+  const ended = (over = {}) =>
+    makeRow({ status: "booked", offsetMin: -300, table_id: null, ...over }); // started 5 h ago, ended 3 h ago
+
+  it("is offered to an owner and a manager for an ended booking", () => {
+    for (const role of ["owner", "manager"] as const) {
+      const { unmount } = setup(makeSnapshot({ role, reservations: [ended()] }));
+      open("Ionescu");
+      expect(detail().getByRole("button", { name: "Erase guest details" })).toBeTruthy();
+      unmount();
+    }
+  });
+
+  it.each(["waiter", "host", "kitchen"] as const)("is not offered to a %s", (role) => {
+    setup(makeSnapshot({ role, reservations: [ended()] }));
+    open("Ionescu");
+    expect(detail().queryByRole("button", { name: "Erase guest details" })).toBeNull();
+  });
+
+  it.each(["cancelled", "declined", "no_show"] as const)(
+    "is offered for a %s booking, even a future one",
+    (status) => {
+      setup(
+        makeSnapshot({
+          role: "manager",
+          reservations: [makeRow({ status, offsetMin: 60 * 24 * 30 })],
+        }),
+      );
+      open("Ionescu");
+      expect(detail().getByRole("button", { name: "Erase guest details" })).toBeTruthy();
+    },
+  );
+
+  it("is not offered for a booking that has not ended, or one that is already erased", () => {
+    setup(makeSnapshot({ role: "owner", reservations: [makeRow({ id: "a", name: "Future" })] }));
+    open("Future");
+    expect(detail().queryByRole("button", { name: "Erase guest details" })).toBeNull();
+  });
+
+  it("an erased booking shows 'Erased' and no button", () => {
+    setup(
+      makeSnapshot({
+        role: "owner",
+        reservations: [
+          ended({ name: "A. P.", phone: null, note: null, erased_at: "2026-12-27T00:00:00Z" }),
+        ],
+      }),
+    );
+    open("A. P.");
+    expect(detail().getByText("This guest's details were erased.")).toBeTruthy();
+    expect(detail().queryByRole("button", { name: "Erase guest details" })).toBeNull();
+    expect(detail().queryByRole("link")).toBeNull();
+  });
+
+  it("asks first, then erases that booking and reloads", async () => {
+    m.eraseReservationGuest.mockResolvedValue(written({ status: "booked" }));
+    setup(makeSnapshot({ role: "manager", reservations: [ended()] }));
+    open("Ionescu");
+    fireEvent.click(detail().getByRole("button", { name: "Erase guest details" }));
+    const dialog = within(screen.getByRole("dialog"));
+    expect(
+      dialog.getByText("Erase this guest's name, phone and email now? This can't be undone."),
+    ).toBeTruthy();
+    expect(m.eraseReservationGuest).not.toHaveBeenCalled();
+    fireEvent.click(dialog.getByRole("button", { name: "Erase guest details" }));
+    await waitFor(() =>
+      expect(m.eraseReservationGuest).toHaveBeenCalledWith("bistro", { id: "r1" }),
+    );
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(m.getStaffDayAction).toHaveBeenCalled();
+  });
+
+  it("keeps the dialog open with the server's message when the erase is refused", async () => {
+    m.eraseReservationGuest.mockResolvedValue({
+      ok: false,
+      error: { code: "booking_not_ended", message: "Cancel the booking first." },
+    });
+    setup(makeSnapshot({ role: "manager", reservations: [ended()] }));
+    open("Ionescu");
+    fireEvent.click(detail().getByRole("button", { name: "Erase guest details" }));
+    fireEvent.click(
+      within(screen.getByRole("dialog")).getByRole("button", { name: "Erase guest details" }),
+    );
+    expect(await screen.findByText("Cancel the booking first.")).toBeTruthy();
+  });
+
+  it("'Back' closes the dialog without calling the server", () => {
+    setup(makeSnapshot({ role: "owner", reservations: [ended()] }));
+    open("Ionescu");
+    fireEvent.click(detail().getByRole("button", { name: "Erase guest details" }));
+    fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Back" }));
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(m.eraseReservationGuest).not.toHaveBeenCalled();
+  });
+});
+
+describe("messages of an erased booking", () => {
+  it("says 'Address erased' instead of the call link", () => {
+    setup(
+      makeSnapshot({
+        messages: [
+          makeMessage({
+            id: "1",
+            status: "failed",
+            redacted_at: "2026-12-27T00:00:00Z",
+            reservation: { name: "A. P.", starts_at: new Date().toISOString(), phone: null },
+          }),
+        ],
+      }),
+    );
+    const row = within(screen.getByTestId("message-row"));
+    expect(row.getByText("Address erased")).toBeTruthy();
+    expect(row.queryByRole("link")).toBeNull();
   });
 });
 

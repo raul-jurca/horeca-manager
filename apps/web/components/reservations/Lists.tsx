@@ -150,7 +150,11 @@ export function MessageList({ rows, timeZone }: { rows: readonly MessageRow[]; t
             ) : null}
           </span>
           <MessageStatus status={m.status} />
-          {m.reservation?.phone ? (
+          {m.redacted_at ? (
+            <span className="text-body-sm text-ink-muted" data-testid="address-erased">
+              {copy.addressErased}
+            </span>
+          ) : m.reservation?.phone ? (
             <a
               href={`tel:${m.reservation.phone}`}
               className="tn inline-flex min-h-11 items-center rounded-pill px-3 text-body-sm font-medium text-brand-ink underline focus-ring"

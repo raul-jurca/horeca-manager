@@ -36,7 +36,7 @@ a table whose bill is part paid, and one bar stool. It also keeps one archived t
 groups, one of them called for table S3. Visitors can join the demo queue from its join page
 (`/r/bistro/queue`). Their places expire 30 minutes after they join (or at closing, if that comes first), and joining works outside
 opening hours. The join page says "Demo: nothing is sent". Reset the local data with `pnpm db:reset`.
-The nightly reset (scheduled in phase 10) calls `createOrResetDemoTenant()` in
+The nightly reset (the `reset_demo` job of the [maintenance workflow](#the-maintenance-workflow)) runs `private.reset_demo_tenant`. `createOrResetDemoTenant()` in
 `apps/web/lib/demo/reset.ts`. It is a server-only function, not a route. It creates the demo
 restaurant if the database has none, then resets it. On a production database, which runs no
 seed, run it once by hand after deploy, or run `select private.ensure_demo_tenant();` in the
@@ -255,8 +255,9 @@ deactivated. Nothing is deleted or cancelled.
   snapshot has run, the table says "No history yet". The figures above it are live and do not
   depend on it.
 
-The snapshot is not scheduled yet: the phase 11 nightly workflow will run it. PostgREST does not
-expose the `private` schema, so it runs with `psql` as the database owner. To run it by hand
+The nightly workflow runs the snapshot (see
+[the maintenance workflow](#the-maintenance-workflow)). PostgREST does not expose the `private`
+schema, so it runs with `psql` as the database owner. To run it by hand
 (for yesterday in each restaurant's time zone; running it again the same day gives the same
 rows):
 
@@ -591,8 +592,9 @@ row so it is never sent twice, and hands it to a channel adapter. See
 [ADR 0012](docs/adr/0012-notification-outbox-and-deliver.md).
 
 - The demo restaurant never sends anything: its rows are put to `held`.
-- Email has no provider until phase 10, so email rows are `held` too. The switch is one
-  constant, `EMAIL_PROVIDER_CONFIGURED` in `apps/web/lib/notifications/policy.ts`.
+- Email rows of a real restaurant are sent when an email provider is configured (see
+  [Email, legal pages and guest-data erasure](#email-legal-pages-and-guest-data-erasure-phase-11)),
+  and are `held` when none is.
 - The phone channel is a stub that logs the template id and the booking id, never the number.
   Text messages and WhatsApp are out of scope.
 - Held and failed rows show under **Messages** with a "Call the guest" link, and a decline,
@@ -916,8 +918,8 @@ it. On the Menu plan the page says "Not in your plan". A downgrade hides the pag
   the server refuses resets the page to the defaults and says "Those filters aren't valid." "Load 50
   more" is a link to the next page, 50 rows at a time, and it does not append to the list.
 - **Window.** The log shows the last 12 months only. `private.prune_tenant_activity()` deletes older
-  rows. The nightly job that calls it is part of spec 007 (phase 11). Until that job runs nothing is
-  deleted, but the screen never shows rows older than 12 months.
+  rows. The nightly workflow calls it. Until the workflow has its database secret nothing is deleted, but the
+  screen never shows rows older than 12 months.
 - **Demo.** The demo restaurant's log covers today's sample floor: orders opened, lines sent and
   ready, a void, payments with tips and a table move. The nightly reset rebuilds it.
 - **Measured overhead.** On the local stack the triggers add 0.79 ms (median, p95 0.90 ms) to sending
@@ -925,6 +927,121 @@ it. On the Menu plan the page says "Not in your plan". A downgrade hides the pag
   [ADR 0018](docs/adr/0018-activity-log-by-statement-triggers.md).
 - **Unknown orders.** A timeline for an order that is not in the restaurant, or a malformed id, gets a
   real 404 from the proxy, before the page starts to stream.
+
+## Email, legal pages and guest-data erasure (phase 11)
+
+Spec 007, part c. The decisions are in [ADR 0022](docs/adr/0022-scheduled-jobs-erasure-and-email.md).
+
+### Email
+
+Booking messages (confirmed, requested, declined, changed, cancelled) go out by email only when a
+provider is configured. They use `fetch` against the provider's HTTP API, so there is no email
+package.
+
+| Variable         | Purpose                                                                                                                                                      |
+| ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `RESEND_API_KEY` | A [Resend](https://resend.com) API key. Server only                                                                                                          |
+| `EMAIL_FROM`     | The sender, `Name <address>` or an address, on a domain verified in Resend. Both variables must be set, or nothing is sent                                   |
+| `MAILPIT_URL`    | Local and CI only: send through Mailpit's HTTP API instead (Supabase's local Mailpit is `http://127.0.0.1:54324`). An http(s) URL on localhost, else ignored |
+
+- **Nothing is configured:** the message is logged (template and booking id, never the address or
+  the text) and the row is `held`. Staff see "Message not sent. Call the guest" and the message
+  under **Messages**, as before. This is the state of every checkout until phase 15.
+- **The demo restaurant never sends,** whatever is set. Its rows are `held` before an adapter is
+  chosen.
+- **Rows that were `held` before a provider existed are never sent later.** Only `queued` rows
+  are claimed.
+- **A failure** leaves the row `failed` with a short code in `last_error` (`email_unauthorized`,
+  `email_rejected`, `email_rate_limited`, `email_unavailable`), never the provider's text. There
+  is no automatic retry. Staff call the guest.
+- **Every booking message ends with** "Your contact details are erased automatically within 24
+  hours after your visit." and a link to `/privacy`.
+- **Resend's EU region** is chosen when the sending domain is added in the Resend dashboard. The
+  API host is the same for every region.
+- Sign-in, invite and recovery emails are not these: they go through Supabase Auth's own SMTP
+  (spec 010). Pointing the hosted project's SMTP at the same provider is part of phase 15 (#117).
+
+### Legal pages
+
+`/privacy` and `/terms` are static pages on the platform host. They cover who is responsible, what
+is collected and why, who processes it, how long it is kept, earlier deletion, the guest's rights
+(with the Romanian authority, ANSPDCP), and the cookies (only strictly necessary ones, so there is
+no cookie banner). Their text is in `apps/web/lib/copy/legal.ts`.
+
+A restaurant's public pages link to them in the footer, and the booking and queue forms say "We
+use your details only for this visit and erase them within 24 hours after it" with both links
+under the submit button. The links are absolute (`NEXT_PUBLIC_SITE_URL`), because a restaurant's
+subdomain does not serve those paths.
+
+The pages name the operator from three optional variables. They are read when the page is built,
+so set them before `next build`:
+
+| Variable              | Purpose                                                                       |
+| --------------------- | ----------------------------------------------------------------------------- |
+| `LEGAL_OPERATOR_NAME` | Who runs the platform. Unset: "the platform operator"                         |
+| `LEGAL_CONTACT_EMAIL` | The privacy contact. Unset: the contact line is left out                      |
+| `LEGAL_PROCESSORS`    | `hosting=...;database=...;email=...`. A missing part is described by its role |
+
+The wording is a draft for the owner to approve, and a legal review stays an item in #117 before
+the first real restaurant.
+
+### Guest-data erasure
+
+A booking or a queue place is erased 23 to 24 hours after it ends (after the visit, or after the
+cancel, decline or no-show). The row stays, anonymous: the name becomes initials ("Ana Pop"
+becomes "A. P."), the phone, email and note are cleared, the message addresses go with them, and
+free-text reasons in the events are replaced. The hourly job does it.
+
+- **The guest's link after erasure** says "This booking has ended." (or "This place in the queue
+  has ended."), with the restaurant's name and phone. There is no calendar file (the `.ics` is a 404) and no cancel.
+- **Erase now.** On `/pos/reservations`, an owner or a manager sees **Erase guest details** on a
+  booking that has ended or is cancelled, declined or a no-show. It asks "Erase this guest's name,
+  phone and email now? This can't be undone." and writes an `erased` event, shown in
+  `/manage/activity` as "Guest details erased". Waiters and hosts do not see the button, and the
+  database refuses them. This is how a guest's "erase earlier" request is handled (the privacy page
+  tells them to ask the restaurant).
+- **Messages.** A message of an erased booking shows "Address erased" instead of the call link.
+- The demo between resets and deactivated restaurants are erased too.
+
+### The maintenance workflow
+
+`.github/workflows/maintenance.yml` runs the database jobs on a schedule. Each job is one
+`psql "$SUPABASE_DB_URL"` call in `scripts/maintenance.sh`, run as the database owner.
+
+| Schedule              | Jobs, in order                                                                                    |
+| --------------------- | ------------------------------------------------------------------------------------------------- |
+| Hourly, at minute 7   | `private.erase_guest_data()`                                                                      |
+| Nightly, at 01:17 UTC | `snapshot_tenant_usage()`, `prune_tenant_activity()`, `prune_expired_data()`, then the demo reset |
+
+Run it from **Actions > Maintenance > Run workflow**, with `hourly`, `nightly` or one job. By hand
+from a checkout:
+
+```sh
+SUPABASE_DB_URL=... scripts/maintenance.sh hourly      # or nightly, or one job's name
+psql "$SUPABASE_DB_URL" -c "select private.erase_guest_data();"
+psql "$SUPABASE_DB_URL" -c "select private.prune_expired_data();"
+psql "$SUPABASE_DB_URL" -c "select job, started_at, counts from private.maintenance_runs order by id desc limit 10;"
+```
+
+Locally, the connection string is `postgresql://postgres:postgres@127.0.0.1:54322/postgres`.
+
+- **`SUPABASE_DB_URL` is a repository (or environment) secret, and it must be the Supavisor
+  session-mode pooler URL**: the user is `postgres.<project-ref>` and the port is 5432. Not the
+  transaction pooler (port 6543), and not the direct database host: it is IPv6-only, and GitHub-hosted
+  runners have no IPv6. Copy it from the project's **Connect** dialog in the Supabase dashboard.
+- **Until the secret is set** (phase 15), every run prints "SUPABASE_DB_URL is not set: skipped" and
+  succeeds, so the schedule never goes red. Nothing is erased in the meantime.
+- **A failing job does not stop the next one;** the run fails at the end. The log shows job names
+  and counts, never the connection string.
+- Each hourly and nightly job runs once at a time (`maintenance-hourly` and
+  `maintenance-nightly`, one queue per schedule).
+- **GitHub's schedule is best effort.** A scheduled run can start late or be skipped under load.
+  The next run takes everything that is due, so a late run delays erasure by that much, and the
+  24-hour promise degrades with it. GitHub also disables the schedules of a public repository
+  after 60 days without repository activity: make a commit, or enable the workflow again.
+- The hourly run keeps a free Supabase project from pausing for inactivity.
+- The `db` job of CI runs the same script once against the local stack and checks that the two
+  jobs that log their runs wrote a row.
 
 ## Architecture
 

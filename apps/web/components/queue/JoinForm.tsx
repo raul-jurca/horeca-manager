@@ -9,6 +9,7 @@ import {
   useSyncExternalStore,
   useTransition,
   type FormEvent,
+  type ReactNode,
 } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import type { QueueArea } from "@repo/shared";
@@ -59,11 +60,21 @@ export type JoinFormProps = {
   demoName: string | null;
   /** The VAPID public key when push is configured on the server, else null (the switch is hidden). */
   publicKey: string | null;
+  /** The privacy and terms line under the submit button (spec 007 AC 24), rendered on the server. */
+  consent?: ReactNode;
 };
 
 const noSubscribe = () => () => {};
 
-export function JoinForm({ slug, initial, areas, closesAt, demoName, publicKey }: JoinFormProps) {
+export function JoinForm({
+  slug,
+  initial,
+  areas,
+  closesAt,
+  demoName,
+  publicKey,
+  consent,
+}: JoinFormProps) {
   const router = useRouter();
   const pathname = usePathname();
   const uid = useId();
@@ -315,6 +326,7 @@ export function JoinForm({ slug, initial, areas, closesAt, demoName, publicKey }
       <PendingButton type="submit" size="block" pending={busy} pendingLabel={copy.submitting}>
         {copy.submit}
       </PendingButton>
+      {consent}
       <p className="text-center text-body-sm text-ink-muted">{copy.submitHint}</p>
     </form>
   );

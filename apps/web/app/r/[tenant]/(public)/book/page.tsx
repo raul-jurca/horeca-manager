@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { EmptyState } from "@/components/ui";
+import { ConsentLine } from "@/components/legal/ConsentLine";
 import { BookingForm } from "@/components/reservations/BookingForm";
 import { isDemoTenant } from "@/lib/auth/demo";
 import { reservationsCopy } from "@/lib/copy/reservations";
@@ -79,6 +80,7 @@ export default async function BookPage({ params }: PageProps<"/r/[tenant]/book">
           days={bookingDays(requestNow(), profile.timezone, config.data.horizon_days)}
           phone={phone}
           demo={isDemoTenant(tenant) ? demoPrefill(config.data.country) : null}
+          consent={<ConsentLine />}
         />
       ) : (
         <div role="status">

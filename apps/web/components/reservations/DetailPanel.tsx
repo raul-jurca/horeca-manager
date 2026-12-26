@@ -40,6 +40,7 @@ export function DetailPanel({
   error,
   tableHref,
   onAction,
+  onErase,
   onClose,
 }: {
   row: StaffReservationRow | null;
@@ -54,6 +55,8 @@ export function DetailPanel({
   /** The order screen of the booking's table, when the role may open it. */
   tableHref: string | null;
   onAction: (action: StaffAction) => void;
+  /** Set only when the role may erase (owner, manager) and the booking is eligible (spec 007 AC 6). */
+  onErase?: () => void;
   onClose: () => void;
 }) {
   const panel = useRef<HTMLElement>(null);
@@ -121,6 +124,8 @@ export function DetailPanel({
               >
                 {row.phone}
               </a>
+            ) : row.erased_at ? (
+              <span className="text-ink-muted">{copy.detail.erased}</span>
             ) : null,
           },
           { key: "table", term: copy.detail.table, details: tableLabel ?? copy.noTable },
@@ -203,6 +208,16 @@ export function DetailPanel({
               {copy.cancel}
             </Button>
           ) : null}
+        </div>
+      ) : null}
+      {row.erased_at ? (
+        <p className="mt-3 text-body-sm text-ink-muted">{copy.detail.guestErased}</p>
+      ) : null}
+      {onErase ? (
+        <div className="mt-4">
+          <Button variant="outline" disabled={busy} onClick={onErase}>
+            {copy.detail.eraseGuest}
+          </Button>
         </div>
       ) : null}
       {has("no_show") && !noShowOpen ? (

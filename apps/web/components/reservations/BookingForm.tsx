@@ -1,6 +1,14 @@
 "use client";
 
-import { useEffect, useId, useRef, useState, useTransition, type FormEvent } from "react";
+import {
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  useTransition,
+  type FormEvent,
+  type ReactNode,
+} from "react";
 import { usePathname, useRouter } from "next/navigation";
 import type { AvailabilitySlot } from "@repo/shared";
 import {
@@ -56,6 +64,8 @@ export type BookingFormProps = {
   phone: string | null;
   /** Set on the demo tenant only: a fictional guest to prefill, and the notice is shown. */
   demo: DemoPrefill | null;
+  /** The privacy and terms line under the submit button (spec 007 AC 24), rendered on the server. */
+  consent?: ReactNode;
 };
 
 function CallLink({ phone, label }: { phone: string; label: string }) {
@@ -69,7 +79,7 @@ function CallLink({ phone, label }: { phone: string; label: string }) {
   );
 }
 
-export function BookingForm({ slug, config, days, phone, demo }: BookingFormProps) {
+export function BookingForm({ slug, config, days, phone, demo, consent }: BookingFormProps) {
   const router = useRouter();
   const pathname = usePathname();
   const uid = useId();
@@ -370,6 +380,7 @@ export function BookingForm({ slug, config, days, phone, demo }: BookingFormProp
           <PendingButton type="submit" size="block" pending={busy} pendingLabel={copy.submitting}>
             {picked ? copy.submitFor(dayShort, picked.local_time) : copy.submit}
           </PendingButton>
+          {consent}
           <p className="text-center text-body-sm text-ink-muted">{copy.submitHint}</p>
         </>
       )}

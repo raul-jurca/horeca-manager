@@ -13,6 +13,12 @@ async function json<T>(res: Response, what: string): Promise<T> {
   return (await res.json()) as T;
 }
 
+/** The text and HTML parts of a message (the list view has only the summary). */
+export async function mailBody(message: MailMessage): Promise<{ Text: string; HTML: string }> {
+  const res = await fetch(`${MAILPIT}/message/${message.ID}`);
+  return json<{ Text: string; HTML: string }>(res, "message");
+}
+
 /** Messages sent to one address, newest first. */
 export async function mailTo(address: string): Promise<MailMessage[]> {
   const res = await fetch(`${MAILPIT}/search?query=${encodeURIComponent(`to:${address}`)}`);

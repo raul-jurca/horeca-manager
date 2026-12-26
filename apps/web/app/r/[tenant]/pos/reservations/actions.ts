@@ -8,6 +8,7 @@ import {
   declineReservationInputSchema,
   reservationIdInputSchema,
   reservationSettingsSchema,
+  reservationWriteResultSchema,
   staffBookingInputSchema,
   updateReservationSettingsInputSchema,
   type AvailabilitySlot,
@@ -15,6 +16,7 @@ import {
   type ReservationSettings,
 } from "@repo/shared";
 import {
+  RESERVATION_ERASE_ROLES,
   RESERVATION_SETTINGS_ROLES,
   runGuarded,
   runReservationWrite,
@@ -154,6 +156,38 @@ export async function cancelReservation(slug: string, input: unknown): Write {
     call: ({ supabase, tenantId, input: i }) =>
       supabase.rpc("reservation_cancel", { p_tenant_id: tenantId, p_id: i.id, p_reason: i.reason }),
   });
+}
+
+/**
+ * "Erase guest details" (spec 007 AC 6): owner and manager only, for a booking that has ended or is cancelled,
+ * declined or no-show (RS012 otherwise). The function erases the booking's personal fields and redacts its
+ * messages; it queues no guest message, so there is no `deliver` and nothing to tell the guest.
+ */
+export async function eraseReservationGuest(slug: string, input: unknown): Write {
+  const res = await runGuarded({
+    slug,
+    input,
+    schema: reservationIdInputSchema,
+    roles: RESERVATION_ERASE_ROLES,
+    row: reservationWriteResultSchema,
+    call: ({ supabase, tenantId, input: i }) =>
+      supabase.rpc("reservation_erase_guest", {
+        p_tenant_id: tenantId,
+        p_reservation_id: i.id,
+      }),
+  });
+  if (!res.ok) return res;
+  const { row } = res.data;
+  return {
+    ok: true,
+    data: {
+      id: row.id,
+      status: row.status,
+      table_id: row.table_id,
+      starts_at: row.starts_at,
+      messageNotSent: null,
+    },
+  };
 }
 
 /** Owner and manager only. */

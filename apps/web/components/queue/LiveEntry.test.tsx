@@ -210,6 +210,29 @@ describe("LiveEntry final states", () => {
     expect(screen.queryByTestId("position")).toBeNull();
   });
 
+  it("an erased entry says it has ended, with the restaurant's name and no details (spec 007 AC 5)", async () => {
+    storeEntry("bistro", { token: TOKEN, push: true });
+    render(
+      <LiveEntry
+        {...props({
+          initial: liveSnapshot(
+            { status: "ended", queue_position: null, groups_ahead: null, name: null },
+            null,
+          ),
+        })}
+      />,
+    );
+    expect(screen.getByRole("heading", { level: 1 }).textContent).toBe(
+      "This place in the queue has ended.",
+    );
+    expect(screen.getByTestId("ended-restaurant").textContent).toBe("Bistro");
+    expect(screen.queryByText("Party")).toBeNull();
+    expect(screen.queryByText("Joined at")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Leave the queue" })).toBeNull();
+    expect(screen.queryByTestId("position")).toBeNull();
+    await waitFor(() => expect(readStoredEntry("bistro")).toBeNull());
+  });
+
   it("forgets the stored entry", async () => {
     storeEntry("bistro", { token: TOKEN, push: false });
     render(

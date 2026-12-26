@@ -879,6 +879,19 @@ grant execute on function public.e2e_staff_sends(text, int, uuid) to service_rol
 -- Spec 006 amendment 1 (AC 10): barul-vechi's activity log, built from its sample orders above (bistro's is in seed.sql).
 select private.seed_activity_log(id) from public.tenants where slug = 'barul-vechi';
 
+-- Spec 008 (guest requests): barul-vechi's table codes come from the trigger on dining_tables. Two open requests (a call
+-- on table 1, a cash bill request on table G2, whose order already shows Bill) and one done earlier today. Bistro's are made
+-- by private.seed_demo_guest_requests (supabase/seed.sql).
+insert into public.guest_requests (id, tenant_id, table_id, order_id, kind, extras, payment, separate, set_bill_flag, status,
+  taken_by, resolved_by, created_at, taken_at, resolved_at) values
+  ('f0000000-0000-0000-0002-000000000001', '10000000-0000-0000-0000-000000000002', 'd0000000-0000-0000-0002-000000000001', null, 'call', '{}', null, null, false, 'open',
+   null, null, now() - interval '3 minutes', null, null),
+  ('f0000000-0000-0000-0002-000000000002', '10000000-0000-0000-0000-000000000002', 'd0000000-0000-0000-0002-000000000009', 'b0000000-0000-0000-0002-000000000003', 'bill', '{}', 'cash', false, false, 'open',
+   null, null, now() - interval '5 minutes', null, null),
+  ('f0000000-0000-0000-0002-000000000003', '10000000-0000-0000-0000-000000000002', 'd0000000-0000-0000-0002-000000000003', null, 'extras', array['cutlery', 'high_chair'], null, null, false, 'done',
+   '11111111-0000-0000-0000-000000000004', '11111111-0000-0000-0000-000000000004', now() - interval '25 minutes', now() - interval '24 minutes', now() - interval '22 minutes')
+on conflict do nothing;
+
 -- Spec 009 amendment 3: billing. The e2e-* restaurants are complimentary (the billing e2e creates its own restaurant), so
 -- they never show a billing badge. barul-vechi is the paying restaurant: monthly, next billing in 12 days (state ok),
 -- anchored on that day of the month. Dates are relative to the tenant's local day so a seed never starts overdue.

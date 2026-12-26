@@ -159,13 +159,13 @@ insert into private.password_checks (user_id, at, ok) values
   ('00000000-0000-0000-0030-0000000000a1', now() - interval '31 days', true),
   ('00000000-0000-0000-0030-0000000000a1', now() - interval '29 days', false),
   ('00000000-0000-0000-0030-0000000000a1', now() - interval '1 minute', true);
-select is(private.prune_expired_data(), '{"rate_limits": 2, "manage_sessions": 2, "demo_plan_changes": 1, "password_checks": 1}'::jsonb, 'prune: the counts of what was deleted');
+select is(private.prune_expired_data(), '{"rate_limits": 2, "manage_sessions": 2, "demo_plan_changes": 1, "password_checks": 1, "guest_requests": 0}'::jsonb, 'prune: the counts of what was deleted');
 select is((select array_agg(encode(key_hash, 'hex') order by 1) from private.rate_limits where bucket = 'pr'), (select array_agg(encode(pg_temp.key(k), 'hex') order by 1) from (values ('edge'), ('fresh')) x(k)), 'prune: rate limits 24+ hours past their window go, fresher ones stay');
 select is((select count(*)::int from private.manage_sessions where tenant_id = 'a0000000-0000-0000-0030-000000000001'), 3, 'prune: sessions idle or revoked for more than 24 hours go; a just-revoked or recent one stays');
 select is((select count(*)::int from private.manage_sessions where revoked_at is not null and tenant_id = 'a0000000-0000-0000-0030-000000000001'), 1, 'prune: the just-revoked one is among them');
 select is((select array_agg(tenant_id) from private.demo_plan_changes where tenant_id in ('b0000000-0000-0000-0030-000000000002', 'c0000000-0000-0000-0030-000000000003')), array['c0000000-0000-0000-0030-000000000003'::uuid], 'prune: demo plan changes older than a day go');
 select is((select count(*)::int from private.password_checks where user_id = '00000000-0000-0000-0030-0000000000a1'), 2, 'prune: password checks older than 30 days go');
-select is(private.prune_expired_data(), '{"rate_limits": 0, "manage_sessions": 0, "demo_plan_changes": 0, "password_checks": 0}'::jsonb, 'prune: the second run deletes nothing');
+select is(private.prune_expired_data(), '{"rate_limits": 0, "manage_sessions": 0, "demo_plan_changes": 0, "password_checks": 0, "guest_requests": 0}'::jsonb, 'prune: the second run deletes nothing');
 select is((select count(*)::int from private.maintenance_runs where job = 'prune_expired_data'), 3, 'prune: each run wrote one maintenance_runs row');
 select is((select count(*)::int from private.maintenance_runs, jsonb_each(counts) e where job = 'prune_expired_data' and jsonb_typeof(e.value) <> 'number'), 0, 'prune: counts are numbers only');
 select is(has_function_privilege('anon', 'private.prune_expired_data()', 'execute') or has_function_privilege('authenticated', 'private.prune_expired_data()', 'execute') or has_function_privilege('service_role', 'private.prune_expired_data()', 'execute'), false, 'prune: no client or service-role grant');

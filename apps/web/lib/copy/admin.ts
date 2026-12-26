@@ -49,6 +49,9 @@ export const ADMIN_COPY = {
       "This invite was already sent 5 times in the last hour. Try again in a while.",
     invite_demo_account:
       "That email belongs to a demo account, which cannot become an owner. Use another email.",
+    tenant_deactivated: "This restaurant is deactivated. Reactivate it to send invites.",
+    tenant_is_demo: "The demo restaurant cannot be deactivated.",
+    stale_billing: "The billing date changed. Reload the page to see the current date.",
     email_failed:
       "The invite was recorded but the email could not be sent. Use Resend to try again.",
     unavailable: "The service is not available right now. Try again in a moment.",

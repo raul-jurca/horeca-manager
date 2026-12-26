@@ -88,7 +88,7 @@ select ok(
   'and service_role may execute every one of them');
 select is(
   (select count(*)::int from pg_proc p where p.pronamespace = 'public'::regnamespace and (p.proname like 'admin\_%' or p.proname = 'set_tenant_currency')),
-  13, 'there are 13 of them (12 admin_* and set_tenant_currency): the old signatures are gone, no overload remains');
+  20, 'there are 20 of them (19 admin_* and set_tenant_currency): the old signatures are gone, no overload remains');
 select is(
   (select bool_and(p.proargnames[1] = 'p_admin_user_id' and p.proargtypes[0] = 'uuid'::regtype)
    from pg_proc p where p.pronamespace = 'public'::regnamespace and (p.proname like 'admin\_%' or p.proname = 'set_tenant_currency')),

@@ -12,6 +12,8 @@
 select set_config('app.seeding', 'on', false);
 
 select private.seed_demo_tenant();
+-- Spec 009 amendment 3: the demo is complimentary (never billed). private.reset_demo_tenant keeps it so.
+update public.tenants set complimentary = true where is_demo;
 -- Spec 006: the country, the Recommended star and an archived dish of the demo restaurant.
 select private.seed_demo_manage_state(id) from public.tenants where slug = 'bistro' and is_demo;
 select private.seed_demo_orders(id) from public.tenants where slug = 'bistro' and is_demo;

@@ -8,6 +8,8 @@
  *   onboarding functions (AD003 to AD007).
  * - `invite_rate_limited` (AD008): the invite was sent 5 times in the last hour. `invite_demo_account`
  *   (AD009): the email belongs to a demo-only account, which never becomes an owner.
+ * - `tenant_deactivated` (AD010): invites to a deactivated restaurant. `tenant_is_demo` (AD011): the demo tenant cannot
+ *   be deactivated. `stale_billing` (AD012): Mark as paid was pressed on a date that is no longer the stored one.
  * - `email_failed`: the invite is marked sent but Auth could not send the email; send it again.
  */
 export type AdminActionError =
@@ -25,6 +27,9 @@ export type AdminActionError =
   | "invite_not_open"
   | "invite_rate_limited"
   | "invite_demo_account"
+  | "tenant_deactivated"
+  | "tenant_is_demo"
+  | "stale_billing"
   | "email_failed"
   | "unavailable";
 

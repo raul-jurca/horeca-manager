@@ -265,6 +265,7 @@ export const reservationsCopy = {
     limit_reached: "Too many bookings for this phone or email. Please call the restaurant.",
     too_early: "A no-show can be recorded 15 minutes after the start time.",
     already_started: "This booking has started. Please call the restaurant.",
+    tenant_deactivated: "This restaurant is temporarily closed.",
     feature_not_in_plan: "Not in your plan.",
     internal: "Something went wrong. Try again.",
   },

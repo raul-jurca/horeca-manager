@@ -26,6 +26,12 @@ export function mapAdminRpcError(code: string | undefined): AdminActionError {
       return "invite_rate_limited";
     case ADMIN_ERROR_CODES.invite_demo_account:
       return "invite_demo_account";
+    case ADMIN_ERROR_CODES.tenant_deactivated:
+      return "tenant_deactivated";
+    case ADMIN_ERROR_CODES.tenant_is_demo:
+      return "tenant_is_demo";
+    case ADMIN_ERROR_CODES.stale_billing:
+      return "stale_billing";
     default:
       return "unavailable";
   }

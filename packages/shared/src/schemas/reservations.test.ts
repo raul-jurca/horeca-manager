@@ -40,6 +40,8 @@ const read = (name: string) =>
   readFileSync(new URL(`../../../../supabase/migrations/${name}`, import.meta.url), "utf8");
 const schemaSql = read("20270103000000_reservations_schema.sql");
 const fnSql = read("20270103000100_reservations_functions.sql");
+// spec 009 amendment 3 re-created private.res_raise with RS011
+const deactivationSql = read("20270113000100_tenant_deactivation.sql");
 
 /** The quoted values of `<column> ... in (...)` in a check constraint of the schema migration. */
 function checkValues(column: string, sql = schemaSql): string[] {
@@ -97,7 +99,10 @@ describe("constants match the SQL", () => {
     expect(fnSql).toContain(`v.auto_confirm_max := ${d.auto_confirm_max};`);
   });
   it("error codes and SQLSTATEs of private.res_raise", () => {
-    const pairs = [...fnSql.matchAll(/when '([a-z_]+)' then '([0-9A-Z]{5})'/g)].map(
+    const raise = /create or replace function private\.res_raise[\s\S]*?\$\$;/.exec(
+      deactivationSql,
+    )![0];
+    const pairs = [...raise.matchAll(/when '([a-z_]+)' then '([0-9A-Z]{5})'/g)].map(
       (m) => [m[1], m[2]] as const,
     );
     expect(Object.fromEntries(pairs)).toEqual(RESERVATION_ERROR_CODES);

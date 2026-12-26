@@ -152,6 +152,12 @@ export const ADMIN_ERROR_CODES = {
   invite_not_open: "AD007",
   invite_rate_limited: "AD008",
   invite_demo_account: "AD009",
+  /** Spec 009 amendment 3: invites to a deactivated restaurant (`admin_invite_owner`, `admin_send_invite`). */
+  tenant_deactivated: "AD010",
+  /** The demo tenant cannot be deactivated (`admin_set_tenant_active`); the nightly reset owns it. */
+  tenant_is_demo: "AD011",
+  /** `admin_mark_tenant_paid`: the date the admin saw is not the stored `next_billing_on` (a double click). */
+  stale_billing: "AD012",
 } as const;
 export type AdminErrorCode = keyof typeof ADMIN_ERROR_CODES;
 
@@ -173,6 +179,8 @@ export const INVITE_ERROR_CODES = {
   invite_password_required: "IV009",
   /** Spec 006: the caller's membership is turned off; a manager turns it on, an invite never does. */
   member_turned_off: "IV010",
+  /** Spec 009 amendment 3: the restaurant is deactivated, so an invite cannot be accepted. */
+  tenant_deactivated: "IV011",
 } as const;
 export type InviteErrorCode = keyof typeof INVITE_ERROR_CODES;
 
@@ -248,6 +256,8 @@ export const MANAGE_ERROR_CODES = {
   activity_invalid_filter: "MG015",
   activity_order_not_found: "MG016",
   reauth_required: "MG017",
+  /** Spec 009 amendment 3: `manage_invite_staff` on a deactivated restaurant (the rest of /manage gets 42501). */
+  tenant_deactivated: "MG018",
 } as const;
 export type ManageErrorCode = keyof typeof MANAGE_ERROR_CODES;
 
@@ -377,6 +387,38 @@ export type InviteState = (typeof INVITE_STATES)[number];
 export const OWNER_STATES = ["has_owner", "invite_open", "no_owner"] as const;
 export type OwnerState = (typeof OWNER_STATES)[number];
 
+/**
+ * Spec 009 amendment 3: billing by hand. The period of a subscription; null while "Billing not set" or complimentary.
+ * `private.billing_next_date` and the TypeScript twin `nextBillingDate` add one of these, on the anchor day.
+ */
+export const BILLING_PERIODS = ["monthly", "yearly"] as const;
+export type BillingPeriod = (typeof BILLING_PERIODS)[number];
+
+/** The derived billing state (never stored): `admin_list_tenants().billing_state`, `private.billing_state`. */
+export const BILLING_STATES = ["complimentary", "not_set", "overdue", "due_soon", "ok"] as const;
+export type BillingState = (typeof BILLING_STATES)[number];
+
+/** A date is "due soon" from today up to this many days ahead (inclusive). */
+export const BILLING_DUE_SOON_DAYS = 7;
+
+/** `admin_list_tenants(p_billing)`: all, or one state. `ok` is not a filter. */
+export const BILLING_FILTERS = ["all", "due_soon", "overdue", "complimentary", "not_set"] as const;
+export type BillingFilter = (typeof BILLING_FILTERS)[number];
+
+/** `admin_list_tenants(p_status)`. The admin page defaults to `active`; the function defaults to `all`. */
+export const TENANT_STATUS_FILTERS = ["active", "deactivated", "all"] as const;
+export type TenantStatusFilter = (typeof TENANT_STATUS_FILTERS)[number];
+
+/** The longest reason an admin may give when deactivating a restaurant (`admin_set_tenant_active`). */
+export const DEACTIVATION_REASON_MAX = 200;
+
+/** `admin_usage(p_days)`: the only windows (service days ending today). Anything else is `invalid_input`, detail `days`. */
+export const USAGE_WINDOW_DAYS = [7, 30, 90] as const;
+export type UsageWindowDays = (typeof USAGE_WINDOW_DAYS)[number];
+
+/** `admin_usage_history(p_months)`: 1 to this many months. */
+export const USAGE_HISTORY_MAX_MONTHS = 24;
+
 /** Page size of the admin tenant list (`admin_list_tenants` default and the upper bound it accepts). */
 export const ADMIN_LIST_PAGE_SIZE = 50;
 export const ADMIN_LIST_MAX_LIMIT = 200;
@@ -462,6 +504,8 @@ export const RESERVATION_ERROR_CODES = {
   limit_reached: "RS008",
   too_early: "RS009",
   already_started: "RS010",
+  /** Spec 009 amendment 3: a new booking on a deactivated restaurant. The guest's own link still works. */
+  tenant_deactivated: "RS011",
 } as const;
 export type ReservationErrorCode = keyof typeof RESERVATION_ERROR_CODES;
 
@@ -588,6 +632,8 @@ export const QUEUE_ERROR_CODES = {
   table_occupied: "QU007",
   too_early: "QU008",
   invalid_subscription: "QU009",
+  /** Spec 009 amendment 3: a new join, or a read of the public queue, on a deactivated restaurant. */
+  tenant_deactivated: "QU010",
 } as const;
 export type QueueErrorCode = keyof typeof QUEUE_ERROR_CODES;
 

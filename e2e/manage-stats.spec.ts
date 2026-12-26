@@ -157,19 +157,20 @@ test.describe("today", () => {
     await expect(page.getByText("Amounts in RON")).toHaveCount(1); // present for assistive tech only (one currency)
     await expect(page.getByText(/never added across currencies/)).toHaveCount(0);
 
+    // The current hour reads "In progress, …", so a row may carry that prefix depending on when the test runs.
     // The table alternative of the hour chart: the hour a bill was closed in, not opened in.
     const hours = page.getByRole("table", { name: "Revenue by hour (RON)" });
     await expect(chartRow(hours, "09:00–10:00").getByRole("cell")).toHaveText([
       "180,00 lei",
-      /^2 closed bills/,
+      /^(In progress, )?2 closed bills/,
     ]);
     await expect(chartRow(hours, "13:00–14:00").getByRole("cell")).toHaveText([
       "28,00 lei",
-      /^1 closed bill/,
+      /^(In progress, )?1 closed bill/,
     ]);
     await expect(chartRow(hours, "11:00–12:00").getByRole("cell")).toHaveText([
       "0,00 lei",
-      /^0 closed bills/,
+      /^(In progress, )?0 closed bills/,
     ]);
     // yesterday's 20:00 bill is not here (the 20:00 row exists only as a zero when the clock is past it)
     await expect(hours.getByRole("row").filter({ hasText: "40,00 lei" })).toHaveCount(0);

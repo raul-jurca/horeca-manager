@@ -2,6 +2,7 @@ import { createServerClient } from "@supabase/ssr";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { NextRequest, NextResponse } from "next/server";
 import type { Database } from "@repo/shared";
+import { stripProxyMark } from "@/lib/routing/proxy-rewrite-mark";
 import { authCookieOptions } from "./cookie-options";
 
 /** @supabase/ssr stores the session in cookies named `sb-<ref>-auth-token[.N]`. */
@@ -37,6 +38,9 @@ export type SessionRefresh = {
  * token is expired.
  */
 export async function refreshSession(request: NextRequest): Promise<SessionRefresh> {
+  // Never forward a client-sent proxy mark (issue #238): only the gate's own rewrites carry it. In place, because
+  // `requestHeaders` must stay the live headers (a refreshed cookie written to `request.cookies` shows up in them).
+  stripProxyMark(request.headers);
   const refreshedCookies: { name: string; value: string; options: object }[] = [];
   const cacheHeaders: Record<string, string> = {};
 

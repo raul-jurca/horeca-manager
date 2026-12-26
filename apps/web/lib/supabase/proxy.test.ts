@@ -48,6 +48,19 @@ const refresh = (cookieValue: string) =>
   });
 
 describe("refreshSession", () => {
+  it("never forwards a client-sent proxy mark (issue #238), with or without an auth cookie", async () => {
+    getClaims.mockResolvedValue({ data: null, error: null });
+    for (const cookie of [undefined, "sb-abc-auth-token=1"]) {
+      const request = new NextRequest("http://localhost:3111/r/bistro/tenant-closed", {
+        headers: { "x-hm-proxy-rewrite": "1", ...(cookie ? { cookie } : {}) },
+      });
+      const session = await refreshSession(request);
+      expect(session.requestHeaders.has("x-hm-proxy-rewrite"), String(cookie)).toBe(false);
+      const routed = session.apply(routeRequest(request, session.requestHeaders));
+      expect(routed.headers.get("x-middleware-request-x-hm-proxy-rewrite")).toBeNull();
+    }
+  });
+
   it("skips /api and requests without an auth cookie", async () => {
     await refreshSession(mk("/api/x", "sb-abc-auth-token=1"));
     await refreshSession(mk("/r/bistro"));

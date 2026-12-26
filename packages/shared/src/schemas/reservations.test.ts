@@ -40,8 +40,9 @@ const read = (name: string) =>
   readFileSync(new URL(`../../../../supabase/migrations/${name}`, import.meta.url), "utf8");
 const schemaSql = read("20270103000000_reservations_schema.sql");
 const fnSql = read("20270103000100_reservations_functions.sql");
-// spec 009 amendment 3 re-created private.res_raise with RS011
-const deactivationSql = read("20270113000100_tenant_deactivation.sql");
+// spec 007 re-created private.res_raise with RS012 (spec 009 amendment 3 had added RS011) and the event action 'erased'
+const erasureSchemaSql = read("20270114000000_guest_erasure_schema.sql");
+const erasureFnSql = read("20270114000100_guest_erasure_functions.sql");
 
 /** The quoted values of `<column> ... in (...)` in a check constraint of the schema migration. */
 function checkValues(column: string, sql = schemaSql): string[] {
@@ -59,7 +60,14 @@ describe("constants match the SQL", () => {
     expect(checkValues("notify_channel")).toEqual([...NOTIFY_CHANNELS]);
     expect(checkValues("channel")).toEqual([...NOTIFY_CHANNELS]);
     expect(checkValues("template")).toEqual([...NOTIFICATION_TEMPLATES]);
-    expect(checkValues("action")).toEqual([...RESERVATION_EVENT_ACTIONS]);
+  });
+  it("event actions (the check of spec 007 replaced the original)", () => {
+    const m = /reservation_events_action_check check \(action in \(([^)]*)\)/.exec(
+      erasureSchemaSql,
+    )!;
+    expect([...m[1]!.matchAll(/'([a-z_]+)'/g)].map((x) => x[1])).toEqual([
+      ...RESERVATION_EVENT_ACTIONS,
+    ]);
   });
   it("notification statuses", () => {
     const m = /status text not null default 'queued' check \(status in \(([^)]*)\)\)/.exec(
@@ -100,7 +108,7 @@ describe("constants match the SQL", () => {
   });
   it("error codes and SQLSTATEs of private.res_raise", () => {
     const raise = /create or replace function private\.res_raise[\s\S]*?\$\$;/.exec(
-      deactivationSql,
+      erasureFnSql,
     )![0];
     const pairs = [...raise.matchAll(/when '([a-z_]+)' then '([0-9A-Z]{5})'/g)].map(
       (m) => [m[1], m[2]] as const,
@@ -170,11 +178,23 @@ describe("row and result schemas", () => {
     table_id: id,
     source: "online",
     created_by: null,
+    closed_at: null,
+    erased_at: null,
     created_at: ts,
     updated_at: ts,
   };
   it("reservation", () => {
     expect(reservationSchema.safeParse(row).success).toBe(true);
+    // an erased booking: initials as the name, no phone (spec 007 AC 1)
+    expect(
+      reservationSchema.safeParse({
+        ...row,
+        name: "A. P.",
+        phone: null,
+        erased_at: ts,
+        closed_at: ts,
+      }).success,
+    ).toBe(true);
     expect(reservationSchema.safeParse({ ...row, status: "completed" }).success).toBe(false);
     expect(reservationSchema.safeParse({ ...row, phone: "0722111222" }).success).toBe(false);
     expect(reservationSchema.safeParse({ ...row, party: 100 }).success).toBe(false);

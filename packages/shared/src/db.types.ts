@@ -143,14 +143,14 @@ isOneToOne: false
                   ]
                 },"notifications": {
                   Row: {
-                    "attempts": number,"channel": string,"created_at": string,"id": string,"last_error": string | null,"params": NonNullable<Json>,"queue_entry_id": string | null,"recipient": string,"reservation_id": string | null,"sent_at": string | null,"status": string,"template": string,"tenant_id": string,"updated_at": string
+                    "attempts": number,"channel": string,"created_at": string,"id": string,"last_error": string | null,"params": NonNullable<Json>,"queue_entry_id": string | null,"recipient": string | null,"redacted_at": string | null,"reservation_id": string | null,"sent_at": string | null,"status": string,"template": string,"tenant_id": string,"updated_at": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "attempts"?: number,"channel": string,"created_at"?: string,"id"?: string,"last_error"?: string | null,"params"?: NonNullable<Json>,"queue_entry_id"?: string | null,"recipient": string,"reservation_id"?: string | null,"sent_at"?: string | null,"status"?: string,"template": string,"tenant_id": string,"updated_at"?: string
+                    "attempts"?: number,"channel": string,"created_at"?: string,"id"?: string,"last_error"?: string | null,"params"?: NonNullable<Json>,"queue_entry_id"?: string | null,"recipient"?: string | null,"redacted_at"?: string | null,"reservation_id"?: string | null,"sent_at"?: string | null,"status"?: string,"template": string,"tenant_id": string,"updated_at"?: string
                   }
                   Update: {
-                    "attempts"?: number,"channel"?: string,"created_at"?: string,"id"?: string,"last_error"?: string | null,"params"?: NonNullable<Json>,"queue_entry_id"?: string | null,"recipient"?: string,"reservation_id"?: string | null,"sent_at"?: string | null,"status"?: string,"template"?: string,"tenant_id"?: string,"updated_at"?: string
+                    "attempts"?: number,"channel"?: string,"created_at"?: string,"id"?: string,"last_error"?: string | null,"params"?: NonNullable<Json>,"queue_entry_id"?: string | null,"recipient"?: string | null,"redacted_at"?: string | null,"reservation_id"?: string | null,"sent_at"?: string | null,"status"?: string,"template"?: string,"tenant_id"?: string,"updated_at"?: string
                   }
                   Relationships: [
                     {
@@ -227,14 +227,14 @@ isOneToOne: false
                   ]
                 },"orders": {
                   Row: {
-                    "bill_requested_at": string | null,"closed_at": string | null,"created_at": string,"guest_count": number,"id": string,"number": number,"opened_at": string,"opened_by": string,"split_base_minor": number | null,"split_parts": number | null,"split_seq": number,"status": string,"table_id": string,"tenant_id": string,"updated_at": string,"version": number
+                    "bill_requested_at": string | null,"client_key": string | null,"closed_at": string | null,"created_at": string,"guest_count": number,"id": string,"number": number,"opened_at": string,"opened_by": string,"split_base_minor": number | null,"split_parts": number | null,"split_seq": number,"status": string,"table_id": string,"tenant_id": string,"updated_at": string,"version": number
                   }
                   ComputedFields: never
                   Insert: {
-                    "bill_requested_at"?: string | null,"closed_at"?: string | null,"created_at"?: string,"guest_count": number,"id"?: string,"number": number,"opened_at"?: string,"opened_by": string,"split_base_minor"?: number | null,"split_parts"?: number | null,"split_seq"?: number,"status"?: string,"table_id": string,"tenant_id": string,"updated_at"?: string,"version"?: number
+                    "bill_requested_at"?: string | null,"client_key"?: string | null,"closed_at"?: string | null,"created_at"?: string,"guest_count": number,"id"?: string,"number": number,"opened_at"?: string,"opened_by": string,"split_base_minor"?: number | null,"split_parts"?: number | null,"split_seq"?: number,"status"?: string,"table_id": string,"tenant_id": string,"updated_at"?: string,"version"?: number
                   }
                   Update: {
-                    "bill_requested_at"?: string | null,"closed_at"?: string | null,"created_at"?: string,"guest_count"?: number,"id"?: string,"number"?: number,"opened_at"?: string,"opened_by"?: string,"split_base_minor"?: number | null,"split_parts"?: number | null,"split_seq"?: number,"status"?: string,"table_id"?: string,"tenant_id"?: string,"updated_at"?: string,"version"?: number
+                    "bill_requested_at"?: string | null,"client_key"?: string | null,"closed_at"?: string | null,"created_at"?: string,"guest_count"?: number,"id"?: string,"number"?: number,"opened_at"?: string,"opened_by"?: string,"split_base_minor"?: number | null,"split_parts"?: number | null,"split_seq"?: number,"status"?: string,"table_id"?: string,"tenant_id"?: string,"updated_at"?: string,"version"?: number
                   }
                   Relationships: [
                     {
@@ -365,14 +365,14 @@ isOneToOne: true
                   ]
                 },"queue_entries": {
                   Row: {
-                    "area_id": string | null,"called_at": string | null,"closed_at": string | null,"created_at": string,"created_by": string | null,"expires_at": string,"id": string,"joined_at": string,"name": string,"party": number,"phone": string | null,"position": number,"source": string,"status": string,"table_id": string | null,"tenant_id": string,"updated_at": string
+                    "area_id": string | null,"called_at": string | null,"closed_at": string | null,"created_at": string,"created_by": string | null,"erased_at": string | null,"expires_at": string,"id": string,"joined_at": string,"name": string,"party": number,"phone": string | null,"position": number,"source": string,"status": string,"table_id": string | null,"tenant_id": string,"updated_at": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "area_id"?: string | null,"called_at"?: string | null,"closed_at"?: string | null,"created_at"?: string,"created_by"?: string | null,"expires_at": string,"id"?: string,"joined_at"?: string,"name": string,"party": number,"phone"?: string | null,"position": number,"source": string,"status"?: string,"table_id"?: string | null,"tenant_id": string,"updated_at"?: string
+                    "area_id"?: string | null,"called_at"?: string | null,"closed_at"?: string | null,"created_at"?: string,"created_by"?: string | null,"erased_at"?: string | null,"expires_at": string,"id"?: string,"joined_at"?: string,"name": string,"party": number,"phone"?: string | null,"position": number,"source": string,"status"?: string,"table_id"?: string | null,"tenant_id": string,"updated_at"?: string
                   }
                   Update: {
-                    "area_id"?: string | null,"called_at"?: string | null,"closed_at"?: string | null,"created_at"?: string,"created_by"?: string | null,"expires_at"?: string,"id"?: string,"joined_at"?: string,"name"?: string,"party"?: number,"phone"?: string | null,"position"?: number,"source"?: string,"status"?: string,"table_id"?: string | null,"tenant_id"?: string,"updated_at"?: string
+                    "area_id"?: string | null,"called_at"?: string | null,"closed_at"?: string | null,"created_at"?: string,"created_by"?: string | null,"erased_at"?: string | null,"expires_at"?: string,"id"?: string,"joined_at"?: string,"name"?: string,"party"?: number,"phone"?: string | null,"position"?: number,"source"?: string,"status"?: string,"table_id"?: string | null,"tenant_id"?: string,"updated_at"?: string
                   }
                   Relationships: [
                     {
@@ -515,14 +515,14 @@ isOneToOne: true
                   ]
                 },"reservations": {
                   Row: {
-                    "created_at": string,"created_by": string | null,"email": string | null,"ends_at": string,"id": string,"manage_token_hash": string,"name": string,"note": string | null,"notify_channel": string,"party": number,"phone": string,"source": string,"starts_at": string,"status": string,"table_id": string | null,"tenant_id": string,"updated_at": string
+                    "closed_at": string | null,"created_at": string,"created_by": string | null,"email": string | null,"ends_at": string,"erased_at": string | null,"id": string,"manage_token_hash": string,"name": string,"note": string | null,"notify_channel": string,"party": number,"phone": string | null,"source": string,"starts_at": string,"status": string,"table_id": string | null,"tenant_id": string,"updated_at": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "created_at"?: string,"created_by"?: string | null,"email"?: string | null,"ends_at": string,"id"?: string,"manage_token_hash": string,"name": string,"note"?: string | null,"notify_channel"?: string,"party": number,"phone": string,"source": string,"starts_at": string,"status": string,"table_id"?: string | null,"tenant_id": string,"updated_at"?: string
+                    "closed_at"?: string | null,"created_at"?: string,"created_by"?: string | null,"email"?: string | null,"ends_at": string,"erased_at"?: string | null,"id"?: string,"manage_token_hash": string,"name": string,"note"?: string | null,"notify_channel"?: string,"party": number,"phone"?: string | null,"source": string,"starts_at": string,"status": string,"table_id"?: string | null,"tenant_id": string,"updated_at"?: string
                   }
                   Update: {
-                    "created_at"?: string,"created_by"?: string | null,"email"?: string | null,"ends_at"?: string,"id"?: string,"manage_token_hash"?: string,"name"?: string,"note"?: string | null,"notify_channel"?: string,"party"?: number,"phone"?: string,"source"?: string,"starts_at"?: string,"status"?: string,"table_id"?: string | null,"tenant_id"?: string,"updated_at"?: string
+                    "closed_at"?: string | null,"created_at"?: string,"created_by"?: string | null,"email"?: string | null,"ends_at"?: string,"erased_at"?: string | null,"id"?: string,"manage_token_hash"?: string,"name"?: string,"note"?: string | null,"notify_channel"?: string,"party"?: number,"phone"?: string | null,"source"?: string,"starts_at"?: string,"status"?: string,"table_id"?: string | null,"tenant_id"?: string,"updated_at"?: string
                   }
                   Relationships: [
                     {
@@ -1332,6 +1332,7 @@ isOneToOne: false
 "pos_cancel_order":
 { Args: { "p_expected_version": number,"p_order_id": string,"p_tenant_id": string }; Returns: {
               "bill_requested_at": string | null,
+"client_key": string | null,
 "closed_at": string | null,
 "created_at": string,
 "guest_count": number,
@@ -1357,6 +1358,7 @@ isOneToOne: false
 "pos_clear_split":
 { Args: { "p_expected_version": number,"p_order_id": string,"p_tenant_id": string }; Returns: {
               "bill_requested_at": string | null,
+"client_key": string | null,
 "closed_at": string | null,
 "created_at": string,
 "guest_count": number,
@@ -1382,6 +1384,7 @@ isOneToOne: false
 "pos_close_order":
 { Args: { "p_expected_version": number,"p_order_id": string,"p_tenant_id": string }; Returns: {
               "bill_requested_at": string | null,
+"client_key": string | null,
 "closed_at": string | null,
 "created_at": string,
 "guest_count": number,
@@ -1436,8 +1439,9 @@ isOneToOne: false
         isSetofReturn: false
       } },
 "pos_open_order":
-{ Args: { "p_guest_count"?: number,"p_table_id": string,"p_tenant_id": string }; Returns: {
+{ Args: { "p_client_key"?: string,"p_guest_count"?: number,"p_table_id": string,"p_tenant_id": string }; Returns: {
               "bill_requested_at": string | null,
+"client_key": string | null,
 "closed_at": string | null,
 "created_at": string,
 "guest_count": number,
@@ -1519,6 +1523,7 @@ isOneToOne: false
 "pos_send_order":
 { Args: { "p_expected_version": number,"p_order_id": string,"p_tenant_id": string }; Returns: {
               "bill_requested_at": string | null,
+"client_key": string | null,
 "closed_at": string | null,
 "created_at": string,
 "guest_count": number,
@@ -1544,6 +1549,7 @@ isOneToOne: false
 "pos_set_bill_requested":
 { Args: { "p_expected_version": number,"p_order_id": string,"p_requested": boolean,"p_tenant_id": string }; Returns: {
               "bill_requested_at": string | null,
+"client_key": string | null,
 "closed_at": string | null,
 "created_at": string,
 "guest_count": number,
@@ -1569,6 +1575,7 @@ isOneToOne: false
 "pos_set_guest_count":
 { Args: { "p_expected_version": number,"p_guest_count": number,"p_order_id": string,"p_tenant_id": string }; Returns: {
               "bill_requested_at": string | null,
+"client_key": string | null,
 "closed_at": string | null,
 "created_at": string,
 "guest_count": number,
@@ -1625,6 +1632,7 @@ isOneToOne: false
 "pos_set_split":
 { Args: { "p_expected_version": number,"p_order_id": string,"p_parts": number,"p_tenant_id": string }; Returns: {
               "bill_requested_at": string | null,
+"client_key": string | null,
 "closed_at": string | null,
 "created_at": string,
 "guest_count": number,
@@ -1899,6 +1907,11 @@ isOneToOne: false
         isOneToOne: true
         isSetofReturn: false
       } },
+"rate_limit_take":
+{ Args: { "p_bucket": string,"p_key_hash": string,"p_limit": number,"p_window_seconds": number }; Returns: {
+              "allowed": boolean,"retry_after_seconds": number
+            }[]
+                           },
 "reservation_arrived":
 { Args: { "p_id": string,"p_tenant_id": string }; Returns: Database["public"]['CompositeTypes']["reservation_write_result"]
                           SetofOptions: {
@@ -1962,6 +1975,14 @@ isOneToOne: false
                            },
 "reservation_decline":
 { Args: { "p_id": string,"p_reason": string,"p_tenant_id": string }; Returns: Database["public"]['CompositeTypes']["reservation_write_result"]
+                          SetofOptions: {
+        from: "*"
+        to: "reservation_write_result"
+        isOneToOne: true
+        isSetofReturn: false
+      } },
+"reservation_erase_guest":
+{ Args: { "p_reservation_id": string,"p_tenant_id": string }; Returns: Database["public"]['CompositeTypes']["reservation_write_result"]
                           SetofOptions: {
         from: "*"
         to: "reservation_write_result"

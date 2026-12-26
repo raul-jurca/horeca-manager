@@ -12,7 +12,9 @@ export type LinkVariant =
   | "cancelled"
   | "declined"
   | "no_show"
-  | "seated";
+  | "seated"
+  /** The guest's details were erased (spec 007 AC 5): no details, no cancel, no calendar file. */
+  | "ended";
 
 export type LinkView = {
   variant: LinkVariant;
@@ -38,6 +40,8 @@ export function linkView(
         : { variant: "requested", canCancel: true, canAddToCalendar: false, started };
     case "seated":
       return { variant: "seated", canCancel: false, canAddToCalendar: false, started };
+    case "ended":
+      return { variant: "ended", canCancel: false, canAddToCalendar: false, started };
     case "cancelled":
     case "declined":
     case "no_show":

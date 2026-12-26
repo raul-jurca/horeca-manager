@@ -50,6 +50,10 @@ function from(table: "notifications" | "reservations" | "tenants") {
       filters.push((r) => r[col] === val);
       return chain;
     },
+    is: (col: string, val: null) => {
+      filters.push((r) => (r[col] ?? null) === val);
+      return chain;
+    },
     then: (resolve: (v: unknown) => unknown) => resolve(run()),
   };
   return chain;
@@ -115,6 +119,16 @@ describe("deliver", () => {
     expect(summary).toEqual({ claimed: 1, sent: 0, held: 1, failed: 0 });
     expect(h.updates[0]).toEqual({ id: N1, patch: { status: "sending", attempts: 1 } });
     expect(h.db.notifications[0]).toMatchObject({ status: "held", attempts: 1 });
+  });
+
+  it("never claims a redacted row (spec 007 AC 4)", async () => {
+    h.db.notifications = [
+      notification({ recipient: null, params: {}, redacted_at: "2027-01-11T00:00:00Z" }),
+    ];
+    const summary = await deliver([N1]);
+    expect(summary).toEqual({ claimed: 0, sent: 0, held: 0, failed: 0 });
+    expect(h.updates).toEqual([]);
+    expect(adapters.email).not.toHaveBeenCalled();
   });
 
   it("marks a row sent with sent_at when the adapter sends", async () => {

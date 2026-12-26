@@ -71,7 +71,7 @@ export const TICKET_TARGET_STATUSES = ["preparing", "ready"] as const;
  * migration header (cannot_close: comma list of drafts, unserved_lines, balance; overpayment:
  * `remaining_minor=<n>`; order_not_open: the order status; invalid_split and invalid_amount:
  * `remaining_minor=<n>`; part_amount_changed: `amount_minor=<n>`, the part's current amount).
- * Must match `private.pos_raise` as last redefined in 20261227000000_split_payments_money_format.sql.
+ * Must match `private.pos_raise` as last redefined in 20270114000200_pos_open_order_key.sql.
  */
 export const POS_ERROR_CODES = {
   forbidden: "42501",
@@ -92,6 +92,11 @@ export const POS_ERROR_CODES = {
   invalid_split: "POS14",
   invalid_amount: "POS15",
   part_amount_changed: "POS16",
+  /**
+   * Spec 007: `pos_open_order` with a client key found another open order on the table; `detail` is that order's id.
+   * The offline queue never joins it silently (spec 007 AC 34, 35).
+   */
+  table_opened_elsewhere: "POS17",
 } as const;
 export type PosErrorCode = keyof typeof POS_ERROR_CODES;
 
@@ -440,6 +445,10 @@ export const RESERVATION_STATUSES = [
 ] as const;
 export type ReservationStatus = (typeof RESERVATION_STATUSES)[number];
 
+/** What `reservation_lookup` returns as `status`: a booking status, or `ended` for an erased booking (spec 007 AC 5). */
+export const RESERVATION_LOOKUP_STATUSES = [...RESERVATION_STATUSES, "ended"] as const;
+export type ReservationLookupStatus = (typeof RESERVATION_LOOKUP_STATUSES)[number];
+
 /** `reservations.source`. */
 export const RESERVATION_SOURCES = ["online", "staff"] as const;
 export type ReservationSource = (typeof RESERVATION_SOURCES)[number];
@@ -475,6 +484,8 @@ export const RESERVATION_EVENT_ACTIONS = [
   "arrived",
   "no_show",
   "cancelled",
+  /** Spec 007: staff erased the guest's details ("Erase guest details"); no details. */
+  "erased",
 ] as const;
 export type ReservationEventAction = (typeof RESERVATION_EVENT_ACTIONS)[number];
 
@@ -486,7 +497,7 @@ export type SlotReason = (typeof SLOT_REASONS)[number];
 export const RESERVATION_REALTIME_ACTIONS = RESERVATION_EVENT_ACTIONS;
 
 /**
- * Errors raised by the reservation functions (`private.res_raise`, migration 20270103000100): `message` is the
+ * Errors raised by the reservation functions (`private.res_raise`, last redefined in 20270114000100): `message` is the
  * code, `code` the SQLSTATE; `detail` is noted per code there. `feature_not_in_plan` (PL001) comes from the plan
  * guard (`PLAN_ERROR_CODES`). A raw 23P01 (exclusion violation) is what a direct insert gets; every writer maps it
  * to `slot_taken` ("That time was just taken").
@@ -506,6 +517,8 @@ export const RESERVATION_ERROR_CODES = {
   already_started: "RS010",
   /** Spec 009 amendment 3: a new booking on a deactivated restaurant. The guest's own link still works. */
   tenant_deactivated: "RS011",
+  /** Spec 007: `reservation_erase_guest` on a booking that has not ended ("Cancel the booking first"). */
+  booking_not_ended: "RS012",
 } as const;
 export type ReservationErrorCode = keyof typeof RESERVATION_ERROR_CODES;
 
@@ -581,6 +594,10 @@ export const QUEUE_STATUSES = [
   "expired",
 ] as const;
 export type QueueStatus = (typeof QUEUE_STATUSES)[number];
+
+/** What `queue_live` returns as `status`: an entry status, or `ended` for an erased entry (spec 007 AC 5). */
+export const QUEUE_LIVE_STATUSES = [...QUEUE_STATUSES, "ended"] as const;
+export type QueueLiveStatus = (typeof QUEUE_LIVE_STATUSES)[number];
 
 /** `queue_entries.source`: a guest on the public page, or a walk-in added by staff. */
 export const QUEUE_SOURCES = ["online", "door"] as const;
@@ -793,3 +810,51 @@ export const ACTIVITY_PAGE_SIZE = 50;
 export const ACTIVITY_WINDOW_MONTHS = 12;
 /** The longest cursor id the function accepts (a uuid is 36, a padded activity id 19). */
 export const ACTIVITY_CURSOR_ID_MAX = 64;
+
+// ------------------------------------------------------------------ guest-data erasure and rate limits (spec 007)
+
+/**
+ * `private.erase_guest_data` erases a booking or queue entry whose end is at least this many hours old, so each row is
+ * gone between 23 and 24 hours after its end (spec 007 AC 2).
+ */
+export const GUEST_DATA_ERASE_AFTER_HOURS = 23; // equals `interval '23 hours'` in private.erase_guest_data (rate-limits.test.ts checks)
+/** The one promise of every guest-facing text: "within 24 hours after your visit". */
+export const GUEST_DATA_PROMISE_HOURS = 24;
+
+/** One limit: at most `limit` attempts per fixed window of `windowSeconds` (`public.rate_limit_take`). */
+export type RateLimitRule = { readonly limit: number; readonly windowSeconds: number };
+
+const FIFTEEN_MINUTES = 15 * 60;
+const ONE_HOUR = 60 * 60;
+
+/**
+ * Spec 007 AC 10: attempts per window, counting successful attempts too. The key of each entry is the `bucket` passed to
+ * `rate_limit_take`; the key hash is the HMAC of the client IP, the lower-cased email or the user id (never stored raw).
+ * `.ip` buckets are per client IP, `.email` and `.user` per target. A change is a one-line edit here.
+ * `rate_limit_take` takes `limit` 1 to 100000 and `windowSeconds` 1 to 86400.
+ */
+export const RATE_LIMITS = {
+  "signin.ip": { limit: 20, windowSeconds: FIFTEEN_MINUTES },
+  "signin.email": { limit: 10, windowSeconds: FIFTEEN_MINUTES },
+  "admin-signin.ip": { limit: 10, windowSeconds: FIFTEEN_MINUTES },
+  "admin-signin.email": { limit: 5, windowSeconds: FIFTEEN_MINUTES },
+  "manage-reauth.ip": { limit: 20, windowSeconds: FIFTEEN_MINUTES },
+  "manage-reauth.user": { limit: 10, windowSeconds: FIFTEEN_MINUTES },
+  "forgot-password.ip": { limit: 5, windowSeconds: ONE_HOUR },
+  "forgot-password.email": { limit: 3, windowSeconds: ONE_HOUR },
+  "invite-accept.ip": { limit: 20, windowSeconds: ONE_HOUR },
+  "demo-login.ip": { limit: 30, windowSeconds: ONE_HOUR },
+  /** 10 per hour per client IP and restaurant; the key is the IP and the tenant slug together. */
+  "booking.ip-tenant": { limit: 10, windowSeconds: ONE_HOUR },
+  "booking.ip": { limit: 30, windowSeconds: ONE_HOUR },
+  "guest-cancel.ip": { limit: 30, windowSeconds: ONE_HOUR },
+  /** 30 per hour per client IP and restaurant (guests share the restaurant's Wi-Fi); spec 005's 60 per tenant still bounds a bot. */
+  "queue-join.ip-tenant": { limit: 30, windowSeconds: ONE_HOUR },
+  "queue-join.ip": { limit: 30, windowSeconds: ONE_HOUR },
+  "queue-leave.ip": { limit: 30, windowSeconds: ONE_HOUR },
+  "queue-push.ip": { limit: 30, windowSeconds: ONE_HOUR },
+} as const satisfies Record<string, RateLimitRule>;
+export type RateLimitBucket = keyof typeof RATE_LIMITS;
+
+/** The app-level error a Server Action returns over the limit (never an HTML 429): spec 007 AC 11. */
+export const RATE_LIMITED_CODE = "RATE_LIMITED";

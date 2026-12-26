@@ -181,7 +181,7 @@ reset role; select pg_temp.act('00000000-0000-0000-0000-0000000000f1');
 select throws_ok($$select * from public.set_tenant_currency(pg_temp.who(), 'aaaaaaaa-0000-0000-0000-000000000001', 'GBP')$$, 'AD002', 'open_orders', 'and the new order blocks the next change');
 
 -- ============================================================ same lock as pos_open_order
-select ok(pg_get_functiondef('public.pos_open_order(uuid, uuid, int)'::regprocedure) like '%private.order_counters%on conflict (tenant_id) do update%', 'pos_open_order takes the order_counters row lock');
+select ok(pg_get_functiondef('public.pos_open_order(uuid, uuid, int, uuid)'::regprocedure) like '%private.order_counters%on conflict (tenant_id) do update%', 'pos_open_order takes the order_counters row lock');
 select ok(pg_get_functiondef('public.set_tenant_currency(uuid, uuid, text)'::regprocedure) like '%private.order_counters%on conflict (tenant_id) do update%', 'set_tenant_currency takes the same lock');
 
 reset role; select pg_temp.act_auth('00000000-0000-0000-0000-0000000000f1');

@@ -100,7 +100,7 @@ export async function runReservationWrite<S extends z.ZodType>(opts: {
       .eq("id", row.id)
       .maybeSingle();
     if (
-      guest &&
+      guest?.phone &&
       messageWillBeHeld({
         isDemo: gate.tenant.is_demo,
         channel: guest.notify_channel === "phone" ? "phone" : "email",

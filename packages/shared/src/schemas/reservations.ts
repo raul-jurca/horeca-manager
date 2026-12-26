@@ -10,6 +10,7 @@ import {
   RESERVATION_DURATION_MAX,
   RESERVATION_DURATION_MIN,
   RESERVATION_EVENT_ACTIONS,
+  RESERVATION_LOOKUP_STATUSES,
   RESERVATION_HORIZON_DAYS_MAX,
   RESERVATION_MAX_PARTY_MAX,
   RESERVATION_MIN_LEAD_MAX,
@@ -31,6 +32,8 @@ type Functions = Database["public"]["Functions"];
 type NullableRow<T> = { [K in keyof T]: T[K] | null };
 
 export const reservationStatusSchema = z.enum(RESERVATION_STATUSES);
+/** `reservation_lookup.status`: a booking status, or `ended` for an erased booking. */
+export const reservationLookupStatusSchema = z.enum(RESERVATION_LOOKUP_STATUSES);
 export const reservationSourceSchema = z.enum(RESERVATION_SOURCES);
 export const notifyChannelSchema = z.enum(NOTIFY_CHANNELS);
 export const notificationStatusSchema = z.enum(NOTIFICATION_STATUSES);
@@ -82,8 +85,11 @@ export const reservationSchema = z.object({
   ends_at: timestampSchema,
   party: partySchema,
   name: z.string().min(1).max(RESERVATION_NAME_MAX),
-  /** E.164 */
-  phone: z.string().regex(/^\+[1-9][0-9]{7,14}$/),
+  /** E.164. Null only once the booking is erased (`erased_at`): the name is then the initials. */
+  phone: z
+    .string()
+    .regex(/^\+[1-9][0-9]{7,14}$/)
+    .nullable(),
   email: z.string().nullable(),
   notify_channel: notifyChannelSchema,
   note: z.string().min(1).max(RESERVATION_NOTE_MAX).nullable(),
@@ -92,6 +98,10 @@ export const reservationSchema = z.object({
   table_id: idSchema.nullable(),
   source: reservationSourceSchema,
   created_by: idSchema.nullable(),
+  /** When a definer moved the booking to a final state (cancelled, declined, no_show, seated); null while open. */
+  closed_at: timestampSchema.nullable(),
+  /** Set when the guest's details were erased (spec 007 AC 1): phone, email and note are null, the name is the initials. */
+  erased_at: timestampSchema.nullable(),
   created_at: timestampSchema,
   updated_at: timestampSchema,
 }) satisfies z.ZodType<Omit<Tables["reservations"]["Row"], "manage_token_hash">>;
@@ -134,13 +144,16 @@ export const notificationSchema = z.object({
   queue_entry_id: idSchema.nullable(),
   /** `push` rows (the queue) have the recipient `push`: the endpoint is never in this table. */
   channel: z.enum(NOTIFICATION_CHANNELS),
-  recipient: z.string().min(3).max(254),
+  /** Null once the row is redacted (`redacted_at`): the staff's Messages view shows "Address erased". */
+  recipient: z.string().min(3).max(254).nullable(),
   template: z.enum(ALL_NOTIFICATION_TEMPLATES),
   params: z.record(z.string(), z.unknown()),
   status: notificationStatusSchema,
   attempts: z.number().int().min(0),
   last_error: z.string().max(500).nullable(),
   sent_at: timestampSchema.nullable(),
+  /** Set when `recipient` and `params` were cleared (spec 007 AC 4). */
+  redacted_at: timestampSchema.nullable(),
   created_at: timestampSchema,
   updated_at: timestampSchema,
 }) satisfies z.ZodType<Omit<Tables["notifications"]["Row"], "params"> & { params: unknown }>;
@@ -184,8 +197,9 @@ export const reservationLookupSchema = z.object({
   starts_at: timestampSchema,
   ends_at: timestampSchema,
   party: partySchema,
-  first_name: z.string(),
-  status: reservationStatusSchema,
+  /** Null for an erased booking (`status` is then `ended`). */
+  first_name: z.string().nullable(),
+  status: reservationLookupStatusSchema,
   restaurant_name: z.string(),
   restaurant_phone: z.string().nullable(),
 }) satisfies z.ZodType<NullableRow<Functions["reservation_lookup"]["Returns"][number]>>;

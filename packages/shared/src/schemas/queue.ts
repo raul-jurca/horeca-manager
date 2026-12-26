@@ -12,6 +12,7 @@ import {
   QUEUE_PARTY_MAX,
   QUEUE_REASON_MAX,
   QUEUE_SOURCES,
+  QUEUE_LIVE_STATUSES,
   QUEUE_STATUSES,
   QUEUE_TOKEN_PATTERN,
 } from "../constants";
@@ -71,6 +72,8 @@ export const queueEntrySchema = z.object({
   joined_at: timestampSchema,
   called_at: timestampSchema.nullable(),
   closed_at: timestampSchema.nullable(),
+  /** Set when the guest's name and phone were erased (spec 007 AC 1): the name is then the initials, the phone null. */
+  erased_at: timestampSchema.nullable(),
   /** End of the opening-hours row it joined in (a demo entry: at most 30 minutes after joining). */
   expires_at: timestampSchema,
   created_by: idSchema.nullable(),
@@ -153,11 +156,12 @@ export type QueueEtaInputsResult = z.infer<typeof queueEtaInputsSchema>;
 
 /** `queue_live(slug, token)`: the only fields a guest link may show. The position is null unless waiting. */
 export const queueLiveSchema = z.object({
-  status: queueStatusSchema,
+  /** `ended` for an erased entry (spec 007 AC 5): no name, position or table. */
+  status: z.enum(QUEUE_LIVE_STATUSES),
   queue_position: z.number().int().min(1).nullable(),
   groups_ahead: z.number().int().min(0).nullable(),
   party: queuePartySchema,
-  name: queueNameSchema,
+  name: queueNameSchema.nullable(),
   joined_at: timestampSchema,
   /** The table of a called or seated entry (null when called without a table). */
   table_label: z.string().nullable(),

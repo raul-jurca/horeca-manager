@@ -43,6 +43,7 @@ export function makeOrder(over: Partial<Order> = {}): Order {
     status: "open",
     guest_count: 4,
     bill_requested_at: null,
+    client_key: null,
     opened_by: ID,
     opened_at: TS,
     closed_at: null,

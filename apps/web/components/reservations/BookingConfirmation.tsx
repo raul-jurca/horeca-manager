@@ -56,6 +56,12 @@ const VARIANTS: Record<
     tone: "bg-surface-sunken text-ink",
     icon: CloseIcon,
   },
+  ended: {
+    title: copy.endedTitle,
+    body: copy.endedBody,
+    tone: "bg-surface-sunken text-ink",
+    icon: CloseIcon,
+  },
   seated: {
     title: copy.seatedTitle,
     body: copy.seatedBody,

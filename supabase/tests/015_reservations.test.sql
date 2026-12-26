@@ -158,7 +158,7 @@ select is(has_column_privilege('service_role', 'public.reservations', 'manage_to
 select is(has_column_privilege('service_role', 'public.reservations', 'name', 'select'), true, 'but reads the rest of the reservation, to render a message');
 -- function grants
 select is((select count(*)::int from pg_proc p where p.pronamespace = 'public'::regnamespace and p.proname like 'reservation\_%' and has_function_privilege('anon', p.oid, 'execute')), 5, 'anon executes exactly the five public functions');
-select is((select count(*)::int from pg_proc p where p.pronamespace = 'public'::regnamespace and p.proname like 'reservation\_%' and has_function_privilege('authenticated', p.oid, 'execute')), 17, 'authenticated executes the five public and twelve staff functions');
+select is((select count(*)::int from pg_proc p where p.pronamespace = 'public'::regnamespace and p.proname like 'reservation\_%' and has_function_privilege('authenticated', p.oid, 'execute')), 18, 'authenticated executes the five public and thirteen staff functions (erase guest details is the thirteenth)');
 select is((select count(*)::int from pg_proc p where p.pronamespace = 'public'::regnamespace and p.proname like 'reservation\_%' and has_function_privilege('service_role', p.oid, 'execute')), 0, 'service_role executes none of them');
 select is((select count(*)::int from pg_proc p where p.pronamespace = 'private'::regnamespace and p.proname like 'res\_%'
            and (has_function_privilege('authenticated', p.oid, 'execute') or has_function_privilege('anon', p.oid, 'execute'))), 0, 'no private helper is executable by clients');

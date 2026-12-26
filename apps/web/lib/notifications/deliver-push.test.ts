@@ -48,6 +48,10 @@ function from(table: keyof typeof h.db) {
       filters.push((r) => r[col] === val);
       return chain;
     },
+    is: (col: string, val: null) => {
+      filters.push((r) => (r[col] ?? null) === val);
+      return chain;
+    },
     then: (resolve: (v: unknown) => unknown) => resolve(run()),
   };
   return chain;

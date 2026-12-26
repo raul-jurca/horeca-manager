@@ -68,6 +68,8 @@ export const orderSchema = z.object({
   split_base_minor: z.number().int().min(0).max(INT4_MAX).nullable(),
   /** Counts the splits of the order (0 = never split); a payment names the split it belongs to. */
   split_seq: z.number().int().min(0).max(INT4_MAX),
+  /** Spec 007: the key `pos_open_order` stored (the offline queue's replay), null for an order opened online without one. */
+  client_key: idSchema.nullable(),
   created_at: timestampSchema,
   updated_at: timestampSchema,
 }) satisfies z.ZodType<Tables["orders"]["Row"]>;
@@ -139,6 +141,11 @@ export type PaymentLine = z.infer<typeof paymentLineSchema>;
 export const openOrderInputSchema = z.object({
   table_id: idSchema,
   guest_count: guestCountSchema.optional(),
+  /**
+   * Spec 007 AC 34: the offline queue sends a key so a replay is safe. The same key returns the same order; a different
+   * open order on the table is POS17. Omitted online: the table's open order is returned, as before.
+   */
+  client_key: idSchema.optional(),
 });
 export type OpenOrderInput = z.infer<typeof openOrderInputSchema>;
 

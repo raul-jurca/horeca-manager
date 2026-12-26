@@ -41,9 +41,15 @@ checked there is enforced everywhere. This record extends that rule from the mem
   a public path it rewrites to `tenant-closed`: 503, `Retry-After`, `noindex`, `no-store`, so a
   search engine treats it as an outage. `tenant-off` and `tenant-closed` are internal targets of the
   proxy: for an active restaurant both answer 404, so a shared link cannot call an open restaurant
-  closed. A public Server Action POST (book, join the queue) is not rewritten, because the 503 HTML
-  would break the client's parse. It passes through the gate and the database refuses it (RS011,
-  QU010), and the form shows that. A staff-area POST gets the 403 page like any other staff request.
+  closed. The proxy marks its own rewrites to them with an internal request header
+  (`x-hm-proxy-rewrite`, removed from every incoming request by `refreshSession`, so a client cannot
+  forge it). A marked request can meet a restaurant that is active again, when it was reactivated
+  inside the 30-second tenant cache: the route then answers an honest 503 with `Retry-After: 5`, not
+  404 (issue #238). The answer is a plain-text 503, since the closed and off pages would be false for
+  an active restaurant, and also when the state cannot be read (access stays blocked either way). Only an
+  unmarked, direct visit gets the 404. A public Server Action POST
+  (book, join the queue) is not rewritten, because the 503 HTML would break the client's parse. It passes through the gate and the database
+  refuses it (RS011, QU010), and the form shows that. A staff-area POST gets the 403 page like any other staff request.
   The sitemap leaves the tenant out. The sign-in action
   refuses the tenant without using up the password-attempt limit.
 - **Guest links are exempt.**

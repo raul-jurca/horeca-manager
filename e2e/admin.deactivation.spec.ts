@@ -12,13 +12,36 @@ import { createStaffTenant, loginAndUnlock, type StaffTenant } from "./support/s
 // deactivated here.
 //
 // The proxy caches a tenant's deactivated flag for 30 seconds (the known delay for public pages), so the public-page
-// checks poll for up to 45 seconds. A staff request meets the change at once: a refused request asks again, uncached.
+// checks poll for up to 45 seconds (and those two tests are `test.slow()`, so the poll cannot outlast the test). A
+// staff request meets the change at once: a refused request asks again, uncached. Inside the window a public page is
+// never a 404 (issue #238): after a deactivation it is 200 (stale "active") then 503; after a reactivation it is 503
+// (stale "deactivated", the proxy's rewrite answers "try again") then 200.
 
 const DELAY = 45_000;
 
 /** The status of a public URL, fresh each time (no cookies). */
 async function publicStatus(page: Page, url: string): Promise<number> {
   return (await page.request.get(url, { maxRedirects: 0 })).status();
+}
+
+/**
+ * Polls a public URL until it answers `final`. Every answer on the way must be one of `allowed`: a 404 inside the
+ * proxy's cache window is the bug of issue #238 and fails at once (a poll would retry it until the timeout).
+ */
+async function untilStatus(page: Page, url: string, final: number, allowed: number[]) {
+  const seen: number[] = [];
+  const deadline = Date.now() + DELAY;
+  for (;;) {
+    const status = await publicStatus(page, url);
+    seen.push(status);
+    expect(allowed, `${url} answered ${status} (seen: ${seen.join(", ")})`).toContain(status);
+    if (status === final) return;
+    expect(
+      Date.now(),
+      `${url} still ${status} after ${DELAY} ms (seen: ${seen.join(", ")})`,
+    ).toBeLessThan(deadline);
+    await page.waitForTimeout(1_000);
+  }
 }
 
 test.describe("deactivating a restaurant", () => {
@@ -73,6 +96,14 @@ test.describe("deactivating a restaurant", () => {
 
   test("the public page works before the deactivation", async () => {
     expect(await publicStatus(admin, `/r/${t.slug}`)).toBe(200);
+    // A direct visit to the internal routes of an active restaurant is a 404, forged proxy mark or not (issue #238):
+    // the proxy strips the header from every incoming request.
+    for (const route of ["tenant-closed", "tenant-off"]) {
+      for (const headers of [{}, { "x-hm-proxy-rewrite": "1" }]) {
+        const res = await admin.request.get(`/r/${t.slug}/${route}`, { headers, maxRedirects: 0 });
+        expect(res.status(), `${route} ${JSON.stringify(headers)}`).toBe(404);
+      }
+    }
   });
 
   test("Deactivate asks first, shows the four counts, and keeps the restaurant's data", async () => {
@@ -128,7 +159,8 @@ test.describe("deactivating a restaurant", () => {
     baseURL,
     browser,
   }) => {
-    await expect.poll(() => publicStatus(admin, `/r/${t.slug}`), { timeout: DELAY }).toBe(503);
+    test.slow(); // up to 45 s of polling for the proxy's tenant cache
+    await untilStatus(admin, `/r/${t.slug}`, 503, [200, 503]);
     for (const url of [
       `/r/${t.slug}`,
       `/r/${t.slug}/menu`,
@@ -182,6 +214,7 @@ test.describe("deactivating a restaurant", () => {
     browser,
     baseURL,
   }) => {
+    test.slow(); // up to 45 s of polling for the proxy's tenant cache
     await admin.goto(details());
     await untilDone(
       () => main().getByRole("button", { name: "Reactivate restaurant" }).click(),
@@ -194,7 +227,7 @@ test.describe("deactivating a restaurant", () => {
     await expect(main().getByRole("region", { name: "Activity" })).toContainText(
       "Restaurant reactivated",
     );
-    await expect.poll(() => publicStatus(admin, `/r/${t.slug}`), { timeout: DELAY }).toBe(200);
+    await untilStatus(admin, `/r/${t.slug}`, 200, [503, 200]);
 
     const context = await browser.newContext({ baseURL });
     try {

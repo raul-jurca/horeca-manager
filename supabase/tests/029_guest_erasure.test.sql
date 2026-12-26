@@ -35,6 +35,9 @@ $$;
 create function pg_temp.act_anon() returns void language sql as $$
   select set_config('request.jwt.claims', '', true), set_config('role', 'anon', true);
 $$;
+create function pg_temp.act_service() returns void language sql as $$
+  select set_config('request.jwt.claims', json_build_object('role', 'service_role')::text, true), set_config('role', 'service_role', true);
+$$;
 create function pg_temp.act_pg() returns void language sql as $$
   select set_config('role', 'postgres', true), set_config('request.jwt.claims', '', true);
 $$;
@@ -150,7 +153,7 @@ select is(pg_temp.err(format($$select public.reservation_cancel('a0000000-0000-0
 select is(pg_temp.err(format($$select public.reservation_decline('a0000000-0000-0000-0029-000000000001', %L, 'Zorica Vasilescu has a bad history')$$, pg_temp.k('d_decline'))), 'ok', 'decline: a manager declines');
 select is(pg_temp.err(format($$select public.reservation_no_show('a0000000-0000-0000-0029-000000000001', %L)$$, pg_temp.k('d_noshow'))), 'ok', 'no-show: from 15 minutes after the start');
 select is(pg_temp.err(format($$select public.reservation_arrived('a0000000-0000-0000-0029-000000000001', %L)$$, pg_temp.k('d_arrived'))), 'ok', 'arrived: seats the party');
-select pg_temp.act_anon();
+select pg_temp.act_service();
 select is(public.reservation_cancel_guest('er-a', 'aaaaaaaa00000000aaaaaaaa00000029'), 'cancelled', 'cancel by the guest from the link');
 select pg_temp.act_pg();
 select is((select count(*)::int from public.reservations where closed_at = now() and id in (select pg_temp.k(k) from (values ('d_cancel'), ('d_decline'), ('d_noshow'), ('d_arrived'), ('d_guest')) x(k))), 5,

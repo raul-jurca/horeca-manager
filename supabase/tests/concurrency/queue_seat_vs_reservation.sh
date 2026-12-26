@@ -38,7 +38,10 @@ insert into public.opening_hours (tenant_id, weekday, opens_at, closes_at)
 insert into public.reservations (id, tenant_id, starts_at, ends_at, party, name, phone, email, notify_channel, status, table_id, source, manage_token_hash)
   values ('c0c0c0c0-0000-0000-0016-0000000000e1', '$T', now() + interval '10 minutes', now() + interval '130 minutes', 2, 'Conc', '+40722000077', 'c@example.com', 'email', 'booked',
           'c0c0c0c0-0000-0000-0016-0000000000d2', 'staff', extensions.digest('conc', 'sha256'));
+-- queue_join is executable by the service role only (#255): join as the role the Server Action uses
+set role service_role;
 select 'queue entry ' || (select count(*) from public.queue_join('q-conc', 'Conc Guest', 2, null, null));
+reset role;
 SQL
 
 AS_WAITER="set local role authenticated; select set_config('request.jwt.claims', '{\"sub\":\"$U\",\"role\":\"authenticated\"}', true);"

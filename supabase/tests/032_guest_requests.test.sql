@@ -620,6 +620,22 @@ delete from public.tenant_members where user_id = pg_temp.u('wa2');
 select is((select status from public.guest_requests where id = pg_temp.g('m3')::uuid), 'open', 'remove: a removed member''s request goes back to open');
 insert into public.tenant_members (tenant_id, user_id, role, display_name) values (pg_temp.tn('A'), pg_temp.u('wa2'), 'waiter', 'Walt');
 delete from public.guest_requests where tenant_id = pg_temp.tn('A');
+-- a request that is older than 30 minutes but was taken a few minutes ago does not expire when it goes back to open:
+-- the open clock restarts (reopened_at)
+select set_config('t.age1', pg_temp.mk('T4', 'call', 'taken', interval '50 minutes', interval '4 minutes')::text, false);   -- taken by Wanda
+update public.tenant_members set active = false where user_id = pg_temp.u('wa');
+select is((select status || '/' || (reopened_at is not null) || '/' || private.guest_request_state(status, coalesce(reopened_at, created_at), taken_at, now()) from public.guest_requests where id = pg_temp.g('age1')::uuid),
+  'open/true/open', 'reopen: a deactivated member''s aged request is open again and not expired');
+update public.tenant_members set active = true where user_id = pg_temp.u('wa');
+select set_config('t.age2', pg_temp.mk('T5', 'call', 'taken', interval '50 minutes', interval '4 minutes')::text, false);
+select pg_temp.act_auth('wa2');
+select is((select t.status from public.requests_take(pg_temp.tn('A'), pg_temp.g('age1')::uuid) t), 'taken', 'reopen: a colleague can still take it');
+select is((select (a.status || '/' || (a.assigned_to = pg_temp.u('wa2'))) from public.requests_assign(pg_temp.tn('A'), pg_temp.g('age2')::uuid, pg_temp.u('wa2'), 1) a),
+  'open/true', 'reopen: handing an aged taken request to a colleague keeps it open, assigned');
+select is((select count(*)::int from jsonb_array_elements(public.requests_inbox(pg_temp.tn('A'))->'requests') e where e->>'id' = pg_temp.g('age2')), 1, 'reopen: and it is still in the inbox');
+select is((select t.status from public.requests_take(pg_temp.tn('A'), pg_temp.g('age2')::uuid) t), 'taken', 'reopen: and takeable');
+select pg_temp.act_pg();
+delete from public.guest_requests where tenant_id = pg_temp.tn('A');
 
 -- ================================================================== 16. manage: table codes (AC 4, 5)
 select pg_temp.act_mng('oa');

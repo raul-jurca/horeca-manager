@@ -71,14 +71,14 @@ isOneToOne: false
                   ]
                 },"guest_requests": {
                   Row: {
-                    "assigned_to": string | null,"created_at": string,"extras": (string)[],"id": string,"kind": string,"order_id": string | null,"payment": string | null,"resolved_at": string | null,"resolved_by": string | null,"secret_hash": string | null,"separate": boolean | null,"set_bill_flag": boolean,"status": string,"table_id": string,"taken_at": string | null,"taken_by": string | null,"tenant_id": string,"updated_at": string,"version": number
+                    "assigned_to": string | null,"created_at": string,"extras": (string)[],"id": string,"kind": string,"order_id": string | null,"payment": string | null,"reopened_at": string | null,"resolved_at": string | null,"resolved_by": string | null,"secret_hash": string | null,"separate": boolean | null,"set_bill_flag": boolean,"status": string,"table_id": string,"taken_at": string | null,"taken_by": string | null,"tenant_id": string,"updated_at": string,"version": number
                   }
                   ComputedFields: never
                   Insert: {
-                    "assigned_to"?: string | null,"created_at"?: string,"extras"?: (string)[],"id"?: string,"kind": string,"order_id"?: string | null,"payment"?: string | null,"resolved_at"?: string | null,"resolved_by"?: string | null,"secret_hash"?: string | null,"separate"?: boolean | null,"set_bill_flag"?: boolean,"status"?: string,"table_id": string,"taken_at"?: string | null,"taken_by"?: string | null,"tenant_id": string,"updated_at"?: string,"version"?: number
+                    "assigned_to"?: string | null,"created_at"?: string,"extras"?: (string)[],"id"?: string,"kind": string,"order_id"?: string | null,"payment"?: string | null,"reopened_at"?: string | null,"resolved_at"?: string | null,"resolved_by"?: string | null,"secret_hash"?: string | null,"separate"?: boolean | null,"set_bill_flag"?: boolean,"status"?: string,"table_id": string,"taken_at"?: string | null,"taken_by"?: string | null,"tenant_id": string,"updated_at"?: string,"version"?: number
                   }
                   Update: {
-                    "assigned_to"?: string | null,"created_at"?: string,"extras"?: (string)[],"id"?: string,"kind"?: string,"order_id"?: string | null,"payment"?: string | null,"resolved_at"?: string | null,"resolved_by"?: string | null,"secret_hash"?: string | null,"separate"?: boolean | null,"set_bill_flag"?: boolean,"status"?: string,"table_id"?: string,"taken_at"?: string | null,"taken_by"?: string | null,"tenant_id"?: string,"updated_at"?: string,"version"?: number
+                    "assigned_to"?: string | null,"created_at"?: string,"extras"?: (string)[],"id"?: string,"kind"?: string,"order_id"?: string | null,"payment"?: string | null,"reopened_at"?: string | null,"resolved_at"?: string | null,"resolved_by"?: string | null,"secret_hash"?: string | null,"separate"?: boolean | null,"set_bill_flag"?: boolean,"status"?: string,"table_id"?: string,"taken_at"?: string | null,"taken_by"?: string | null,"tenant_id"?: string,"updated_at"?: string,"version"?: number
                   }
                   Relationships: [
                     {

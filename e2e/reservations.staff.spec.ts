@@ -258,7 +258,9 @@ test.describe("messages and the map", () => {
       startsAt: start,
       name,
       table: "4",
-      channel: "email",
+      // the phone channel is a logged stub and always held: an email guest of a real restaurant is sent through
+      // Mailpit now that the e2e server has MAILPIT_URL (spec 007 AC 18), so it is not held any more
+      channel: "phone",
     });
     await login(page, SLUG, "waiter@barul-vechi.demo");
     await openStaffScreen(page);
@@ -276,7 +278,7 @@ test.describe("messages and the map", () => {
     await dialog.getByRole("button", { name: "Cancel booking" }).click();
     await expect(dialog).toBeHidden();
 
-    // the server knows no email provider exists yet, so staff are told to call
+    // the server knows this message is held (a phone guest), so staff are told to call
     await expect(page.getByTestId("notice")).toContainText(
       `Message not sent. Call the guest: ${phone}`,
     );

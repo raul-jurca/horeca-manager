@@ -276,7 +276,7 @@ describe("deliver: queue push rows", () => {
   it("turns an adapter exception into a failed row", async () => {
     mocks.push.mockRejectedValue(new Error("boom"));
     await expect(deliver([N1])).resolves.toMatchObject({ failed: 1 });
-    expect(h.db.notifications[0]).toMatchObject({ status: "failed", last_error: "boom" });
+    expect(h.db.notifications[0]).toMatchObject({ status: "failed", last_error: "delivery_error" });
   });
 
   it("never sends twice: a second call and a racing call find no queued row", async () => {

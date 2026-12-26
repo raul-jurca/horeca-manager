@@ -99,7 +99,7 @@ test.describe("deactivating a restaurant", () => {
     // A direct visit to the internal routes of an active restaurant is a 404, forged proxy mark or not (issue #238):
     // the proxy strips the header from every incoming request.
     for (const route of ["tenant-closed", "tenant-off"]) {
-      for (const headers of [{}, { "x-hm-proxy-rewrite": "1" }]) {
+      for (const headers of [{} as Record<string, string>, { "x-hm-proxy-rewrite": "1" }]) {
         const res = await admin.request.get(`/r/${t.slug}/${route}`, { headers, maxRedirects: 0 });
         expect(res.status(), `${route} ${JSON.stringify(headers)}`).toBe(404);
       }

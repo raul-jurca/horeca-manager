@@ -12,7 +12,8 @@ const ADMIN_FILES = /(^|\/)admin(\.[\w-]+)?\.(spec|setup|teardown)\.ts$/;
 // Reservation specs (spec 004) book on the Barul Vechi fixture and clean up after themselves. One worker per project
 // (desktop, then tablet viewport), so two of them never book at once; they run alongside the other projects, on
 // tables no other spec uses (Sala mare 4, 6 and 7, and G5).
-const RESERVATIONS_FILES = /(^|\/)reservations([.-][\w-]+)?\.spec\.ts$/;
+// `rate-limits.spec.ts` books on the same fixture (spec 007), so it joins them.
+const RESERVATIONS_FILES = /(^|\/)(reservations([.-][\w-]+)?|rate-limits)\.spec\.ts$/;
 // Queue specs (spec 005) run on e2e-queue, which only they use (and read barul-vechi's two groups): one worker per
 // project, desktop and then the 10" tablet, so two of them never change the queue at once.
 const QUEUE_FILES = /(^|\/)queue([.-][\w-]+)?\.spec\.ts$/;

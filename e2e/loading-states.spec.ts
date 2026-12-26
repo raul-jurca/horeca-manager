@@ -1,6 +1,6 @@
 /// <reference lib="dom" />
 // The browser-side callbacks below (page.evaluate, addInitScript) use DOM types; the rest of e2e/ does not need them.
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page, type TestInfo } from "@playwright/test";
 import { demoLogin, unlockManage } from "./helpers";
 import {
   ITEMS,
@@ -203,16 +203,18 @@ async function checkObserverSeesABusyRegion(page: Page) {
 }
 
 test.describe("no skeleton on a refresh (AC 10, 24)", () => {
-  // One table per project: desktop and tablet run side by side, and the two tests of a project share its table.
+  // One table per project and per `--repeat-each` copy: those run side by side in other workers. The two tests of one
+  // copy run in order and share its table.
   test.describe.configure({ mode: "serial" });
-  const tableFor = (project: string) => LOADING_TABLES[project === "tablet" ? 1 : 0]!;
+  const tableFor = (info: TestInfo) =>
+    LOADING_TABLES[(info.repeatEachIndex % 4) * 2 + (info.project.name === "tablet" ? 1 : 0)]!;
 
   test.beforeEach(async ({}, testInfo) => {
     await ensureLoadingTables();
-    await cleanTables([tableFor(testInfo.project.name).id]);
+    await cleanTables([tableFor(testInfo).id]);
   });
   test.afterAll(async ({}, testInfo) => {
-    await cleanTables([tableFor(testInfo.project.name).id]);
+    await cleanTables([tableFor(testInfo).id]);
   });
 
   test("the POS map updates in place when another waiter opens an order", async ({
@@ -220,7 +222,7 @@ test.describe("no skeleton on a refresh (AC 10, 24)", () => {
     browser,
     baseURL,
   }, testInfo) => {
-    const table = tableFor(testInfo.project.name);
+    const table = tableFor(testInfo);
     await demoLogin(page, "bistro", "waiter");
     await openE2eMap(page, "bistro");
     await expect(tile(page, table.label)).toContainText("Free");
@@ -245,7 +247,7 @@ test.describe("no skeleton on a refresh (AC 10, 24)", () => {
   test("the kitchen display updates in place when a waiter sends an order", async ({
     page,
   }, testInfo) => {
-    const table = tableFor(testInfo.project.name);
+    const table = tableFor(testInfo);
     await login(page, "bistro", "kitchen@bistro.demo");
     await page.goto("/r/bistro/pos/kitchen");
     await expect(page.getByRole("status").getByText("Live")).toBeVisible();

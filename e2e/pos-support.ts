@@ -324,14 +324,18 @@ export async function ensureBillTables(): Promise<void> {
   await cleanTables(BILL_TABLES.map((t) => t.id));
 }
 
-// The loading-states spec (014 AC 24) writes orders on two tables of its own in the Bistro "E2E" area, one per
-// Playwright project (desktop and tablet run side by side), so it never touches a table another spec owns.
-export const LOADING_TABLES = [1, 2].map((n) => ({
+// The loading-states spec (014 AC 24) writes orders on tables of its own in the Bistro "E2E" area, so it never touches a
+// table another spec owns. It needs one per Playwright project (desktop and tablet run side by side) and one per
+// `--repeat-each` copy (copies run in parallel workers): 2 projects x 4 copies.
+export const LOADING_TABLES = Array.from({ length: 8 }, (_, i) => i + 1).map((n) => ({
   id: `d0000000-0000-0000-0001-0000000000${60 + n}`,
   label: `E2E-LD${n}`,
 }));
 
-/** Create the loading-states tables when missing, and clear their orders (service role, local only). */
+/**
+ * Create the loading-states tables when missing (service role, local only). It does not clear orders: copies of the
+ * spec run side by side, each on its own table, so each clears only its own with `cleanTables`.
+ */
 export async function ensureLoadingTables(): Promise<void> {
   const db = serviceClient();
   const res = await db.from("dining_tables").upsert(
@@ -350,7 +354,6 @@ export async function ensureLoadingTables(): Promise<void> {
     { onConflict: "id", ignoreDuplicates: true },
   );
   if (res.error) throw new Error(`loading tables: ${res.error.message}`);
-  await cleanTables(LOADING_TABLES.map((t) => t.id));
 }
 
 /** Kitchen prepares and readies a line, then a waiter serves it: the order can then be closed. */

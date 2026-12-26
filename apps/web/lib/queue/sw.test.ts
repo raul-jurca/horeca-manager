@@ -31,7 +31,12 @@ function loadWorker(
     `${code}\nreturn { parsePayload: parsePayload, chooseTarget: chooseTarget, decideRequest: decideRequest, isCacheable: isCacheable };`,
   )(self, cacheStorage, fetchMock) as {
     decideRequest: (method: string, url: string, origin: string, mode: string) => string;
-    isCacheable: (status: number, type: string, cacheControl: string | null) => boolean;
+    isCacheable: (
+      status: number,
+      type: string,
+      cacheControl: string | null,
+      redirected?: boolean,
+    ) => boolean;
     parsePayload: (data: unknown) => { title: string; options: Record<string, unknown> };
     chooseTarget: (
       url: string,
@@ -143,6 +148,9 @@ describe("sw.js", () => {
       expect(helpers.isCacheable(304, "basic", null)).toBe(false);
       expect(helpers.isCacheable(200, "opaque", null)).toBe(false);
       expect(helpers.isCacheable(200, "cors", null)).toBe(false);
+      // a followed redirect is a 200 of some other page
+      expect(helpers.isCacheable(200, "basic", null, true)).toBe(false);
+      expect(helpers.isCacheable(200, "basic", null, false)).toBe(true);
     });
   });
 
@@ -158,8 +166,10 @@ describe("sw.js", () => {
           store.set(new URL(req.url).pathname, res);
         }),
         add: vi.fn(async () => undefined),
-        keys: vi.fn(async () => [...store.keys()]),
-        delete: vi.fn(async () => true),
+        keys: vi.fn(async () =>
+          [...store.keys()].map((path) => ({ url: `https://site.test${path}` })),
+        ),
+        delete: vi.fn(async (req: { url: string }) => store.delete(new URL(req.url).pathname)),
       };
       return { cache, store, open: vi.fn(async () => cache), keys: vi.fn(async () => []) };
     }
@@ -205,6 +215,26 @@ describe("sw.js", () => {
       const second = dispatch(w, url, "no-cors");
       expect(await (await second.mock.calls[0]![0]).text()).toBe("js");
       expect(fetchMock).toHaveBeenCalledTimes(1);
+    });
+
+    it("trims the oldest static files past 300 entries, but never the offline page (spec 007 AC 29)", async () => {
+      const initial: Record<string, Response> = { "/offline.html": new Response("offline") };
+      for (let i = 0; i < 300; i++) initial[`/_next/static/chunks/old${i}.js`] = new Response("x");
+      const c = fakeCaches(initial);
+      const fetchMock = vi.fn(async () => {
+        const r = new Response("js", { status: 200 });
+        Object.defineProperty(r, "type", { value: "basic" });
+        return r;
+      });
+      const w = loadWorker("https://site.test", c, fetchMock);
+      const respond = dispatch(w, "https://site.test/_next/static/chunks/new.js", "no-cors");
+      await respond.mock.calls[0]![0];
+      expect(c.store.size).toBe(300);
+      expect(c.store.has("/offline.html")).toBe(true);
+      expect(c.store.has("/_next/static/chunks/new.js")).toBe(true);
+      expect(c.store.has("/_next/static/chunks/old0.js")).toBe(false);
+      expect(c.store.has("/_next/static/chunks/old1.js")).toBe(false);
+      expect(c.store.has("/_next/static/chunks/old2.js")).toBe(true);
     });
 
     it("does not store a no-store answer", async () => {

@@ -78,6 +78,8 @@ function chooseTarget(url, origin, windowUrls) {
 
 var CACHE_PREFIX = "hm-static-";
 /** Bump the number to drop every cached file at the next activation. */
+// Bump the version when a file of `public/` that is cached here changes (the offline page, the icons): cache-first never
+// revalidates, and the activate step deletes the older caches.
 var CACHE_NAME = CACHE_PREFIX + "v1";
 var OFFLINE_URL = "/offline.html";
 /** Immutable build files pile up across deploys: keep the newest entries only. */
@@ -116,9 +118,12 @@ function decideRequest(method, url, origin, mode) {
   return "pass";
 }
 
-/** Whether an answer may be stored: a plain 200 of this origin that is not `no-store` or `private`. Pure. */
-function isCacheable(status, type, cacheControl) {
-  if (status !== 200 || type !== "basic") return false;
+/**
+ * Whether an answer may be stored: a plain 200 of this origin that is not `no-store` or `private`, and not the end of
+ * a redirect (a followed redirect is a 200 of some other page). Pure.
+ */
+function isCacheable(status, type, cacheControl, redirected) {
+  if (status !== 200 || type !== "basic" || redirected === true) return false;
   return !/no-store|private/i.test(cacheControl || "");
 }
 
@@ -126,7 +131,10 @@ function trimCache(cache) {
   return cache.keys().then(function (keys) {
     var extra = keys.length - MAX_CACHE_ENTRIES;
     var work = [];
-    for (var i = 0; i < extra; i++) work.push(cache.delete(keys[i]));
+    // Oldest first, but never the offline page: it is the oldest entry, and the one that must outlive the others.
+    for (var i = 0; i < keys.length && work.length < extra; i++) {
+      if (new URL(keys[i].url).pathname !== OFFLINE_URL) work.push(cache.delete(keys[i]));
+    }
     return Promise.all(work);
   });
 }
@@ -136,7 +144,14 @@ function cacheFirst(request) {
     return cache.match(request).then(function (hit) {
       if (hit) return hit;
       return fetch(request).then(function (response) {
-        if (isCacheable(response.status, response.type, response.headers.get("cache-control"))) {
+        if (
+          isCacheable(
+            response.status,
+            response.type,
+            response.headers.get("cache-control"),
+            response.redirected,
+          )
+        ) {
           return cache
             .put(request, response.clone())
             .then(function () {

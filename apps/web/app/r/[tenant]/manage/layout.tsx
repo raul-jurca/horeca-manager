@@ -40,6 +40,8 @@ export default async function ManageLayout({
       {/* The same staff manifest as the POS (spec 007 AC 26): `/manage` is inside its scope. React hoists these to <head>. */}
       <link rel="manifest" href={manifestHref} />
       <link rel="apple-touch-icon" href="/icons/icon-192.png" />
+      <meta name="mobile-web-app-capable" content="yes" />
+      <meta name="apple-mobile-web-app-capable" content="yes" />
       <RegisterServiceWorker />
       <Suspense fallback={null}>
         <ThemeSetting />

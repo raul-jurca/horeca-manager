@@ -90,7 +90,7 @@ describe("getStaffDay: tables (spec 006 AC 17)", () => {
 });
 
 describe("getStaffDay", () => {
-  it("shows the defaults for a restaurant with no settings row (#247)", async () => {
+  it("accepts the defaults record the database answers for a restaurant with no settings row (#247)", async () => {
     // reservation_get_settings answers a defaults record when no row exists; it carries timestamps like a stored row.
     h.rpc.mockResolvedValue({
       data: {

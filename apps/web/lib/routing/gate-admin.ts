@@ -17,6 +17,7 @@ import {
 } from "@/lib/domain/admin-area";
 import { NOT_FOUND_PATH } from "@/lib/domain/tenant-host";
 import type { SessionRefresh } from "@/lib/supabase/proxy";
+import { currentSessionId } from "@/lib/auth/session-id";
 import { requestOrigin, unavailable } from "./gate-tenant";
 import { rootDomain } from "./route-request";
 
@@ -89,6 +90,7 @@ export async function gateAdminRequest(
     verified = verifyReauthToken(request.cookies.get(REAUTH_COOKIES.admin.name)?.value, {
       sub: userId,
       scope: "admin",
+      sid: (await currentSessionId(supabase)) ?? "", // empty never matches: no session id, no token
     });
   } catch {
     return unavailable(); // secret missing or too short in production: never open, never guess

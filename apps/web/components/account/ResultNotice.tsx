@@ -4,8 +4,10 @@ import { useMemo } from "react";
 import { FormNotice, notice } from "@/components/manage/FormNotice";
 import type { AccountError } from "@/lib/account/types";
 import { ACCOUNT_COPY, accountErrorMessage } from "@/lib/copy/account";
+import { isRateLimited, rateLimitedMessage, type RateLimitedResult } from "@/lib/rate-limit/result";
 
-type Outcome = { ok: true } | { ok: false; error: AccountError; detail?: string } | null;
+type Outcome =
+  { ok: true } | { ok: false; error: AccountError; detail?: string } | RateLimitedResult | null;
 
 /**
  * The result line of an account form: the ui `Notice` through `FormNotice` (success is a polite status, an error an
@@ -16,10 +18,7 @@ export function ResultNotice({ outcome, successText }: { outcome: Outcome; succe
   const value = useMemo(
     () =>
       outcome
-        ? notice(
-            outcome.ok ? "ok" : "error",
-            outcome.ok ? successText : (outcome.detail ?? accountErrorMessage(outcome.error)),
-          )
+        ? notice(outcome.ok ? "ok" : "error", outcome.ok ? successText : failureText(outcome))
         : null,
     [outcome, successText],
   );
@@ -30,4 +29,9 @@ export function ResultNotice({ outcome, successText }: { outcome: Outcome; succe
       errorPrefix={ACCOUNT_COPY.errorPrefix}
     />
   );
+}
+
+function failureText(outcome: Exclude<Outcome, null | { ok: true }>): string {
+  if (isRateLimited(outcome)) return rateLimitedMessage(outcome.error.retryAfterSeconds);
+  return outcome.detail ?? accountErrorMessage(outcome.error);
 }

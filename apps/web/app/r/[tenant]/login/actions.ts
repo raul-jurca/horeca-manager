@@ -10,6 +10,9 @@ import { normalizeNext } from "@/lib/auth/safe-next";
 import type { SignInResult } from "@/lib/auth/types";
 import { tenantHref } from "@/lib/routing/tenant-path.server";
 import { signOutEndingManageSessions } from "@/lib/auth/sign-out";
+import { refusal } from "@/lib/rate-limit/result";
+import { emailKey } from "@/lib/rate-limit/key";
+import { requestIp, takeRateLimits } from "@/lib/rate-limit/take";
 import { createClient } from "@/lib/supabase/server";
 import { getMembership } from "@/lib/tenant/get-membership";
 import { getTenantBySlug } from "@/lib/tenant/get-tenant";
@@ -101,6 +104,14 @@ export async function signIn(
   });
   if (!parsed.success) return { ok: false, error: "invalid_input" };
 
+  // Before any work (spec 007 AC 10, 11): every attempt counts, a right password too. The IP first, so a refused IP
+  // does not also burn the email's counter.
+  const limited = await takeRateLimits(
+    { bucket: "signin.ip", value: await requestIp() },
+    { bucket: "signin.email", value: emailKey(parsed.data.email) },
+  );
+  if (!limited.ok) return refusal(limited, { ok: false, error: "unavailable" });
+
   const tenant = await getTenantBySlug(parsed.data.tenant); // notFound() when unknown
   return signInAndRedirect(
     tenant,
@@ -125,6 +136,9 @@ export async function demoSignIn(a: unknown, b?: FormData): Promise<SignInResult
     role: field(formData, "role"),
   });
   if (!parsed.success) return { ok: false, error: "invalid_input" };
+
+  const limited = await takeRateLimits({ bucket: "demo-login.ip", value: await requestIp() });
+  if (!limited.ok) return refusal(limited, { ok: false, error: "unavailable" });
 
   const tenant = await getTenantBySlug(parsed.data.tenant);
   // One-click logins exist only on the demo tenant; any other tenant is refused here, on the server.

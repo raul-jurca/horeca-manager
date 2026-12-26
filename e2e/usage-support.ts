@@ -12,7 +12,7 @@ import { localSupabaseUrl } from "./pos-support";
 export const USAGE_HISTORY_TENANT_ID = "10000000-0000-0000-0000-0000000000a1";
 const CONTAINER = process.env.SUPABASE_DB_CONTAINER ?? "supabase_db_horeca-manager";
 
-function psql(sql: string): void {
+export function psql(sql: string): void {
   localSupabaseUrl(); // refuses a non-local Supabase
   try {
     execFileSync(

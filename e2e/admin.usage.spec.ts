@@ -1,4 +1,5 @@
-import { expect, test } from "@playwright/test";
+import { expect } from "@playwright/test";
+import { test } from "./support/test";
 import {
   FORMAT_SLUG,
   FORMAT_TENANT_ID,

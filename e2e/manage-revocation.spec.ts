@@ -1,4 +1,5 @@
-import { expect, test, type BrowserContext, type Page } from "@playwright/test";
+import { expect, type BrowserContext, type Page } from "@playwright/test";
+import { test } from "./support/test";
 import { demoLogin, unlockManage, MANAGE_UNLOCK_TITLE, PORT } from "./helpers";
 
 // Spec 006 AC 3 and decision U16: what revokes the manage token and what must not. Production builds strip

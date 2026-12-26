@@ -1,3 +1,5 @@
+import type { RateLimitedResult } from "@/lib/rate-limit/result";
+
 /**
  * Why a platform admin action failed. Codes, not sentences: the UI maps them with `adminErrorMessage`.
  * - `invalid_credentials`: wrong password OR a valid account that is not a platform admin (same text).
@@ -37,7 +39,7 @@ export type AdminActionResult<T = undefined> =
   { ok: true; data: T } | { ok: false; error: AdminActionError };
 
 /** Result of the form actions that redirect on success. */
-export type AdminFormResult = { ok: false; error: AdminActionError };
+export type AdminFormResult = { ok: false; error: AdminActionError } | RateLimitedResult;
 
 declare const verifiedAdmin: unique symbol;
 

@@ -86,7 +86,9 @@ are described in the README as the production architecture only.
   from `auth.getUser()` (ADR 0011). Another: `deliver(ids)` in `lib/notifications/deliver.ts`
   sends the outbox rows a reservation or queue action just queued (reading a queue entry's push
   subscription for Web Push), and writes only their status
-  fields (ADR 0012).
+  fields (ADR 0012). The last: `takeRateLimits` in `lib/rate-limit/take.ts` calls
+  `rate_limit_take` (service role only) before a public form or a sign-in runs. It stores only an
+  HMAC of the IP, email or user id, and fails closed without `RATE_LIMIT_SECRET` (ADR 0021).
 - Every new table ships with a pgTAP test proving tenant A cannot read or write
   tenant B's rows.
 

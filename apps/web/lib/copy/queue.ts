@@ -275,7 +275,9 @@ export const queueCopy = {
     tenant_deactivated: "This restaurant is temporarily closed.",
     feature_not_in_plan: "Not in your plan.",
     internal: "Something went wrong. Try again.",
-  } satisfies Record<QueueErrorCode | "feature_not_in_plan" | "internal", string>,
+    /** The real text carries the minutes (`rateLimitedMessage`); this is the fallback. */
+    RATE_LIMITED: "Too many attempts. Try again later.",
+  } satisfies Record<QueueErrorCode | "feature_not_in_plan" | "internal" | "RATE_LIMITED", string>,
   /** `queue_closed` and `limit_reached` have a more precise message per detail. */
   errorDetails: {
     queue_closed: {

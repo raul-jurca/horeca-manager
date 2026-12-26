@@ -8,7 +8,9 @@ import {
   tenantSlugSchema,
 } from "@repo/shared";
 import { HONEYPOT_FIELD } from "@/lib/reservations/honeypot";
-import { mapQueueError, queueError } from "@/lib/queue/errors";
+import { ipTenantKey } from "@/lib/rate-limit/key";
+import { requestIp, takeRateLimits } from "@/lib/rate-limit/take";
+import { mapQueueError, queueError, queueRefusal } from "@/lib/queue/errors";
 import type { QueueActionResult } from "@/lib/queue/types";
 import { createPublicClient } from "@/lib/supabase/public";
 
@@ -34,6 +36,14 @@ export async function joinQueue(
 ): Promise<QueueActionResult<QueueJoinData>> {
   const s = tenantSlugSchema.safeParse(slug);
   if (!s.success) return { ok: false, error: queueError("invalid_input") };
+  // Before anything else, a filled honeypot included (spec 007 AC 10, 11). 30 per hour per IP and restaurant: guests
+  // join at the door behind shared Wi-Fi; spec 005's 60 per hour per restaurant still bounds a bot.
+  const ip = await requestIp();
+  const limited = await takeRateLimits(
+    { bucket: "queue-join.ip-tenant", value: ipTenantKey(ip, s.data) },
+    { bucket: "queue-join.ip", value: ip },
+  );
+  if (!limited.ok) return { ok: false, error: queueRefusal(limited) };
   const filled = (input as Record<string, unknown> | null)?.[HONEYPOT_FIELD];
   if (typeof filled === "string" && filled.trim() !== "") {
     return { ok: false, error: queueError("invalid_input") };
@@ -72,6 +82,8 @@ export async function leaveQueue(
   slug: string,
   input: unknown,
 ): Promise<QueueActionResult<{ status: "left" | "expired" }>> {
+  const limited = await takeRateLimits({ bucket: "queue-leave.ip", value: await requestIp() });
+  if (!limited.ok) return { ok: false, error: queueRefusal(limited) };
   const s = tenantSlugSchema.safeParse(slug);
   const t = queueTokenInputSchema.safeParse(input);
   if (!s.success || !t.success) return { ok: false, error: queueError("invalid_input") };
@@ -95,6 +107,8 @@ export async function subscribePush(
   slug: string,
   input: unknown,
 ): Promise<QueueActionResult<{ subscribed: true }>> {
+  const limited = await takeRateLimits({ bucket: "queue-push.ip", value: await requestIp() });
+  if (!limited.ok) return { ok: false, error: queueRefusal(limited) };
   const s = tenantSlugSchema.safeParse(slug);
   if (!s.success) return { ok: false, error: queueError("invalid_input") };
   const parsed = queueSubscribeInputSchema.safeParse(input);

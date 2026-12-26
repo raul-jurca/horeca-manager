@@ -19,7 +19,7 @@ const SID = "sess-1";
 const WHO = { sub: USER, sid: SID, tid: TENANT };
 const T0 = 1_800_000_000_000;
 const opts = (now: number) => ({ now, secret: SECRET });
-const admin = { sub: USER, scope: "admin" } as const;
+const admin = { sub: USER, scope: "admin", sid: SID } as const;
 
 afterEach(() => vi.unstubAllEnvs());
 
@@ -27,7 +27,7 @@ describe("reauth token", () => {
   it("signs and verifies", () => {
     const token = signReauthToken(admin, opts(T0));
     const ok = verifyReauthToken(token, admin, opts(T0 + 1000));
-    expect(ok?.payload).toEqual({ sub: USER, scope: "admin", iat: T0, last: T0 });
+    expect(ok?.payload).toEqual({ sub: USER, scope: "admin", iat: T0, last: T0, sid: SID });
   });
 
   it("rejects a tampered payload and a tampered signature", () => {
@@ -87,12 +87,39 @@ describe("reauth token", () => {
     expect(
       verifyReauthToken(token, { sub: USER, scope: "manage", tid: TENANT, sid: SID }, opts(T0)),
     ).toBeNull();
-    expect(verifyReauthToken(token, { sub: "other", scope: "admin" }, opts(T0))).toBeNull();
+    expect(
+      verifyReauthToken(token, { sub: "other", scope: "admin", sid: SID }, opts(T0)),
+    ).toBeNull();
   });
 
   it("rejects a token from the future", () => {
     const token = signReauthToken(admin, opts(T0 + 60_000));
     expect(verifyReauthToken(token, admin, opts(T0))).toBeNull();
+  });
+});
+
+describe("admin token session binding (spec 007 AC 14)", () => {
+  it("carries the session id and refreshes with it", () => {
+    const token = signReauthToken(admin, opts(T0));
+    const ok = verifyReauthToken(token, admin, opts(T0 + 1000));
+    expect(ok?.payload.sid).toBe(SID);
+    expect(verifyReauthToken(ok!.refreshed, admin, opts(T0 + 2000))?.payload.sid).toBe(SID);
+  });
+
+  it("is refused for another session: signing out or in again invalidates it", () => {
+    const token = signReauthToken(admin, opts(T0));
+    expect(verifyReauthToken(token, { ...admin, sid: "sess-2" }, opts(T0))).toBeNull();
+  });
+
+  it("is refused when the caller has no session id", () => {
+    const token = signReauthToken(admin, opts(T0));
+    expect(verifyReauthToken(token, { ...admin, sid: "" }, opts(T0))).toBeNull();
+  });
+
+  it("is refused when the token has no session id (a token from before the binding)", () => {
+    const old = signReauthToken({ ...admin, sid: undefined as unknown as string }, opts(T0));
+    expect(verifyReauthToken(old, admin, opts(T0))).toBeNull();
+    expect(verifyReauthToken(old, { ...admin, sid: "" }, opts(T0))).toBeNull();
   });
 });
 

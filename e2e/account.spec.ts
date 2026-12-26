@@ -1,4 +1,5 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, type Page } from "@playwright/test";
+import { test } from "./support/test";
 import { emailLogin, demoLogin, PASSWORD } from "./helpers";
 import { ACCOUNT_SLUG, accountUser, restoreAccountUser } from "./support/accounts";
 import { clearMailTo, confirmLinkOf, expectNoMailTo, waitForMailTo } from "./support/mailpit";

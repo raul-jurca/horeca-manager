@@ -12,9 +12,16 @@ import {
 export { REAUTH_COOKIES, reauthCookieOptions } from "./reauth-token-core";
 export type { ReauthScope } from "./reauth-token-core";
 
-/** Issue a fresh token for `userId` right after their password was verified. Server Actions only. */
-export async function issueReauthToken(scope: "admin", userId: string): Promise<void> {
-  await setToken({ scope, sub: userId });
+/**
+ * Issue a fresh token for `userId` right after their password was verified, bound to the Supabase session
+ * (`sessionId`, from `currentSessionId`) that the password check started or confirmed. Server Actions only.
+ */
+export async function issueReauthToken(
+  scope: "admin",
+  userId: string,
+  sessionId: string,
+): Promise<void> {
+  await setToken({ scope, sub: userId, sid: sessionId });
 }
 
 /**
@@ -38,10 +45,14 @@ async function setToken(subject: ReauthSubject): Promise<void> {
   );
 }
 
-/** Is the request's token valid for this user? Read only: the proxy slides it. */
-export async function hasValidReauthToken(scope: "admin", userId: string): Promise<boolean> {
+/** Is the request's token valid for this user and this Supabase session? Read only: the proxy slides it. */
+export async function hasValidReauthToken(
+  scope: "admin",
+  userId: string,
+  sessionId: string,
+): Promise<boolean> {
   const token = (await cookies()).get(REAUTH_COOKIES[scope].name)?.value;
-  return verifyReauthToken(token, { sub: userId, scope }) !== null;
+  return verifyReauthToken(token, { sub: userId, scope, sid: sessionId }) !== null;
 }
 
 /** Is the request's `manage` token valid for this user, this Supabase session and THIS tenant (resolved from the route)? Read only. */

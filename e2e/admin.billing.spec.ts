@@ -1,4 +1,5 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, type Page } from "@playwright/test";
+import { test } from "./support/test";
 import { adminSignIn, tenantRows } from "./admin-support";
 import { adminDate, fillControlled, isoDayIn, untilDone } from "./support/billing";
 import { Cleanup, createRestaurant, uniqueId } from "./support/invites";

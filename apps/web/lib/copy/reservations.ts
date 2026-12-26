@@ -281,6 +281,8 @@ export const reservationsCopy = {
     booking_not_ended: "Cancel the booking first.",
     feature_not_in_plan: "Not in your plan.",
     internal: "Something went wrong. Try again.",
+    /** The real text carries the minutes (`rateLimitedMessage`); this is the fallback. */
+    RATE_LIMITED: "Too many attempts. Try again later.",
   },
   slotReason: SLOT_REASON_COPY,
 } as const;

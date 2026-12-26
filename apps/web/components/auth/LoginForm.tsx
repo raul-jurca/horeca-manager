@@ -6,6 +6,7 @@ import { useActionState, useState } from "react";
 import { DEMO_ROLES } from "@repo/shared";
 import type { SignInError, SignInResult } from "@/lib/auth/types";
 import { ACCOUNT_COPY } from "@/lib/copy/account";
+import { isRateLimited, rateLimitedMessage } from "@/lib/rate-limit/result";
 import { Button, Input, Notice, PendingButton } from "@/components/ui";
 import { demoSignIn, signIn } from "@/app/r/[tenant]/login/actions";
 
@@ -46,15 +47,20 @@ export function LoginForm({ tenantSlug, tenantName, next, demo, forgotHref }: Pr
   );
   // Controlled so a failed attempt (React resets the form) keeps the email.
   const [email, setEmail] = useState("");
-  const error = (pending ? null : state?.error) ?? (demoPending ? null : demoState?.error);
+  const failure = (pending ? null : state) ?? (demoPending ? null : demoState);
+  const message = !failure
+    ? null
+    : isRateLimited(failure)
+      ? rateLimitedMessage(failure.error.retryAfterSeconds)
+      : messageFor(failure.error, tenantName);
   const busy = pending || demoPending;
 
   return (
     <div className="space-y-6">
-      {error ? (
+      {message ? (
         <Notice tone="danger" label={ACCOUNT_COPY.errorPrefix}>
           {" "}
-          {messageFor(error, tenantName)}
+          {message}
         </Notice>
       ) : null}
 

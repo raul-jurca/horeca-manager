@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useActionState, useEffect } from "react";
 import { manageUnlock, type ManageUnlockResult } from "@/app/r/[tenant]/manage/actions";
 import { MANAGE_COPY } from "@/lib/copy/manage";
+import { isRateLimited, rateLimitedMessage } from "@/lib/rate-limit/result";
 import { buttonClasses, Card, Input, Notice, PendingButton } from "@/components/ui";
 
 const PASSWORD_ID = "manage-password";
@@ -36,14 +37,21 @@ export function ManageUnlockForm({
     manageUnlock,
     null,
   );
-  const error = state && !pending ? state.error : null;
+  const shown = state && !pending ? state : null;
+  const limited = shown && isRateLimited(shown) ? shown : null;
+  const error = shown && !isRateLimited(shown) ? shown.error : null;
+  const message = limited
+    ? rateLimitedMessage(limited.error.retryAfterSeconds)
+    : error
+      ? MANAGE_COPY.errors[error]
+      : null;
   const locked = error === "too_many_attempts";
 
   // Put the cursor back in the field after a failed attempt (keyboard and screen-reader users). `state` is a
   // new object per result, so a repeated wrong password triggers this again.
   useEffect(() => {
-    if (error && !locked) document.getElementById(PASSWORD_ID)?.focus();
-  }, [error, state, locked]);
+    if (message && !locked) document.getElementById(PASSWORD_ID)?.focus();
+  }, [message, state, locked]);
 
   return (
     <Card as="section" aria-labelledby="unlock-title" className="space-y-5 sm:px-8 sm:py-8">
@@ -65,7 +73,7 @@ export function ManageUnlockForm({
           required
           autoFocus
           disabled={locked}
-          error={error ? `${copy.errorPrefix} ${MANAGE_COPY.errors[error]}` : undefined}
+          error={message ? `${copy.errorPrefix} ${message}` : undefined}
         />
         {error === "signed_out" ? (
           <Link

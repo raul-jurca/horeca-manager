@@ -11,12 +11,14 @@ import {
 import { issueManageToken, clearReauthToken } from "@/lib/auth/reauth-token";
 import { checkManageAccess } from "@/lib/auth/require-manage";
 import { MANAGE_BASE, MANAGE_UNLOCK_PATH, safeManageNext } from "@/lib/domain/manage-area";
+import { refusal, type RateLimitedResult } from "@/lib/rate-limit/result";
+import { requestIp, takeRateLimits } from "@/lib/rate-limit/take";
 import { createClient } from "@/lib/supabase/server";
 import { tenantHref } from "@/lib/routing/tenant-path.server";
 import { getTenantBySlug } from "@/lib/tenant/get-tenant";
 
 /** A failed re-auth. Success never returns: it redirects (as `adminReauth` does), so use `useActionState`. */
-export type ManageUnlockResult = { ok: false; error: ManageAccessError };
+export type ManageUnlockResult = { ok: false; error: ManageAccessError } | RateLimitedResult;
 
 /** Empty or missing form field -> undefined. */
 function field(formData: FormData, name: string): string | undefined {
@@ -51,9 +53,17 @@ export async function manageUnlock(
   if (!parsed.success) return { ok: false, error: "invalid_input" };
   const { tenant: slug, password, next } = parsed.data;
 
+  // The IP bucket first; the per-user one needs the session's user, so it follows the access check but still comes
+  // before the password reaches the database (spec 007 AC 10, 11). The database's own 5-in-15 count stays.
+  const ipLimit = await takeRateLimits({ bucket: "manage-reauth.ip", value: await requestIp() });
+  if (!ipLimit.ok) return refusal(ipLimit, { ok: false, error: "unavailable" });
+
   const access = await checkManageAccess(slug);
   if (!access.ok) return access;
   const { supabase, data: ctx, sessionId } = access;
+
+  const userLimit = await takeRateLimits({ bucket: "manage-reauth.user", value: ctx.user.id });
+  if (!userLimit.ok) return refusal(userLimit, { ok: false, error: "unavailable" });
 
   // The database opens the manage session (ADR 0016): role and plan, then the password, then the session row.
   const check = await supabase.rpc("manage_open_session", {

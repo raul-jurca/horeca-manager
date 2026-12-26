@@ -244,7 +244,7 @@ describe("/manage with a manage token", () => {
   });
 
   it("an admin-scope token is not a manage token", async () => {
-    const admin = signReauthToken({ sub: USER, scope: "admin" });
+    const admin = signReauthToken({ sub: USER, scope: "admin", sid: "sess-x" });
     const { res } = await gate(req("/r/bistro/manage", { cookie: `${COOKIE}=${admin}` }));
     expect(res!.status).toBe(307);
   });

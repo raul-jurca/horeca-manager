@@ -1,4 +1,5 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, type Page } from "@playwright/test";
+import { test } from "./support/test";
 import { PASSWORD, PORT, emailLogin, root } from "./helpers";
 import {
   FORMAT_SLUG,
@@ -120,6 +121,27 @@ test.describe("platform admin", () => {
     await page.getByRole("button", { name: "Confirm" }).click();
     await expect(page).toHaveURL(new RegExp(`${DETAILS}$`));
     await expect(page.getByLabel(/Currency code/)).toBeVisible();
+  });
+
+  test("the re-auth cookie belongs to its Supabase session: a copy in another session is refused", async ({
+    page,
+    browser,
+    baseURL,
+  }) => {
+    await adminSignIn(page, DETAILS);
+    const first = (await page.context().cookies()).find((c) => c.name === "hm_admin");
+    expect(first).toBeDefined();
+
+    // Signing in again is a new Auth session with its own token. The first session's token is valid by signature,
+    // user and age, but it carries another session id (spec 007 AC 14).
+    const second = await browser.newContext({ baseURL });
+    const other = await second.newPage();
+    await adminSignIn(other, DETAILS);
+    await expect(other).toHaveURL(new RegExp(`${DETAILS}$`));
+    await second.addCookies([{ ...first!, expires: -1 }]);
+    await other.goto(DETAILS);
+    await expect(other).toHaveURL(/\/admin\/reauth\?next=/);
+    await second.close();
   });
 
   test("a currency change without the re-auth cookie is refused", async ({ page }) => {

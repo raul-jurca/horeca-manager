@@ -1,4 +1,5 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, type Page } from "@playwright/test";
+import { test } from "./support/test";
 import { emailLogin, expectStatus, subdomain, unlockManage, MANAGE_LANDING } from "./helpers";
 
 // Plan guards on the fixed-plan test tenants (spec 013 AC 11, 13, 19, 23): e2e-menu is on Menu and

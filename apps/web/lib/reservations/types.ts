@@ -6,6 +6,7 @@ import type {
   NotifyChannel,
   PlanErrorCode,
   PublicConfig,
+  RateLimitedError,
   Reservation,
   ReservationErrorCode,
   ReservationLookup,
@@ -14,7 +15,8 @@ import type {
 } from "@repo/shared";
 
 /** Codes a client may see: the database codes (RS001-RS010, 42501, 22023), the plan guard, and `internal`. */
-export type ReservationActionErrorCode = ReservationErrorCode | PlanErrorCode | "internal";
+export type ReservationActionErrorCode =
+  ReservationErrorCode | PlanErrorCode | "internal" | RateLimitedError["code"];
 
 export type ReservationActionError = {
   code: ReservationActionErrorCode;
@@ -22,6 +24,8 @@ export type ReservationActionError = {
   message: string;
   /** The database's machine-readable reason: a slot reason, the field, the occupied table's label, ... */
   detail?: string;
+  /** Only for `RATE_LIMITED` (spec 007 AC 11): the seconds until the limit's window ends. */
+  retryAfterSeconds?: number;
 };
 
 /** Server Action result: expected failures are values, not exceptions. */

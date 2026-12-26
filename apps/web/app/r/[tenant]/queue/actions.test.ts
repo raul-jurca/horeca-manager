@@ -4,6 +4,11 @@ import { HONEYPOT_FIELD } from "@/lib/reservations/honeypot";
 
 const m = vi.hoisted(() => ({ rpc: vi.fn(), after: vi.fn(), deliver: vi.fn() }));
 
+const rl = vi.hoisted(() => ({ take: vi.fn() }));
+vi.mock("@/lib/rate-limit/take", () => ({
+  takeRateLimits: rl.take,
+  requestIp: async () => "198.51.100.7",
+}));
 vi.mock("server-only", () => ({}));
 vi.mock("next/server", () => ({ after: m.after }));
 vi.mock("@/lib/notifications/deliver", () => ({ deliver: m.deliver }));
@@ -27,6 +32,7 @@ const sub = {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  rl.take.mockResolvedValue({ ok: true });
   m.rpc.mockResolvedValue({ data: joined, error: null });
 });
 
@@ -240,6 +246,60 @@ describe("subscribePush", () => {
   it("rejects a bad slug and missing fields", async () => {
     expect(await subscribePush("Bad Slug", sub)).toMatchObject({ ok: false });
     expect(await subscribePush("bistro", { token: TOKEN })).toMatchObject({ ok: false });
+    expect(m.rpc).not.toHaveBeenCalled();
+  });
+});
+
+describe("rate limits (spec 007 AC 10, 11)", () => {
+  const limited = { ok: false, error: { code: "RATE_LIMITED", retryAfterSeconds: 3000 } };
+  const refused = {
+    ok: false,
+    error: {
+      code: "RATE_LIMITED",
+      message: "Too many attempts. Try again in 50 minutes.",
+      retryAfterSeconds: 3000,
+    },
+  };
+
+  it("a join counts the IP and restaurant (30 per hour), then the IP across restaurants", async () => {
+    await joinQueue("bistro", { name: "Ana", party: 2 });
+    expect(rl.take).toHaveBeenCalledWith(
+      { bucket: "queue-join.ip-tenant", value: "198.51.100.7|bistro" },
+      { bucket: "queue-join.ip", value: "198.51.100.7" },
+    );
+  });
+
+  it("over the limit: RATE_LIMITED before the database call", async () => {
+    rl.take.mockResolvedValue(limited);
+    expect(await joinQueue("bistro", { name: "Ana", party: 2 })).toEqual(refused);
+    expect(m.rpc).not.toHaveBeenCalled();
+  });
+
+  it("a filled honeypot counts as an attempt", async () => {
+    await joinQueue("bistro", { name: "Ana", party: 2, [HONEYPOT_FIELD]: "http://spam" });
+    expect(rl.take).toHaveBeenCalledTimes(1);
+    expect(m.rpc).not.toHaveBeenCalled();
+  });
+
+  it("the limiter being down is `internal` and nothing is written (fail closed)", async () => {
+    rl.take.mockResolvedValue({ ok: false, error: "unavailable" });
+    expect(await joinQueue("bistro", { name: "Ana", party: 2 })).toMatchObject({
+      ok: false,
+      error: { code: "internal" },
+    });
+    expect(m.rpc).not.toHaveBeenCalled();
+  });
+
+  it("leave and push subscribe count the IP and are refused over the limit", async () => {
+    const token = "0123456789abcdef0123456789abcdef";
+    await leaveQueue("bistro", { token });
+    expect(rl.take).toHaveBeenLastCalledWith({ bucket: "queue-leave.ip", value: "198.51.100.7" });
+    await subscribePush("bistro", { token });
+    expect(rl.take).toHaveBeenLastCalledWith({ bucket: "queue-push.ip", value: "198.51.100.7" });
+    m.rpc.mockClear();
+    rl.take.mockResolvedValue(limited);
+    expect(await leaveQueue("bistro", { token })).toEqual(refused);
+    expect(await subscribePush("bistro", { token })).toEqual(refused);
     expect(m.rpc).not.toHaveBeenCalled();
   });
 });

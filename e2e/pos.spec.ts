@@ -1,4 +1,5 @@
-import { expect, test } from "@playwright/test";
+import { expect } from "@playwright/test";
+import { test } from "./support/test";
 import { demoLogin, emailLogin, expectStatus } from "./helpers";
 import { watchHydration } from "./support/hydration";
 

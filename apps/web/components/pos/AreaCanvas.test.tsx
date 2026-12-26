@@ -98,3 +98,49 @@ describe("AreaCanvas", () => {
     expect(Number.parseFloat(canvas.style.height) / area.grid_height).toBeGreaterThanOrEqual(44);
   });
 });
+
+describe("AreaCanvas: the Calling marker (spec 008 AC 26)", () => {
+  const href = (id: string) => `/r/bistro/pos/requests?table=${id}`;
+  const withCalling = (ids: string[]) =>
+    render(
+      <AreaCanvas
+        area={area}
+        selectedId={null}
+        onSelect={() => {}}
+        elapsedLabel={() => null}
+        calling={{ ids: new Set(ids), href }}
+      />,
+    );
+
+  it("marks only the calling tables, with a link to the inbox at that table", () => {
+    withCalling(["t2", "b1"]);
+    const markers = screen.getAllByTestId("calling-marker");
+    expect(markers).toHaveLength(2);
+    const t2 = screen.getByRole("link", { name: "Table S2 is calling. Open the request." });
+    expect(t2.getAttribute("href")).toBe("/r/bistro/pos/requests?table=t2");
+  });
+
+  it("is an icon and the word, never colour alone: visible on a wide table, for screen readers on a small one", () => {
+    withCalling(["r", "t1"]);
+    const wide = screen.getByRole("link", { name: /Table S5 is calling/ });
+    expect(within(wide).getByText("Calling").className).not.toContain("sr-only");
+    const small = screen.getByRole("link", { name: /Table S1 is calling/ });
+    expect(within(small).getByText("Calling").className).toContain("sr-only");
+    expect(wide.querySelector("svg")).not.toBeNull();
+  });
+
+  it("is a touch target of at least 44 px and sits beside the tile's own button, not inside it", () => {
+    withCalling(["t1"]);
+    const marker = screen.getByTestId("calling-marker");
+    expect(marker.className).toContain("min-h-11");
+    expect(marker.className).toContain("min-w-11");
+    expect(marker.closest("button")).toBeNull();
+  });
+
+  it("leaves the tiles and their state untouched, and draws nothing without the prop", () => {
+    renderCanvas();
+    expect(screen.queryAllByTestId("calling-marker")).toHaveLength(0);
+    withCalling([]);
+    expect(screen.queryAllByTestId("calling-marker")).toHaveLength(0);
+  });
+});

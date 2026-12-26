@@ -279,3 +279,49 @@ describe("kitchen (roleRoutes, spec 006 AC 28)", () => {
     expect(areaRoles("account", "x")).toBeUndefined();
   });
 });
+
+describe("requests inbox routes (spec 008 AC 17, 27)", () => {
+  it("/pos/requests needs guest_requests, plain /pos does not", () => {
+    expect(featuresForPath("/pos/requests")).toEqual(["guest_requests"]);
+    expect(featuresForPath("/pos/requests/x")).toEqual(["guest_requests"]);
+    expect(featuresForPath("/pos/requests.rsc")).toEqual(["guest_requests"]);
+    expect(featuresForPath("/pos/%72equests")).toContain("guest_requests");
+    expect(featuresForPath("/pos/%2572equests")).toContain("guest_requests");
+    expect(featuresForPath("/pos/tables/../requests")).toEqual(
+      expect.arrayContaining(["guest_requests"]),
+    );
+    expect(featuresForPath("/pos")).toEqual(["pos"]);
+    expect(staffAreaOf("/pos/requests")).toBe("pos");
+  });
+
+  it.each(["owner", "manager", "waiter"] as const)("%s may open it", (r) => {
+    expect(roleMayOpenPath("/pos/requests", r)).toBe(true);
+    expect(areaRoles("pos", "requests")).toContain(r);
+  });
+
+  it.each([
+    "/pos/requests",
+    "/pos/requests/",
+    "/pos/requests.rsc",
+    "/pos/requests;x",
+    "/pos/%72equests",
+    "/pos/%2572equests",
+    "/pos/requests/..%2Frequests",
+    "//pos//requests",
+    "/pos/tables/../requests",
+  ])("host may not open %s, kitchen neither", (p) => {
+    expect(roleMayOpenPath(p, "host")).toBe(false);
+    expect(roleMayOpenPath(p, "kitchen")).toBe(false);
+  });
+
+  it("host keeps every other /pos route", () => {
+    for (const p of ["/pos", "/pos/tables", "/pos/orders", "/pos/queue", "/pos/reservations"]) {
+      expect(roleMayOpenPath(p, "host")).toBe(true);
+    }
+  });
+
+  it("areaRoles drops host and kitchen from the inbox page, no other page", () => {
+    expect(areaRoles("pos", "requests")).toEqual(["owner", "manager", "waiter"]);
+    expect(areaRoles("pos", "tables")).toContain("host");
+  });
+});

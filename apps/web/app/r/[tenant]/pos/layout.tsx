@@ -11,7 +11,8 @@ import { OfflineBanner } from "@/components/pos/offline/OfflineBanner";
 import { OfflineGate } from "@/components/pos/offline/OfflineGate";
 import { OfflineController } from "@/components/pos/offline/OfflineProvider";
 import { isDemoTenant } from "@/lib/auth/demo";
-import { areaRoles } from "@/lib/domain/staff-areas";
+import { RequestsLive } from "@/components/requests/RequestsLive";
+import { areaRoles, featuresForPath, roleMayOpenPath } from "@/lib/domain/staff-areas";
 import { requireFeature } from "@/lib/plans/require-feature";
 import { tenantHref } from "@/lib/routing/tenant-path.server";
 
@@ -36,6 +37,10 @@ export default async function PosLayout({ children, params }: LayoutProps<"/r/[t
   await touchMemberSeen(tenant.id); // after the response: "Last active" on /manage/staff
   const loginHref = await tenantHref(tenant.slug, "/login?next=%2Fpos");
   const manifestHref = await tenantHref(tenant.slug, "/manifest.webmanifest");
+  // Spec 008 AC 17, 27: the inbox's live count and signal are for the roles and plans the route map lets in.
+  const hasRequests =
+    roleMayOpenPath("/pos/requests", role) &&
+    featuresForPath("/pos/requests").every((f) => features.includes(f));
   return (
     <>
       <OfflineController
@@ -58,6 +63,8 @@ export default async function PosLayout({ children, params }: LayoutProps<"/r/[t
       {isDemoTenant(tenant) && role !== "kitchen" ? (
         <DemoPlanSwitch tenantSlug={tenant.slug} currentPlan={planCode} />
       ) : null}
+      {/* spec 008: the one subscriber to the requests topic and the badge's count; renders nothing */}
+      {hasRequests ? <RequestsLive slug={tenant.slug} tenantId={tenant.id} /> : null}
       <StaffHeader
         tenantName={tenant.name}
         tenantSlug={tenant.slug}

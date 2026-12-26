@@ -1,4 +1,5 @@
 import Link from "next/link";
+import type { ReactNode } from "react";
 import type { Feature, TenantRole } from "@repo/shared";
 import { ACCOUNT_COPY } from "@/lib/copy/account";
 import { signOut } from "@/app/r/[tenant]/login/actions";
@@ -6,6 +7,7 @@ import { featuresForPath, roleMayOpen, roleMayOpenPath } from "@/lib/domain/staf
 import { tenantHref } from "@/lib/routing/tenant-path.server";
 import {
   Badge,
+  BellIcon,
   CalendarIcon,
   ChefIcon,
   GridIcon,
@@ -16,6 +18,8 @@ import {
   UserIcon,
 } from "@/components/ui";
 import { InstallApp } from "@/components/pwa/InstallApp";
+import { RequestsNavBadge } from "@/components/requests/RequestsLive";
+import { requestsCopy } from "@/lib/copy/requests";
 import type { QueueScope } from "@/lib/offline/types";
 import { SignOutButton } from "./SignOutButton";
 import { StaffNavLinks } from "./StaffNavLinks";
@@ -60,7 +64,13 @@ export async function StaffHeader({
    */
   offlineScope?: QueueScope;
 }) {
-  const candidates = [
+  const candidates: {
+    path: string;
+    label: string;
+    icon: ReactNode;
+    show: boolean;
+    badge?: ReactNode;
+  }[] = [
     { path: "/pos", label: "POS", icon: <GridIcon />, show: true },
     { path: "/pos/orders", label: "Orders", icon: <ReceiptIcon />, show: true },
     { path: "/pos/kitchen", label: "Kitchen", icon: <ChefIcon />, show: true },
@@ -69,6 +79,15 @@ export async function StaffHeader({
     { path: "/pos/reservations", label: "Reservations", icon: <CalendarIcon />, show: true },
     // Shown only with the `queue` feature. Every role (owner, manager, host, waiter) may open it.
     { path: "/pos/queue", label: "Queue", icon: <QueueIcon />, show: true },
+    // Shown only with the `guest_requests` feature, to owner, manager and waiter (the route map's role rule). The badge
+    // counts the open items; it reads the page's `RequestsLive` context and shows nothing without one (/manage).
+    {
+      path: "/pos/requests",
+      label: requestsCopy.nav,
+      icon: <BellIcon />,
+      show: true,
+      badge: <RequestsNavBadge />,
+    },
     { path: "/manage", label: "Manage", icon: <ListIcon />, show: roleMayOpen("manage", role) },
     // The Admin pages have their own navigation (`ManageShell`); the QR link is there, not here, on /manage.
     {
@@ -89,6 +108,7 @@ export async function StaffHeader({
       href: await tenantHref(tenantSlug, c.path),
       label: c.label,
       icon: c.icon,
+      badge: c.badge,
       // A link across the /manage boundary is never prefetched, in either direction (decision U16). The proxy
       // cannot tell a production prefetch from a navigation, and a prefetch must neither revoke nor slide the token.
       prefetch: inManage !== c.path.startsWith("/manage") ? false : undefined,

@@ -23,6 +23,12 @@ describe("closedTenantPath", () => {
     }
   });
 
+  it("closes the staff inbox of a deactivated restaurant with everything else (spec 008)", () => {
+    for (const p of ["/pos/requests", "/pos/requests/", "/pos", "/pos/requests?table=x"]) {
+      expect(closedTenantPath(p), p).toBe("closed");
+    }
+  });
+
   it("lets the staff manifest reach its route handler, which answers 404 (spec 007 AC 26)", () => {
     expect(closedTenantPath("/manifest.webmanifest")).toBe("manifest");
     expect(closedTenantPath("/manifest.webmanifest/x")).toBe("closed");

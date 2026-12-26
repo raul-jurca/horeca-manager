@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { debounce, tenantChannelName } from "./channel";
+import { debounce, emitTenantChange, onTenantChange, tenantChannelName } from "./channel";
 import { clockOffset, elapsedSince, serverNow } from "./clock";
 
 describe("clockOffset", () => {
@@ -88,5 +88,36 @@ describe("queue topic (spec 005)", () => {
   });
   it("rejects a non-uuid tenant id", () => {
     expect(() => tenantChannelName("bistro", "queue")).toThrow();
+  });
+});
+
+describe("tenant change announcements (spec 008: one subscriber per topic, a listener for the rest)", () => {
+  beforeEach(() => vi.stubGlobal("window", new EventTarget()));
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("calls a listener of the topic, not of another", () => {
+    const orders = vi.fn();
+    const queue = vi.fn();
+    const offOrders = onTenantChange("orders", orders);
+    const offQueue = onTenantChange("queue", queue);
+    emitTenantChange("orders");
+    expect(orders).toHaveBeenCalledTimes(1);
+    expect(queue).not.toHaveBeenCalled();
+    offOrders();
+    offQueue();
+  });
+
+  it("stops after unsubscribe", () => {
+    const cb = vi.fn();
+    onTenantChange("orders", cb)();
+    emitTenantChange("orders");
+    expect(cb).not.toHaveBeenCalled();
+  });
+});
+
+describe("tenant change announcements on the server", () => {
+  it("do nothing without a window", () => {
+    expect(() => emitTenantChange("orders")).not.toThrow();
+    expect(onTenantChange("orders", vi.fn())()).toBeUndefined();
   });
 });

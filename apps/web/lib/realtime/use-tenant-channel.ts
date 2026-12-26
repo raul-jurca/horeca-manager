@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
-import { debounce, tenantChannelName, type TenantTopic } from "./channel";
+import { debounce, emitTenantChange, tenantChannelName, type TenantTopic } from "./channel";
 
 export type TenantChannelStatus = "connecting" | "live" | "offline";
 
@@ -51,7 +51,10 @@ export function useTenantChannel(opts: UseTenantChannelOptions): TenantChannelSt
 
   useEffect(() => {
     const supabase = createClient();
-    const notifyChange = debounce(() => callbacks.current.onChange(), debounceMs);
+    const notifyChange = debounce(() => {
+      callbacks.current.onChange();
+      emitTenantChange(topic); // lets a listener that cannot subscribe again (the nav badge) know
+    }, debounceMs);
     let cancelled = false;
     let channel: ReturnType<typeof supabase.channel> | undefined;
 

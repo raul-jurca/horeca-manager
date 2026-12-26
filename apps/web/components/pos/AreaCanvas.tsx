@@ -1,13 +1,16 @@
 "use client";
 
+import Link from "next/link";
 import { useLayoutEffect, useMemo, useRef, useState } from "react";
-import { cn } from "@/components/ui";
+import { BellIcon, cn } from "@/components/ui";
+import { requestsCopy } from "@/lib/copy/requests";
 import {
   MAP_BOTTOM_GAP_PX,
   MAP_VIEWPORT_TABLET,
   MIN_MAP_HEIGHT_PX,
   computeMapLayout,
   mapFitViewport,
+  tableDensity,
   type Rect,
   type Size,
 } from "@/lib/domain/map-geometry";
@@ -56,6 +59,7 @@ export function AreaCanvas({
   onSelect,
   elapsedLabel,
   reservedAt,
+  calling,
 }: {
   area: PosMapArea;
   selectedId: string | null;
@@ -63,6 +67,11 @@ export function AreaCanvas({
   elapsedLabel: (t: PosMapTable) => string | null;
   /** Table id -> "HH:MM" of a booking starting soon on it. Absent without the reservations feature. */
   reservedAt?: Readonly<Record<string, string>>;
+  /**
+   * Spec 008 AC 26: tables with an open guest call or extras request get a "Calling" marker (icon and word) that links
+   * to the inbox at that table. `href(tableId)` is the inbox URL. Absent without the feature or the role.
+   */
+  calling?: { ids: ReadonlySet<string>; href: (tableId: string) => string };
 }) {
   const holder = useRef<HTMLDivElement>(null);
   const [viewport, setViewport] = useState<Size>(MAP_VIEWPORT_TABLET);
@@ -137,7 +146,52 @@ export function AreaCanvas({
             onSelect={onSelect}
           />
         ))}
+        {calling
+          ? ordered
+              .filter((t) => calling.ids.has(t.id))
+              .map((t) => (
+                <CallingMarker
+                  key={t.id}
+                  label={t.label}
+                  box={boxes.get(t.id)!}
+                  href={calling.href(t.id)}
+                />
+              ))
+          : null}
       </div>
+    </div>
+  );
+}
+
+/**
+ * The "Calling" marker: a link on the tile's top-right corner, at least 44 px, separate from the tile's own button
+ * (a link cannot sit inside a button). Bell icon and the word; on a compact tile the word stays for screen readers
+ * and the bell carries it visually, as the state word does in `TableShape`. Colour is never the only signal.
+ */
+function CallingMarker({
+  label,
+  box,
+  href,
+}: {
+  label: string;
+  box: { hit: Rect; drawn: Rect };
+  href: string;
+}) {
+  const wide = tableDensity(box.drawn) === "wide";
+  return (
+    <div
+      style={{ left: box.hit.x, top: box.hit.y, width: box.hit.width }}
+      className="pointer-events-none absolute z-10 flex justify-end"
+    >
+      <Link
+        href={href}
+        data-testid="calling-marker"
+        aria-label={requestsCopy.calling.link(label)}
+        className="pointer-events-auto flex min-h-11 min-w-11 items-center justify-center gap-1 rounded-md border-2 border-table-attention bg-danger-soft px-1.5 text-label font-semibold text-danger-ink focus-ring"
+      >
+        <BellIcon size={16} className="shrink-0" />
+        <span className={cn(!wide && "sr-only")}>{requestsCopy.calling.word}</span>
+      </Link>
     </div>
   );
 }

@@ -17,7 +17,8 @@ const RESERVATIONS_FILES = /(^|\/)(reservations([.-][\w-]+)?|rate-limits)\.spec\
 // Queue specs (spec 005) run on e2e-queue, which only they use (and read barul-vechi's two groups): one worker per
 // project, desktop and then the 10" tablet, so two of them never change the queue at once.
 // The PWA spec (spec 007) also makes guest queue places on e2e-queue (the guest manifest), so it runs with them.
-const QUEUE_FILES = /(^|\/)(queue([.-][\w-]+)?|pwa)\.spec\.ts$/;
+// The "To resolve" inbox specs (spec 008c) use e2e-queue's tables and staff too, so they join them.
+const QUEUE_FILES = /(^|\/)(queue([.-][\w-]+)?|pwa|requests([.-][\w-]+)?)\.spec\.ts$/;
 const LAST_FILES = /(demo-switch|sample-floor-guard)\.spec\.ts$|sample-floor\.setup\.ts$/;
 
 export default defineConfig({

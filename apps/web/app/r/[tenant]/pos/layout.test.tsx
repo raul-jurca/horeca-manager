@@ -19,6 +19,7 @@ vi.mock("next/navigation", () => ({
 }));
 vi.mock("next/server", () => ({ connection: m.connection }));
 vi.mock("@/lib/auth/require-member", () => ({ requireMember: m.requireMember }));
+vi.mock("@/app/r/[tenant]/pos/requests/actions", () => ({ getRequestsSummaryAction: vi.fn() }));
 vi.mock("@/components/pos/TableMap", () => ({ TableMap: () => null }));
 vi.mock("@/components/pos/order-rules", () => ({ roleMayWrite: () => true }));
 vi.mock("@/lib/pos/get-pos-snapshot", () => ({ getPosSnapshot: vi.fn() }));
@@ -36,6 +37,7 @@ import { PlanListener } from "@/components/staff/PlanListener";
 import { StaffHeader } from "@/components/staff/StaffHeader";
 import { OfflineGate } from "@/components/pos/offline/OfflineGate";
 import { OfflineController } from "@/components/pos/offline/OfflineProvider";
+import { RequestsLive } from "@/components/requests/RequestsLive";
 
 type LayoutModule = {
   default: (props: {
@@ -171,6 +173,43 @@ describe("PosLayout", () => {
       loginHref: "/r/bistro/login?next=%2Fpos",
     });
     expect(kids.find((k) => k.type === OfflineGate)?.props).toEqual({ targetId: "pos-main" });
+  });
+
+  it("mounts the requests subscriber beside the page for owner, manager and waiter with guest_requests (spec 008 AC 17, 24)", async () => {
+    for (const role of ["owner", "manager", "waiter"]) {
+      m.requireMember.mockResolvedValue({
+        tenant,
+        user,
+        displayName,
+        role,
+        planCode: "full",
+        features: ["pos", "guest_requests"],
+      });
+      const { kids } = parts(await render());
+      expect(kids.find((k) => k.type === RequestsLive)?.props).toEqual({
+        slug: "bistro",
+        tenantId: "t-1",
+      });
+    }
+  });
+
+  it("does not mount it for a host or kitchen, nor on a plan without guest_requests", async () => {
+    for (const [role, features] of [
+      ["host", ["pos", "guest_requests"]],
+      ["kitchen", ["pos", "kds", "guest_requests"]],
+      ["waiter", ["pos"]],
+    ] as const) {
+      m.requireMember.mockResolvedValue({
+        tenant,
+        user,
+        displayName,
+        role,
+        planCode: "full",
+        features,
+      });
+      const { kids } = parts(await render());
+      expect(kids.some((k) => k.type === RequestsLive)).toBe(false);
+    }
   });
 
   it("mounts the plan listener for the tenant, and the plan dropdown only on the demo tenant", async () => {

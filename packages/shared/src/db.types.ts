@@ -601,14 +601,14 @@ isOneToOne: false
                   ]
                 },"tenants": {
                   Row: {
-                    "address": string | null,"country": string,"created_at": string,"currency": string,"currency_symbol": string,"decimal_separator": string,"description": string | null,"id": string,"is_demo": boolean,"name": string,"og_image_url": string | null,"phone": string | null,"plan_code": string,"slug": string,"symbol_position": string,"symbol_space": boolean,"thousands_separator": string,"timezone": string,"updated_at": string
+                    "address": string | null,"billing_anchor_day": number | null,"billing_period": string | null,"complimentary": boolean,"country": string,"created_at": string,"currency": string,"currency_symbol": string,"deactivated_at": string | null,"decimal_separator": string,"description": string | null,"id": string,"is_demo": boolean,"name": string,"next_billing_on": string | null,"og_image_url": string | null,"phone": string | null,"plan_code": string,"slug": string,"symbol_position": string,"symbol_space": boolean,"thousands_separator": string,"timezone": string,"updated_at": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "address"?: string | null,"country"?: string,"created_at"?: string,"currency"?: string,"currency_symbol"?: string,"decimal_separator"?: string,"description"?: string | null,"id"?: string,"is_demo"?: boolean,"name": string,"og_image_url"?: string | null,"phone"?: string | null,"plan_code"?: string,"slug": string,"symbol_position"?: string,"symbol_space"?: boolean,"thousands_separator"?: string,"timezone"?: string,"updated_at"?: string
+                    "address"?: string | null,"billing_anchor_day"?: number | null,"billing_period"?: string | null,"complimentary"?: boolean,"country"?: string,"created_at"?: string,"currency"?: string,"currency_symbol"?: string,"deactivated_at"?: string | null,"decimal_separator"?: string,"description"?: string | null,"id"?: string,"is_demo"?: boolean,"name": string,"next_billing_on"?: string | null,"og_image_url"?: string | null,"phone"?: string | null,"plan_code"?: string,"slug": string,"symbol_position"?: string,"symbol_space"?: boolean,"thousands_separator"?: string,"timezone"?: string,"updated_at"?: string
                   }
                   Update: {
-                    "address"?: string | null,"country"?: string,"created_at"?: string,"currency"?: string,"currency_symbol"?: string,"decimal_separator"?: string,"description"?: string | null,"id"?: string,"is_demo"?: boolean,"name"?: string,"og_image_url"?: string | null,"phone"?: string | null,"plan_code"?: string,"slug"?: string,"symbol_position"?: string,"symbol_space"?: boolean,"thousands_separator"?: string,"timezone"?: string,"updated_at"?: string
+                    "address"?: string | null,"billing_anchor_day"?: number | null,"billing_period"?: string | null,"complimentary"?: boolean,"country"?: string,"created_at"?: string,"currency"?: string,"currency_symbol"?: string,"deactivated_at"?: string | null,"decimal_separator"?: string,"description"?: string | null,"id"?: string,"is_demo"?: boolean,"name"?: string,"next_billing_on"?: string | null,"og_image_url"?: string | null,"phone"?: string | null,"plan_code"?: string,"slug"?: string,"symbol_position"?: string,"symbol_space"?: boolean,"thousands_separator"?: string,"timezone"?: string,"updated_at"?: string
                   }
                   Relationships: [
                     {
@@ -647,15 +647,20 @@ isOneToOne: false
 "admin_create_tenant":
 { Args: { "p_admin_user_id": string,"p_country"?: string,"p_currency": string,"p_name": string,"p_plan_code": string,"p_slug": string,"p_timezone": string }; Returns: {
               "address": string | null,
+"billing_anchor_day": number | null,
+"billing_period": string | null,
+"complimentary": boolean,
 "country": string,
 "created_at": string,
 "currency": string,
 "currency_symbol": string,
+"deactivated_at": string | null,
 "decimal_separator": string,
 "description": string | null,
 "id": string,
 "is_demo": boolean,
 "name": string,
+"next_billing_on": string | null,
 "og_image_url": string | null,
 "phone": string | null,
 "plan_code": string,
@@ -674,6 +679,11 @@ isOneToOne: false
       } },
 "admin_delete_tenant":
 { Args: { "p_admin_user_id": string,"p_tenant_id": string }; Returns: undefined
+                           },
+"admin_get_tenant":
+{ Args: { "p_admin_user_id": string,"p_tenant_id": string }; Returns: {
+              "billing_anchor_day": number,"billing_days": number,"billing_period": string,"billing_state": string,"complimentary": boolean,"created_at": string,"deactivated_at": string,"id": string,"last_paid_at": string,"last_paid_by": string,"name": string,"next_billing_on": string,"slug": string
+            }[]
                            },
 "admin_invite_owner":
 { Args: { "p_admin_user_id": string,"p_email": string,"p_tenant_id": string }; Returns: {
@@ -701,8 +711,13 @@ isOneToOne: false
             }[]
                            },
 "admin_list_tenants":
-{ Args: { "p_admin_user_id": string,"p_limit"?: number,"p_offset"?: number,"p_search"?: string }; Returns: {
-              "created_at": string,"currency": string,"currency_symbol": string,"decimal_separator": string,"id": string,"is_demo": boolean,"name": string,"owner_state": string,"plan_code": string,"slug": string,"symbol_position": string,"symbol_space": boolean,"thousands_separator": string,"timezone": string,"total_count": number
+{ Args: { "p_admin_user_id": string,"p_billing"?: string,"p_limit"?: number,"p_offset"?: number,"p_search"?: string,"p_status"?: string }; Returns: {
+              "billing_anchor_day": number,"billing_days": number,"billing_period": string,"billing_state": string,"complimentary": boolean,"created_at": string,"currency": string,"currency_symbol": string,"deactivated_at": string,"decimal_separator": string,"id": string,"is_demo": boolean,"name": string,"next_billing_on": string,"owner_state": string,"plan_code": string,"slug": string,"symbol_position": string,"symbol_space": boolean,"thousands_separator": string,"timezone": string,"total_count": number
+            }[]
+                           },
+"admin_mark_tenant_paid":
+{ Args: { "p_admin_user_id": string,"p_expected_next_billing_on": string,"p_tenant_id": string }; Returns: {
+              "billing_anchor_day": number,"billing_period": string,"complimentary": boolean,"next_billing_on": string
             }[]
                            },
 "admin_plan_usage":
@@ -755,6 +770,14 @@ isOneToOne: false
               "email": string,"expires_at": string,"id": string,"sent_at": string,"tenant_name": string,"tenant_slug": string
             }[]
                            },
+"admin_set_tenant_active":
+{ Args: { "p_active": boolean,"p_admin_user_id": string,"p_reason"?: string,"p_tenant_id": string }; Returns: string
+                           },
+"admin_set_tenant_billing":
+{ Args: { "p_admin_user_id": string,"p_billing_period": string,"p_complimentary": boolean,"p_next_billing_on": string,"p_tenant_id": string }; Returns: {
+              "billing_anchor_day": number,"billing_period": string,"complimentary": boolean,"next_billing_on": string
+            }[]
+                           },
 "admin_set_tenant_plan":
 { Args: { "p_admin_user_id": string,"p_plan_code": string,"p_tenant_id": string }; Returns: string
                            },
@@ -763,18 +786,28 @@ isOneToOne: false
               "action": string,"admin_user_id": string,"at": string,"details": Json,"id": string,"tenant_id": string
             }[]
                            },
+"admin_tenant_deactivation_impact":
+{ Args: { "p_admin_user_id": string,"p_tenant_id": string }; Returns: {
+              "active_staff": number,"open_orders": number,"upcoming_bookings": number,"waiting_queue": number
+            }[]
+                           },
 "admin_update_tenant":
 { Args: { "p_admin_user_id": string,"p_country"?: string,"p_name": string,"p_tenant_id": string,"p_timezone": string }; Returns: {
               "address": string | null,
+"billing_anchor_day": number | null,
+"billing_period": string | null,
+"complimentary": boolean,
 "country": string,
 "created_at": string,
 "currency": string,
 "currency_symbol": string,
+"deactivated_at": string | null,
 "decimal_separator": string,
 "description": string | null,
 "id": string,
 "is_demo": boolean,
 "name": string,
+"next_billing_on": string | null,
 "og_image_url": string | null,
 "phone": string | null,
 "plan_code": string,
@@ -791,6 +824,16 @@ isOneToOne: false
         isOneToOne: true
         isSetofReturn: false
       } },
+"admin_usage":
+{ Args: { "p_admin_user_id": string,"p_days": number,"p_tenant_id"?: string }; Returns: {
+              "active": boolean,"active_staff": number,"billing_state": string,"complimentary": boolean,"created_at": string,"is_demo": boolean,"last_activity_at": string,"max_staff": number,"menu_items": number,"name": string,"orders": number,"outbox_by_status": Json,"outbox_messages": number,"plan_code": string,"queue_joins": number,"reservations": number,"revenue": Json,"slug": string,"tables": number,"tenant_id": string
+            }[]
+                           },
+"admin_usage_history":
+{ Args: { "p_admin_user_id": string,"p_months": number }; Returns: {
+              "month": string,"orders": number,"outbox_messages": number,"queue_joins": number,"reservations": number,"restaurants": number,"revenue": Json
+            }[]
+                           },
 "demo_create_or_reset":
 { Args: Record<PropertyKey, never>; Returns: string
                            },
@@ -1786,7 +1829,7 @@ isOneToOne: false
                            },
 "queue_live":
 { Args: { "p_slug": string,"p_token": string }; Returns: {
-              "groups_ahead": number,"joined_at": string,"name": string,"party": number,"queue_position": number,"restaurant_name": string,"status": string,"table_label": string
+              "groups_ahead": number,"joined_at": string,"name": string,"party": number,"queue_position": number,"restaurant_name": string,"restaurant_phone": string,"status": string,"table_label": string
             }[]
                            },
 "queue_move":

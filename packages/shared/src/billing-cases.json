@@ -1,0 +1,242 @@
+{
+  "nextBillingDate": [
+    {
+      "name": "monthly, anchor 31: 31 Jan goes to 28 Feb",
+      "from": "2027-01-31",
+      "period": "monthly",
+      "anchor": 31,
+      "expected": "2027-02-28"
+    },
+    {
+      "name": "monthly, anchor 31: 28 Feb goes back to 31 Mar",
+      "from": "2027-02-28",
+      "period": "monthly",
+      "anchor": 31,
+      "expected": "2027-03-31"
+    },
+    {
+      "name": "monthly, anchor 31: 31 Mar goes to 30 Apr",
+      "from": "2027-03-31",
+      "period": "monthly",
+      "anchor": 31,
+      "expected": "2027-04-30"
+    },
+    {
+      "name": "monthly, anchor 31: 30 Apr goes to 31 May",
+      "from": "2027-04-30",
+      "period": "monthly",
+      "anchor": 31,
+      "expected": "2027-05-31"
+    },
+    {
+      "name": "monthly, anchor 31: 31 Jan in a leap year goes to 29 Feb",
+      "from": "2028-01-31",
+      "period": "monthly",
+      "anchor": 31,
+      "expected": "2028-02-29"
+    },
+    {
+      "name": "monthly, anchor 31: 29 Feb goes to 31 Mar",
+      "from": "2028-02-29",
+      "period": "monthly",
+      "anchor": 31,
+      "expected": "2028-03-31"
+    },
+    {
+      "name": "monthly, anchor 31: 31 Dec rolls into January",
+      "from": "2027-12-31",
+      "period": "monthly",
+      "anchor": 31,
+      "expected": "2028-01-31"
+    },
+    {
+      "name": "monthly, anchor 30: 30 Jan goes to 28 Feb",
+      "from": "2027-01-30",
+      "period": "monthly",
+      "anchor": 30,
+      "expected": "2027-02-28"
+    },
+    {
+      "name": "monthly, anchor 30: 28 Feb goes to 30 Mar",
+      "from": "2027-02-28",
+      "period": "monthly",
+      "anchor": 30,
+      "expected": "2027-03-30"
+    },
+    {
+      "name": "monthly, anchor 29: 29 Jan goes to 28 Feb",
+      "from": "2027-01-29",
+      "period": "monthly",
+      "anchor": 29,
+      "expected": "2027-02-28"
+    },
+    {
+      "name": "monthly, anchor 29: 29 Jan in a leap year goes to 29 Feb",
+      "from": "2028-01-29",
+      "period": "monthly",
+      "anchor": 29,
+      "expected": "2028-02-29"
+    },
+    {
+      "name": "monthly, anchor 15: no clamping",
+      "from": "2027-01-15",
+      "period": "monthly",
+      "anchor": 15,
+      "expected": "2027-02-15"
+    },
+    {
+      "name": "monthly, anchor 1: first of the month",
+      "from": "2027-03-01",
+      "period": "monthly",
+      "anchor": 1,
+      "expected": "2027-04-01"
+    },
+    {
+      "name": "monthly, anchor 28: 28 Feb goes to 28 Mar",
+      "from": "2027-02-28",
+      "period": "monthly",
+      "anchor": 28,
+      "expected": "2027-03-28"
+    },
+    {
+      "name": "yearly, anchor 29 Feb: 2028 goes to 28 Feb 2029",
+      "from": "2028-02-29",
+      "period": "yearly",
+      "anchor": 29,
+      "expected": "2029-02-28"
+    },
+    {
+      "name": "yearly, anchor 29 Feb: 2029 goes to 28 Feb 2030",
+      "from": "2029-02-28",
+      "period": "yearly",
+      "anchor": 29,
+      "expected": "2030-02-28"
+    },
+    {
+      "name": "yearly, anchor 29 Feb: 2030 goes to 28 Feb 2031",
+      "from": "2030-02-28",
+      "period": "yearly",
+      "anchor": 29,
+      "expected": "2031-02-28"
+    },
+    {
+      "name": "yearly, anchor 29 Feb: 2031 goes to 29 Feb 2032",
+      "from": "2031-02-28",
+      "period": "yearly",
+      "anchor": 29,
+      "expected": "2032-02-29"
+    },
+    {
+      "name": "yearly, anchor 31: 31 May keeps the day",
+      "from": "2027-05-31",
+      "period": "yearly",
+      "anchor": 31,
+      "expected": "2028-05-31"
+    },
+    {
+      "name": "yearly, anchor 15: 15 Dec rolls over the year",
+      "from": "2027-12-15",
+      "period": "yearly",
+      "anchor": 15,
+      "expected": "2028-12-15"
+    }
+  ],
+  "billingState": [
+    {
+      "name": "complimentary, no date",
+      "today": "2027-03-10",
+      "complimentary": true,
+      "next_billing_on": null,
+      "state": "complimentary",
+      "days": null
+    },
+    {
+      "name": "billing not set",
+      "today": "2027-03-10",
+      "complimentary": false,
+      "next_billing_on": null,
+      "state": "not_set",
+      "days": null
+    },
+    {
+      "name": "due today (0 days)",
+      "today": "2027-03-10",
+      "complimentary": false,
+      "next_billing_on": "2027-03-10",
+      "state": "due_soon",
+      "days": 0
+    },
+    {
+      "name": "due tomorrow (1 day)",
+      "today": "2027-03-10",
+      "complimentary": false,
+      "next_billing_on": "2027-03-11",
+      "state": "due_soon",
+      "days": 1
+    },
+    {
+      "name": "due in 2 days",
+      "today": "2027-03-10",
+      "complimentary": false,
+      "next_billing_on": "2027-03-12",
+      "state": "due_soon",
+      "days": 2
+    },
+    {
+      "name": "due in 7 days is still due soon",
+      "today": "2027-03-10",
+      "complimentary": false,
+      "next_billing_on": "2027-03-17",
+      "state": "due_soon",
+      "days": 7
+    },
+    {
+      "name": "due in 8 days is ok",
+      "today": "2027-03-10",
+      "complimentary": false,
+      "next_billing_on": "2027-03-18",
+      "state": "ok",
+      "days": 8
+    },
+    {
+      "name": "due in a month is ok",
+      "today": "2027-03-10",
+      "complimentary": false,
+      "next_billing_on": "2027-04-10",
+      "state": "ok",
+      "days": 31
+    },
+    {
+      "name": "overdue by 1 day",
+      "today": "2027-03-10",
+      "complimentary": false,
+      "next_billing_on": "2027-03-09",
+      "state": "overdue",
+      "days": 1
+    },
+    {
+      "name": "overdue by 9 days",
+      "today": "2027-03-10",
+      "complimentary": false,
+      "next_billing_on": "2027-03-01",
+      "state": "overdue",
+      "days": 9
+    },
+    {
+      "name": "overdue across the year end",
+      "today": "2027-01-01",
+      "complimentary": false,
+      "next_billing_on": "2026-12-31",
+      "state": "overdue",
+      "days": 1
+    },
+    {
+      "name": "due soon across the year end",
+      "today": "2026-12-30",
+      "complimentary": false,
+      "next_billing_on": "2027-01-02",
+      "state": "due_soon",
+      "days": 3
+    }
+  ]
+}

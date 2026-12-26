@@ -18,7 +18,17 @@ import {
   adminInviteIdInputSchema,
   adminInviteOwnerInputSchema,
   adminInviteRowSchema,
+  adminDeactivationImpactSchema,
   adminListTenantsInputSchema,
+  adminMarkTenantPaidInputSchema,
+  adminSetTenantActiveInputSchema,
+  adminSetTenantBillingInputSchema,
+  adminTenantBillingDetailSchema,
+  adminTenantBillingResultSchema,
+  adminUsageHistoryInputSchema,
+  adminUsageHistoryRowSchema,
+  adminUsageInputSchema,
+  adminUsageRowSchema,
   adminPlanUsageRowSchema,
   adminSendInviteResultSchema,
   adminSetTenantPlanInputSchema,
@@ -44,8 +54,9 @@ const sql3 = readFileSync(
   new URL("../../../supabase/migrations/20270101000000_invites.sql", import.meta.url),
   "utf8",
 );
-const sqlManage = readFileSync(
-  new URL("../../../supabase/migrations/20270105000000_manage_staff.sql", import.meta.url),
+// Spec 009 amendment 3 re-created private.admin_raise and private.invite_raise with AD010 to AD012 and IV011.
+const sqlDeactivation = readFileSync(
+  new URL("../../../supabase/migrations/20270113000100_tenant_deactivation.sql", import.meta.url),
   "utf8",
 );
 const tenantId = "10000000-0000-0000-0000-000000000093";
@@ -86,7 +97,7 @@ describe("set_tenant_currency input", () => {
 describe("admin error codes (parity with private.admin_raise)", () => {
   it("each code and SQLSTATE appears in the migration", () => {
     for (const [message, state] of Object.entries(ADMIN_ERROR_CODES))
-      expect(sql3).toContain(`when '${message}' then '${state}'`);
+      expect(sqlDeactivation).toContain(`when '${message}' then '${state}'`);
   });
   it("the amendment 2 codes are declared in the later migration", () => {
     for (const m of [
@@ -133,9 +144,49 @@ describe("admin tenant row", () => {
     symbol_space: true,
     decimal_separator: ",",
     thousands_separator: ".",
+    billing_period: "monthly",
+    next_billing_on: "2027-03-31",
+    billing_anchor_day: 31,
+    complimentary: false,
+    deactivated_at: null,
+    billing_state: "ok",
+    billing_days: 21,
   };
   it("parses a row", () => {
     expect(adminTenantRowSchema.safeParse(row).success).toBe(true);
+  });
+  it("parses a complimentary, a not set and a deactivated row", () => {
+    const none = {
+      billing_period: null,
+      next_billing_on: null,
+      billing_anchor_day: null,
+      billing_days: null,
+    };
+    expect(
+      adminTenantRowSchema.safeParse({
+        ...row,
+        ...none,
+        complimentary: true,
+        billing_state: "complimentary",
+      }).success,
+    ).toBe(true);
+    expect(
+      adminTenantRowSchema.safeParse({ ...row, ...none, billing_state: "not_set" }).success,
+    ).toBe(true);
+    expect(
+      adminTenantRowSchema.safeParse({ ...row, deactivated_at: "2027-01-02T10:00:00+00:00" })
+        .success,
+    ).toBe(true);
+  });
+  it("rejects a bad billing field", () => {
+    expect(adminTenantRowSchema.safeParse({ ...row, billing_period: "weekly" }).success).toBe(
+      false,
+    );
+    expect(adminTenantRowSchema.safeParse({ ...row, billing_state: "late" }).success).toBe(false);
+    expect(adminTenantRowSchema.safeParse({ ...row, next_billing_on: "31/03/2027" }).success).toBe(
+      false,
+    );
+    expect(adminTenantRowSchema.safeParse({ ...row, billing_anchor_day: 32 }).success).toBe(false);
   });
   it("rejects a bad plan, currency or position", () => {
     expect(adminTenantRowSchema.safeParse({ ...row, plan_code: "gold" }).success).toBe(false);
@@ -350,9 +401,10 @@ describe("admin row schemas", () => {
 
 describe("invite errors and sending (parity with 20270101000000_invites.sql)", () => {
   it("each accept_invite code and SQLSTATE appears in private.invite_raise", () => {
-    // IV010 (member_turned_off) arrived with spec 006, which re-created the helper
+    // IV010 (member_turned_off) arrived with spec 006 and IV011 (tenant_deactivated) with spec 009 amendment 3,
+    // which each re-created the helper
     for (const [message, state] of Object.entries(INVITE_ERROR_CODES))
-      expect(sqlManage).toContain(`when '${message}' then '${state}'`);
+      expect(sqlDeactivation).toContain(`when '${message}' then '${state}'`);
   });
   it("the SQLSTATEs are all distinct", () => {
     const states = Object.values(INVITE_ERROR_CODES);
@@ -374,5 +426,190 @@ describe("invite errors and sending (parity with 20270101000000_invites.sql)", (
     };
     expect(adminSendInviteResultSchema.safeParse(row).success).toBe(true);
     expect(adminSendInviteResultSchema.safeParse({ ...row, expires_at: null }).success).toBe(false);
+  });
+});
+
+describe("amendment 3: billing, deactivation and usage schemas", () => {
+  const tid = "20000000-0000-0000-0000-000000000099";
+  it("set billing: complimentary, a period with a date, or neither", () => {
+    const ok = (v: object) =>
+      adminSetTenantBillingInputSchema.safeParse({ tenant_id: tid, ...v }).success;
+    expect(ok({ billing_period: null, next_billing_on: null, complimentary: true })).toBe(true);
+    expect(
+      ok({ billing_period: "monthly", next_billing_on: "2027-01-31", complimentary: false }),
+    ).toBe(true);
+    expect(
+      ok({ billing_period: "yearly", next_billing_on: "2028-02-29", complimentary: false }),
+    ).toBe(true);
+    expect(ok({ billing_period: null, next_billing_on: null, complimentary: false })).toBe(true);
+  });
+  it("set billing: refuses the shapes the database refuses", () => {
+    const ok = (v: object) =>
+      adminSetTenantBillingInputSchema.safeParse({ tenant_id: tid, ...v }).success;
+    expect(
+      ok({ billing_period: "monthly", next_billing_on: "2027-01-31", complimentary: true }),
+    ).toBe(false);
+    expect(ok({ billing_period: "monthly", next_billing_on: null, complimentary: false })).toBe(
+      false,
+    );
+    expect(ok({ billing_period: null, next_billing_on: "2027-01-31", complimentary: false })).toBe(
+      false,
+    );
+    expect(ok({ billing_period: null, next_billing_on: "2027-01-31", complimentary: true })).toBe(
+      false,
+    );
+    expect(
+      ok({ billing_period: "weekly", next_billing_on: "2027-01-31", complimentary: false }),
+    ).toBe(false);
+    expect(
+      ok({ billing_period: "monthly", next_billing_on: "2027-02-30", complimentary: false }),
+    ).toBe(false);
+  });
+  it("set billing: the date is between 2000 and 2100", () => {
+    const ok = (d: string) =>
+      adminSetTenantBillingInputSchema.safeParse({
+        tenant_id: tid,
+        billing_period: "monthly",
+        next_billing_on: d,
+        complimentary: false,
+      }).success;
+    expect(ok("2000-01-01")).toBe(true);
+    expect(ok("2100-12-31")).toBe(true);
+    expect(ok("1999-12-31")).toBe(false);
+    expect(ok("2101-01-01")).toBe(false);
+    expect(ok("9999-12-31")).toBe(false);
+  });
+  it("mark as paid carries the date the admin saw", () => {
+    expect(
+      adminMarkTenantPaidInputSchema.safeParse({
+        tenant_id: tid,
+        expected_next_billing_on: "2027-01-31",
+      }).success,
+    ).toBe(true);
+    expect(adminMarkTenantPaidInputSchema.safeParse({ tenant_id: tid }).success).toBe(false);
+    expect(
+      adminMarkTenantPaidInputSchema.safeParse({
+        tenant_id: tid,
+        expected_next_billing_on: "tomorrow",
+      }).success,
+    ).toBe(false);
+  });
+  it("the billing result and the detail reader", () => {
+    expect(
+      adminTenantBillingResultSchema.safeParse({
+        billing_period: "monthly",
+        next_billing_on: "2027-02-28",
+        billing_anchor_day: 31,
+        complimentary: false,
+      }).success,
+    ).toBe(true);
+    expect(
+      adminTenantBillingDetailSchema.safeParse({
+        id: tid,
+        slug: "casa-noua",
+        name: "Casa Noua",
+        created_at: ts,
+        billing_period: null,
+        next_billing_on: null,
+        billing_anchor_day: null,
+        complimentary: true,
+        deactivated_at: null,
+        billing_state: "complimentary",
+        billing_days: null,
+        last_paid_at: null,
+        last_paid_by: null,
+      }).success,
+    ).toBe(true);
+  });
+  it("deactivation: a reason is trimmed, optional and at most 200 characters", () => {
+    const parse = (reason?: string) =>
+      adminSetTenantActiveInputSchema.safeParse({ tenant_id: tid, active: false, reason });
+    expect(parse()).toMatchObject({ success: true });
+    expect(parse("  Stopped paying ")).toMatchObject({
+      success: true,
+      data: { reason: "Stopped paying" },
+    });
+    expect(parse("   ")).toMatchObject({ success: true, data: { reason: undefined } });
+    expect(parse("x".repeat(200)).success).toBe(true);
+    expect(parse("x".repeat(201)).success).toBe(false);
+    expect(adminSetTenantActiveInputSchema.safeParse({ tenant_id: tid }).success).toBe(false);
+  });
+  it("the deactivation impact is four counts", () => {
+    expect(
+      adminDeactivationImpactSchema.safeParse({
+        open_orders: 1,
+        upcoming_bookings: 2,
+        waiting_queue: 0,
+        active_staff: 3,
+      }).success,
+    ).toBe(true);
+    expect(
+      adminDeactivationImpactSchema.safeParse({
+        open_orders: -1,
+        upcoming_bookings: 2,
+        waiting_queue: 0,
+        active_staff: 3,
+      }).success,
+    ).toBe(false);
+  });
+  it("usage input: only 7, 30 or 90 days", () => {
+    for (const days of [7, 30, 90])
+      expect(adminUsageInputSchema.safeParse({ days }).success).toBe(true);
+    for (const days of [0, 1, 14, 31, 91, "30"])
+      expect(adminUsageInputSchema.safeParse({ days }).success).toBe(false);
+    expect(adminUsageInputSchema.safeParse({ days: 30, tenant_id: tid }).success).toBe(true);
+    expect(adminUsageInputSchema.safeParse({ days: 30, tenant_id: "nope" }).success).toBe(false);
+  });
+  it("a usage row keeps revenue per currency and a null staff limit", () => {
+    const row = {
+      tenant_id: tid,
+      slug: "casa-noua",
+      name: "Casa Noua",
+      created_at: ts,
+      plan_code: "full",
+      is_demo: false,
+      active: true,
+      complimentary: false,
+      billing_state: "ok",
+      orders: 4,
+      revenue: { RON: 16500, EUR: 4000 },
+      reservations: 3,
+      queue_joins: 3,
+      outbox_messages: 4,
+      outbox_by_status: { sent: 2, queued: 2 },
+      active_staff: 2,
+      max_staff: null,
+      menu_items: 2,
+      tables: 2,
+      last_activity_at: null,
+    };
+    expect(adminUsageRowSchema.safeParse(row).success).toBe(true);
+    expect(adminUsageRowSchema.safeParse({ ...row, revenue: { ron: 1 } }).success).toBe(false);
+    expect(adminUsageRowSchema.safeParse({ ...row, revenue: { RON: 1.5 } }).success).toBe(false);
+    expect(adminUsageRowSchema.safeParse({ ...row, orders: -1 }).success).toBe(false);
+  });
+  it("history: 1 to 24 months, one row per month", () => {
+    for (const months of [1, 12, 24])
+      expect(adminUsageHistoryInputSchema.safeParse({ months }).success).toBe(true);
+    for (const months of [0, 25, 1.5])
+      expect(adminUsageHistoryInputSchema.safeParse({ months }).success).toBe(false);
+    expect(
+      adminUsageHistoryRowSchema.safeParse({
+        month: "2027-01-01",
+        restaurants: 2,
+        orders: 16,
+        reservations: 3,
+        queue_joins: 6,
+        outbox_messages: 9,
+        revenue: { RON: 1600 },
+      }).success,
+    ).toBe(true);
+  });
+  it("the list input takes the status and billing filters", () => {
+    expect(
+      adminListTenantsInputSchema.safeParse({ status: "deactivated", billing: "overdue" }).success,
+    ).toBe(true);
+    expect(adminListTenantsInputSchema.safeParse({ status: "gone" }).success).toBe(false);
+    expect(adminListTenantsInputSchema.safeParse({ billing: "ok" }).success).toBe(false);
   });
 });

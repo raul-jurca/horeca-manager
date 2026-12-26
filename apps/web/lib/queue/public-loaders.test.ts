@@ -32,6 +32,7 @@ const live = (over: Record<string, unknown> = {}) => ({
   joined_at: NOW,
   table_label: null,
   restaurant_name: "Bistro",
+  restaurant_phone: null,
   ...over,
 });
 

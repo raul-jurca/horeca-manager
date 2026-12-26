@@ -2,10 +2,16 @@ import { z } from "zod";
 import {
   ADMIN_LIST_MAX_LIMIT,
   ADMIN_LIST_PAGE_SIZE,
+  BILLING_FILTERS,
+  BILLING_PERIODS,
+  BILLING_STATES,
+  DEACTIVATION_REASON_MAX,
   INVITE_ROLES,
   INVITE_STATES,
   ISO_4217_CODES,
   OWNER_STATES,
+  TENANT_STATUS_FILTERS,
+  USAGE_HISTORY_MAX_MONTHS,
 } from "../constants";
 import type { Database } from "../db.types";
 import { idSchema, timestampSchema } from "./common";
@@ -41,7 +47,27 @@ export const setTenantCurrencyInputSchema = z.object({
 });
 export type SetTenantCurrencyInput = z.infer<typeof setTenantCurrencyInputSchema>;
 
-/** One row of `admin_list_tenants()`: the tenant, its plan and its whole money format. */
+/** A calendar date as Postgres prints it: `YYYY-MM-DD`. Dates are strings end to end (spec 009 amendment 3, AC 3). */
+export const isoDateSchema = z.iso.date();
+
+/**
+ * The date an admin types as the next billing date: ISO, from 2000-01-01 to 2100-12-31 (the database refuses others
+ * with `invalid_input`, detail `next_billing_on`). Strings compare in date order, so no `Date` is built.
+ */
+export const billingDateInputSchema = isoDateSchema.refine(
+  (d) => d >= "2000-01-01" && d <= "2100-12-31",
+  "Pick a date between 2000 and 2100",
+);
+
+/** The derived billing state (`private.billing_state`): never stored. */
+export const billingStateSchema = z.enum(BILLING_STATES);
+export const billingPeriodSchema = z.enum(BILLING_PERIODS);
+
+/**
+ * One row of `admin_list_tenants()`: the tenant, its plan, its whole money format, and (amendment 3) its billing, its
+ * `deactivated_at` and the derived billing state. `billing_days`: days late when overdue, days ahead when due soon or ok,
+ * null for complimentary and not set.
+ */
 export const adminTenantRowSchema = z.object({
   id: idSchema,
   name: z.string(),
@@ -56,7 +82,14 @@ export const adminTenantRowSchema = z.object({
   total_count: z.number().int().nonnegative(),
   // the six money format columns, validated like `tenantMoneyFormatSchema`
   ...tenantMoneyFormatSchema.shape,
-}) satisfies z.ZodType<Functions["admin_list_tenants"]["Returns"][number]>;
+  billing_period: billingPeriodSchema.nullable(),
+  next_billing_on: isoDateSchema.nullable(),
+  billing_anchor_day: z.number().int().min(1).max(31).nullable(),
+  complimentary: z.boolean(),
+  deactivated_at: timestampSchema.nullable(),
+  billing_state: billingStateSchema,
+  billing_days: z.number().int().nonnegative().nullable(),
+}) satisfies z.ZodType<NullableRow<Functions["admin_list_tenants"]["Returns"][number]>>;
 export type AdminTenantRow = z.infer<typeof adminTenantRowSchema>;
 
 /**
@@ -67,6 +100,14 @@ export const adminTenantDetailSchema = adminTenantRowSchema.omit({
   created_at: true,
   owner_state: true,
   total_count: true,
+  // no client may read these columns: `admin_get_tenant` returns them (`adminTenantBillingDetailSchema`)
+  billing_period: true,
+  next_billing_on: true,
+  billing_anchor_day: true,
+  complimentary: true,
+  deactivated_at: true,
+  billing_state: true,
+  billing_days: true,
 });
 export type AdminTenantDetail = z.infer<typeof adminTenantDetailSchema>;
 
@@ -141,9 +182,14 @@ export const adminSetTenantPlanInputSchema = z.object({
 });
 export type AdminSetTenantPlanInput = z.infer<typeof adminSetTenantPlanInputSchema>;
 
-/** Input of `admin_list_tenants`: search by name or slug, 50 rows per page, oldest first. */
+/**
+ * Input of `admin_list_tenants`: search by name or slug, 50 rows per page, oldest first. `status` and `billing` are the
+ * filters of amendment 3; omitted means all (the admin page asks for `active` by default).
+ */
 export const adminListTenantsInputSchema = z.object({
   search: z.string().trim().max(80).optional(),
+  status: z.enum(TENANT_STATUS_FILTERS).optional(),
+  billing: z.enum(BILLING_FILTERS).optional(),
   limit: z.number().int().min(1).max(ADMIN_LIST_MAX_LIMIT).default(ADMIN_LIST_PAGE_SIZE),
   offset: z.number().int().min(0).default(0),
 });
@@ -246,3 +292,158 @@ export const adminSendInviteResultSchema = z.object({
   expires_at: timestampSchema,
 }) satisfies z.ZodType<Functions["admin_send_invite"]["Returns"][number]>;
 export type AdminSendInviteResult = z.infer<typeof adminSendInviteResultSchema>;
+
+// ------------------------------------------------------------------ amendment 3 (009c1)
+
+/**
+ * Input of `admin_set_tenant_billing`. Three shapes are valid: complimentary (no period, no date), a period with a date,
+ * or neither ("Billing not set"). The anchor day is the day of the date; the database computes it.
+ */
+export const adminSetTenantBillingInputSchema = z
+  .object({
+    tenant_id: idSchema,
+    billing_period: billingPeriodSchema.nullable(),
+    next_billing_on: billingDateInputSchema.nullable(),
+    complimentary: z.boolean(),
+  })
+  .refine(
+    (v) =>
+      v.complimentary
+        ? v.billing_period === null && v.next_billing_on === null
+        : (v.billing_period === null) === (v.next_billing_on === null),
+    "Set a period and a date together, or neither; a complimentary restaurant has neither",
+  );
+export type AdminSetTenantBillingInput = z.infer<typeof adminSetTenantBillingInputSchema>;
+
+/** Input of `admin_mark_tenant_paid`: the date the admin saw, so a double click cannot move the date twice. */
+export const adminMarkTenantPaidInputSchema = z.object({
+  tenant_id: idSchema,
+  expected_next_billing_on: isoDateSchema,
+});
+export type AdminMarkTenantPaidInput = z.infer<typeof adminMarkTenantPaidInputSchema>;
+
+/** What `admin_set_tenant_billing` and `admin_mark_tenant_paid` return: the four billing fields after the write. */
+export const adminTenantBillingResultSchema = z.object({
+  billing_period: billingPeriodSchema.nullable(),
+  next_billing_on: isoDateSchema.nullable(),
+  billing_anchor_day: z.number().int().min(1).max(31).nullable(),
+  complimentary: z.boolean(),
+}) satisfies z.ZodType<NullableRow<Functions["admin_set_tenant_billing"]["Returns"][number]>>;
+export type AdminTenantBillingResult = z.infer<typeof adminTenantBillingResultSchema>;
+
+/**
+ * `admin_get_tenant(tenant_id)`: the details page's reader for the fields no client may read, the derived state and the
+ * latest "Mark as paid" from the audit log (null when never marked paid).
+ */
+export const adminTenantBillingDetailSchema = z.object({
+  id: idSchema,
+  slug: tenantSlugSchema,
+  name: z.string(),
+  created_at: timestampSchema,
+  ...adminTenantBillingResultSchema.shape,
+  deactivated_at: timestampSchema.nullable(),
+  billing_state: billingStateSchema,
+  billing_days: z.number().int().nonnegative().nullable(),
+  last_paid_at: timestampSchema.nullable(),
+  last_paid_by: idSchema.nullable(),
+}) satisfies z.ZodType<NullableRow<Functions["admin_get_tenant"]["Returns"][number]>>;
+export type AdminTenantBillingDetail = z.infer<typeof adminTenantBillingDetailSchema>;
+
+/** Optional reason of a deactivation: trimmed, at most 200 characters; empty is none. */
+export const deactivationReasonSchema = z
+  .string()
+  .trim()
+  .max(DEACTIVATION_REASON_MAX)
+  .transform((v) => (v === "" ? undefined : v))
+  .optional();
+
+/** Input of `admin_set_tenant_active`. */
+export const adminSetTenantActiveInputSchema = z.object({
+  tenant_id: idSchema,
+  active: z.boolean(),
+  reason: deactivationReasonSchema,
+});
+export type AdminSetTenantActiveInput = z.infer<typeof adminSetTenantActiveInputSchema>;
+
+/** `admin_tenant_deactivation_impact(tenant_id)`: what the confirmation dialog shows. Counts only. */
+export const adminDeactivationImpactSchema = z.object({
+  open_orders: z.number().int().nonnegative(),
+  upcoming_bookings: z.number().int().nonnegative(),
+  waiting_queue: z.number().int().nonnegative(),
+  active_staff: z.number().int().nonnegative(),
+}) satisfies z.ZodType<
+  NullableRow<Functions["admin_tenant_deactivation_impact"]["Returns"][number]>
+>;
+export type AdminDeactivationImpact = z.infer<typeof adminDeactivationImpactSchema>;
+
+/** `{ "<currency>": minor units }`: revenue per currency, never summed across currencies, tips excluded. */
+export const revenueByCurrencySchema = z.record(
+  z.string().regex(/^[A-Z]{3}$/),
+  z.number().int().nonnegative(),
+);
+export type RevenueByCurrency = z.infer<typeof revenueByCurrencySchema>;
+
+/** Input of `admin_usage`: one of the three windows, and optionally one restaurant. */
+export const adminUsageInputSchema = z.object({
+  days: z.union([z.literal(7), z.literal(30), z.literal(90)]),
+  tenant_id: idSchema.optional(),
+});
+export type AdminUsageInput = z.infer<typeof adminUsageInputSchema>;
+
+/**
+ * One row of `admin_usage(days)`: the live counts of one restaurant over the last `days` service days ending today in
+ * its time zone. Counts and sums only (no guest or staff names). `max_staff` null means unlimited.
+ */
+export const adminUsageRowSchema = z.object({
+  tenant_id: idSchema,
+  slug: tenantSlugSchema,
+  name: z.string(),
+  created_at: timestampSchema,
+  plan_code: planCodeSchema,
+  is_demo: z.boolean(),
+  /** False while the restaurant is deactivated. */
+  active: z.boolean(),
+  complimentary: z.boolean(),
+  billing_state: billingStateSchema,
+  orders: z.number().int().nonnegative(),
+  revenue: revenueByCurrencySchema,
+  reservations: z.number().int().nonnegative(),
+  queue_joins: z.number().int().nonnegative(),
+  outbox_messages: z.number().int().nonnegative(),
+  /** `{ "<status>": count }` of the outbox messages created in the window. */
+  outbox_by_status: z.record(z.string(), z.number().int().nonnegative()),
+  active_staff: z.number().int().nonnegative(),
+  max_staff: z.number().int().nonnegative().nullable(),
+  menu_items: z.number().int().nonnegative(),
+  tables: z.number().int().nonnegative(),
+  last_activity_at: timestampSchema.nullable(),
+}) satisfies z.ZodType<
+  Omit<NullableRow<Functions["admin_usage"]["Returns"][number]>, "revenue" | "outbox_by_status"> & {
+    revenue: unknown;
+    outbox_by_status: unknown;
+  }
+>;
+export type AdminUsageRow = z.infer<typeof adminUsageRowSchema>;
+
+/** Input of `admin_usage_history`: 1 to 24 months. */
+export const adminUsageHistoryInputSchema = z.object({
+  months: z.number().int().min(1).max(USAGE_HISTORY_MAX_MONTHS),
+});
+export type AdminUsageHistoryInput = z.infer<typeof adminUsageHistoryInputSchema>;
+
+/** One month of `admin_usage_history(months)`, newest first; demo rows left out, deleted restaurants included. */
+export const adminUsageHistoryRowSchema = z.object({
+  /** The first day of the month (UTC). */
+  month: isoDateSchema,
+  restaurants: z.number().int().nonnegative(),
+  orders: z.number().int().nonnegative(),
+  reservations: z.number().int().nonnegative(),
+  queue_joins: z.number().int().nonnegative(),
+  outbox_messages: z.number().int().nonnegative(),
+  revenue: revenueByCurrencySchema,
+}) satisfies z.ZodType<
+  Omit<NullableRow<Functions["admin_usage_history"]["Returns"][number]>, "revenue"> & {
+    revenue: unknown;
+  }
+>;
+export type AdminUsageHistoryRow = z.infer<typeof adminUsageHistoryRowSchema>;

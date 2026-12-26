@@ -875,4 +875,14 @@ grant execute on function public.e2e_staff_sends(text, int, uuid) to service_rol
 -- Spec 006 amendment 1 (AC 10): barul-vechi's activity log, built from its sample orders above (bistro's is in seed.sql).
 select private.seed_activity_log(id) from public.tenants where slug = 'barul-vechi';
 
+-- Spec 009 amendment 3: billing. The e2e-* restaurants are complimentary (the billing e2e creates its own restaurant), so
+-- they never show a billing badge. barul-vechi is the paying restaurant: monthly, next billing in 12 days (state ok),
+-- anchored on that day of the month. Dates are relative to the tenant's local day so a seed never starts overdue.
+update public.tenants set complimentary = true where slug like 'e2e-%';
+update public.tenants t
+set billing_period = 'monthly',
+    next_billing_on = (now() at time zone t.timezone)::date + 12,
+    billing_anchor_day = extract(day from (now() at time zone t.timezone)::date + 12)::int
+where t.slug = 'barul-vechi';
+
 select set_config('app.seeding', 'off', false);

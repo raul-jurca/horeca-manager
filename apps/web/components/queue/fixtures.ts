@@ -30,6 +30,7 @@ export const live = (over: Partial<QueueLive> = {}): QueueLive => ({
   joined_at: "2026-12-25T17:30:00.000Z",
   table_label: null,
   restaurant_name: "Bistro",
+  restaurant_phone: "+40 21 555 0100",
   ...over,
 });
 

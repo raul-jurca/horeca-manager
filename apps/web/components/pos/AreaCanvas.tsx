@@ -8,6 +8,7 @@ import {
   MAP_BOTTOM_GAP_PX,
   MAP_VIEWPORT_TABLET,
   MIN_MAP_HEIGHT_PX,
+  callingMarkerPlacement,
   computeMapLayout,
   mapFitViewport,
   type Rect,
@@ -152,7 +153,10 @@ export function AreaCanvas({
                 <CallingMarker
                   key={t.id}
                   label={t.label}
-                  box={boxes.get(t.id)!}
+                  at={callingMarkerPlacement(
+                    boxes.get(t.id)!.hit,
+                    ordered.filter((o) => o.id !== t.id).map((o) => boxes.get(o.id)!.hit),
+                  )}
                   href={calling.href(t.id)}
                 />
               ))
@@ -163,22 +167,23 @@ export function AreaCanvas({
 }
 
 /**
- * The "Calling" marker: a link hung just below the tile (so it covers neither the seat count nor the state row), at
- * least 44 px high, separate from the tile's own button (a link cannot sit inside a button). It always shows the bell
+ * The "Calling" marker: a link hung just below the tile (so it covers neither the seat count nor the state row), or
+ * along the tile's bottom edge when another table sits right under it (`callingMarkerPlacement`), at least 44 px high, separate from the tile's own button (a link cannot sit inside a button). It always shows the bell
  * and the word "Calling": colour is never the only signal, and nobody has to know what the icon means.
  */
 function CallingMarker({
   label,
-  box,
+  at,
   href,
 }: {
   label: string;
-  box: { hit: Rect; drawn: Rect };
+  at: { x: number; y: number; placement: "below" | "inside" };
   href: string;
 }) {
   return (
     <div
-      style={{ left: box.hit.x, top: box.hit.y + box.hit.height }}
+      style={{ left: at.x, top: at.y }}
+      data-placement={at.placement}
       className="pointer-events-none absolute z-10 flex"
     >
       <Link

@@ -855,6 +855,10 @@ export const RATE_LIMITS = {
   "queue-join.ip": { limit: 30, windowSeconds: ONE_HOUR },
   "queue-leave.ip": { limit: 30, windowSeconds: ONE_HOUR },
   "queue-push.ip": { limit: 30, windowSeconds: ONE_HOUR },
+  /** Spec 008 AC 14: 30 per hour per client IP and restaurant (guests share the Wi-Fi); the database caps a restaurant at 300 new requests an hour. */
+  "guest-request.ip-tenant": { limit: 30, windowSeconds: ONE_HOUR },
+  "guest-request.ip": { limit: 60, windowSeconds: ONE_HOUR },
+  "guest-request-cancel.ip": { limit: 30, windowSeconds: ONE_HOUR },
 } as const satisfies Record<string, RateLimitRule>;
 export type RateLimitBucket = keyof typeof RATE_LIMITS;
 

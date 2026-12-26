@@ -3,6 +3,10 @@ import { expect } from "@playwright/test";
 import { test } from "./support/test";
 import { demoLogin, emailLogin, subdomain, unlockManage, MANAGE_LANDING } from "./helpers";
 
+// The page also lists a code per table (spec 008): the restaurant's own code is the region named by its heading.
+const menuCode = (page: import("@playwright/test").Page) =>
+  page.getByRole("region", { name: "QR code for the menu" });
+
 const SITE = process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000";
 
 test.describe("QR code for managers", () => {
@@ -34,7 +38,7 @@ test.describe("QR code for managers", () => {
     await page.goto("/r/bistro/manage/qr");
     const [download] = await Promise.all([
       page.waitForEvent("download"),
-      page.getByRole("link", { name: "Download SVG" }).click(),
+      menuCode(page).getByRole("link", { name: "Download SVG" }).click(),
     ]);
     expect(download.suggestedFilename()).toBe("bistro-menu-qr.svg");
     const path = await download.path();
@@ -50,7 +54,7 @@ test.describe("QR code for managers", () => {
     await page.goto("/r/bistro/manage/qr");
     const [download] = await Promise.all([
       page.waitForEvent("download"),
-      page.getByRole("link", { name: "Download PNG" }).click(),
+      menuCode(page).getByRole("link", { name: "Download PNG" }).click(),
     ]);
     expect(download.suggestedFilename()).toBe("bistro-menu-qr.png");
     const bytes = await readFile(await download.path());

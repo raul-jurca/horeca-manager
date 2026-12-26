@@ -298,3 +298,54 @@ body {
     text-align: center;
   }
 }
+
+/*
+ * /manage/table-codes prints one A6 card per table (spec 008 AC 4). Everything but the cards is hidden; the card
+ * container is lifted to the page corner so the hidden page chrome adds no sheets, and each card is one sheet.
+ * Scoped with :has() so no other page is affected.
+ */
+@page tablecard {
+  size: A6 portrait;
+  margin: 0;
+}
+@media print {
+  body:has(.table-card) {
+    page: tablecard;
+  }
+  body:has(.table-card) * {
+    visibility: hidden;
+  }
+  body:has(.table-card) .table-cards,
+  body:has(.table-card) .table-cards * {
+    visibility: visible;
+  }
+  body:has(.table-card) .table-cards {
+    position: absolute;
+    top: 0;
+    left: 0;
+    display: block;
+    width: 105mm;
+  }
+  body:has(.table-card) .table-card {
+    box-sizing: border-box;
+    width: 105mm;
+    height: 148mm;
+    break-after: page;
+    break-inside: avoid;
+    justify-content: center;
+    gap: 6mm;
+    margin: 0;
+    padding: 10mm;
+    border: 0;
+    border-radius: 0;
+    /* Literal white and black on purpose: a printed QR needs maximum contrast. */
+    background: #ffffff;
+    color: #000000;
+  }
+  body:has(.table-card) .table-card * {
+    color: #000000;
+  }
+  body:has(.table-card) .table-card:last-child {
+    break-after: auto;
+  }
+}

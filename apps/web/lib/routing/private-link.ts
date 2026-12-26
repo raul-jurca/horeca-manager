@@ -1,8 +1,8 @@
 import { resolveTenantRoute } from "@/lib/domain/tenant-host";
 
 /**
- * Headers of the private booking link `/book/<token>` and everything under it (spec 004 AC 7), and of the queue's
- * live link `/queue/<token>` (spec 005 AC 4): the token must not leak through the Referer header, the page must
+ * Headers of the private booking link `/book/<token>` and everything under it (spec 004 AC 7), of the queue's
+ * live link `/queue/<token>` (spec 005 AC 4) and of the table page `/t/<token>` (spec 008): the token must not leak through the Referer header, the page must
  * not be indexed, and nothing is cached. Applied by `proxy.ts` (so the subdomain form is covered) and by the
  * calendar route itself.
  */
@@ -38,6 +38,9 @@ function segmentsOf(p: string): string[] {
 
 const BOOK_SEGMENT = /^book(?:[.;].*)?$/;
 const QUEUE_SEGMENT = /^queue(?:[.;].*)?$/;
+// The guest page at a table, `/t/<table code>` (spec 008): a printed code is public, but it still keeps out of search
+// engines, caches and the Referer header.
+const TABLE_SEGMENT = /^t(?:[.;].*)?$/;
 const SCREEN_SEGMENT = /^screen(?:[.;].*)?$/;
 
 /** `/queue/screen`, the entrance screen: a public page that needs the feature, not a private link. */
@@ -60,6 +63,7 @@ export function isPrivateLinkPath(relPath: string): boolean {
     const segments = segmentsOf(p);
     if (segments.length < 2) return false;
     if (BOOK_SEGMENT.test(segments[0] ?? "")) return true;
+    if (TABLE_SEGMENT.test(segments[0] ?? "")) return true;
     return QUEUE_SEGMENT.test(segments[0] ?? "") && !isScreenSegments(segments);
   });
 }

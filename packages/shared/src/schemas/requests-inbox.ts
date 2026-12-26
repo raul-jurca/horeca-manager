@@ -1,5 +1,9 @@
 import { z } from "zod";
-import { GUEST_REQUEST_EXTRAS, GUEST_REQUEST_KINDS, GUEST_REQUEST_PAYMENTS } from "../constants";
+import {
+  guestRequestExtraSchema,
+  guestRequestKindSchema,
+  guestRequestPaymentSchema,
+} from "./guest-request";
 import { idSchema, timestampSchema } from "./common";
 import { TENANT_ROLES } from "./tenant";
 
@@ -8,10 +12,6 @@ import { TENANT_ROLES } from "./tenant";
  * returns (migration 20270116000400); the input schemas are the Server Actions' inputs. A tenant id is never an
  * input: it comes from the route.
  */
-
-export const guestRequestKindSchema = z.enum(GUEST_REQUEST_KINDS);
-export const guestRequestExtraSchema = z.enum(GUEST_REQUEST_EXTRAS);
-export const guestRequestPaymentSchema = z.enum(GUEST_REQUEST_PAYMENTS);
 
 /** A request still in the inbox. `status` is the effective state: only `open` and `taken` are listed. */
 export const inboxRequestSchema = z.object({

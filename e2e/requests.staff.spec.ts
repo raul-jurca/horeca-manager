@@ -1,7 +1,7 @@
 import { expect, type Page } from "@playwright/test";
 import { test } from "./support/test";
 import { expectStatus } from "./helpers";
-import { staffLogin } from "./queue-support";
+import { serviceClient, staffLogin } from "./queue-support";
 import {
   COLLEAGUE,
   KITCHEN,
@@ -322,6 +322,57 @@ test.describe("the Calling marker on the table map", () => {
     await page.waitForURL(new RegExp(`/pos/requests\\?table=${TABLE.Q2}$`));
     await expect(rowOf(page, "Table Q2 needs Napkins")).toBeInViewport();
     await expect(rowOf(page, "Table Q2 needs Napkins")).toHaveClass(/border-brand/);
+  });
+
+  test("on a dense floor (a table right under another) the marker moves inside its tile and covers no other table", async ({
+    page,
+  }) => {
+    const db = serviceClient();
+    const rows = await db
+      .from("dining_tables")
+      .select("id, pos_x, pos_y, width, height")
+      .in("id", [TABLE.Q1, TABLE.Q4]);
+    const q1 = rows.data!.find((r) => r.id === TABLE.Q1)!;
+    const q4 = rows.data!.find((r) => r.id === TABLE.Q4)!;
+    // Q4 directly under Q1, no free row between them
+    await db
+      .from("dining_tables")
+      .update({ pos_x: q1.pos_x, pos_y: q1.pos_y + q1.height })
+      .eq("id", TABLE.Q4);
+    try {
+      await page.setViewportSize({ width: 1024, height: 768 });
+      await callWaiter(TABLE.Q1);
+      await staffLogin(page, STAFF.waiter);
+      await page.goto(`/r/${SLUG}/pos`);
+      await expect(page.getByRole("status").getByText("Live")).toBeVisible();
+      const marker = page.getByTestId("calling-marker");
+      await expect(marker).toHaveCount(1);
+      await expect(marker.locator("xpath=..")).toHaveAttribute("data-placement", "inside");
+      await expect(marker.getByText("Calling")).toBeVisible();
+      const box = (await marker.boundingBox())!;
+      for (const label of ["Q2", "Q3", "Q4", "Q5", "Q6"]) {
+        const t = (await page.getByTestId("map-table").filter({ hasText: label }).boundingBox())!;
+        const overlaps =
+          box.x < t.x + t.width &&
+          t.x < box.x + box.width &&
+          box.y < t.y + t.height &&
+          t.y < box.y + box.height;
+        expect(overlaps, `marker overlaps ${label}`).toBe(false);
+      }
+      // the seat count of its own tile stays readable (the marker sits below it)
+      const seats = (await page
+        .getByTestId("map-table")
+        .filter({ hasText: "Q1" })
+        .getByText(/seats/)
+        .boundingBox())!;
+      expect(box.y).toBeGreaterThanOrEqual(seats.y + seats.height);
+      await page.screenshot({ path: "test-results/calling-dense-floor.png" });
+    } finally {
+      await db
+        .from("dining_tables")
+        .update({ pos_x: q4.pos_x, pos_y: q4.pos_y })
+        .eq("id", TABLE.Q4);
+    }
   });
 
   test("a marker appears and goes out live, as a waiter takes the request", async ({

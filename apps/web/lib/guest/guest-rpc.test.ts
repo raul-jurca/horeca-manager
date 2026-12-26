@@ -14,16 +14,20 @@ beforeEach(() => {
 });
 
 describe("guestRpc", () => {
-  it("accepts exactly the five guest write functions", () => {
+  it("accepts exactly the seven guest write functions", () => {
     expect([...GUEST_WRITE_FUNCTIONS].sort()).toEqual([
+      "guest_request_cancel",
+      "guest_request_create",
       "queue_join",
       "queue_leave",
       "queue_subscribe_push",
       "reservation_cancel_guest",
       "reservation_create_guest",
     ]);
-    // the type is the same five names (a sixth in the union would fail to compile here)
+    // the type is the same seven names (an eighth in the union would fail to compile here)
     const all: Record<GuestWriteName, true> = {
+      guest_request_cancel: true,
+      guest_request_create: true,
       queue_join: true,
       queue_leave: true,
       queue_subscribe_push: true,

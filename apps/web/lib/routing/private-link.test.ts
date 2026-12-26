@@ -106,6 +106,26 @@ describe("the queue's live link /queue/<token> (spec 005 AC 4)", () => {
   });
 });
 
+describe("the table page /t/<code> (spec 008)", () => {
+  const CODE = "AbCdEfGhIjKlMnOpQrStUv";
+  it.each([`/t/${CODE}`, `/t/${CODE}/`, `/%74/${CODE}`, `/t.rsc/${CODE}`, "/t/x"])(
+    "%s is a private link",
+    (p) => expect(isPrivateLinkPath(p)).toBe(true),
+  );
+  it.each(["/t", "/t/", "/tables/x", "/menu/t", "/pos/t/x"])("%s is not", (p) =>
+    expect(isPrivateLinkPath(p)).toBe(false),
+  );
+  it("covers the path form and the subdomain form of a request", () => {
+    const root = "localhost:3000";
+    expect(
+      isPrivateLinkRequest({ host: root, pathname: `/r/bistro/t/${CODE}`, rootDomain: root }),
+    ).toBe(true);
+    expect(
+      isPrivateLinkRequest({ host: `bistro.${root}`, pathname: `/t/${CODE}`, rootDomain: root }),
+    ).toBe(true);
+  });
+});
+
 describe("the entrance screen /queue/screen", () => {
   it("is noindex only, not a private link", () => {
     const res = new Response("x");

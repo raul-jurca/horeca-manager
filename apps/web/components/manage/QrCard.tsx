@@ -46,6 +46,7 @@ export function QrCard({
             <a
               href={svgHref}
               download="menu-qr.svg"
+              aria-label="Download SVG: menu code"
               className={buttonClasses({ variant: "outline" })}
             >
               Download SVG
@@ -55,6 +56,7 @@ export function QrCard({
             <a
               href={pngHref}
               download="menu-qr.png"
+              aria-label="Download PNG: menu code"
               className={buttonClasses({ variant: "outline" })}
             >
               Download PNG

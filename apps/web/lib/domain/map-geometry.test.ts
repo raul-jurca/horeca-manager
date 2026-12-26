@@ -7,6 +7,8 @@ import {
   MAX_UNIT_PX,
   MIN_HIT_PX,
   MIN_UNIT_PX,
+  CALLING_MARKER,
+  callingMarkerPlacement,
   computeMapLayout,
   findOverlaps,
   mapFitViewport,
@@ -272,5 +274,29 @@ describe("tableDensity", () => {
   it("is compact for a 2x2 square at 44 px per unit and wide from 3 units", () => {
     expect(tableDensity({ width: 84 })).toBe("compact");
     expect(tableDensity({ width: 128 })).toBe("wide");
+  });
+});
+
+describe("callingMarkerPlacement", () => {
+  const hit = { x: 100, y: 100, width: 100, height: 100 };
+  it("hangs below the tile when the space is free", () => {
+    const far = { x: 100, y: 400, width: 100, height: 100 };
+    expect(callingMarkerPlacement(hit, [far])).toEqual({ x: 100, y: 200, placement: "below" });
+  });
+  it("is still below when a neighbour only touches the marker's edge", () => {
+    const touching = { x: 100, y: 244, width: 100, height: 100 };
+    expect(callingMarkerPlacement(hit, [touching]).placement).toBe("below");
+  });
+  it("moves inside the tile's footprint when a table sits right under it", () => {
+    const under = { x: 100, y: 200, width: 100, height: 100 };
+    expect(callingMarkerPlacement(hit, [under])).toEqual({
+      x: 100,
+      y: 200 - CALLING_MARKER.height,
+      placement: "inside",
+    });
+  });
+  it("counts a table below and a little to the side as taken, when the marker reaches it", () => {
+    const side = { x: 180, y: 210, width: 100, height: 100 };
+    expect(callingMarkerPlacement(hit, [side]).placement).toBe("inside");
   });
 });

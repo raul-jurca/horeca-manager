@@ -16,6 +16,8 @@ type Props = {
   /** Raw `?next=` value; the server action sanitises it. */
   next?: string;
   demo: boolean;
+  /** The demo's guest table (spec 008 AC 31): the label and the guest page address, or null. */
+  demoGuest?: { label: string; href: string } | null;
   /** URL of this restaurant's forgot-password page (the server builds it for the path or subdomain form). */
   forgotHref: string;
 };
@@ -39,7 +41,7 @@ function messageFor(error: SignInError, tenantName: string): string {
   }
 }
 
-export function LoginForm({ tenantSlug, tenantName, next, demo, forgotHref }: Props) {
+export function LoginForm({ tenantSlug, tenantName, next, demo, demoGuest, forgotHref }: Props) {
   const [state, formAction, pending] = useActionState<SignInResult | null, FormData>(signIn, null);
   const [demoState, demoAction, demoPending] = useActionState<SignInResult | null, FormData>(
     demoSignIn,
@@ -123,6 +125,19 @@ export function LoginForm({ tenantSlug, tenantName, next, demo, forgotHref }: Pr
               </form>
             ))}
           </div>
+          {demoGuest ? (
+            <p className="text-center">
+              <a
+                href={demoGuest.href}
+                target="_blank"
+                rel="noopener"
+                className="focus-ring inline-flex min-h-11 items-center rounded-md px-2 text-body font-medium text-brand-ink underline"
+              >
+                {`Try it as a guest at table ${demoGuest.label}`}
+                <span className="sr-only"> (opens in a new tab)</span>
+              </a>
+            </p>
+          ) : null}
         </section>
       ) : null}
     </div>

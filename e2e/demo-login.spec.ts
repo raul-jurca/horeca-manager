@@ -1,4 +1,5 @@
-import { expect, test } from "@playwright/test";
+import { expect } from "@playwright/test";
+import { test } from "./support/test";
 
 // One-click logins exist only on the demo tenant (spec 013 AC 3). Read-only, parallel-safe.
 

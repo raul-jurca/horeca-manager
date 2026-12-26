@@ -1,4 +1,5 @@
-import { expect, test } from "@playwright/test";
+import { expect } from "@playwright/test";
+import { test } from "./support/test";
 import { demoLogin, emailLogin, MANAGE_LANDING, unlockManage } from "./helpers";
 
 // Spec 006 AC 19-27, 32 (what the screens show). Read-only on purpose: the changes themselves (roles, turn off,

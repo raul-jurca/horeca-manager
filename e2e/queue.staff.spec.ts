@@ -1,4 +1,5 @@
-import { expect, test, type Locator, type Page } from "@playwright/test";
+import { expect, type Locator, type Page } from "@playwright/test";
+import { test } from "./support/test";
 import { ordersOn } from "./pos-support";
 import { radioLabel, freshPage } from "./reservations-support";
 import {

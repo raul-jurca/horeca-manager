@@ -1,6 +1,7 @@
 /// <reference lib="dom" />
 // The browser-side callbacks below (page.evaluate, addInitScript) use DOM types; the rest of e2e/ does not need them.
-import { expect, test, type Page, type TestInfo } from "@playwright/test";
+import { expect, type Page, type TestInfo } from "@playwright/test";
+import { test } from "./support/test";
 import { demoLogin, unlockManage } from "./helpers";
 import {
   ITEMS,

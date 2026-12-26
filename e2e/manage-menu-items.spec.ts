@@ -1,4 +1,5 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, type Page } from "@playwright/test";
+import { test } from "./support/test";
 import { Cleanup } from "./support/invites";
 import { clientFor, loginPos } from "./support/staff";
 import {

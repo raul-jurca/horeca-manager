@@ -3,6 +3,7 @@
 import type { OrderLine, TenantMoneyFormat, TenantRole } from "@repo/shared";
 import { useId } from "react";
 import { Badge, Button, CheckIcon, ClockIcon, cn, type BadgeTone } from "@/components/ui";
+import { pwaCopy } from "@/lib/copy/pwa";
 import { formatMoney } from "@/lib/format/money";
 import { allowedActions } from "@/lib/domain/line-status";
 import { LINE_STATUS_LABELS } from "./order-rules";
@@ -15,6 +16,9 @@ const STATUS_TONES: Record<OrderLine["status"], BadgeTone> = {
   served: "neutral",
   voided: "danger",
 };
+
+/** The id of the one visible "Needs a connection" hint of the order panel, which disabled controls point at. */
+export const NEEDS_CONNECTION_ID = "needs-connection-hint";
 
 export type OrderLineHandlers = {
   /** `delta` is +1 or -1; the screen resolves it against the latest line. */
@@ -36,12 +40,18 @@ export function OrderLineRow({
   role,
   orderOpen,
   handlers,
+  pending = false,
+  offline = false,
 }: {
   line: OrderLine;
   format: TenantMoneyFormat;
   role: TenantRole;
   orderOpen: boolean;
   handlers: OrderLineHandlers;
+  /** The line (or a change to it) is only in the offline queue (spec 007 AC 33): "Not sent". */
+  pending?: boolean;
+  /** The device is offline: Served and Void need a connection. */
+  offline?: boolean;
 }) {
   const noteId = useId();
   const actions = orderOpen ? allowedActions(line, role) : [];
@@ -63,18 +73,25 @@ export function OrderLineRow({
             {formatMoney(line.unit_price_minor * line.quantity, format, line.currency)}
           </p>
         </div>
-        <Badge
-          tone={STATUS_TONES[line.status]}
-          icon={
-            line.status === "ready" ? (
-              <CheckIcon size={14} />
-            ) : line.status === "preparing" ? (
-              <ClockIcon size={14} />
-            ) : undefined
-          }
-        >
-          {LINE_STATUS_LABELS[line.status]}
-        </Badge>
+        <div className="flex flex-wrap items-center justify-end gap-1.5">
+          {pending ? (
+            <Badge tone="warning" icon={<ClockIcon size={14} />}>
+              {pwaCopy.offline.notSent}
+            </Badge>
+          ) : null}
+          <Badge
+            tone={STATUS_TONES[line.status]}
+            icon={
+              line.status === "ready" ? (
+                <CheckIcon size={14} />
+              ) : line.status === "preparing" ? (
+                <ClockIcon size={14} />
+              ) : undefined
+            }
+          >
+            {LINE_STATUS_LABELS[line.status]}
+          </Badge>
+        </div>
       </div>
 
       {voided && line.void_reason ? (
@@ -142,12 +159,24 @@ export function OrderLineRow({
       {actions.includes("served") || actions.includes("void") ? (
         <div className="flex flex-wrap gap-2">
           {actions.includes("served") ? (
-            <Button variant="outline" size="sm" onClick={() => handlers.onServed(line)}>
+            <Button
+              variant="outline"
+              size="sm"
+              disabled={offline}
+              aria-describedby={offline ? NEEDS_CONNECTION_ID : undefined}
+              onClick={() => handlers.onServed(line)}
+            >
               Served
             </Button>
           ) : null}
           {actions.includes("void") ? (
-            <Button variant="outline" size="sm" onClick={() => handlers.onVoid(line)}>
+            <Button
+              variant="outline"
+              size="sm"
+              disabled={offline}
+              aria-describedby={offline ? NEEDS_CONNECTION_ID : undefined}
+              onClick={() => handlers.onVoid(line)}
+            >
               Void
             </Button>
           ) : null}

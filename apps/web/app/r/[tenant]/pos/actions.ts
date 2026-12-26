@@ -51,6 +51,8 @@ export async function openOrder(slug: string, input: unknown): Promise<PosAction
         p_tenant_id: tenantId,
         p_table_id: input.table_id,
         ...(input.guest_count === undefined ? {} : { p_guest_count: input.guest_count }),
+        // The offline queue's key (spec 007 AC 34); omitted online, so the table's open order is returned as before.
+        ...(input.client_key === undefined ? {} : { p_client_key: input.client_key }),
       }),
   });
 }

@@ -1043,6 +1043,56 @@ Locally, the connection string is `postgresql://postgres:postgres@127.0.0.1:5432
 - The `db` job of CI runs the same script once against the local stack and checks that the two
   jobs that log their runs wrote a row.
 
+## PWA and offline orders (phase 11)
+
+The POS installs as an app and keeps taking orders when the Wi-Fi drops (spec 007, part 007d). The
+design is in [ADR 0023](docs/adr/0023-offline-order-queue-and-service-worker.md).
+
+### Install the POS
+
+- **Chrome, Edge, Android.** When the browser offers it, the POS and `/manage` headers show
+  "Install app".
+- **iPad Safari.** The header shows "Add to Home Screen", with the Share hint.
+- **iPhone, for guests.** Web Push on iPhone works only for an app on the Home Screen. When the
+  server has push keys, the queue live page tells the guest to tap Share, then Add to Home Screen,
+  and open the page from there. Opened from the Home Screen, "Notify me" appears as usual.
+- The manifest is `/r/<restaurant>/manifest.webmanifest` (`/manifest.webmanifest` on the
+  restaurant's subdomain). It starts at the POS. Its colours come from `docs/design/tokens.json`.
+  A guest has a manifest of their own per queue place, never cached, and it ends with the place.
+
+### What offline does
+
+A waiter whose tablet loses the connection, on a table map or an order screen already open, can:
+
+- open an order on a free table, add items, change a quantity or note, remove a draft item and
+  send the order.
+
+The header says "Offline: N changes not sent". Queued items show "Not sent", a queued send shows
+"Not sent to the kitchen yet" and a table opened offline shows "Opening…". The changes are kept in
+the browser (IndexedDB), per user and restaurant, at most 200 for at most 12 hours. When the
+connection is back they are sent in order, once each. A change the server refuses, such as an item
+a manager turned off, or a table another device opened meanwhile, waits under "Needs attention"
+with Retry and Discard (and "Add to that order" for a table opened elsewhere). Nothing is dropped
+silently.
+
+### What offline does not do
+
+- Bill, payments, split, close, cancel, void, moving tables, guest count, the kitchen display's
+  status changes, reservations and the queue need a connection ("Needs a connection").
+- A device that is offline when the app starts shows `/offline.html`. Load the table first.
+- Guest pages and `/manage` never queue anything.
+- Another user on the same tablet never sends your changes. Signing out asks first and deletes
+  them.
+
+### The service worker
+
+`public/sw.js` sits at `/`, so it sees every request of the origin. Its fetch handler acts only on
+`/_next/static/*`, the icons and `/offline.html` (cache-first), and on a restaurant's `/pos` and
+`/manage` pages and the queue live page (network, then `/offline.html` when the device is offline).
+Everything else passes through untouched. It stores no HTML, no data and nothing with
+`Cache-Control: no-store`, so a page cannot outlive a sign-out. It registers in production builds
+only. The Vitest tests for the policy include a public path.
+
 ## Architecture
 
 ```mermaid

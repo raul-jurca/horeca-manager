@@ -54,6 +54,8 @@ export type PosMapTable = Pick<
   "id" | "label" | "seats" | "shape" | "width" | "height" | "pos_x" | "pos_y"
 > & {
   order: PosOrderSummary | null;
+  /** The order is only a queued open item on this device (spec 007 AC 33): the map says "Opening…". Never from the server. */
+  opening?: boolean;
 };
 
 /** Scenery drawn under the tables (bar counter, wall, entrance). Never holds an order. */

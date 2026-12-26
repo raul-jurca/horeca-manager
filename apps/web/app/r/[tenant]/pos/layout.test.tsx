@@ -34,6 +34,8 @@ vi.mock("@/components/staff/StaffHeader", () => ({
 import { DemoPlanSwitch } from "@/components/staff/DemoPlanSwitch";
 import { PlanListener } from "@/components/staff/PlanListener";
 import { StaffHeader } from "@/components/staff/StaffHeader";
+import { OfflineGate } from "@/components/pos/offline/OfflineGate";
+import { OfflineController } from "@/components/pos/offline/OfflineProvider";
 
 type LayoutModule = {
   default: (props: {
@@ -156,7 +158,19 @@ describe("PosLayout", () => {
       displayName: "Andrei Popa",
       role: "waiter",
       features: ["pos"],
+      offlineScope: { tenantId: "t-1", userId: "u-1" },
     });
+  });
+
+  it("mounts the offline queue of this user beside the page, never around it (spec 007 AC 32)", async () => {
+    const { kids } = parts(await render());
+    expect(kids.find((k) => k.type === OfflineController)?.props).toEqual({
+      slug: "bistro",
+      tenantId: "t-1",
+      userId: "u-1",
+      loginHref: "/r/bistro/login?next=%2Fpos",
+    });
+    expect(kids.find((k) => k.type === OfflineGate)?.props).toEqual({ targetId: "pos-main" });
   });
 
   it("mounts the plan listener for the tenant, and the plan dropdown only on the demo tenant", async () => {
@@ -193,10 +207,10 @@ describe("PosLayout", () => {
     expect(demo.header.props).toMatchObject({ role: "kitchen" });
   });
 
-  it("renders the children inside a <main>", async () => {
+  it("renders the children directly inside the <main> the offline gate marks", async () => {
     const { main } = parts(await render());
     expect(main.type).toBe("main");
-    expect((main.props as { children: unknown }).children).toBe(child);
+    expect(main.props).toMatchObject({ id: "pos-main", children: child });
   });
 
   it.each([

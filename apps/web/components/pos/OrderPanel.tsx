@@ -8,12 +8,14 @@ import {
   EmptyState,
   Notice,
   PendingButton,
+  ClockIcon,
   ReceiptIcon,
   UserIcon,
   buttonClasses,
 } from "@/components/ui";
 import { BILL_COPY } from "@/lib/copy/pos";
-import { OrderLineRow, type OrderLineHandlers } from "./OrderLineRow";
+import { pwaCopy } from "@/lib/copy/pwa";
+import { NEEDS_CONNECTION_ID, OrderLineRow, type OrderLineHandlers } from "./OrderLineRow";
 import { orderControls } from "./order-rules";
 import { pluralize } from "./table-view";
 
@@ -38,6 +40,9 @@ export function OrderPanel({
   sending = false,
   handlers,
   billHref,
+  offline = false,
+  pendingLineIds,
+  sendQueued = false,
 }: {
   order: Order;
   lines: OrderLine[];
@@ -49,8 +54,15 @@ export function OrderPanel({
   handlers: OrderPanelHandlers;
   /** The bill screen of this order; every role may open it (a host reads it only). */
   billHref?: string;
+  /** The device is offline (spec 007 AC 31): only lines and Send work; the rest says "Needs a connection". */
+  offline?: boolean;
+  /** Lines with a change that is only in the offline queue: "Not sent". */
+  pendingLineIds?: ReadonlySet<string>;
+  /** A send is queued: the drafts are not at the kitchen yet. */
+  sendQueued?: boolean;
 }) {
   const c = orderControls(role, order, lines);
+  const hint = offline ? NEEDS_CONNECTION_ID : undefined;
   return (
     <section
       aria-label="Order"
@@ -65,7 +77,8 @@ export function OrderPanel({
                 variant="outline"
                 size="icon"
                 aria-label="Fewer guests"
-                disabled={order.guest_count <= 1}
+                aria-describedby={hint}
+                disabled={offline || order.guest_count <= 1}
                 onClick={() => handlers.onGuests(-1)}
               >
                 −
@@ -77,7 +90,8 @@ export function OrderPanel({
                 variant="outline"
                 size="icon"
                 aria-label="More guests"
-                disabled={order.guest_count >= 99}
+                aria-describedby={hint}
+                disabled={offline || order.guest_count >= 99}
                 onClick={() => handlers.onGuests(1)}
               >
                 +
@@ -93,6 +107,12 @@ export function OrderPanel({
           </Badge>
         ) : null}
       </div>
+
+      {offline && c.canWrite ? (
+        <p id={NEEDS_CONNECTION_ID} className="text-body-sm text-ink-muted">
+          {pwaCopy.offline.needsConnection}: bill, guests, cancel, served and void.
+        </p>
+      ) : null}
 
       {c.roleReadOnly ? (
         <Notice tone="info">View only. Your role cannot change orders.</Notice>
@@ -115,15 +135,23 @@ export function OrderPanel({
               role={role}
               orderOpen={order.status === "open"}
               handlers={handlers}
+              pending={pendingLineIds?.has(line.id) ?? false}
+              offline={offline}
             />
           ))}
         </ul>
       )}
 
       {billHref && order.status === "open" ? (
-        <Link href={billHref} className={buttonClasses({ variant: "outline", size: "md" })}>
-          <ReceiptIcon size={18} /> {BILL_COPY.openBill}
-        </Link>
+        offline ? (
+          <Button variant="outline" size="md" disabled aria-describedby={hint}>
+            <ReceiptIcon size={18} /> {BILL_COPY.openBill}
+          </Button>
+        ) : (
+          <Link href={billHref} className={buttonClasses({ variant: "outline", size: "md" })}>
+            <ReceiptIcon size={18} /> {BILL_COPY.openBill}
+          </Link>
+        )
       ) : null}
 
       {c.canWrite ? (
@@ -133,21 +161,40 @@ export function OrderPanel({
               {pluralize(c.draftCount, "item")} not sent yet
             </p>
           ) : null}
+          {sendQueued ? (
+            <p>
+              <Badge tone="warning" icon={<ClockIcon size={14} />}>
+                {pwaCopy.offline.notSentToKitchen}
+              </Badge>
+            </p>
+          ) : null}
           <PendingButton
             size="lg"
             pending={sending}
             pendingLabel="Sending…"
-            disabled={!c.canSend || busy}
+            disabled={!c.canSend || busy || sendQueued}
             onClick={handlers.onSend}
           >
             Send
           </PendingButton>
           <div className="flex flex-wrap gap-2">
-            <Button variant="outline" size="sm" disabled={busy} onClick={handlers.onToggleBill}>
+            <Button
+              variant="outline"
+              size="sm"
+              disabled={busy || offline}
+              aria-describedby={hint}
+              onClick={handlers.onToggleBill}
+            >
               {c.billRequested ? "Undo bill request" : "Bill requested"}
             </Button>
             {c.canCancel ? (
-              <Button variant="outline" size="sm" onClick={handlers.onCancel}>
+              <Button
+                variant="outline"
+                size="sm"
+                disabled={offline}
+                aria-describedby={hint}
+                onClick={handlers.onCancel}
+              >
                 Cancel order
               </Button>
             ) : null}

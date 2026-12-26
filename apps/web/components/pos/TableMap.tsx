@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { getPosSnapshotAction } from "@/app/r/[tenant]/pos/actions";
 import { getReservedBadgesAction } from "@/app/r/[tenant]/pos/reservations/actions";
 import { reservedTimes } from "@/lib/domain/reservations/staff-view";
@@ -8,10 +8,14 @@ import { ReservedBadgeSync } from "./ReservedBadgeSync";
 import { AlertIcon, Badge, CheckIcon, EmptyState, Notice, cn } from "@/components/ui";
 import { formatElapsed } from "@/lib/format/duration";
 import { posCopy } from "@/lib/copy/pos";
+import { isNetworkError } from "@/lib/offline/network";
+import { withOpening } from "@/lib/offline/overlay";
+import { orderRefOf } from "@/lib/offline/queue";
 import { clockOffset, elapsedSince } from "@/lib/realtime/clock";
 import { useTablesChannel } from "@/lib/realtime/use-tables-channel";
 import { useTenantChannel } from "@/lib/realtime/use-tenant-channel";
 import type { PosMapTable, PosSnapshot } from "@/lib/pos/types";
+import { useOffline } from "./offline/OfflineProvider";
 import { TableSummary } from "./TableSummary";
 import { AreaCanvas } from "./AreaCanvas";
 import { stateOfMapTable } from "./table-view";
@@ -38,9 +42,17 @@ export function TableMap({
   /** The "Reserved 20:30" badges (table id -> time), kept live. Undefined without the reservations feature. */
   reservations?: { initial: Readonly<Record<string, string>>; timezone: string };
 }) {
-  const [snapshot, setSnapshot] = useState(initial);
+  const offline = useOffline();
+  const offlineRef = useRef(offline);
+  useEffect(() => {
+    offlineRef.current = offline;
+  });
+  const [fetched, setSnapshot] = useState(initial);
+  // Free tables with a queued open item show as "Opening…" (spec 007 AC 33).
+  const snapshot = useMemo(() => withOpening(fetched, offline.items), [fetched, offline.items]);
   const [offset, setOffset] = useState(() => clockOffset(initial.serverTime, Date.now()));
   const [error, setError] = useState<string | null>(null);
+  const [queueError, setQueueError] = useState<string | null>(null);
   const [reservedAt, setReservedAt] = useState(reservations?.initial);
   const [areaId, setAreaId] = useState<string | null>(null);
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -52,8 +64,10 @@ export function TableMap({
     let res: Awaited<ReturnType<typeof getPosSnapshotAction>>;
     try {
       res = await getPosSnapshotAction(slug);
-    } catch {
-      if (id === requestId.current) setError(posCopy.genericError);
+    } catch (e) {
+      // The network failing is "offline" (the banner says so), not an error of the map: it keeps what it shows.
+      if (isNetworkError(e)) offlineRef.current.reportNetworkFailure();
+      else if (id === requestId.current) setError(posCopy.genericError);
       return;
     }
     if (id !== requestId.current) return; // a newer reload is in flight or done
@@ -65,6 +79,28 @@ export function TableMap({
       setError(res.error.message);
     }
   }, [slug]);
+
+  // A change replay sent: the map shows the server's data again.
+  const replayedAt = offline.replayedAt;
+  useEffect(() => {
+    if (replayedAt === 0) return;
+    const t = setTimeout(() => void reload(), 0);
+    return () => clearTimeout(t);
+  }, [replayedAt, reload]);
+
+  // Offline, on a free table (spec 007 AC 31): the open item is queued; the order screen can't load without a connection.
+  async function openOffline(table: PosMapTable) {
+    const key = crypto.randomUUID();
+    const res = await offline.enqueue({
+      key,
+      action: "openOrder",
+      input: { table_id: table.id, guest_count: Math.min(table.seats, 99) },
+      tableId: table.id,
+      tableLabel: table.label,
+      orderRef: orderRefOf.key(key),
+    });
+    setQueueError(res.ok ? null : res.message);
+  }
 
   const status = useTenantChannel({
     tenantId: snapshot.tenantId,
@@ -139,6 +175,7 @@ export function TableMap({
       </div>
 
       {error ? <Notice tone="danger">{error}</Notice> : null}
+      {queueError ? <Notice tone="danger">{queueError}</Notice> : null}
 
       {tableCount === 0 ? (
         <EmptyState title={posCopy.noTablesTitle} text={posCopy.noTablesBody} as="p" />
@@ -163,6 +200,8 @@ export function TableMap({
             elapsed={selected ? elapsedLabel(selected) : null}
             orderHref={selected ? `${tablesHref}/${selected.id}` : null}
             readOnly={readOnly}
+            connected={offline.online || !offline.enabled}
+            onOpenOffline={selected ? () => void openOffline(selected) : undefined}
             reservedAt={selected ? (reservedAt?.[selected.id] ?? null) : null}
             onClose={() => setSelectedId(null)}
           />

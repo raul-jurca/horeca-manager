@@ -162,7 +162,7 @@ select is(pg_temp.err(format($$select public.reservation_cancel('a0000000-0000-0
 select pg_temp.act_pg();
 select is((select count(*)::int from public.reservation_events where reservation_id = pg_temp.k('d_cancel') and action = 'cancelled'), 1, 'cancel again: no second event');
 
--- backfill: the statement of migration 20270114000000 on rows with events (and one without)
+-- backfill: a COPY of the statement of migration 20270114000000 (keep the two in sync) on rows with events (and one without)
 select pg_temp.res('bf_two', 'cancelled', interval '0 hours');
 select pg_temp.res('bf_none', 'declined', interval '0 hours');
 insert into public.reservation_events (tenant_id, reservation_id, actor, action, at) values
@@ -287,7 +287,7 @@ values ('a0000000-0000-0000-0029-0000000000f1', 'a0000000-0000-0000-0029-0000000
 insert into public.notifications (id, tenant_id, queue_entry_id, channel, recipient, template, status)
 values ('a0000000-0000-0000-0029-0000000000f2', 'a0000000-0000-0000-0029-000000000001', pg_temp.k('qs22'), 'push', 'push', 'queue_called', 'queued');
 
-select is(private.erase_guest_data(), '{"reservations": 1, "queue_entries": 0, "notifications": 7}'::jsonb, 'the next run: the booking with the reason, and the outbox rows');
+select is(private.erase_guest_data(), '{"reservations": 1, "queue_entries": 0, "notifications": 8}'::jsonb, 'the next run: the booking with the reason, and the outbox rows');
 select is((select details from public.reservation_events where reservation_id = pg_temp.k('reason') and action = 'cancelled'), '{"reason_erased": true}'::jsonb, 'reason: the cancel event''s details are {"reason_erased": true}');
 select is((select details from public.reservation_events where reservation_id = pg_temp.k('reason') and action = 'changed'), (select jsonb_build_object('from_starts_at', d -> 'from_starts_at', 'to_starts_at', d -> 'to_starts_at', 'reason_erased', true) from (select details d from public.reservation_events where reservation_id = pg_temp.k('reason') and action = 'changed') x),
   'reason: the other details of an event stay');
@@ -301,7 +301,8 @@ select ok(not pg_temp.redacted('n_sending'), 'outbox: a sending message is left 
 select is((select status from public.notifications where id = pg_temp.k('n_sending')), 'sending', 'outbox: and still sending');
 select ok(pg_temp.redacted('o_sent24') and pg_temp.redacted('o_fail24') and pg_temp.redacted('o_held24') and pg_temp.redacted('o_sent24b'), 'outbox: sent, failed and held messages 23+ hours old are redacted, even when their booking has not ended');
 select ok(not pg_temp.redacted('o_sent22') and not pg_temp.redacted('o_held22'), 'outbox: at 22 hours they are kept');
-select ok(not pg_temp.redacted('o_queued24') and not pg_temp.redacted('o_sending24'), 'outbox: a queued or sending message of a booking that has not ended is not redacted');
+select ok(not pg_temp.redacted('o_queued24'), 'outbox: a queued message of a booking that has not ended is not redacted');
+select ok(pg_temp.redacted('o_sending24') and (select status from public.notifications where id = pg_temp.k('o_sending24')) = 'failed', 'outbox: a sending message 24 hours old is abandoned (deliver died): failed and redacted, whatever its booking');
 select is((select status from public.notifications where id = pg_temp.k('o_queued24')), 'queued', 'outbox: the queued one is still queued');
 select is((select (status, last_error, recipient is null, redacted_at is not null)::text from public.notifications where id = 'a0000000-0000-0000-0029-0000000000f1'), '(failed,erased,t,t)', 'outbox: a queued push row of an erased entry is failed and redacted');
 select is((select redacted_at is null from public.notifications where id = 'a0000000-0000-0000-0029-0000000000f2'), true, 'outbox: a push row of a kept entry is not');
@@ -311,12 +312,19 @@ select is(private.erase_guest_data(), '{"reservations": 0, "queue_entries": 0, "
 select is(private.erase_guest_data(), '{"reservations": 0, "queue_entries": 0, "notifications": 0}'::jsonb, 'runs: the second run erases nothing (count 0)');
 select is((select count(*)::int from public.notifications n where n.reservation_id = pg_temp.k('reason') and row_to_json(n)::text ~* '(ana|pop|example\.com|vasilescu)'), 0, 'reason: once the sending one is done, the guest''s name is in no notification at all');
 
--- skip locked: a row another transaction holds is left for the next run (simulated by an advisory-free check of the clause)
+-- a sending row 24 hours old is abandoned (deliver died after its claim): failed, erased, redacted
+select pg_temp.res('ab', 'cancelled', interval '-1 day', now() - interval '25 hours');
+select pg_temp.ntf('ab_n', pg_temp.k('ab'), 'sending', interval '24 hours');
+select pg_temp.ntf('ab_fresh', pg_temp.k('bk_future'), 'sending', interval '1 hour');
+select private.erase_guest_data();
+select is((select (status, last_error, recipient is null, redacted_at is not null)::text from public.notifications where id = pg_temp.k('ab_n')), '(failed,erased,t,t)', 'outbox: a sending row 24 hours old is abandoned, failed with erased and redacted');
+select ok(not pg_temp.redacted('ab_fresh'), 'outbox: a fresh sending row is still left alone');
+-- skip locked: pgTAP has one session, so this only proves the clause is present; the behaviour is the Postgres contract of the clause
 select ok((select pg_get_functiondef('private.redact_notifications(timestamptz,timestamptz,uuid)'::regprocedure) ~ 'for update skip locked'), 'outbox: the job takes its rows for update skip locked');
 select ok((select pg_get_functiondef('private.erase_guest_data()'::regprocedure) ~ 'for update skip locked'), 'runs: and the bookings and entries too');
 
 -- ================================================================== maintenance_runs
-select is((select count(*)::int from private.maintenance_runs where job = 'erase_guest_data'), 4, 'runs: each run wrote one maintenance_runs row');
+select is((select count(*)::int from private.maintenance_runs where job = 'erase_guest_data'), 5, 'runs: each run wrote one maintenance_runs row');
 select is((select count(*)::int from private.maintenance_runs, jsonb_each(counts) e where job = 'erase_guest_data' and jsonb_typeof(e.value) <> 'number'), 0, 'runs: the counts hold numbers only');
 select is((select array_agg(distinct e.key order by e.key) from private.maintenance_runs, jsonb_each(counts) e where job = 'erase_guest_data'), array['notifications', 'queue_entries', 'reservations'], 'runs: and only those three keys (no ids, names or tenants)');
 select is((select count(*)::int from private.maintenance_runs where finished_at < started_at), 0, 'runs: finished_at is not before started_at');

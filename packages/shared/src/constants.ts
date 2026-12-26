@@ -817,7 +817,7 @@ export const ACTIVITY_CURSOR_ID_MAX = 64;
  * `private.erase_guest_data` erases a booking or queue entry whose end is at least this many hours old, so each row is
  * gone between 23 and 24 hours after its end (spec 007 AC 2).
  */
-export const GUEST_DATA_ERASE_AFTER_HOURS = 23;
+export const GUEST_DATA_ERASE_AFTER_HOURS = 23; // equals `interval '23 hours'` in private.erase_guest_data (rate-limits.test.ts checks)
 /** The one promise of every guest-facing text: "within 24 hours after your visit". */
 export const GUEST_DATA_PROMISE_HOURS = 24;
 

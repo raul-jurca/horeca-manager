@@ -119,6 +119,9 @@ export const queueCopy = {
     off: "Off",
     working: "Turning on…",
     failed: "Notifications could not be turned on. Keep this page open instead.",
+    /** iPhone Safari allows Web Push only for a web app added to the Home Screen (spec 007 AC 27). */
+    iphoneInstall:
+      "To get a notification on iPhone, tap Share, then Add to Home Screen, and open this page from there.",
   },
   screen: {
     title: "Queue",

@@ -16,6 +16,7 @@ import {
   TopBar,
   UserIcon,
 } from "@/components/ui";
+import { InstallApp } from "@/components/pwa/InstallApp";
 import { StaffNavLinks } from "./StaffNavLinks";
 
 /**
@@ -93,6 +94,7 @@ export async function StaffHeader({
       nav={<StaffNavLinks items={items} />}
       actions={
         <>
+          <InstallApp />
           <Link
             href={accountHref}
             prefetch={inManage ? false : undefined}

@@ -254,6 +254,23 @@ describe("LiveEntry final states", () => {
   });
 });
 
+describe("LiveEntry manifest (spec 007 AC 27)", () => {
+  it("links the guest manifest and the Home Screen icon, which React hoists to the head", () => {
+    render(
+      <LiveEntry {...props({ manifestHref: `/r/bistro/queue/${TOKEN}/manifest.webmanifest` })} />,
+    );
+    expect(document.head.querySelector('link[rel="manifest"]')?.getAttribute("href")).toBe(
+      `/r/bistro/queue/${TOKEN}/manifest.webmanifest`,
+    );
+    expect(document.head.querySelector('link[rel="apple-touch-icon"]')).not.toBeNull();
+  });
+
+  it("links nothing without one", () => {
+    render(<LiveEntry {...props()} />);
+    expect(document.querySelector('link[rel="manifest"]')).toBeNull();
+  });
+});
+
 describe("LiveEntry leave", () => {
   const open = () => fireEvent.click(screen.getByRole("button", { name: "Leave the queue" }));
 
@@ -300,6 +317,45 @@ describe("LiveEntry notify me", () => {
     render(<LiveEntry {...props({ publicKey: key })} />);
     await waitFor(() => expect(!!notify()).toBe(visible));
     expect(screen.getAllByText(keepOpen).length).toBe(1); // always said: the page is the fallback
+  });
+
+  describe("on an iPhone (spec 007 AC 27)", () => {
+    const hint =
+      "To get a notification on iPhone, tap Share, then Add to Home Screen, and open this page from there.";
+    const IPHONE =
+      "Mozilla/5.0 (iPhone; CPU iPhone OS 17_4 like Mac OS X) AppleWebKit/605.1.15 Version/17.4 Mobile/15E148 Safari/604.1";
+    const realUserAgent = navigator.userAgent;
+    const setUserAgent = (value: string) =>
+      Object.defineProperty(navigator, "userAgent", { value, configurable: true });
+    afterEach(() => {
+      setUserAgent(realUserAgent);
+      delete (navigator as unknown as Record<string, unknown>).standalone;
+    });
+
+    it("replaces the button with how to install, while the page is not standalone", async () => {
+      setPushSupport("no-push-manager"); // what Safari reports outside an installed app
+      setUserAgent(IPHONE);
+      render(<LiveEntry {...props({ publicKey: "KEY" })} />);
+      expect((await screen.findByTestId("iphone-install-hint")).textContent).toBe(hint);
+      expect(notify()).toBeNull();
+    });
+
+    it("shows the push control when opened from the Home Screen", async () => {
+      setPushSupport("full");
+      setUserAgent(IPHONE);
+      Object.defineProperty(navigator, "standalone", { value: true, configurable: true });
+      render(<LiveEntry {...props({ publicKey: "KEY" })} />);
+      await waitFor(() => expect(notify()).not.toBeNull());
+      expect(screen.queryByTestId("iphone-install-hint")).toBeNull();
+    });
+
+    it("says nothing about installing where the server has no push keys", async () => {
+      setPushSupport("no-push-manager");
+      setUserAgent(IPHONE);
+      render(<LiveEntry {...props({ publicKey: null })} />);
+      expect(screen.queryByTestId("iphone-install-hint")).toBeNull();
+      expect(screen.getAllByText(keepOpen).length).toBe(1);
+    });
   });
 
   it("subscribes on tap and says so", async () => {

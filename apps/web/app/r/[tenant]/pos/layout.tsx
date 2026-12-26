@@ -6,9 +6,11 @@ import { DemoPlanSwitch } from "@/components/staff/DemoPlanSwitch";
 import { PlanListener } from "@/components/staff/PlanListener";
 import { touchMemberSeen } from "@/lib/manage/touch-seen";
 import { StaffHeader } from "@/components/staff/StaffHeader";
+import { RegisterServiceWorker } from "@/components/pwa/RegisterServiceWorker";
 import { isDemoTenant } from "@/lib/auth/demo";
 import { areaRoles } from "@/lib/domain/staff-areas";
 import { requireFeature } from "@/lib/plans/require-feature";
+import { tenantHref } from "@/lib/routing/tenant-path.server";
 
 // Reads cookies via requireFeature, so it blocks. The real 307/403 statuses come from
 // proxy.ts (gate-tenant.ts); requireFeature is the server-side authority behind it.
@@ -29,8 +31,15 @@ export default async function PosLayout({ children, params }: LayoutProps<"/r/[t
     { next: "/pos" },
   );
   await touchMemberSeen(tenant.id); // after the response: "Last active" on /manage/staff
+  const manifestHref = await tenantHref(tenant.slug, "/manifest.webmanifest");
   return (
     <>
+      {/* The staff app's manifest (spec 007 AC 26), linked by the host form of this request; React hoists these to <head>. */}
+      <link rel="manifest" href={manifestHref} />
+      <link rel="apple-touch-icon" href="/icons/icon-192.png" />
+      <meta name="mobile-web-app-capable" content="yes" />
+      <meta name="apple-mobile-web-app-capable" content="yes" />
+      <RegisterServiceWorker />
       <Suspense fallback={null}>
         <ThemeSetting />
       </Suspense>

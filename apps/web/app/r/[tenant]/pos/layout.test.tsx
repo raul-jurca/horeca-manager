@@ -22,7 +22,9 @@ vi.mock("@/lib/auth/require-member", () => ({ requireMember: m.requireMember }))
 vi.mock("@/components/pos/TableMap", () => ({ TableMap: () => null }));
 vi.mock("@/components/pos/order-rules", () => ({ roleMayWrite: () => true }));
 vi.mock("@/lib/pos/get-pos-snapshot", () => ({ getPosSnapshot: vi.fn() }));
-vi.mock("@/lib/routing/tenant-path.server", () => ({ tenantHref: vi.fn() }));
+vi.mock("@/lib/routing/tenant-path.server", () => ({
+  tenantHref: vi.fn(async (slug: string, path: string) => `/r/${slug}${path}`),
+}));
 vi.mock("@/components/staff/StaffHeader", () => ({
   StaffHeader: function StaffHeader() {
     return null;
@@ -39,6 +41,7 @@ type LayoutModule = {
     params: Promise<{ tenant: string }>;
   }) => Promise<ReactElement<{ children: (ReactElement<object> | null)[] }>>;
   instant: unknown;
+  metadata: unknown;
 };
 
 const layoutPath = "./layout";
@@ -77,6 +80,16 @@ describe("PosLayout", () => {
 
   it("opts out of instant prerendering with `instant = false`", async () => {
     expect((await loadLayout()).instant).toBe(false);
+  });
+
+  it("has a static noindex title, and links the staff manifest in the host form of the request (spec 007 AC 26)", async () => {
+    expect((await loadLayout()).metadata).toMatchObject({ title: "POS", robots: { index: false } });
+    const { kids } = parts(await render());
+    const hrefs = kids
+      .filter((k) => k.type === "link")
+      .map((k) => k.props as { rel: string; href: string });
+    expect(hrefs).toContainEqual({ rel: "manifest", href: "/r/bistro/manifest.webmanifest" });
+    expect(hrefs.map((h) => h.rel)).toContain("apple-touch-icon");
   });
 
   it("awaits connection() before requireMember", async () => {

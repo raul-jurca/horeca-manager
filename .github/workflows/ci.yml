@@ -43,9 +43,10 @@ jobs:
       - name: The e2e fixture function must never reach a migration or the production seed (spec 010 Q-M)
         run: "test -d supabase/migrations && test -f supabase/seed.sql && ! grep -rqE 'e2e_' supabase/migrations supabase/seed.sql"
       - name: Sign-up stays closed and email confirmation on (accept_invite trusts a confirmed email, spec 010)
+        # parsed as JSONC and checked as values, so a commented-out line no longer passes (spec 007 AC 38)
         run: |
-          grep -q '"enable_signup": false' supabase/config.jsonc
-          grep -q '"enable_confirmations": true' supabase/config.jsonc
+          node --test "scripts/*.test.mjs"
+          node scripts/check-supabase-config.mjs
       - run: pnpm format:check
       - run: pnpm lint
       - run: pnpm typecheck
@@ -83,6 +84,18 @@ jobs:
           exit 1
       - run: pnpm db:reset
       - run: pnpm db:test
+      # The scheduled jobs of maintenance.yml, once, against the local database (spec 007 AC 16). Each psql call must
+      # succeed, and the two jobs that log their runs must have written one row each. `SKIP LOCKED` is only
+      # string-checked in pgTAP (one session), so this is the real run.
+      - name: Maintenance jobs run against the local database
+        env:
+          SUPABASE_DB_URL: postgresql://postgres:postgres@127.0.0.1:54322/postgres
+        run: |
+          scripts/maintenance.sh hourly
+          scripts/maintenance.sh nightly
+          runs="$(psql "$SUPABASE_DB_URL" -v ON_ERROR_STOP=1 -tA -c "select string_agg(distinct job, ',' order by job) from private.maintenance_runs")"
+          echo "maintenance_runs: $runs"
+          test "$runs" = "erase_guest_data,prune_expired_data"
 
   e2e:
     name: e2e

@@ -463,14 +463,20 @@ select is(pg_temp.st(format($$select * from public.requests_assign(pg_temp.tn('A
 select is(pg_temp.st(format($$select * from public.requests_assign(pg_temp.tn('A'), %L, null, 1)$$, pg_temp.g('r2'))), '22023', 'assign: no assignee is invalid_input');
 select is(pg_temp.err(format($$select * from public.requests_assign(pg_temp.tn('A'), gen_random_uuid(), %L, 1)$$, pg_temp.u('wa2'))), 'POS10|not_found|', 'assign: an unknown request is not_found');
 select is((select (a.status || '/' || (a.assigned_to = pg_temp.u('wa2')) || '/' || a.version) from public.requests_assign(pg_temp.tn('A'), pg_temp.g('r2')::uuid, pg_temp.u('wa2'), 1) a), 'open/true/2', 'assign: names the colleague, stays open, version + 1');
-select is((select (a.status || '/' || coalesce(a.taken_by::text, '-') || '/' || (a.assigned_to = pg_temp.u('wa2'))) from public.requests_assign(pg_temp.tn('A'), pg_temp.g('r1')::uuid, pg_temp.u('wa2'), 2) a), 'open/-/true', 'assign: a taken request goes back to open with the colleague named');
+select set_config('t.r1_taken_at', (select taken_at::text from public.guest_requests where id = pg_temp.g('r1')::uuid), false);
+select is((select (a.status || '/' || (a.taken_by = pg_temp.u('wa2')) || '/' || (a.assigned_to = pg_temp.u('wa2'))) from public.requests_assign(pg_temp.tn('A'), pg_temp.g('r1')::uuid, pg_temp.u('wa2'), 2) a), 'taken/true/true', 'assign: a taken request stays taken; the colleague is now the taker and the assignee');
+select pg_temp.act_pg();
+select is((select (taken_at::text = current_setting('t.r1_taken_at')) || '/' || (reopened_at is null) from public.guest_requests where id = pg_temp.g('r1')::uuid), 'true/true', 'assign: taken_at and reopened_at are unchanged, so the 60-minute clock is not restarted');
+select is((select private.guest_request_state(status, coalesce(reopened_at, created_at), taken_at, taken_at + interval '59 minutes') || '/' || private.guest_request_state(status, coalesce(reopened_at, created_at), taken_at, taken_at + interval '61 minutes') from public.guest_requests where id = pg_temp.g('r1')::uuid), 'taken/done', 'assign: and it still ends at taken_at + 60 minutes');
+select is((select s.requests -> 0 ->> 'status' from public.guest_request_status('gr-a', pg_temp.tok('gr-a', 'T1')) s where s.requests -> 0 ->> 'kind' = 'call'), 'taken', 'assign: the guest status still reads taken ("A waiter is coming")');
+select pg_temp.act_auth('wa');
 select is(pg_temp.st(format($$select * from public.requests_assign(pg_temp.tn('A'), %L, %L, 2)$$, pg_temp.g('r1'), pg_temp.u('wa2'))), 'POS01', 'assign: a second hand-off with the old version is stale_version');
 select pg_temp.act_auth('wa2');
-select is((select t.status || '/' || coalesce(t.assigned_to::text, '-') from public.requests_take(pg_temp.tn('A'), pg_temp.g('r1')::uuid) t), 'taken/-', 'take: the assignee takes it (assigned_to is cleared)');
+select is(pg_temp.st(format($$select * from public.requests_take(pg_temp.tn('A'), %L)$$, pg_temp.g('r1'))), 'GR004', 'take: a handed-off request is already taken (by the colleague)');
 -- done
 select is(pg_temp.st(format($$select * from public.requests_done(pg_temp.tn('A'), %L, 1)$$, pg_temp.g('r1'))), 'POS01', 'done: a stale version is POS01');
 select pg_temp.act_auth('wa');
-select is((select d.status || '/' || (d.resolved_by = pg_temp.u('wa')) || '/' || (d.resolved_at is not null) from public.requests_done(pg_temp.tn('A'), pg_temp.g('r1')::uuid, 4) d), 'done/true/true', 'done: any waiter finishes a request taken by someone else; the log records who');
+select is((select d.status || '/' || (d.resolved_by = pg_temp.u('wa')) || '/' || (d.resolved_at is not null) from public.requests_done(pg_temp.tn('A'), pg_temp.g('r1')::uuid, 3) d), 'done/true/true', 'done: any waiter finishes a request taken by someone else; the log records who');
 select is((select d.status from public.requests_done(pg_temp.tn('A'), pg_temp.g('r1')::uuid, 1) d), 'done', 'done: done twice is the same answer');
 select is(pg_temp.st(format($$select * from public.requests_take(pg_temp.tn('A'), %L)$$, pg_temp.g('r1'))), 'POS02', 'take: a done request is invalid_transition');
 select pg_temp.act_pg();
@@ -631,9 +637,9 @@ select set_config('t.age2', pg_temp.mk('T5', 'call', 'taken', interval '50 minut
 select pg_temp.act_auth('wa2');
 select is((select t.status from public.requests_take(pg_temp.tn('A'), pg_temp.g('age1')::uuid) t), 'taken', 'reopen: a colleague can still take it');
 select is((select (a.status || '/' || (a.assigned_to = pg_temp.u('wa2'))) from public.requests_assign(pg_temp.tn('A'), pg_temp.g('age2')::uuid, pg_temp.u('wa2'), 1) a),
-  'open/true', 'reopen: handing an aged taken request to a colleague keeps it open, assigned');
+  'taken/true', 'reopen: handing an aged taken request to a colleague keeps it taken, assigned');
 select is((select count(*)::int from jsonb_array_elements(public.requests_inbox(pg_temp.tn('A'))->'requests') e where e->>'id' = pg_temp.g('age2')), 1, 'reopen: and it is still in the inbox');
-select is((select t.status from public.requests_take(pg_temp.tn('A'), pg_temp.g('age2')::uuid) t), 'taken', 'reopen: and takeable');
+select is(pg_temp.st(format($$select * from public.requests_take(pg_temp.tn('A'), %L)$$, pg_temp.g('age2'))), 'GR004', 'reopen: and it is not takeable again (already taken)');
 select pg_temp.act_pg();
 delete from public.guest_requests where tenant_id = pg_temp.tn('A');
 
@@ -685,7 +691,7 @@ update public.tenant_members set active = true where user_id = pg_temp.u('wa2');
 select is((select private.guest_request_state(status, coalesce(reopened_at, created_at), taken_at, now()) from public.guest_requests where id = pg_temp.g('st1')::uuid), 'expired', 'stale: and it is still expired');
 delete from public.guest_requests where tenant_id = pg_temp.tn('A');
 
--- (2) re-assigning an open request keeps its clock; handing a taken one restarts it
+-- (2) re-assigning an open request keeps its clock; so does handing a taken one off
 select set_config('t.cl1', pg_temp.mk('T5', 'call', 'open', interval '20 minutes')::text, false);
 update public.guest_requests set reopened_at = now() - interval '10 minutes' where id = pg_temp.g('cl1')::uuid;
 select set_config('t.cl2', pg_temp.mk('T6', 'call', 'taken', interval '50 minutes', interval '4 minutes')::text, false);
@@ -695,9 +701,9 @@ select is((select a.assigned_to from public.requests_assign(pg_temp.tn('A'), pg_
 select pg_temp.act_pg();
 select is((select reopened_at = now() - interval '10 minutes' from public.guest_requests where id = pg_temp.g('cl1')::uuid), true, 'clock: passing an open request back and forth does not restart its clock');
 select pg_temp.act_auth('wa');
-select is((select a.status from public.requests_assign(pg_temp.tn('A'), pg_temp.g('cl2')::uuid, pg_temp.u('wa2'), 1) a), 'open', 'clock: a taken request handed off returns to open');
+select is((select a.status from public.requests_assign(pg_temp.tn('A'), pg_temp.g('cl2')::uuid, pg_temp.u('wa2'), 1) a), 'taken', 'clock: a taken request handed off stays taken');
 select pg_temp.act_pg();
-select is((select reopened_at = now() from public.guest_requests where id = pg_temp.g('cl2')::uuid), true, 'clock: and only then the clock restarts');
+select is((select reopened_at is null and taken_at = now() - interval '4 minutes' from public.guest_requests where id = pg_temp.g('cl2')::uuid), true, 'clock: and its clock does not restart');
 delete from public.guest_requests where tenant_id = pg_temp.tn('A');
 
 -- ================================================================== 16. manage: table codes (AC 4, 5)

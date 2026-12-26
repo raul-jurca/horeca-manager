@@ -6,6 +6,8 @@ export type StaffNavItem = {
   href: string;
   label: string;
   icon?: ReactNode;
+  /** After the label: a count badge (spec 008). Provide its own accessible name. */
+  badge?: ReactNode;
   /** `false` turns the link prefetch off (default: Next.js decides). */
   prefetch?: boolean;
 };
@@ -28,7 +30,7 @@ export function StaffNav({
       aria-label={label}
       className="max-w-full overflow-x-auto rounded-pill border border-line bg-surface p-2"
     >
-      <ul className="flex items-center gap-1">
+      <ul className="flex items-center gap-0.5">
         {items.map((item) => {
           const active = item.href === current;
           return (
@@ -38,7 +40,7 @@ export function StaffNav({
                 prefetch={item.prefetch}
                 aria-current={active ? "page" : undefined}
                 className={cn(
-                  "inline-flex min-h-11 items-center gap-2 rounded-pill px-4 text-body font-medium",
+                  "relative inline-flex min-h-11 items-center gap-1.5 rounded-pill px-2.5 text-body font-medium",
                   "focus-ring",
                   active
                     ? "bg-ink font-semibold text-canvas"
@@ -47,6 +49,7 @@ export function StaffNav({
               >
                 {item.icon}
                 {item.label}
+                {item.badge}
               </Link>
             </li>
           );
@@ -67,7 +70,7 @@ export function TopBar({
   actions?: ReactNode;
 }) {
   return (
-    <header className="flex flex-wrap items-center gap-x-6 gap-y-3 border-b border-line bg-canvas px-6 py-4">
+    <header className="flex flex-wrap items-center gap-x-4 gap-y-3 border-b border-line bg-canvas px-6 py-4">
       <p className="flex-1 font-serif text-3xl leading-10 text-ink">{title}</p>
       {nav}
       <div className="flex flex-1 items-center justify-end gap-3">{actions}</div>

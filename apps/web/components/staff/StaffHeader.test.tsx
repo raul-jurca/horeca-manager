@@ -1,9 +1,10 @@
 // @vitest-environment jsdom
-import { render, screen } from "@testing-library/react";
+import { cleanup, render, screen } from "@testing-library/react";
 import type { ReactElement } from "react";
 import type { Feature } from "@repo/shared";
 import { describe, expect, it, vi } from "vitest";
 
+vi.mock("@/app/r/[tenant]/pos/requests/actions", () => ({ getRequestsSummaryAction: vi.fn() }));
 vi.mock("@/app/r/[tenant]/login/actions", () => ({ signOut: vi.fn() }));
 vi.mock("next/navigation", () => ({ usePathname: () => "/r/bistro/pos" }));
 vi.mock("@/lib/routing/tenant-path.server", () => ({
@@ -95,6 +96,27 @@ describe("StaffHeader", () => {
     expect(screen.getByRole("link", { name: "Queue" }).getAttribute("href")).toBe(
       "/r/bistro/pos/queue",
     );
+  });
+
+  it("shows To resolve to waiter and manager with guest_requests, after Queue (spec 008 AC 17)", async () => {
+    await setup("manager", [...FULL, "queue", "guest_requests"]);
+    expect(names().slice(4, 6)).toEqual(["Queue", "To resolve"]);
+    expect(screen.getByRole("link", { name: "To resolve" }).getAttribute("href")).toBe(
+      "/r/bistro/pos/requests",
+    );
+  });
+
+  it("shows To resolve to a waiter", async () => {
+    await setup("waiter", [...FULL, "guest_requests"]);
+    expect(screen.getByRole("link", { name: "To resolve" })).toBeTruthy();
+  });
+
+  it("never shows To resolve to a host, and not without the guest_requests feature", async () => {
+    await setup("host", [...FULL, "guest_requests"]);
+    expect(screen.queryByRole("link", { name: "To resolve" })).toBeNull();
+    cleanup();
+    await setup("waiter", FULL);
+    expect(screen.queryByRole("link", { name: "To resolve" })).toBeNull();
   });
 
   it("hides Queue on a plan without the queue feature", async () => {

@@ -1,11 +1,14 @@
 "use client";
 
+import Link from "next/link";
 import { useLayoutEffect, useMemo, useRef, useState } from "react";
-import { cn } from "@/components/ui";
+import { BellIcon, cn } from "@/components/ui";
+import { requestsCopy } from "@/lib/copy/requests";
 import {
   MAP_BOTTOM_GAP_PX,
   MAP_VIEWPORT_TABLET,
   MIN_MAP_HEIGHT_PX,
+  callingMarkerPlacement,
   computeMapLayout,
   mapFitViewport,
   type Rect,
@@ -56,6 +59,7 @@ export function AreaCanvas({
   onSelect,
   elapsedLabel,
   reservedAt,
+  calling,
 }: {
   area: PosMapArea;
   selectedId: string | null;
@@ -63,6 +67,11 @@ export function AreaCanvas({
   elapsedLabel: (t: PosMapTable) => string | null;
   /** Table id -> "HH:MM" of a booking starting soon on it. Absent without the reservations feature. */
   reservedAt?: Readonly<Record<string, string>>;
+  /**
+   * Spec 008 AC 26: tables with an open guest call or extras request get a "Calling" marker (icon and word) that links
+   * to the inbox at that table. `href(tableId)` is the inbox URL. Absent without the feature or the role.
+   */
+  calling?: { ids: ReadonlySet<string>; href: (tableId: string) => string };
 }) {
   const holder = useRef<HTMLDivElement>(null);
   const [viewport, setViewport] = useState<Size>(MAP_VIEWPORT_TABLET);
@@ -137,7 +146,55 @@ export function AreaCanvas({
             onSelect={onSelect}
           />
         ))}
+        {calling
+          ? ordered
+              .filter((t) => calling.ids.has(t.id))
+              .map((t) => (
+                <CallingMarker
+                  key={t.id}
+                  label={t.label}
+                  at={callingMarkerPlacement(
+                    boxes.get(t.id)!.hit,
+                    ordered.filter((o) => o.id !== t.id).map((o) => boxes.get(o.id)!.hit),
+                  )}
+                  href={calling.href(t.id)}
+                />
+              ))
+          : null}
       </div>
+    </div>
+  );
+}
+
+/**
+ * The "Calling" marker: a link hung just below the tile (so it covers neither the seat count nor the state row), or
+ * along the tile's bottom edge when another table sits right under it (`callingMarkerPlacement`), at least 44 px high, separate from the tile's own button (a link cannot sit inside a button). It always shows the bell
+ * and the word "Calling": colour is never the only signal, and nobody has to know what the icon means.
+ */
+function CallingMarker({
+  label,
+  at,
+  href,
+}: {
+  label: string;
+  at: { x: number; y: number; placement: "below" | "inside" };
+  href: string;
+}) {
+  return (
+    <div
+      style={{ left: at.x, top: at.y }}
+      data-placement={at.placement}
+      className="pointer-events-none absolute z-10 flex"
+    >
+      <Link
+        href={href}
+        data-testid="calling-marker"
+        aria-label={requestsCopy.calling.link(label)}
+        className="pointer-events-auto flex min-h-11 min-w-11 items-center justify-center gap-1 whitespace-nowrap rounded-md border-2 border-table-attention bg-danger-soft px-2 text-label font-semibold text-danger-ink focus-ring"
+      >
+        <BellIcon size={16} className="shrink-0" />
+        <span>{requestsCopy.calling.word}</span>
+      </Link>
     </div>
   );
 }

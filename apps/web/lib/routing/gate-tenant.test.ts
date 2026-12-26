@@ -562,6 +562,7 @@ describe("kitchen on /pos (spec 006 AC 28)", () => {
     "/r/bistro/pos/orders",
     "/r/bistro/pos/reservations",
     "/r/bistro/pos/queue",
+    "/r/bistro/pos/requests",
     "/r/bistro/pos/%74ables",
     "/r/bistro/pos/kitchen/..%2Ftables",
     "/r/bistro/pos/kitchen/..%2F..%2Fpos",
@@ -582,5 +583,51 @@ describe("kitchen on /pos (spec 006 AC 28)", () => {
       session({ user: { id: "u1" }, role: "kitchen", plan: "menu" }),
     );
     expect(denied(res)).toContain("not-in-plan");
+  });
+});
+
+describe("/pos/requests, the To resolve inbox (spec 008 AC 17, 27)", () => {
+  const gate = (path: string, role: string, plan: "menu" | "service" | "full" = "full") =>
+    gateTenantRequest(req(path), session({ user: { id: "u1" }, role, plan }));
+  const rewrittenTo = (res: Response | null) =>
+    res?.headers.get("x-middleware-rewrite")
+      ? new URL(res.headers.get("x-middleware-rewrite")!).pathname
+      : null;
+
+  it.each(["owner", "manager", "waiter"])("lets a %s of a Full plan open it", async (role) => {
+    expect(await gate("/r/bistro/pos/requests", role)).toBeNull();
+    expect(await gate("/r/bistro/pos/requests/x", role)).toBeNull();
+  });
+
+  it.each([
+    "/r/bistro/pos/requests",
+    "/r/bistro/pos/requests/",
+    "/r/bistro/pos/requests.rsc",
+    "/r/bistro/pos/%72equests",
+    "/r/bistro/pos/%2572equests",
+    "/r/bistro/pos/tables/../requests",
+    "/r/bistro/pos//requests",
+  ])("403 for a host on %s", async (p) => {
+    expect(rewrittenTo(await gate(p, "host"))?.replace(/\/$/, "")).toBe("/r/bistro/access-denied");
+  });
+
+  it("is Not in your plan for a plan without guest_requests, whatever the role", async () => {
+    for (const plan of ["menu", "service"] as const) {
+      expect(rewrittenTo(await gate("/r/bistro/pos/requests", "waiter", plan))).toBe(
+        "/r/bistro/not-in-plan/guest_requests",
+      );
+    }
+  });
+
+  it("does not narrow the host elsewhere on /pos", async () => {
+    for (const p of ["/r/bistro/pos", "/r/bistro/pos/tables", "/r/bistro/pos/orders"]) {
+      expect(await gate(p, "host")).toBeNull();
+    }
+  });
+
+  it("asks a signed-out visitor to sign in", async () => {
+    const res = await gateTenantRequest(req("/r/bistro/pos/requests"), noCookie());
+    expect(res?.status).toBe(307);
+    expect(res?.headers.get("location")).toContain("/login");
   });
 });

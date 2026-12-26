@@ -181,3 +181,28 @@ export const WIDE_TABLE_PX = 112;
 export function tableDensity(drawn: Pick<Rect, "width">): "wide" | "compact" {
   return drawn.width >= WIDE_TABLE_PX ? "wide" : "compact";
 }
+
+/** The "Calling" marker's footprint: bell, the word "Calling" and padding (a touch target 44 px high). */
+export const CALLING_MARKER = { width: 92, height: 44 } as const;
+
+/**
+ * Where a table's "Calling" marker goes (spec 008 AC 26): hung just below the tile, so it covers neither the seat
+ * count nor the state row. When another table's hit area sits in that space (rows with no free row between them) it
+ * goes inside the tile's own footprint instead, along its bottom edge, which still leaves the label and seat count
+ * visible. `others` are the other tables' hit areas.
+ */
+export function callingMarkerPlacement(
+  hit: Rect,
+  others: readonly Rect[],
+): { x: number; y: number; placement: "below" | "inside" } {
+  const below = {
+    x: hit.x,
+    y: hit.y + hit.height,
+    width: Math.max(CALLING_MARKER.width, hit.width),
+    height: CALLING_MARKER.height,
+  };
+  if (!others.some((o) => rectsOverlap(below, o))) {
+    return { x: below.x, y: below.y, placement: "below" };
+  }
+  return { x: hit.x, y: hit.y + hit.height - CALLING_MARKER.height, placement: "inside" };
+}

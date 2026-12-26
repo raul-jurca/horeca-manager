@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { getPosSnapshotAction } from "@/app/r/[tenant]/pos/actions";
 import { getReservedBadgesAction } from "@/app/r/[tenant]/pos/reservations/actions";
 import { reservedTimes } from "@/lib/domain/reservations/staff-view";
+import type { RequestsSummary } from "@/lib/requests/types";
 import { ReservedBadgeSync } from "./ReservedBadgeSync";
 import { AlertIcon, Badge, CheckIcon, EmptyState, Notice, cn } from "@/components/ui";
 import { formatElapsed } from "@/lib/format/duration";
@@ -19,6 +20,7 @@ import { useOffline } from "./offline/OfflineProvider";
 import { TableSummary } from "./TableSummary";
 import { AreaCanvas } from "./AreaCanvas";
 import { stateOfMapTable } from "./table-view";
+import { useCallingTables } from "./use-calling-tables";
 import { useNow } from "./use-now";
 
 /**
@@ -33,6 +35,7 @@ export function TableMap({
   tablesHref,
   readOnly = false,
   reservations,
+  requests,
 }: {
   slug: string;
   initial: PosSnapshot;
@@ -41,6 +44,11 @@ export function TableMap({
   readOnly?: boolean;
   /** The "Reserved 20:30" badges (table id -> time), kept live. Undefined without the reservations feature. */
   reservations?: { initial: Readonly<Record<string, string>>; timezone: string };
+  /**
+   * Spec 008 AC 26: the "Calling" markers. `initial` is the page's read; `href` is the inbox URL (the marker adds
+   * `?table=<id>`). Undefined for a role or plan without the inbox.
+   */
+  requests?: { initial: RequestsSummary; href: string };
 }) {
   const offline = useOffline();
   const offlineRef = useRef(offline);
@@ -57,6 +65,7 @@ export function TableMap({
   const [areaId, setAreaId] = useState<string | null>(null);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const now = useNow();
+  const callingIds = useCallingTables(slug, requests?.initial ?? null);
   const requestId = useRef(0);
 
   const reload = useCallback(async () => {
@@ -189,6 +198,14 @@ export function TableMap({
                 onSelect={setSelectedId}
                 elapsedLabel={elapsedLabel}
                 reservedAt={reservedAt}
+                calling={
+                  requests
+                    ? {
+                        ids: callingIds,
+                        href: (id) => `${requests.href}?table=${encodeURIComponent(id)}`,
+                      }
+                    : undefined
+                }
               />
             ) : (
               <EmptyState title={posCopy.noTablesInArea} as="p" />

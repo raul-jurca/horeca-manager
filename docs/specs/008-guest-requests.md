@@ -222,6 +222,10 @@ or hands it to a colleague. The guest sees on their phone that someone is coming
       an inactive member or any other role is refused with `GR007 invalid_assignee`. The
       new assignee sees it at the top of **Only my tables**. Handing off does not notify anyone else in this
       phase (no staff push; see "Out of scope").
+      - Clarification (product owner, 2026-12-26): a hand-off of a taken request keeps it taken,
+        reassigned to the colleague, with the same 60-minute clock; the guest keeps seeing
+        "A waiter is coming". (Handing off an open request keeps it open, assigned, with its
+        clock unchanged. Migration `20270116000600`.)
     - Take, hand-off and done are recorded only on the row (`taken_by`, `assigned_to`,
       `resolved_by`; null means the system). There is no new event source in the 006f
       activity union.

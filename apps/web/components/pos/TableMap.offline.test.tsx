@@ -7,6 +7,7 @@ import { OfflineContext, type OfflineApi } from "./offline/OfflineProvider";
 
 const m = vi.hoisted(() => ({ getPosSnapshotAction: vi.fn() }));
 vi.mock("@/app/r/[tenant]/pos/actions", () => ({ getPosSnapshotAction: m.getPosSnapshotAction }));
+vi.mock("@/app/r/[tenant]/pos/requests/actions", () => ({ getRequestsSummaryAction: vi.fn() }));
 vi.mock("@/app/r/[tenant]/pos/reservations/actions", () => ({ getReservedBadgesAction: vi.fn() }));
 vi.mock("@/lib/realtime/use-tenant-channel", () => ({ useTenantChannel: () => "live" }));
 vi.mock("@/lib/realtime/use-tables-channel", () => ({ useTablesChannel: () => undefined }));

@@ -13,6 +13,9 @@ import { canonicalPath } from "./tenant-host";
  * first sub-segment (`/pos/kitchen` needs `kds`, not `pos`). The proxy and
  * `requireFeature` both read it.
  *
+ * `roleDenied` is the opposite, for a role that may open everything in an area but a few routes (host: not
+ * `/pos/requests`). It is a 403 for the same reasons, and `roleRoutes` still applies on top of it.
+ *
  * `roleRoutes` narrows a role inside an area that is open to it: a role listed there may open only the
  * named first sub-segments of the area (kitchen: `/pos/kitchen` and `/pos/bar`, nothing else under `/pos`;
  * the area root `/pos` redirects it to its first route). Everything else is a 403. `areaRoles(name, sub)` is the
@@ -38,9 +41,17 @@ export const STAFF_AREAS = {
   pos: {
     roles: null,
     feature: "pos",
-    routes: { kitchen: "kds", bar: "kds", reservations: "reservations", queue: "queue" },
+    routes: {
+      kitchen: "kds",
+      bar: "kds",
+      reservations: "reservations",
+      queue: "queue",
+      requests: "guest_requests",
+    },
     // Spec 006 AC 28: the kitchen role opens the two station displays only (plus /account, its own area).
     roleRoutes: { kitchen: ["kitchen", "bar"] },
+    // Spec 008 AC 17, 27: the "To resolve" inbox is for owner, manager and waiter. The host opens every other /pos route.
+    roleDenied: { host: ["requests"] },
   },
   // "My account" (spec 010 AC 1): every member, on every plan, so no feature.
   account: { roles: null, feature: null, routes: {} },
@@ -51,11 +62,13 @@ export const STAFF_AREAS = {
     feature: Feature | null;
     routes: Readonly<Record<string, Feature>>;
     roleRoutes?: Readonly<Partial<Record<TenantRole, readonly string[]>>>;
+    roleDenied?: Readonly<Partial<Record<TenantRole, readonly string[]>>>;
   }
 >;
 type AreaConfig = {
   roles: readonly TenantRole[] | null;
   roleRoutes?: Readonly<Partial<Record<TenantRole, readonly string[]>>>;
+  roleDenied?: Readonly<Partial<Record<TenantRole, readonly string[]>>>;
 };
 
 export type StaffAreaName = keyof typeof STAFF_AREAS;
@@ -73,9 +86,11 @@ export function areaRoles(name: StaffAreaName, sub?: string): readonly TenantRol
   return config.roles === null && narrowed.length === TENANT_ROLES.length ? undefined : narrowed;
 }
 
-/** May `role` open the route `sub` (first segment under the area; "" is the root) of `area`? Role-narrowing only. */
+/** May `role` open the route `sub` (first segment under the area; "" is the root) of `area`? Role-narrowing only (`roleRoutes`, `roleDenied`). */
 function roleMayOpenRoute(area: StaffAreaName, role: TenantRole, sub: string): boolean {
-  const allowed = (STAFF_AREAS[area] as AreaConfig).roleRoutes?.[role];
+  const config = STAFF_AREAS[area] as AreaConfig;
+  if (config.roleDenied?.[role]?.includes(sub)) return false;
+  const allowed = config.roleRoutes?.[role];
   return allowed === undefined || allowed.includes(sub);
 }
 

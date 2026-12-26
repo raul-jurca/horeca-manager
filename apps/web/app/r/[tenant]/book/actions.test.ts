@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { RESERVATION_ERROR_CODES } from "@repo/shared";
 import { HONEYPOT_FIELD } from "@/lib/reservations/honeypot";
 
-const m = vi.hoisted(() => ({ rpc: vi.fn(), after: vi.fn(), deliver: vi.fn() }));
+const m = vi.hoisted(() => ({ rpc: vi.fn(), guest: vi.fn(), after: vi.fn(), deliver: vi.fn() }));
 
 const rl = vi.hoisted(() => ({ take: vi.fn() }));
 vi.mock("@/lib/rate-limit/take", () => ({
@@ -13,6 +13,13 @@ vi.mock("server-only", () => ({}));
 vi.mock("next/server", () => ({ after: m.after }));
 vi.mock("@/lib/notifications/deliver", () => ({ deliver: m.deliver }));
 vi.mock("@/lib/supabase/public", () => ({ createPublicClient: () => ({ rpc: m.rpc }) }));
+// the guest writes go through guestRpc (service role, #255); `m.guest` records them, `m.rpc` answers them
+vi.mock("@/lib/guest/guest-rpc", () => ({
+  guestRpc: (fn: string, args: unknown) => {
+    m.guest(fn, args);
+    return m.rpc(fn, args);
+  },
+}));
 
 import {
   cancelGuestBooking,
@@ -301,5 +308,43 @@ describe("rate limits (spec 007 AC 10, 11)", () => {
     rl.take.mockResolvedValue(limited);
     expect(await cancelGuestBooking("bistro", { token: TOKEN })).toEqual(refused);
     expect(m.rpc).not.toHaveBeenCalled();
+  });
+
+  it("the write goes through guestRpc, after the limiter, with the slug that was counted", async () => {
+    await createGuestBooking("bistro", input);
+    expect(m.guest).toHaveBeenCalledTimes(1);
+    expect(m.guest.mock.calls[0]![0]).toBe("reservation_create_guest");
+    expect(m.guest.mock.calls[0]![1].p_slug).toBe("bistro");
+    expect(rl.take.mock.calls[0]![0].value).toBe("198.51.100.7|bistro");
+    expect(rl.take.mock.invocationCallOrder[0]).toBeLessThan(m.guest.mock.invocationCallOrder[0]!);
+  });
+
+  it("over the limit: guestRpc is never called, for create and for cancel", async () => {
+    rl.take.mockResolvedValue(limited);
+    await createGuestBooking("bistro", input);
+    await cancelGuestBooking("bistro", { token: TOKEN });
+    expect(m.guest).not.toHaveBeenCalled();
+  });
+
+  it("the limiter being down: guestRpc is never called (fail closed)", async () => {
+    rl.take.mockResolvedValue({ ok: false, error: "unavailable" });
+    await createGuestBooking("bistro", input);
+    await cancelGuestBooking("bistro", { token: TOKEN });
+    expect(m.guest).not.toHaveBeenCalled();
+  });
+
+  it("a cancel goes through guestRpc, after the limiter", async () => {
+    await cancelGuestBooking("bistro", { token: TOKEN });
+    expect(m.guest).toHaveBeenCalledWith("reservation_cancel_guest", {
+      p_slug: "bistro",
+      p_token: TOKEN,
+    });
+    expect(rl.take.mock.invocationCallOrder[0]).toBeLessThan(m.guest.mock.invocationCallOrder[0]!);
+  });
+
+  it("a bad slug reaches neither the limiter nor guestRpc", async () => {
+    await createGuestBooking("WWW", input);
+    await cancelGuestBooking("WWW", { token: TOKEN });
+    expect(m.guest).not.toHaveBeenCalled();
   });
 });

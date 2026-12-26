@@ -87,21 +87,42 @@ every 15 minutes (5 for an admin) and keep its owner out. Spec 007 AC 12 accepts
 - **A sign-in lockout also reaches `adminReauth`.** It shares `admin-signin.email` with `adminSignIn`, so
   anyone who knows an admin's address can keep both out for the same 5-in-15-minute window.
 
-## Known limit: the database functions are callable without the app
+## Closed: the five guest write functions are server-only (issue #255)
 
-`reservation_create_guest`, `reservation_cancel_guest`, `queue_join`, `queue_leave` and
-`queue_subscribe_push` are granted to `anon` (specs 004 and 005), and the anon key is public. A bot that
-posts to the Supabase API directly skips every limit in this record, the honeypots too. Only the
-database's own caps still hold: two bookings per phone or email, 60 queue joins an hour per restaurant.
-The same goes for Supabase Auth's sign-in endpoint, which skips the per-email buckets (Auth's own per-IP
-limit does see the caller's real address there). Spec 007 defines the limiter as an app-level control, so
-this is inside the spec, and it is not closed here.
+Until #255, `reservation_create_guest`, `reservation_cancel_guest`, `queue_join`, `queue_leave` and
+`queue_subscribe_push` were granted to `anon`, and the anon key is public. A bot that posted to the Supabase
+API directly skipped every limit in this record, the honeypots too. That is closed:
 
-Closing it for the five functions means taking `execute` from `anon` and routing the calls through the
-server, which is a new service-role use (an ADR and a CLAUDE.md line) and a change to the guest functions of
-specs 004 and 005. That is the product owner's decision, taken before the real email sender of 007c goes
-live, because from then on a direct booking makes a restaurant send mail to any address. Until then the
-public forms are limited, and the bots that bypass them are limited only by the database caps.
+- Migration `20270115000000` revokes `execute` on the five from `public`, `anon` and `authenticated` and grants
+  it to `service_role` only. The function bodies, arguments and error codes are unchanged.
+- The Server Actions call them through `lib/guest/guest-rpc.ts`: it imports `server-only`, reuses
+  `lib/supabase/service.ts` (no second client), and takes a function name that is a union of exactly these five
+  names, so it is no general service-role escape hatch. A Vitest test pins the list.
+- Each action parses the slug with `tenantSlugSchema`, takes the limits, and only then calls. The one parsed
+  slug feeds both the limiter key (`ipTenantKey`) and `p_slug`, so the tenant that is counted is the tenant that
+  is written. A refused or unavailable limiter never reaches the call.
+- This is one more service-role use, listed in CLAUDE.md, next to ADR 0011 and ADR 0012. It carries no new
+  power for a guest: the guest token checks, the per-phone caps and the actor (`guest`) stay inside the
+  functions, which already bypass RLS as their owner, and the role plays no part in them.
+- pgTAP `031` is a catalog guard: the public SECURITY DEFINER functions that `anon` can execute are exactly the
+  nine reads below, and the five writes refuse `anon` and `authenticated` (42501) and accept `service_role`.
+  A later migration that re-grants one of them fails it. An e2e test proves that a direct PostgREST call with the
+  anon key gets 42501.
+
+Specs 004 and 005 each got an amendment 1 for this (`docs/specs/004-reservations-amendment-1.md`,
+`docs/specs/005-queue-amendment-1.md`).
+
+## Known gaps
+
+- **The nine public reads are still callable with the anon key at any rate.** They stay on `anon` so the cached
+  public pages and the live queue page need no server hop: `public_page_menu_section`, `queue_areas`,
+  `queue_eta_inputs`, `queue_live`, `queue_screen`, `queue_status`, `reservation_availability`,
+  `reservation_lookup` and `reservation_public_config`. They are all STABLE and write nothing, so the harm is load
+  and enumeration, not data. `reservation_availability` is the heaviest of them. Revisit with the phase 15 CAPTCHA
+  and edge limits.
+- **Supabase Auth's sign-in endpoint** skips the per-email buckets when called directly (Auth's own per-IP limit
+  does see the caller's real address there). It relies on Supabase's built-in limits, plus the CAPTCHA that phase
+  15 adds (issue #117).
 
 ## Alternatives considered
 

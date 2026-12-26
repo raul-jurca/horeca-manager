@@ -257,8 +257,10 @@ select is((select accepted_at is null from public.tenant_invites where id = '111
 
 -- ================================================================== guests (AC 10, AC 11)
 select pg_temp.act_anon();
+select pg_temp.act('00000000-0000-0000-0000-000000000000');
 select is(split_part(pg_temp.err($$select * from public.queue_join('deact-a', 'Newcomer', 2)$$), '|', 1), 'QU010', 'queue_join refuses: QU010');
 select is(split_part(pg_temp.err($$select * from public.reservation_create_guest('deact-a', now() + interval '5 days', 2, 'Newcomer', '+40722000009', null, 'phone', null)$$), '|', 1), 'RS011', 'reservation_create_guest refuses: RS011');
+select pg_temp.act_anon();
 select is(split_part(pg_temp.err($$select * from public.reservation_availability('deact-a', current_date + 5, 2)$$), '|', 1), 'RS011', 'reservation_availability refuses: RS011');
 select is(split_part(pg_temp.err($$select * from public.reservation_public_config('deact-a')$$), '|', 1), 'RS011', 'reservation_public_config refuses: RS011');
 select is(split_part(pg_temp.err($$select * from public.queue_screen('deact-a')$$), '|', 1), 'QU010', 'queue_screen refuses: QU010');
@@ -272,8 +274,10 @@ select is((select concat_ws('|', l.status, l.party, l.first_name, l.restaurant_n
 select is((select concat_ws('|', l.status, l.queue_position, l.restaurant_name, l.restaurant_phone) from public.queue_live('deact-a', 'b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1') l),
   'waiting|1|Deact A|+40 21 555 0001', 'queue_live still works and returns restaurant_phone');
 select is(pg_temp.err($$select public.queue_live('deact-b', 'b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1')$$), 'QU001|not_found|', 'queue_live of another restaurant''s token is the same not_found');
+select pg_temp.act('00000000-0000-0000-0000-000000000000');
 select is((select public.reservation_cancel_guest('deact-a', 'a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1')), 'cancelled', 'reservation_cancel_guest still works');
 select is((select public.queue_leave('deact-a', 'b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2')), 'left', 'queue_leave still works');
+select pg_temp.act_anon();
 reset role;
 select is((select status from public.reservations where manage_token_hash = extensions.digest('a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1', 'sha256')), 'cancelled', 'the booking is cancelled');
 -- no phone set: the field is null

@@ -4,6 +4,8 @@ import type { ReactNode } from "react";
 import { moneyFormatSummary } from "@/lib/admin/format-summary";
 import { formatAdminDate } from "@/lib/admin/format-date";
 import { ADMIN_COPY } from "@/lib/copy/admin";
+import { BillingBadge } from "./BillingBadge";
+import { DeactivatedBadge } from "./DeactivatedBadge";
 import {
   AlertIcon,
   Badge,
@@ -36,6 +38,7 @@ export const TENANT_COLUMNS: readonly DataTableColumn<AdminTenantRow>[] = [
       <span className="flex flex-wrap items-center gap-2">
         {t.name}
         {t.is_demo ? <Badge tone="info">{c.demo}</Badge> : null}
+        {t.deactivated_at ? <DeactivatedBadge /> : null}
       </span>
     ),
   },
@@ -53,6 +56,21 @@ export const TENANT_COLUMNS: readonly DataTableColumn<AdminTenantRow>[] = [
       <Badge tone={OWNER_BADGE[t.owner_state].tone} icon={OWNER_BADGE[t.owner_state].icon}>
         {c.ownerState[t.owner_state]}
       </Badge>
+    ),
+  },
+  {
+    key: "billing",
+    header: c.columns2.billing,
+    hideBelow: "md",
+    cell: (t) => (
+      <span className="flex flex-col items-start gap-1">
+        <BillingBadge state={t.billing_state} days={t.billing_days} />
+        {t.next_billing_on ? (
+          <time dateTime={t.next_billing_on} className="text-body-sm text-ink-muted">
+            {formatAdminDate(t.next_billing_on)}
+          </time>
+        ) : null}
+      </span>
     ),
   },
   { key: "timezone", header: c.columns.timezone, hideBelow: "lg", cell: (t) => t.timezone },

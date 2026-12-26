@@ -365,6 +365,10 @@ export const adminSetTenantActiveInputSchema = z.object({
 });
 export type AdminSetTenantActiveInput = z.infer<typeof adminSetTenantActiveInputSchema>;
 
+/** Input of `admin_tenant_deactivation_impact`: the restaurant the dialog is about. */
+export const adminDeactivationImpactInputSchema = z.object({ tenant_id: idSchema });
+export type AdminDeactivationImpactInput = z.infer<typeof adminDeactivationImpactInputSchema>;
+
 /** `admin_tenant_deactivation_impact(tenant_id)`: what the confirmation dialog shows. Counts only. */
 export const adminDeactivationImpactSchema = z.object({
   open_orders: z.number().int().nonnegative(),

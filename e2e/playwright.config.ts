@@ -67,6 +67,21 @@ export default defineConfig({
       dependencies: ["admin-setup"],
       use: { ...devices["Desktop Chrome"] },
     },
+    // The billing and deactivation specs (spec 009 amendment 3) again on the 10" tablet. They own their `run-` restaurants
+    // and never touch e2e-format, so they only wait for the desktop run (the same names would not clash, but the
+    // 30-second tenant cache of the proxy makes two runs of the deactivation spec slower together).
+    {
+      name: "admin-tablet",
+      testMatch: /admin\.(billing|deactivation)\.spec\.ts$/,
+      fullyParallel: false,
+      dependencies: ["admin"],
+      use: {
+        ...devices["Desktop Chrome"],
+        viewport: { width: 1280, height: 800 },
+        hasTouch: true,
+        isMobile: false,
+      },
+    },
     // Reservations (spec 004): one worker, desktop and then the 10" tablet, so the two never book at once.
     {
       name: "reservations",

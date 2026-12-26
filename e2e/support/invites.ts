@@ -71,12 +71,17 @@ export async function inviteIdOf(slug: string, email: string): Promise<string> {
   return invite.data.id as string;
 }
 
-/** Fill the "New restaurant" form on the Menu plan and wait for its details page; returns that path. */
-export async function createRestaurant(page: Page, name: string, slug: string): Promise<string> {
+/** Fill the "New restaurant" form (Menu plan unless `plan` says otherwise) and wait for its details page; returns that path. */
+export async function createRestaurant(
+  page: Page,
+  name: string,
+  slug: string,
+  plan: "Menu" | "Service" | "Full" = "Menu",
+): Promise<string> {
   await page.goto("/admin/tenants/new");
   await page.getByRole("textbox", { name: "Name", exact: true }).fill(name);
   await page.getByRole("textbox", { name: "Slug", exact: true }).fill(slug);
-  await page.getByRole("combobox", { name: "Plan", exact: true }).selectOption({ label: "Menu" });
+  await page.getByRole("combobox", { name: "Plan", exact: true }).selectOption({ label: plan });
   await page.getByRole("button", { name: "Create restaurant" }).click();
   await expect(page).toHaveURL(/\/admin\/tenants\/[0-9a-f-]{36}$/);
   return new URL(page.url()).pathname;

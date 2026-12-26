@@ -196,3 +196,62 @@ describe("a deactivated restaurant: public Server Actions", () => {
     expect(await gateTenantRequest(request, untouchedSession())).toBeNull();
   });
 });
+
+describe("the proxy's mark on its rewrites (issue #238)", () => {
+  const MARK = "x-middleware-request-x-hm-proxy-rewrite";
+
+  it.each(["/r/bistro/pos", "/r/bistro/manage", "/r/bistro/menu", "/r/bistro"])(
+    "marks the rewrite of %s to tenant-off or tenant-closed",
+    async (path) => {
+      const res = await gateTenantRequest(req(path), untouchedSession());
+      expect(rewriteOf(res)).toMatch(/\/tenant-(off|closed)$/);
+      expect(res!.headers.get(MARK)).toBe("1");
+    },
+  );
+
+  it("marks the subdomain form too", async () => {
+    const res = await gateTenantRequest(
+      req("/menu", `bistro.localhost:${PORT}`),
+      untouchedSession(),
+    );
+    expect(res!.headers.get(MARK)).toBe("1");
+  });
+
+  it("marks the rewrite of a member who meets a restaurant deactivated inside the cache window", async () => {
+    m.lookupTenant.mockImplementation(async (_s: string, opts?: { fresh?: boolean }) => ({
+      id: TENANT_ID,
+      deactivated: opts?.fresh === true,
+    }));
+    const res = await gateTenantRequest(req("/r/bistro/pos"), {
+      supabase: {
+        auth: {
+          getUser: async () => ({ data: { user: { id: TENANT_ID } }, error: null }),
+          getClaims: async () => ({ data: { claims: { session_id: "s" } }, error: null }),
+        },
+        rpc: () => ({ maybeSingle: async () => ({ data: null, error: null }) }),
+      } as never,
+      requestHeaders: new Headers(),
+    });
+    expect(rewriteOf(res)).toBe("/r/bistro/tenant-off");
+    expect(res!.headers.get(MARK)).toBe("1");
+  });
+
+  it("keeps the headers the session forwarded, next to the mark", async () => {
+    const session = { ...untouchedSession(), requestHeaders: new Headers({ "x-keep": "yes" }) };
+    const res = await gateTenantRequest(req("/r/bistro/menu"), session);
+    expect(res!.headers.get("x-middleware-request-x-keep")).toBe("yes");
+    expect(res!.headers.get(MARK)).toBe("1");
+  });
+
+  it("does not mark any other rewrite: unknown tenant, access denied, not in plan", async () => {
+    m.lookupTenant.mockResolvedValue(null);
+    const unknown = await gateTenantRequest(req("/r/bistro/menu"), untouchedSession());
+    expect(rewriteOf(unknown)).toBe("/_not-found-tenant");
+    expect(unknown!.headers.get(MARK)).toBeNull();
+  });
+
+  it("passes a direct visit to the internal route of an active restaurant through unmarked", async () => {
+    m.lookupTenant.mockResolvedValue({ id: TENANT_ID, deactivated: false });
+    expect(await gateTenantRequest(req("/r/bistro/tenant-closed"), untouchedSession())).toBeNull();
+  });
+});

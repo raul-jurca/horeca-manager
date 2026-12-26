@@ -302,7 +302,7 @@ export function OrderScreen({
               </button>
             ))}
           </div>
-          <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_24rem]">
+          <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_24rem]">
             <div className={cn(view === "menu" ? "block" : "hidden", "lg:block")}>
               <MenuPicker
                 menu={detail.menu}

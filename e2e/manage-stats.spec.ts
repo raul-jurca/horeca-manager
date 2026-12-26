@@ -723,3 +723,39 @@ test.describe("the demo restaurant", () => {
     ).toHaveCount(0);
   });
 });
+
+// #239: a phone must not scroll the page sideways. The dashboard once measured 410 px at 390 px (the chart's
+// hidden data table was `position: absolute` with no positioned ancestor). Every manage page is checked.
+test.describe("on a phone (390 px)", () => {
+  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true });
+
+  test("no /manage page is wider than the screen", async ({ page }) => {
+    await demoLogin(page, "bistro", "manager");
+    await unlockManage(page);
+    const paths = [
+      "",
+      "?period=week",
+      "?period=month",
+      "/menu",
+      "/menu/public",
+      "/tables",
+      "/qr",
+      "/staff",
+      "/settings",
+      "/activity",
+    ];
+    for (const path of paths) {
+      await page.goto(`/r/bistro/manage${path}`);
+      await expect(page.getByRole("button", { name: "Close now" })).toBeVisible();
+      // The dashboard streams in after the shell; measure only once its own heading (not the skeleton) is there.
+      if (path === "" || path.startsWith("?"))
+        await expect(heading(page, "Dashboard", 1)).toBeVisible();
+      const widths = await page.evaluate(() => ({
+        page: document.documentElement.scrollWidth,
+        screen: document.documentElement.clientWidth,
+      }));
+      expect(widths.page, `/manage${path} scrollWidth`).toBeLessThanOrEqual(widths.screen);
+      expect(widths.screen).toBe(390);
+    }
+  });
+});

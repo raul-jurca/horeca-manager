@@ -131,6 +131,34 @@ describe("deliver", () => {
     expect(adapters.email).not.toHaveBeenCalled();
   });
 
+  it("fails the row with a code, and logs the cause, when NEXT_PUBLIC_SITE_URL is unusable", async () => {
+    vi.stubEnv("NEXT_PUBLIC_SITE_URL", "not a url");
+    try {
+      await deliver([N1]);
+    } finally {
+      vi.unstubAllEnvs();
+    }
+    expect(h.db.notifications[0]).toMatchObject({
+      status: "failed",
+      last_error: "site_url_not_configured",
+    });
+    expect(adapters.email).not.toHaveBeenCalled();
+    expect(vi.mocked(console.error).mock.calls.flat().join(" ")).toContain(
+      "NEXT_PUBLIC_SITE_URL is invalid",
+    );
+  });
+
+  it("never sends a row that was held before a provider existed (spec 007 AC 19)", async () => {
+    h.db.notifications = [
+      notification({ status: "held" }),
+      notification({ id: N2, status: "failed" }),
+    ];
+    const summary = await deliver([N1, N2]);
+    expect(summary).toEqual({ claimed: 0, sent: 0, held: 0, failed: 0 });
+    expect(adapters.email).not.toHaveBeenCalled();
+    expect(h.db.notifications.map((r) => r.status)).toEqual(["held", "failed"]);
+  });
+
   it("marks a row sent with sent_at when the adapter sends", async () => {
     adapters.email.mockResolvedValue({ outcome: "sent" });
     await deliver([N1]);
@@ -148,7 +176,8 @@ describe("deliver", () => {
   it("turns an adapter exception into a failed row and never throws", async () => {
     adapters.email.mockRejectedValue(new Error("boom"));
     await expect(deliver([N1])).resolves.toMatchObject({ failed: 1 });
-    expect(h.db.notifications[0]).toMatchObject({ status: "failed", last_error: "boom" });
+    // a code, not the exception's text
+    expect(h.db.notifications[0]).toMatchObject({ status: "failed", last_error: "delivery_error" });
   });
 
   it("never sends twice: a second call finds no queued row", async () => {

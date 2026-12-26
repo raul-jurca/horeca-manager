@@ -16,6 +16,7 @@ const base = (over: Partial<RenderInput> = {}): RenderInput => ({
   reservation: { starts_at: "2027-01-10T18:30:00Z", party: 4, name: "Ana", note: null },
   tenant: { name: "Bistro", phone: "+40211234567", timezone: "Europe/Bucharest" },
   link: null,
+  privacyUrl: "https://x.test/privacy",
   ...over,
 });
 
@@ -38,7 +39,28 @@ describe("renderMessage", () => {
     expect(withLink.html).toContain(`href="${link}"`);
     const without = renderMessage(base());
     expect(without.text).not.toContain("/book/");
-    expect(without.html).not.toContain("href");
+    // the privacy link is the only link of a message without the private one
+    expect(without.html.match(/href="/g)).toHaveLength(1);
+  });
+
+  it("ends every template with the 24-hour promise and the privacy link (spec 007 AC 20)", () => {
+    for (const template of NOTIFICATION_TEMPLATES) {
+      const m = renderMessage(base({ template, params: { change: "table" } }));
+      expect(
+        m.text.endsWith(
+          "Your contact details are erased automatically within 24 hours after your visit.\nPrivacy: https://x.test/privacy",
+        ),
+      ).toBe(true);
+      expect(m.html).toContain(
+        '<a href="https://x.test/privacy">https://x.test/privacy</a></p></body>',
+      );
+    }
+  });
+
+  it("keeps the privacy line after the private link and the phone", () => {
+    const m = renderMessage(base({ link: "https://x.test/r/b/book/abc" }));
+    expect(m.text.indexOf("https://x.test/r/b/book/abc")).toBeLessThan(m.text.indexOf("Privacy:"));
+    expect(m.text.indexOf("Call us")).toBeLessThan(m.text.indexOf("Privacy:"));
   });
 
   it("escapes the name and the note in the HTML body", () => {

@@ -26,3 +26,4 @@ and are not rewritten. A new decision that replaces an old one gets a new number
 | [0018](0018-activity-log-by-statement-triggers.md) | Activity log by statement triggers, append-only and read only through definers | Accepted |
 | [0019](0019-deactivated-tenants.md) | A deactivated tenant is enforced in `is_member` and `has_role` | Accepted |
 | [0020](0020-billing-and-plan-write-paths.md) | Billing and plans each have one write path, and the billing state is derived | Accepted |
+| [0022](0022-scheduled-jobs-erasure-and-email.md) | Scheduled jobs, guest-data erasure and production email | Accepted |

@@ -26,6 +26,7 @@ import {
   slideManageCookie,
   type ResponseEffects,
 } from "./manage-token";
+import { withProxyMark } from "./proxy-rewrite-mark";
 import { isTopLevelNavigation } from "./real-navigation";
 import { rootDomain } from "./route-request";
 import { buildTenantHref } from "./tenant-path";
@@ -122,13 +123,13 @@ export async function gateTenantRequest(
     // Before `member_context`: even an active member of the deactivated restaurant gets this page, not "access denied".
     if (area) {
       if (area === "manage") effects.cookies.push(revokeManageCookie());
-      return rewriteTo(request, init, `/r/${slug}/${TENANT_OFF_SEGMENT}`);
+      return rewriteTo(request, init, `/r/${slug}/${TENANT_OFF_SEGMENT}`, { marked: true });
     }
     // A public Server Action (join the queue, book) is not a page: the 503 HTML would break the client's parse. The
     // action's own database call refuses a deactivated restaurant (QU010, RS011), and the form shows that.
     if (isServerActionRequest(request)) return null;
     return closedTenantPath(relPath) === "closed"
-      ? rewriteTo(request, init, `/r/${slug}/${TENANT_CLOSED_SEGMENT}`)
+      ? rewriteTo(request, init, `/r/${slug}/${TENANT_CLOSED_SEGMENT}`, { marked: true })
       : null;
   }
   if (!area) {
@@ -170,7 +171,7 @@ export async function gateTenantRequest(
     // tenant). Ask again without the cache, so its staff meet the "deactivated" page and not "access denied". Only on
     // this refusal path; a failed lookup keeps the plain 403 (fail closed).
     if (await deactivatedNow(slug))
-      return rewriteTo(request, init, `/r/${slug}/${TENANT_OFF_SEGMENT}`);
+      return rewriteTo(request, init, `/r/${slug}/${TENANT_OFF_SEGMENT}`, { marked: true });
     // `member_context` has no row for a turned-off member either; only they get the "access is off" page.
     // The call reveals nothing about anyone else (it answers for the caller's own row). A failed call is the
     // plain 403 (fail closed).
@@ -309,11 +310,17 @@ function rewriteTo(
   request: NextRequest,
   init: { request: { headers: Headers } },
   pathname: string,
+  { marked = false }: { marked?: boolean } = {},
 ): NextResponse {
   const url = request.nextUrl.clone();
   url.pathname = pathname;
   url.search = "";
-  return NextResponse.rewrite(url, init);
+  // `marked`: the rewrite to `tenant-closed` / `tenant-off` says so (issue #238), so the route renders its page even
+  // when the cached state it came from is already stale. The headers were stripped of any client-sent mark first.
+  return NextResponse.rewrite(
+    url,
+    marked ? { request: { headers: withProxyMark(init.request.headers) } } : init,
+  );
 }
 
 const MENU_ITEM_PATH = /^\/menu\/([^/]+)\/?$/;

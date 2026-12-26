@@ -325,3 +325,34 @@ test.describe("orders: tablet, 1280x800 with touch", () => {
     await expect(page.getByRole("group", { name: "Show" })).toBeHidden();
   });
 });
+
+// #239: the order screen on a phone. Its one-column grid sized itself to the menu's category chips
+// (541 px at 390 px) until the column became `minmax(0, 1fr)`.
+test.describe("orders: phone (390 px)", () => {
+  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true });
+
+  test("an open order is not wider than the screen", async ({ page }) => {
+    const table = bistroTable(2);
+    await cleanTables([table]);
+    await demoLogin(page, "bistro", "waiter");
+    await page.goto(orderUrl("bistro", table));
+    await page.getByRole("button", { name: "Open order" }).click();
+    const toggle = page.getByRole("group", { name: "Show" });
+    await expect(toggle.getByRole("button", { name: "Menu" })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+    await menuTile(page, ITEMS.bistro.a.name).click();
+    for (const view of [/^Menu/, /^Order/]) {
+      const button = toggle.getByRole("button", { name: view });
+      await button.click();
+      await expect(button).toHaveAttribute("aria-pressed", "true");
+      const widths = await page.evaluate(() => ({
+        page: document.documentElement.scrollWidth,
+        screen: document.documentElement.clientWidth,
+      }));
+      expect(widths.page, `${view} view scrollWidth`).toBeLessThanOrEqual(widths.screen);
+    }
+    await expect(lineRow(page, ITEMS.bistro.a.name)).toBeVisible();
+  });
+});

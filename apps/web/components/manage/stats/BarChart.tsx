@@ -106,25 +106,30 @@ export function BarChart({
       {inProgressNote && items.some((i) => i.inProgress) ? (
         <p className="mt-2 text-body-sm text-ink-muted">{inProgressNote}</p>
       ) : null}
-      <table className="sr-only">
-        <caption>{title}</caption>
-        <thead>
-          <tr>
-            <th scope="col">{columns.label}</th>
-            <th scope="col">{columns.value}</th>
-            <th scope="col">{columns.detail}</th>
-          </tr>
-        </thead>
-        <tbody>
-          {items.map((item) => (
-            <tr key={item.id}>
-              <th scope="row">{item.label}</th>
-              <td>{item.valueText}</td>
-              <td>{item.detail}</td>
+      {/* The wrapper is the `sr-only` box (1 px, clipped). A table cannot shrink to 1 px, so on its own it
+          would be `position: absolute` with no positioned ancestor and widen the page (#239, as #229).
+          Never put `sr-only` on the `<table>` itself. */}
+      <div className="sr-only">
+        <table>
+          <caption>{title}</caption>
+          <thead>
+            <tr>
+              <th scope="col">{columns.label}</th>
+              <th scope="col">{columns.value}</th>
+              <th scope="col">{columns.detail}</th>
             </tr>
-          ))}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {items.map((item) => (
+              <tr key={item.id}>
+                <th scope="row">{item.label}</th>
+                <td>{item.valueText}</td>
+                <td>{item.detail}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
     </figure>
   );
 }

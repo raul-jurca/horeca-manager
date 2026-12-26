@@ -27,7 +27,7 @@ const booking = (over: Partial<ReservationLookup> = {}): ReservationLookup => ({
 
 const NOW = Date.parse("2026-12-27T10:00:00Z");
 
-function show(b: ReservationLookup) {
+function show(b: ReservationLookup, closed = false) {
   return render(
     <BookingConfirmation
       booking={b}
@@ -36,9 +36,38 @@ function show(b: ReservationLookup) {
       calendarHref="/r/bistro/book/tok/calendar.ics"
       bookHref="/r/bistro/book"
       cancel={<button>cancel-slot</button>}
+      closed={closed}
     />,
   );
 }
+
+describe("BookingConfirmation of a deactivated restaurant (spec 009 amendment 3, AC 11)", () => {
+  it("shows the closed notice with the phone of reservation_lookup, and keeps calendar and cancel", () => {
+    show(booking(), true);
+    expect(screen.getByTestId("closed-notice").textContent).toContain(
+      "The restaurant is temporarily closed online. Contact it directly: +40 21 555 0101.",
+    );
+    expect(screen.getByRole("link", { name: "Add to calendar" })).toBeTruthy();
+    expect(screen.getByText("cancel-slot")).toBeTruthy();
+  });
+
+  it("ends the sentence at 'directly.' when the restaurant has no phone", () => {
+    show(booking({ restaurant_phone: null }), true);
+    const text = screen.getByTestId("closed-notice").textContent ?? "";
+    expect(text).toContain("Contact it directly.");
+    expect(text).not.toContain("directly:");
+  });
+
+  it("does not offer 'Book again' (the booking page is closed)", () => {
+    show(booking({ status: "cancelled" }), true);
+    expect(screen.queryByRole("link", { name: /Book again/i })).toBeNull();
+  });
+
+  it("shows no notice for an active restaurant", () => {
+    show(booking());
+    expect(screen.queryByTestId("closed-notice")).toBeNull();
+  });
+});
 
 describe("BookingConfirmation", () => {
   it("confirms a booked booking with the facts, calendar, cancel and phone", () => {

@@ -9,6 +9,7 @@ import {
   buttonClasses,
   cn,
 } from "@/components/ui";
+import { ClosedNotice } from "@/components/public/ClosedNotice";
 import { reservationsCopy } from "@/lib/copy/reservations";
 import { formatWhen, type LinkVariant, type LinkView } from "@/lib/domain/reservations/link-view";
 import { BOOKING_TITLE_ID } from "@/lib/reservations/dom-ids";
@@ -74,6 +75,7 @@ export function BookingConfirmation({
   calendarHref,
   bookHref,
   cancel,
+  closed = false,
 }: {
   booking: ReservationLookup;
   view: LinkView;
@@ -81,6 +83,11 @@ export function BookingConfirmation({
   calendarHref: string;
   bookHref: string;
   cancel: ReactNode;
+  /**
+   * The restaurant is deactivated (spec 009 amendment 3, AC 11): the notice with the phone from `reservation_lookup`
+   * is shown, and "Book again" is left out. The calendar file and Cancel still work.
+   */
+  closed?: boolean;
 }) {
   const v = VARIANTS[view.variant];
   const Icon = v.icon;
@@ -107,6 +114,8 @@ export function BookingConfirmation({
           <p className="text-body font-medium text-ink">{copy.alreadyStarted}</p>
         ) : null}
       </div>
+
+      {closed ? <ClosedNotice phone={phone} /> : null}
 
       <DescriptionList
         layout="inline"
@@ -136,7 +145,7 @@ export function BookingConfirmation({
           </a>
         ) : null}
         {view.canCancel ? cancel : null}
-        {view.variant === "cancelled" || view.variant === "declined" ? (
+        {!closed && (view.variant === "cancelled" || view.variant === "declined") ? (
           <a href={bookHref} className={buttonClasses({ variant: "outline", size: "block" })}>
             {copy.bookAgain}
           </a>

@@ -112,9 +112,14 @@ export async function getPublicQueue(slug: string): Promise<Row<PublicQueueSnaps
  * The entry behind a private link, or null. An unknown slug, a malformed token, an unknown token and another
  * tenant's token are all null. No plan check: the link outlives a downgrade (spec AC 4), so a plan that lost
  * `queue` has no estimate (`inputs` and `estimate` are null) but still has the entry. Throws on an unexpected
- * database error (the page's error boundary).
+ * database error (the page's error boundary). With `closed` (a deactivated restaurant) it reads `queue_live` alone and
+ * returns no estimate.
  */
-export async function getQueueLive(slug: string, token: string): Promise<PublicQueueLive | null> {
+export async function getQueueLive(
+  slug: string,
+  token: string,
+  opts: { closed?: boolean } = {},
+): Promise<PublicQueueLive | null> {
   const s = slugOf(slug);
   const t = manageTokenSchema.safeParse(token);
   if (!s.success || !t.success) return null;
@@ -124,7 +129,9 @@ export async function getQueueLive(slug: string, token: string): Promise<PublicQ
     throw new Error("Failed to load the queue entry");
   }
   const entry = live.data;
-  if (entry.status !== "waiting") return { live: entry, inputs: null, estimate: null };
+  // A deactivated restaurant (spec 009 amendment 3, AC 11): `queue_live` only. `queue_eta_inputs` would raise QU010.
+  if (opts.closed || entry.status !== "waiting")
+    return { live: entry, inputs: null, estimate: null };
   const inputs = await getQueueEtaInputs(s.data);
   if (!inputs.ok) {
     if (inputs.error.code === "feature_not_in_plan")

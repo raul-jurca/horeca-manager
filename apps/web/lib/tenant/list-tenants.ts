@@ -20,7 +20,7 @@ export async function listTenantSlugs(): Promise<string[]> {
 }
 
 /**
- * Slugs of the tenants the sitemap lists: those with at least one available menu item (spec 009 amendment 2,
+ * Slugs of the tenants the sitemap lists: the active ones with at least one available menu item (spec 009 amendment 2,
  * M5; the others are `noindex`). One small query per tenant, in parallel; the list is cached for hours and
  * tagged with `tenants` and each tenant's `tenant:<id>:menu`, so a new menu item or a new restaurant shows
  * up as soon as that tag is dropped.
@@ -31,7 +31,13 @@ export async function listIndexableTenantSlugs(): Promise<string[]> {
   cacheLife("hours");
 
   const supabase = createPublicClient();
-  const { data, error } = await supabase.from("tenants").select("id,slug").order("slug");
+  // A deactivated restaurant is left out (spec 009 amendment 3, AC 10): its pages answer 503. `deactivated_at` is
+  // readable by anon. The admin deactivation drops the `tenants` tag, so the sitemap follows at once.
+  const { data, error } = await supabase
+    .from("tenants")
+    .select("id,slug")
+    .is("deactivated_at", null)
+    .order("slug");
   if (error) throw new Error(`Failed to list tenants: ${error.message}`);
   const tenants = data.map((t) => ({
     id: idSchema.parse(t.id),

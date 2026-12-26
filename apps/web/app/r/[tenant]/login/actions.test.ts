@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const m = vi.hoisted(() => ({
   getTenantBySlug: vi.fn(),
   getMembership: vi.fn(),
+  isTenantDeactivated: vi.fn(),
   signInWithPassword: vi.fn(),
   signOut: vi.fn(),
   rpc: vi.fn(),
@@ -17,6 +18,7 @@ vi.mock("server-only", () => ({}));
 vi.mock("next/navigation", () => ({ redirect: m.redirect }));
 vi.mock("@/lib/tenant/get-tenant", () => ({ getTenantBySlug: m.getTenantBySlug }));
 vi.mock("@/lib/tenant/get-membership", () => ({ getMembership: m.getMembership }));
+vi.mock("@/lib/tenant/get-tenant-status", () => ({ isTenantDeactivated: m.isTenantDeactivated }));
 vi.mock("@/lib/auth/reauth-token", () => ({ clearReauthToken: m.clearReauthToken }));
 vi.mock("@/lib/routing/tenant-path.server", () => ({ tenantHref: m.tenantHref }));
 vi.mock("@/lib/supabase/server", () => ({
@@ -47,10 +49,57 @@ const creds = { email: "w@bistro.demo", password: "pw", tenant: "bistro" };
 beforeEach(() => {
   vi.clearAllMocks();
   m.getTenantBySlug.mockResolvedValue(tenant);
+  m.isTenantDeactivated.mockResolvedValue(false);
   m.signInWithPassword.mockResolvedValue({ data: {}, error: null });
   m.rpc.mockResolvedValue({ data: false, error: null });
   m.getMembership.mockResolvedValue({ user, role: "waiter", displayName: "Andrei Popa" });
   m.tenantHref.mockImplementation(async (slug: string, path: string) => `/r/${slug}${path}`);
+});
+
+describe("a deactivated restaurant (spec 009 amendment 3, AC 9)", () => {
+  it("refuses the sign-in before the password is checked: no session, no attempt burned", async () => {
+    m.isTenantDeactivated.mockResolvedValue(true);
+    await expect(signIn(null, form(creds))).resolves.toEqual({
+      ok: false,
+      error: "tenant_deactivated",
+    });
+    expect(m.signInWithPassword).not.toHaveBeenCalled();
+    expect(m.getMembership).not.toHaveBeenCalled();
+    expect(m.signOut).not.toHaveBeenCalled();
+    expect(m.redirect).not.toHaveBeenCalled();
+  });
+
+  it("refuses with a wrong password too, so the answer does not depend on the password", async () => {
+    m.isTenantDeactivated.mockResolvedValue(true);
+    m.signInWithPassword.mockResolvedValue({ data: {}, error: { status: 400, message: "bad" } });
+    await expect(signIn(null, form({ ...creds, password: "wrong" }))).resolves.toEqual({
+      ok: false,
+      error: "tenant_deactivated",
+    });
+  });
+
+  it("refuses the one-click demo login the same way", async () => {
+    m.isTenantDeactivated.mockResolvedValue(true);
+    vi.stubEnv("DEMO_WAITER_PASSWORD", "x");
+    const res = await demoSignIn(form({ tenant: "bistro", role: "waiter" }));
+    expect(res).toEqual({ ok: false, error: "tenant_deactivated" });
+    expect(m.signInWithPassword).not.toHaveBeenCalled();
+    vi.unstubAllEnvs();
+  });
+
+  it("fails closed when the state cannot be read", async () => {
+    m.isTenantDeactivated.mockRejectedValue(new Error("db down"));
+    await expect(signIn(null, form(creds))).resolves.toEqual({
+      ok: false,
+      error: "unavailable",
+    });
+    expect(m.signInWithPassword).not.toHaveBeenCalled();
+  });
+
+  it("checks the state of the route's tenant, by slug", async () => {
+    await signIn(null, form(creds)).catch(() => undefined);
+    expect(m.isTenantDeactivated).toHaveBeenCalledWith("bistro");
+  });
 });
 
 describe("signIn", () => {

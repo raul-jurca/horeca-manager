@@ -6,6 +6,7 @@ export type SignInError =
   | "invalid_credentials"
   | "not_a_member"
   | "access_off"
+  | "tenant_deactivated"
   | "demo_disabled"
   | "unavailable";
 

@@ -7,6 +7,7 @@ import { getPushConfig } from "@/lib/queue/push-config";
 import { tenantHref } from "@/lib/routing/tenant-path.server";
 import { getTenantBySlug } from "@/lib/tenant/get-tenant";
 import { getTenantProfile } from "@/lib/tenant/get-tenant-profile";
+import { isTenantDeactivated } from "@/lib/tenant/get-tenant-status";
 import { PLACEHOLDER_ITEM, PLACEHOLDER_TENANT } from "../../static-params";
 
 // See (public)/page.tsx: the tenant layout owns notFound(), so skip instant validation here.
@@ -30,7 +31,10 @@ export const metadata: Metadata = {
 export default async function QueueLivePage({ params }: PageProps<"/r/[tenant]/queue/[token]">) {
   await connection(); // request-time, see the join page
   const { tenant: slug, token } = await params;
-  const found = await getQueueLive(slug, token);
+  // A deactivated restaurant (spec 009 amendment 3, AC 11): the guest's place still shows, with a notice and no ETA.
+  // Only `queue_live` and `queue_leave` are used; `queue_eta_inputs` and `queue_status` would be refused (QU010).
+  const closed = await isTenantDeactivated(slug);
+  const found = await getQueueLive(slug, token, { closed });
   if (!found) notFound();
   const entry = {
     live: found.live,
@@ -42,7 +46,7 @@ export default async function QueueLivePage({ params }: PageProps<"/r/[tenant]/q
     getTenantBySlug(slug),
     tenantHref(slug, "/"),
   ]);
-  const menuHref = tenant.has_menu ? await tenantHref(slug, "/menu") : null;
+  const menuHref = tenant.has_menu && !closed ? await tenantHref(slug, "/menu") : null;
   return (
     <LiveEntry
       slug={slug}
@@ -52,6 +56,7 @@ export default async function QueueLivePage({ params }: PageProps<"/r/[tenant]/q
       menuHref={menuHref}
       homeHref={home}
       publicKey={getPushConfig().publicKey}
+      closed={closed}
     />
   );
 }

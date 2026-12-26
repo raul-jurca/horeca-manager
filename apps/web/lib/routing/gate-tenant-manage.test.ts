@@ -3,8 +3,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { FEATURES, planIncludes } from "@repo/shared";
 import { REAUTH_COOKIES, signReauthToken } from "@/lib/auth/reauth-token-core";
 
-const m = vi.hoisted(() => ({ lookupTenantId: vi.fn() }));
-vi.mock("@/lib/tenant/proxy-tenant", () => ({ lookupTenantId: m.lookupTenantId }));
+const m = vi.hoisted(() => ({ lookupTenant: vi.fn() }));
+vi.mock("@/lib/tenant/proxy-tenant", () => ({ lookupTenant: m.lookupTenant }));
 vi.mock("@/lib/tenant/proxy-menu-item", () => ({ menuItemExists: vi.fn() }));
 vi.mock("@/lib/tenant/proxy-plan", () => ({ missingTenantFeature: vi.fn() }));
 
@@ -85,8 +85,8 @@ const location = (res: Response | null) => {
 beforeEach(() => {
   vi.unstubAllEnvs();
   vi.stubEnv("ROOT_DOMAIN", `localhost:${PORT}`);
-  m.lookupTenantId.mockReset();
-  m.lookupTenantId.mockResolvedValue(TENANT_ID);
+  m.lookupTenant.mockReset();
+  m.lookupTenant.mockResolvedValue({ id: TENANT_ID, deactivated: false });
 });
 
 describe("/manage token bound to the Supabase session (L3)", () => {

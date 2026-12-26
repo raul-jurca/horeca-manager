@@ -4,6 +4,7 @@ import { idSchema, memberContextSchema } from "@repo/shared";
 import { REAUTH_COOKIES, verifyReauthToken } from "@/lib/auth/reauth-token-core";
 import { currentSessionId } from "@/lib/auth/session-id";
 import { safeNext } from "@/lib/auth/safe-next";
+import { closedTenantPath } from "@/lib/domain/closed-tenant";
 import { MANAGE_UNLOCK_PATH, managePageOf, safeManageNext } from "@/lib/domain/manage-area";
 import {
   featuresForPath,
@@ -18,7 +19,7 @@ import { NOT_FOUND_PATH, decideRoute, resolveTenantRoute } from "@/lib/domain/te
 import type { SessionRefresh } from "@/lib/supabase/proxy";
 import { menuItemExists } from "@/lib/tenant/proxy-menu-item";
 import { missingTenantFeature } from "@/lib/tenant/proxy-plan";
-import { lookupTenantId } from "@/lib/tenant/proxy-tenant";
+import { lookupTenant } from "@/lib/tenant/proxy-tenant";
 import {
   isUserNavigation,
   revokeManageCookie,
@@ -40,6 +41,10 @@ export const ACCESS_OFF_SEGMENT = "access-off";
  * /pos answered a plain 404 in `next dev`). Route params do follow the rewrite.
  */
 export const NOT_IN_PLAN_SEGMENT = "not-in-plan";
+/** Tenant-relative route handler that answers 403: "<Restaurant> is deactivated on this platform" (spec 009 amendment 3, AC 9). */
+export const TENANT_OFF_SEGMENT = "tenant-off";
+/** Tenant-relative route handler that answers 503 "temporarily closed" for the public pages of a deactivated restaurant (AC 10). */
+export const TENANT_CLOSED_SEGMENT = "tenant-closed";
 
 /**
  * Pre-render gate for tenant requests (issue #18).
@@ -56,6 +61,11 @@ export const NOT_IN_PLAN_SEGMENT = "not-in-plan";
  * - staff area, signed out    -> 307 to the tenant login, `?next=<path>`
  * - staff area, wrong role or
  *   not a member              -> 403 (rewrite to the access-denied route handler)
+ * - deactivated tenant (spec 009 amendment 3), before anything else about the user:
+ *     staff area (incl. /account)   -> 403 (rewrite to the tenant-off route handler; a /manage request also revokes
+ *                                     the manage cookie), even for a member
+ *     public path                   -> 503 (rewrite to the tenant-closed route handler), except the guest's private
+ *                                     booking and queue links and the sign-in pages (`closedTenantPath`)
  * - staff area, member turned off -> 403 (rewrite to the access-off route handler, "Your access to <restaurant> is off")
  * - staff route whose plan
  *   feature is locked         -> 403 (rewrite to the not-in-plan route handler)
@@ -95,17 +105,31 @@ export async function gateTenantRequest(
     route.source === "subdomain" ? pathname : pathname.slice(`/r/${slug}`.length) || "/";
   const area = staffAreaOf(relPath);
 
-  let tenantId: string | null;
+  let tenant: Awaited<ReturnType<typeof lookupTenant>>;
   try {
-    tenantId = await lookupTenantId(slug);
+    tenant = await lookupTenant(slug);
   } catch {
     // Public pages decide for themselves; a staff area must not guess.
     return area ? unavailable() : null;
   }
-  if (!tenantId) {
+  if (!tenant) {
     const url = request.nextUrl.clone();
     url.pathname = NOT_FOUND_PATH;
     return NextResponse.rewrite(url, init);
+  }
+  const tenantId = tenant.id;
+  if (tenant.deactivated) {
+    // Before `member_context`: even an active member of the deactivated restaurant gets this page, not "access denied".
+    if (area) {
+      if (area === "manage") effects.cookies.push(revokeManageCookie());
+      return rewriteTo(request, init, `/r/${slug}/${TENANT_OFF_SEGMENT}`);
+    }
+    // A public Server Action (join the queue, book) is not a page: the 503 HTML would break the client's parse. The
+    // action's own database call refuses a deactivated restaurant (QU010, RS011), and the form shows that.
+    if (isServerActionRequest(request)) return null;
+    return closedTenantPath(relPath) === "closed"
+      ? rewriteTo(request, init, `/r/${slug}/${TENANT_CLOSED_SEGMENT}`)
+      : null;
   }
   if (!area) {
     const locked = await publicFeatureGate(request, relPath, slug, tenantId, init);
@@ -142,6 +166,11 @@ export async function gateTenantRequest(
   if (data == null) {
     // Not a member (or turned off, or removed): a manage token for this browser must not outlive that.
     if (area === "manage") effects.cookies.push(revokeManageCookie());
+    // A restaurant deactivated within the 30-second cache window has no members either (`member_context` checks the
+    // tenant). Ask again without the cache, so its staff meet the "deactivated" page and not "access denied". Only on
+    // this refusal path; a failed lookup keeps the plain 403 (fail closed).
+    if (await deactivatedNow(slug))
+      return rewriteTo(request, init, `/r/${slug}/${TENANT_OFF_SEGMENT}`);
     // `member_context` has no row for a turned-off member either; only they get the "access is off" page.
     // The call reveals nothing about anyone else (it answers for the caller's own row). A failed call is the
     // plain 403 (fail closed).
@@ -203,6 +232,15 @@ export async function gateTenantRequest(
     if (missingOrder) return missingOrder;
   }
   return null;
+}
+
+/** Whether the restaurant is deactivated right now (the cached answer skipped). False when the lookup fails. */
+async function deactivatedNow(slug: string): Promise<boolean> {
+  try {
+    return (await lookupTenant(slug, { fresh: true }))?.deactivated === true;
+  } catch {
+    return false;
+  }
 }
 
 const ORDER_TIMELINE_PATH = /^\/manage\/activity\/orders\/([^/]+)\/?$/;

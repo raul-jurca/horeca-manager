@@ -86,11 +86,16 @@ export type LiveSnapshot = {
   serverNow: string | null;
 };
 
-/** `queue_live`, plus the estimate while the entry waits. The link outlives a downgrade: no estimate then, no error. */
+/**
+ * `queue_live`, plus the estimate while the entry waits. The link outlives a downgrade: no estimate then, no error.
+ * `withEstimate: false` (a deactivated restaurant, spec 009 amendment 3, AC 11) reads only `queue_live`: the estimate
+ * inputs would be refused (QU010) and no ETA is shown.
+ */
 export async function pollLive(
   client: RpcClient,
   slug: string,
   token: string,
+  withEstimate = true,
 ): Promise<LiveSnapshot> {
   const live = await call(
     client,
@@ -98,7 +103,7 @@ export async function pollLive(
     { p_slug: slug, p_token: token },
     first(queueLiveSchema),
   );
-  if (live.status !== "waiting") return { live, estimate: null, serverNow: null };
+  if (!withEstimate || live.status !== "waiting") return { live, estimate: null, serverNow: null };
   let inputs: QueueEtaInputs;
   try {
     inputs = await etaInputs(client, slug);

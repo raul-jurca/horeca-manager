@@ -57,6 +57,18 @@ describe("pollLive", () => {
     expect(c.rpc).toHaveBeenCalledWith("queue_eta_inputs", { p_slug: "bistro" });
   });
 
+  it("reads only queue_live for a deactivated restaurant: no inputs, no estimate (spec 009 amendment 3, AC 11)", async () => {
+    const c = client({
+      queue_live: { data: [live({ restaurant_phone: "+40 21 555 0100" })] },
+      queue_eta_inputs: { error: { message: "tenant_deactivated", details: "" } },
+    });
+    const snap = await pollLive(c, "bistro", TOKEN, false);
+    expect(snap).toMatchObject({ estimate: null, serverNow: null });
+    expect(snap.live.restaurant_phone).toBe("+40 21 555 0100");
+    expect(c.rpc).toHaveBeenCalledTimes(1);
+    expect(c.rpc).toHaveBeenCalledWith("queue_live", { p_slug: "bistro", p_token: TOKEN });
+  });
+
   it("is not affected by a wrong device clock", async () => {
     vi.useFakeTimers();
     vi.setSystemTime(new Date("1999-01-01T00:00:00Z"));

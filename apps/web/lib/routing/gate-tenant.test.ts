@@ -4,8 +4,8 @@ import { FEATURES, planIncludes, type PlanCode } from "@repo/shared";
 import { NOT_FOUND_PATH } from "@/lib/domain/tenant-host";
 import { REAUTH_COOKIES, signReauthToken } from "@/lib/auth/reauth-token-core";
 
-const m = vi.hoisted(() => ({ lookupTenantId: vi.fn() }));
-vi.mock("@/lib/tenant/proxy-tenant", () => ({ lookupTenantId: m.lookupTenantId }));
+const m = vi.hoisted(() => ({ lookupTenant: vi.fn() }));
+vi.mock("@/lib/tenant/proxy-tenant", () => ({ lookupTenant: m.lookupTenant }));
 const item = vi.hoisted(() => ({ menuItemExists: vi.fn() }));
 vi.mock("@/lib/tenant/proxy-menu-item", () => ({ menuItemExists: item.menuItemExists }));
 
@@ -82,8 +82,8 @@ const noCookie = () => ({ supabase: null, requestHeaders: new Headers() });
 beforeEach(() => {
   vi.unstubAllEnvs();
   vi.stubEnv("ROOT_DOMAIN", `localhost:${PORT}`);
-  m.lookupTenantId.mockReset();
-  m.lookupTenantId.mockResolvedValue(TENANT_ID);
+  m.lookupTenant.mockReset();
+  m.lookupTenant.mockResolvedValue({ id: TENANT_ID, deactivated: false });
   item.menuItemExists.mockReset();
   item.menuItemExists.mockResolvedValue(true);
   plan.missingTenantFeature.mockReset();
@@ -136,7 +136,7 @@ describe("menu item route", () => {
 
 describe("unknown tenant -> 404", () => {
   it("rewrites to the non-routable not-found path (any page, staff or public)", async () => {
-    m.lookupTenantId.mockResolvedValue(null);
+    m.lookupTenant.mockResolvedValue(null);
     for (const path of ["/r/ghost", "/r/ghost/manage", "/r/ghost/login"]) {
       const res = await gateTenantRequest(req(path), noCookie());
       expect(new URL(res!.headers.get("x-middleware-rewrite")!).pathname).toBe(NOT_FOUND_PATH);
@@ -149,7 +149,7 @@ describe("unknown tenant -> 404", () => {
     for (const path of ["/", "/api/x", "/r/www", "/r/Bad_Slug"]) {
       expect(await gateTenantRequest(req(path), noCookie())).toBeNull();
     }
-    expect(m.lookupTenantId).not.toHaveBeenCalled();
+    expect(m.lookupTenant).not.toHaveBeenCalled();
   });
 
   it("never serves another tenant's path on a tenant subdomain", async () => {
@@ -166,7 +166,7 @@ describe("public pages", () => {
   });
 
   it("do not fail when the tenant lookup errors", async () => {
-    m.lookupTenantId.mockRejectedValue(new Error("db down"));
+    m.lookupTenant.mockRejectedValue(new Error("db down"));
     expect(await gateTenantRequest(req("/r/bistro"), noCookie())).toBeNull();
   });
 });
@@ -223,7 +223,7 @@ describe("staff areas, signed out -> 307 to login", () => {
   });
 
   it("answers 503 for a staff area when the tenant lookup fails", async () => {
-    m.lookupTenantId.mockRejectedValue(new Error("db down"));
+    m.lookupTenant.mockRejectedValue(new Error("db down"));
     expect((await gateTenantRequest(req("/r/bistro/manage"), noCookie()))!.status).toBe(503);
   });
 });

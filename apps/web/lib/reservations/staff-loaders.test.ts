@@ -90,6 +90,33 @@ describe("getStaffDay: tables (spec 006 AC 17)", () => {
 });
 
 describe("getStaffDay", () => {
+  it("shows the defaults for a restaurant with no settings row (#247)", async () => {
+    // reservation_get_settings answers a defaults record when no row exists; it carries timestamps like a stored row.
+    h.rpc.mockResolvedValue({
+      data: {
+        ...settings,
+        created_at: "2027-02-01T10:00:00+00:00",
+        updated_at: "2027-02-01T10:00:00+00:00",
+      },
+      error: null,
+    });
+    const day = await getStaffDay("bistro");
+    expect(day.settings).toMatchObject({
+      duration: 120,
+      min_lead: 60,
+      horizon_days: 14,
+      max_party: 8,
+    });
+  });
+
+  it("refuses a settings record without timestamps, which the database no longer sends (#247)", async () => {
+    h.rpc.mockResolvedValue({
+      data: { ...settings, created_at: null, updated_at: null },
+      error: null,
+    });
+    await expect(getStaffDay("bistro")).rejects.toThrow();
+  });
+
   it("gates on the feature and the four staff roles", async () => {
     await getStaffDay("bistro");
     expect(h.requireFeature).toHaveBeenCalledWith("bistro", "reservations", [

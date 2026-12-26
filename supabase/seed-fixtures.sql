@@ -692,9 +692,8 @@ insert into public.tenant_members (tenant_id, user_id, role, display_name) value
   ('10000000-0000-0000-0000-000000000094', '11111111-0000-0000-0000-0000000000b4', 'waiter', 'Queue Waiter')
 on conflict do nothing;
 
--- Spec 007 (guest-erasure.spec.ts) reads /pos/reservations on this restaurant, and the staff screen needs a settings
--- row (a tenant without one has no created_at, which the loader's schema refuses).
-insert into public.reservation_settings (tenant_id) values ('10000000-0000-0000-0000-000000000094') on conflict do nothing;
+-- Spec 007 (guest-erasure.spec.ts) reads /pos/reservations on this restaurant, which has no reservation_settings row on
+-- purpose: the staff screen shows the defaults (#247).
 
 insert into public.areas (id, tenant_id, name, sort_order, grid_width, grid_height) values
   ('a0000000-0000-0000-0094-000000000001', '10000000-0000-0000-0000-000000000094', 'Sala', 1, 12, 6),

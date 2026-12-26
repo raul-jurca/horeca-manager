@@ -1021,19 +1021,37 @@ test.describe("append-only", () => {
 
 test.describe("the demo restaurant", () => {
   test("the bistro shows its seeded log to the manager", async ({ page }) => {
-    // A wide range (the seed is dated at the last reset: nightly in production, the db reset locally and in CI).
+    // The seed is dated at the last reset (nightly in production, the db reset locally and in CI), and every run that
+    // touches the bistro adds newer entries, so a seeded one may be several pages down: page until it shows (#253).
     const from = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Bucharest" }).format(
       new Date(Date.now() - 200 * 86_400_000),
     );
+    const older = page.getByRole("link", { name: "Load 50 more" });
+    const reachEntry = async (match: string | RegExp) => {
+      await page.goto(activityUrl({ slug: "bistro" }, `from=${from}`));
+      await expect(h1(page, "Activity")).toBeVisible();
+      for (let pages = 0; pages < 100; pages++) {
+        await expect(entries(page).first()).toBeVisible();
+        if ((await entry(page, match).count()) > 0) return;
+        if ((await older.count()) === 0) break;
+        const before = page.url();
+        await older.click();
+        await expect.poll(() => page.url()).not.toBe(before);
+      }
+      await expect(entry(page, match).first()).toBeVisible(); // not found on any page: fails with the usual message
+    };
     await demoLogin(page, "bistro", "manager");
     await unlockManage(page);
+    await reachEntry("Opened the order");
+    await expect(entry(page, "Opened the order").first()).toBeVisible();
+    await reachEntry(/^[\s\S]*Voided line/);
+    await expect(entry(page, /^[\s\S]*Voided line/).first()).toBeVisible();
+    await reachEntry(/Payment .* \+ tip/);
+    await expect(entry(page, /Payment .* \+ tip/).first()).toBeVisible();
+    // the seeded log is long: the first page alone has a full page of entries
     await page.goto(activityUrl({ slug: "bistro" }, `from=${from}`));
-    await expect(h1(page, "Activity")).toBeVisible();
     await expect(entries(page).first()).toBeVisible();
     expect(await entries(page).count()).toBeGreaterThan(5);
-    await expect(entry(page, "Opened the order").first()).toBeVisible();
-    await expect(entry(page, /^[\s\S]*Voided line/).first()).toBeVisible();
-    await expect(entry(page, /Payment .* \+ tip/).first()).toBeVisible();
     // read-only: no control inside the entries (they are text and links)
     await expect(
       page.getByRole("region", { name: "Activity entries" }).locator("button, form, input, select"),

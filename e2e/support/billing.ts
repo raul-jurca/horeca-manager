@@ -1,5 +1,6 @@
-import { expect } from "@playwright/test";
+import { expect, type Locator } from "@playwright/test";
 import { serviceDb } from "./invites";
+import { untilHydrated } from "./manage-tables";
 
 /** Support of the billing and deactivation e2e (spec 009 amendment 3, AC 20). Service role, local only. */
 
@@ -44,4 +45,15 @@ export async function untilDone(action: () => Promise<unknown>, done: () => Prom
     await action();
     await done();
   }).toPass({ timeout: 20_000, intervals: [250, 500, 1_000] });
+}
+
+/**
+ * Type into a controlled input once React has hydrated it (`untilHydrated`: before that a `fill` only changes the
+ * DOM, so state and the buttons that depend on it, like "Save billing", never see it, #234), then check the value. Idempotent, so it is safe
+ * inside `untilDone`.
+ */
+export async function fillControlled(input: Locator, value: string) {
+  await untilHydrated(input);
+  await input.fill(value);
+  await expect(input).toHaveValue(value);
 }

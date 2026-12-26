@@ -67,7 +67,9 @@ export type DataTableProps<Row> = {
  * keeps its name in view while the rest scrolls. Cards were rejected: they drop table semantics and make
  * the loading skeleton differ from the table. Use `hideBelow` to drop secondary columns on a phone.
  * The first column is the row header (`<th scope="row">`), so never set `hideBelow` on it.
- * The scroll region is focusable, so a keyboard user can scroll it.
+ * The scroll region is focusable, so a keyboard user can scroll it. It is `relative` on purpose: the
+ * `sr-only` text of a hidden header is `position: absolute`, and without a positioned scroll region its
+ * containing block is outside it, so overflow does not clip it and it widens the page (#229).
  */
 export function DataTable<Row>({
   columns,
@@ -87,7 +89,7 @@ export function DataTable<Row>({
       aria-label={caption}
       tabIndex={0}
       className={cn(
-        "focus-ring overflow-x-auto rounded-card border border-line bg-surface [--focus-gap:var(--hm-surface)]",
+        "focus-ring relative overflow-x-auto rounded-card border border-line bg-surface [--focus-gap:var(--hm-surface)]",
         className,
       )}
     >

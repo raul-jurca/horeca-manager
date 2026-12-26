@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { adminSignIn, tenantRows } from "./admin-support";
-import { adminDate, isoDayIn, untilDone } from "./support/billing";
+import { adminDate, fillControlled, isoDayIn, untilDone } from "./support/billing";
 import { Cleanup, createRestaurant, uniqueId } from "./support/invites";
 
 // Spec 009 amendment 3, AC 20 (Billing). A restaurant of its own (`run-<id>`, created and dropped by the run), on
@@ -58,7 +58,7 @@ test.describe("billing by hand", () => {
     await untilDone(
       async () => {
         await main().getByLabel("Period").selectOption("monthly");
-        await main().getByLabel("Next billing date").fill(date);
+        await fillControlled(main().getByLabel("Next billing date"), date);
       },
       () =>
         expect(main().getByTestId("billing-preview")).toContainText("Status: Due in 3 days", {
@@ -100,7 +100,7 @@ test.describe("billing by hand", () => {
   test("an overdue date shows 'Overdue by N days', and the Overdue filter lists it", async () => {
     await page.goto(billingUrl);
     await untilDone(
-      () => main().getByLabel("Next billing date").fill(isoDayIn(TIMEZONE, -2)),
+      () => fillControlled(main().getByLabel("Next billing date"), isoDayIn(TIMEZONE, -2)),
       () =>
         expect(main().getByRole("button", { name: "Save billing" })).toBeEnabled({
           timeout: 1_000,

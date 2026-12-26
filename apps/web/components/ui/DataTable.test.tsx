@@ -35,6 +35,13 @@ function setup(extra: Partial<React.ComponentProps<typeof DataTable<Row>>> = {})
 }
 
 describe("DataTable", () => {
+  it("positions its scroll region, so absolute sr-only header text cannot widen the page (#229)", () => {
+    setup();
+    const region = screen.getByRole("region", { name: "Restaurants" });
+    expect(region.className).toMatch(/\boverflow-x-auto\b/);
+    expect(region.className).toMatch(/\brelative\b/);
+  });
+
   it("puts the row test id on each body row", () => {
     setup({ getRowTestId: (r) => `row-${r.id}` });
     expect(screen.getByTestId("row-2").textContent).toContain("Bar");

@@ -258,9 +258,7 @@ test.describe("an existing user accepts an invite", () => {
       [slugB, nameB],
     ] as const) {
       await admin.goto(`/admin?q=${encodeURIComponent(s)}`);
-      await expect(
-        admin.locator("main:visible").getByRole("article").filter({ hasText: n }),
-      ).toContainText("Has owner");
+      await expect(tenantRows(admin).filter({ hasText: n })).toContainText("Has owner");
     }
   });
 });

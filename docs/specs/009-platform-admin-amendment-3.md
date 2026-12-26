@@ -1,6 +1,6 @@
 # Spec 009, amendment 3: subscriptions by hand, deactivating a restaurant, and usage
 
-Author: product owner (owner scope and confirmed defaults, 2026-12-25, drafted by tech lead) · Status: draft · Amends `docs/specs/009-platform-admin.md` and amendments 1 and 2 (approved)
+Author: product owner (owner scope and confirmed defaults, 2026-12-25, drafted by tech lead) · Status: approved 2026-12-26, with the product-owner and tech-review edits applied · Amends `docs/specs/009-platform-admin.md` and amendments 1 and 2 (approved)
 
 ## Problem
 
@@ -63,8 +63,9 @@ Phase 10 ships this amendment as part 009c, in three PRs (see "PR split"):
 1. **Fields.** `tenants` gets these columns:
    - `billing_period`: `monthly` or `yearly`, null when not set;
    - `next_billing_on`: a date, null when not set;
-   - `billing_anchor_day`: 1 to 31, null when not set. It is set from `next_billing_on`
-     every time the admin sets the date, and never typed by hand. See AC 3 for why.
+   - `billing_anchor_day`: 1 to 31, null when not set. It is never typed by hand. Each
+     caller of the write path passes it (AC 2): setting a date passes the day of that
+     date, and Mark as paid passes the stored anchor unchanged. See AC 3 for why.
    - `complimentary`: boolean, not null, default false.
 
    **Constraints:**
@@ -82,18 +83,35 @@ Phase 10 ships this amendment as part 009c, in three PRs (see "PR split"):
    **Access:** no client grant on any of the four columns. Anon never reads them.
 2. **One write path.**
    - `private.tenant_billing_apply(p_tenant_id, p_billing_period, p_next_billing_on,
-     p_complimentary, p_actor_id, p_source)` is the only code that writes the four
-     fields.
+     p_billing_anchor_day, p_complimentary, p_actor_id, p_source)` is the only code that
+     writes the four fields.
      - It validates them, locks the tenant row and writes one `private.admin_audit` row.
      - That row's `details` holds `from`, `to` and `source`.
      - It is not executable by any client role.
+     - The anchor is a parameter, never re-derived from the date. Otherwise Mark as paid
+       on 31 Jan would store 28 Feb with anchor 28, and the next press would give 28 Mar.
+       The AC 1 constraints stay: the anchor is 1 to 31, and all-or-nothing with the
+       period and the date.
    - Two admin functions call it. Both are service-role only and take `p_admin_user_id`
      first, like every admin function since spec 010 (`adminRpc`):
      - `admin_set_tenant_billing(p_admin_user_id, p_tenant_id, p_billing_period,
-       p_next_billing_on, p_complimentary)`;
-     - `admin_mark_tenant_paid(p_admin_user_id, p_tenant_id, p_expected_next_billing_on)`.
+       p_next_billing_on, p_complimentary)` passes the day of the typed date as the anchor;
+     - `admin_mark_tenant_paid(p_admin_user_id, p_tenant_id, p_expected_next_billing_on)`
+       passes the stored anchor.
    - Stripe, later, calls `tenant_billing_apply` from its server-only webhook with
-     `p_source = 'stripe'`. Out of scope here; see "Notes for later".
+     `p_source = 'stripe'` and its own anchor. Out of scope here; see "Notes for later".
+   - **Plans get the same seam** (owner Q-H, 2026-12-25: "keep plan assignment in one
+     place so a future Stripe webhook can call the same function").
+     - New `private.tenant_plan_apply(p_tenant_id, p_plan_code, p_actor_id, p_source)`,
+       with no client grant.
+     - It validates the plan, locks the row, writes `tenants.plan_code`, calls
+       `private.notify_plan`, and writes one audit row `set_tenant_plan` with `from`, `to`
+       and `source`. Setting the same plan again is a no-op with no row, as today.
+     - It is the only writer of `tenants.plan_code`, apart from the demo dropdown
+       (`set_demo_plan`) and the demo reset (`reset_demo_tenant`), which touch only the
+       demo tenant.
+     - `public.admin_set_tenant_plan(p_admin_user_id, p_tenant_id, p_plan_code)` keeps its
+       signature and behaviour, and calls it with `p_source = 'admin'`.
 3. **Mark as paid advances one period.**
    - It needs a set, non-complimentary billing. Otherwise it fails with `invalid_input`,
      detail `billing`.
@@ -112,21 +130,31 @@ Phase 10 ships this amendment as part 009c, in three PRs (see "PR split"):
      - A pure function `nextBillingDate(date, period, anchorDay)` in
        `apps/web/lib/domain/billing/` does the same for the form preview ("Next: 31 Mar
        2027").
-     - A Vitest table and a pgTAP table check the same cases, so the TypeScript and the
-       SQL agree.
+     - **Dates are strings.** `nextBillingDate` and `billingState` take and return ISO
+       `"YYYY-MM-DD"` strings and never build a local-time `Date`. The server computes
+       "today" per tenant with `Intl` in `tenants.timezone`, the same day SQL gets from
+       `now() at time zone timezone`.
+     - **One case table.** The cases live in one JSON fixture in `packages/shared`
+       (for example `packages/shared/src/billing-cases.json`). Vitest reads it, and a
+       Vitest check fails if the case rows in `supabase/tests/026_billing.test.sql` differ
+       from it, so the TypeScript and the SQL can't drift apart.
+     - pgTAP: three monthly Mark-as-paid presses from 31 Jan give 28 Feb (29 in a leap
+       year), 31 Mar and 30 Apr, and the anchor stays 31.
 4. **Billing state** is derived from the tenant's own local date (`now() at time zone
    tenants.timezone`). It is never stored, so it can't go stale. The states are:
    - `complimentary`, with the badge "Complimentary";
    - `not_set`, with the badge "Billing not set";
-   - `overdue`, when today is after `next_billing_on`, with the badge "Overdue";
+   - `overdue`, when today is after `next_billing_on`, with the badge "Overdue by N
+     days" ("Overdue by 1 day" for 1), so the admin sees how late it is;
    - `due_soon`, when `next_billing_on` is today or within the next 7 days, with the
-     badge "Due in N days", or "Due today" for 0;
+     badge "Due today" (0 days), "Due tomorrow" (1) or "Due in N days" (2 to 7);
    - `ok`, with no badge, only the date.
 
    The badges are `StatusPill`s with a word, never colour alone. A pure
-   `billingState(today, tenant)` in `lib/domain/billing/` computes the state. The SQL in
-   `admin_list_tenants` computes the same states for the filters, and a shared Vitest and
-   pgTAP case table keeps the two the same.
+   `billingState(today, tenant)` in `lib/domain/billing/` computes the state and the
+   number of days. The SQL in `admin_list_tenants` computes the same states for the
+   filters. The shared JSON fixture (AC 3) keeps the two the same and covers at least 0,
+   1, 7 and 8 days ahead, and overdue by 1 day.
 5. **Overdue locks nothing.** An overdue restaurant works exactly as before. The badge on
    the admin list and on the detail page is the only effect (owner default, 2026-12-25).
 6. **Admin UI.**
@@ -135,6 +163,9 @@ Phase 10 ships this amendment as part 009c, in three PRs (see "PR split"):
      - an Edit form: a Complimentary switch, a period select and a date. Turning
        Complimentary on hides and clears the other two.
      - a "Mark as paid" button with a confirmation that names the new date.
+     - "Last marked paid: <date> by <admin>", from the latest `mark_tenant_paid` audit row,
+       or "Never marked paid". There is no payment table, so this is the admin's only
+       confirmation that a payment was recorded.
    - **List.** A "Billing" column with the badge and the date, and a billing filter: All,
      Due soon, Overdue, Complimentary, Not set.
    - **Created date.** The list already shows it (amendment 2, AC 18). The detail page
@@ -152,6 +183,9 @@ Phase 10 ships this amendment as part 009c, in three PRs (see "PR split"):
 8. **Field and functions.**
    - `tenants.deactivated_at timestamptz`, null while active. Anon and authenticated get
      a select grant on it, because the public pages and the gate must read it.
+     - `tenants` keeps its column-level grants (20270107000000). `deactivated_at` is the
+       only new column with a client grant: a select grant. No client role gets update on
+       any of the new columns, so an owner can't change them.
    - `admin_set_tenant_active(p_admin_user_id, p_tenant_id, p_active, p_reason)`:
      - service role only, audited as `deactivate_tenant` or `reactivate_tenant`;
      - `details` holds the optional reason, up to 200 characters;
@@ -172,8 +206,30 @@ Phase 10 ships this amendment as part 009c, in three PRs (see "PR split"):
        through them. Today those are `private.manage_require`, `private.manage_access`,
        `public.manage_open_session`, `public.touch_member_seen` and
        `public.update_my_display_name`.
-   - A pgTAP test lists the functions whose source reads `m.active` and fails if any of
-     them does not also call `tenant_is_active`, so a later function can't forget it.
+   - `private.tenant_is_active` is `stable`, `security definer`, with
+     `search_path = ''`.
+   - **Catalog check.** A pgTAP test scans `pg_proc.prosrc` for reads of the
+     `tenant_members` `active` column under any table alias (not the literal text
+     `m.active`). It fails on any reader that neither calls `tenant_is_active` nor is on
+     an explicit allowlist. Each allowlist entry has a one-line reason. The list starts
+     with these, which count members or edit staff, where the tenant state doesn't gate
+     anything:
+     - `private.staff_active_members`: counts active staff against the plan limit;
+     - `public.admin_plan_usage`: platform admin count of the same;
+     - `public.manage_list_staff`: lists staff for the manager, who is already gated;
+     - `private.staff_target`: loads the member a staff edit targets;
+     - `public.manage_set_member_active`: the staff edit itself;
+     - `public.my_membership_off`: tells a turned-off member why, and must work for any
+       tenant;
+     - `public.accept_invite`: gated by IV011 (below) instead;
+     - `public.manage_activity_actors`: the activity filter's actor list, behind gated
+       access;
+     - `private.seed_activity_log`: demo seed;
+     - `private.reset_demo_tenant`: demo reset; the demo can't be deactivated;
+     - the `private.manage_sessions_revoke` trigger: revokes sessions, never grants.
+
+     The implementer checks each schema-qualified name against the latest migration and
+     keeps the reasons true.
    - **Open /manage sessions.** In the same transaction, deactivating sets `revoked_at` on
      every live `private.manage_sessions` row of the tenant. A reactivation does not bring
      them back: owners and managers enter their password again.
@@ -183,6 +239,9 @@ Phase 10 ships this amendment as part 009c, in three PRs (see "PR split"):
        refresh, the gate answers with the deactivated page.
      - A screen that misses the broadcast fails on its next action or Realtime join,
        because RLS and the definers already refuse.
+     - A private Realtime channel that is already joined keeps receiving until it rejoins,
+       so a guest-cancel broadcast can still reach such a screen. This is accepted: every
+       write from it is refused.
    - **The gate.**
      - `lookupTenantId` also returns `deactivated_at`, with the same 30-second cache.
      - For a staff area of a deactivated tenant, the gate answers 403 with a new
@@ -206,18 +265,34 @@ Phase 10 ships this amendment as part 009c, in three PRs (see "PR split"):
       answers:
       - **503** with `Retry-After: 86400`, so search engines keep the pages as a
         temporary outage;
-      - `noindex`;
+      - `noindex`, as the `X-Robots-Tag: noindex` header, with `Cache-Control: no-store`;
       - "<Restaurant> is temporarily closed. Online menu, booking and queue are paused."
+    - The service worker must not cache the 503. The `tenant-off` page (AC 9) sends the
+      same two headers.
     - The sitemap leaves deactivated tenants out.
     - The page uses no tenant data other than the name.
 11. **Guest links keep working, with a notice.**
     - The private booking link `/book/<token>` (`reservation_lookup`) and the queue live
-      page `/queue/<token>` (`queue_live`) still show the guest's own booking or place. They are exempt from
-      the AC 10 rewrite, add the notice "The restaurant is temporarily closed online.
-      Contact it directly.", and still allow:
+      page `/queue/<token>` (`queue_live`) still show the guest's own booking or place.
+      They are exempt from the AC 10 rewrite and still allow:
       - cancelling (`reservation_cancel_guest`);
       - leaving (`queue_leave`);
       - the `.ics` file.
+    - **The notice.** Both pages show "The restaurant is temporarily closed online.
+      Contact it directly: <phone>." With no phone set, the sentence ends at "directly."
+      - The phone comes only from the exempt readers. `reservation_lookup` already returns
+        `restaurant_phone`.
+      - `queue_live` doesn't return it today. 009c1 drops and recreates it with a
+        `restaurant_phone` column at the end, from `tenants.phone`. It is the restaurant's
+        public number, not a guest's.
+    - **Only the exempt readers.** For a deactivated tenant, these two pages call only
+      `reservation_lookup`, `reservation_cancel_guest`, `queue_live` and `queue_leave`,
+      plus the `.ics` route, and show no ETA.
+      - They never call `queue_status`, `queue_areas`, `queue_eta_inputs` or
+        `reservation_public_config`. Those go through `private.qu_public_tenant` or
+        `private.res_public_tenant`, which raise QU010 or RS011 (below), so the exempt
+        pages would break.
+      - A pgTAP or Vitest case loads both pages' data for a deactivated tenant and passes.
     - Every new booking or join is refused: `private.res_public_tenant` and
       `private.qu_public_tenant` raise `tenant_deactivated` (RS011 and QU010). This covers
       `reservation_availability`, `reservation_create_guest`, `queue_join` and
@@ -225,7 +300,7 @@ Phase 10 ships this amendment as part 009c, in three PRs (see "PR split"):
     - **Decision: no automatic cancel.** Deactivating cancels no booking and no queue
       entry and sends no message, because the owner asked to keep the data. The
       confirmation dialog shows the counts (AC 13) so the admin can tell the restaurant.
-      See Q1.
+      Owner choice Q1.
 12. **Jobs and other effects.**
     - The demo reset can't meet a deactivated tenant (AC 8).
     - The activity-log pruning (`private.prune_tenant_activity`) and phase 11's guest-data
@@ -237,6 +312,11 @@ Phase 10 ships this amendment as part 009c, in three PRs (see "PR split"):
       deactivated.
     - `admin_delete_tenant` is unchanged. It deletes only an empty restaurant, active or
       not. A deactivated restaurant with data can't be deleted.
+    - **Snapshots don't count as data.** `private.tenant_has_rows` scans every table with
+      a `tenant_id` column, so after one nightly run every restaurant would hold
+      `tenant_usage_daily` rows and could never be deleted (AD005). 009c1 replaces it from
+      its latest body (`20270112000000_activity_log_schema.sql`) and excludes
+      `private.tenant_usage_daily`, as `private.admin_audit` is already excluded.
 13. **Admin UI.**
     - The detail page has "Deactivate restaurant", with a reason (optional) and a
       confirmation. The confirmation shows:
@@ -244,6 +324,11 @@ Phase 10 ships this amendment as part 009c, in three PRs (see "PR split"):
       - the bookings from today on (`requested` or `booked`);
       - the people waiting in the queue;
       - the active staff.
+    - **The counts come from** `admin_tenant_deactivation_impact(p_admin_user_id,
+      p_tenant_id)`.
+      - It is service role only, with the platform-admin check, and returns counts only.
+      - It returns open orders, bookings from today on in the tenant's timezone with
+        status `requested` or `booked`, waiting queue entries, and active staff.
     - A deactivated restaurant shows a "Deactivated" `StatusPill` with the date, and a
       "Reactivate" button.
     - The list filters by status: **Active** (the default), Deactivated and All. A
@@ -303,7 +388,7 @@ Phase 10 ships this amendment as part 009c, in three PRs (see "PR split"):
 17. **Nightly snapshot.**
     - **The table.** `private.tenant_usage_daily` has:
       - the key `(tenant_id, day)`;
-      - `slug`, `name`, `plan_code`, `active`, `complimentary`;
+      - `slug`, `name`, `plan_code`, `active`, `complimentary`, `is_demo`;
       - the counts from AC 14 for that one service day;
       - `revenue jsonb`;
       - `taken_at`.
@@ -319,12 +404,20 @@ Phase 10 ships this amendment as part 009c, in three PRs (see "PR split"):
       - It is idempotent: a second run of the same day overwrites with the same values.
     - **The reader.** `admin_usage_history(p_admin_user_id, p_months)` takes 1 to 24
       months. It returns monthly totals per currency, including deleted restaurants, for a
-      "Last 12 months" table on the overview.
-    - **Scheduling.** The phase 11 nightly GitHub Actions workflow calls the job, the
-      same workflow as `reset_demo_tenant` and `prune_tenant_activity`.
+      "Last 12 months" table on the overview. It leaves out rows with `is_demo`, because
+      the nightly reset fills the demo with fake activity.
+    - **How the job is called.** PostgREST doesn't expose the `private` schema, so the
+      job can't be called through the API.
+      - The phase 11 nightly GitHub Actions workflow runs it with `psql` and the
+        database connection string, kept as the repository secret `SUPABASE_DB_URL`:
+        `psql "$SUPABASE_DB_URL" -c "select private.snapshot_tenant_usage();"`.
+      - Phase 11 calls `private.reset_demo_tenant` and `private.prune_tenant_activity` the
+        same way. No public wrapper is added, so nothing new is reachable through the API.
+      - That connection runs as the database owner, not as a client role. The
+        `service_role` grant stays for server code.
       - Until then it isn't scheduled. The history table shows "No history yet", and the
         live figures (AC 14 to 16) don't depend on it.
-      - The README documents the one SQL line to run it by hand.
+      - The README documents the same SQL line, to run it by hand.
       - No pg_cron, no new service and no new dependency.
 
 ## Tests
@@ -334,10 +427,14 @@ Phase 10 ships this amendment as part 009c, in three PRs (see "PR split"):
     - **Billing**
       - Every new `admin_*` function refuses a non-admin id and the tenant's own owner
         with `42501`. `authenticated` and `anon` have no execute grant.
-      - `tenant_billing_apply` has no client grant.
+      - `tenant_billing_apply` and `tenant_plan_apply` have no client grant.
       - The column constraints hold: complimentary with a date is refused, and so is a
         partly set billing.
       - The month-end case table runs, and `mark_tenant_paid` advances one period.
+      - Three monthly Mark-as-paid presses from 31 Jan give 28 or 29 Feb, 31 Mar and
+        30 Apr.
+      - One admin plan change writes exactly one `set_tenant_plan` audit row with
+        `source = 'admin'`. Setting the same plan writes none.
       - `stale_billing` on a wrong expected date.
       - A no-op writes no audit row, and each real write writes exactly one.
     - **Deactivation**
@@ -350,7 +447,9 @@ Phase 10 ships this amendment as part 009c, in three PRs (see "PR split"):
         - `manage_open_session` refuses;
         - `queue_join` and `reservation_create_guest` raise QU010 and RS011;
         - `reservation_lookup` and `reservation_cancel_guest` still work;
-        - `queue_leave` still works.
+        - `queue_live` (with `restaurant_phone`) and `queue_leave` still work.
+      - `admin_tenant_deactivation_impact` refuses a non-admin, and returns the four
+        counts for seeded rows.
       - One broadcast per state change.
       - Reactivating restores access, but not the revoked manage sessions.
       - The catalog check from AC 9.
@@ -361,16 +460,22 @@ Phase 10 ships this amendment as part 009c, in three PRs (see "PR split"):
       - Counts match seeded rows.
       - `p_days` outside 7, 30 and 90 is refused.
       - `tenant_usage_daily` has no client grant and no foreign key.
-      - Its rows survive `admin_delete_tenant`.
+      - A tenant with only a snapshot row is still empty: insert a snapshot row first,
+        then `admin_delete_tenant` succeeds and the row survives.
+      - `admin_usage_history` leaves out demo rows.
       - The snapshot job is idempotent and executable by `service_role` only.
 19. **Vitest**
-    - `nextBillingDate` and `billingState` against the case tables.
+    - `nextBillingDate` and `billingState` against the shared JSON fixture, and a check
+      that `026_billing.test.sql` holds the same case rows.
+    - The badge wording: Due today, Due tomorrow, Due in N days, Overdue by N days.
     - The list-params billing and status filters.
     - The overview's per-currency totals and its ranking (ties, demo and deactivated left
       out).
     - The gate: a deactivated tenant's staff path goes to `tenant-off`, a public path to
       `tenant-closed`, and the private booking and queue links are not rewritten.
     - The sign-in action refuses a deactivated tenant.
+    - The booking and queue guest pages load for a deactivated tenant through the exempt
+      readers only, with the notice and the phone (or without the phone).
 20. **Playwright**, in the serial admin project, on a restaurant the test creates
     (`run-<run id>`, as in amendment 2), on desktop and tablet:
     - **Billing.** The admin sets monthly billing with a date 3 days ahead, and the list
@@ -432,6 +537,9 @@ There is no conflict to report.
 | `private.tenant_usage_daily` | new (AC 17); no FK to `tenants` | `admin_usage_history` (platform admin) | `private.snapshot_tenant_usage` (service role, nightly from phase 11) |
 | `private.admin_audit` | four new actions | as today | the functions above |
 | `private.manage_sessions` | revoked on deactivation | as today | `admin_set_tenant_active` |
+| `tenants.plan_code` | write path moved | as today | `private.tenant_plan_apply` (via `admin_set_tenant_plan`; Stripe later); the demo dropdown and demo reset as today |
+| deactivation counts | new reader `admin_tenant_deactivation_impact` (AC 13) | platform admin, counts only | none |
+| `queue_live` output | + `restaurant_phone` (AC 11) | as today (token holder) | none |
 
 The admin functions `admin_list_tenants` and the detail reader return the new fields.
 `admin_list_tenants` gains `p_status` (`active`, `deactivated` or `all`) and `p_billing`
@@ -447,11 +555,14 @@ again with the new signature, as spec 010 did.
 - RS011 `tenant_deactivated`;
 - QU010 `tenant_deactivated`.
 
+All seven are free on main: AD ends at AD009, MG at MG017, IV at IV010, RS at RS010 and
+QU at QU009 (the `*099` codes are the generic fallbacks).
+
 **ADRs:**
 - **0019**, a deactivated tenant is enforced in `is_member` and `has_role`. It extends
   0014 and covers the gate pages and the guest-link exemption.
-- **0020**, billing has one write path and the state is derived, not stored. It covers the
-  anchor day and the Stripe seam.
+- **0020**, billing and plans each have one write path, and the billing state is derived, not stored. It covers the
+  anchor day and the Stripe seam (`tenant_billing_apply`, `tenant_plan_apply`).
 
 ## PR split
 
@@ -486,21 +597,24 @@ touch SQL, auth, the gate and tenant resolution.
 
 ## Notes for later
 
-- **Stripe.** The webhook will call `private.tenant_billing_apply` with
-  `p_source = 'stripe'`. `admin_audit.admin_user_id` is `not null` today, so that spec
-  must either make it nullable or record a system actor. This amendment doesn't decide
-  which.
+- **Stripe.** The webhook will call both `private.tenant_billing_apply` and
+  `private.tenant_plan_apply`, with `p_source = 'stripe'`. `admin_audit.admin_user_id`
+  is `not null` today, and both functions write it, so that spec must either make it
+  nullable or record a system actor. This amendment doesn't decide which.
+- **Overdue.** Nothing locks when a restaurant is overdue, and nothing deactivates
+  automatically (owner default, 2026-12-25). A later spec may change that.
 - **Monthly totals per restaurant.** `tenant_usage_daily` is also the base a later
   invoice or usage-based price would read.
 
-## Open questions
+## Owner choices (decided 2026-12-26)
 
-- **Q1. Upcoming bookings on deactivation.** Should deactivating cancel future bookings
-  and tell the guests, or keep them?
-  - **Recommended:** keep them, as drafted in AC 11. The data is kept, the guest's link
-    shows a notice, and the admin sees the count before confirming.
-  - The 24-hour rule applies.
-- **Q2. The billing date for a restaurant created from now on.** Should the "New
-  restaurant" form ask for billing (Complimentary, or a period and a first date)?
-  - **Recommended:** no. A new restaurant starts as "Billing not set", and the admin sets
-    billing on the Billing tab. This keeps amendment 2's form and its e2e as they are.
+- **Q1. Upcoming bookings on deactivation:** keep them (owner; both reviewers agree).
+  - Deactivating cancels nothing and sends no message.
+  - The guest's link shows "temporarily closed" with the restaurant's phone (AC 11).
+  - The admin sees the counts before confirming (AC 13).
+- **Q2. Billing on the "New restaurant" form:** no (product owner and tech reviewer).
+  - A new restaurant starts as "Billing not set", and the admin sets billing on the
+    Billing tab.
+  - Amendment 2's form and its e2e stay unchanged.
+
+No questions are open.

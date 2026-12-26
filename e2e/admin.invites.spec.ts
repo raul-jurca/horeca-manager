@@ -1,4 +1,5 @@
-import { expect, test, type Browser, type Page } from "@playwright/test";
+import { expect, type Browser, type Page } from "@playwright/test";
+import { test } from "./support/test";
 import { PASSWORD, emailLogin } from "./helpers";
 import { ADMIN_EMAIL, OWNER_EMAIL, adminSignIn, tenantRows } from "./admin-support";
 import { signedIn, localSupabaseUrl } from "./pos-support";

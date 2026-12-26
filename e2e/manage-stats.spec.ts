@@ -1,4 +1,5 @@
-import { expect, test, type Locator, type Page } from "@playwright/test";
+import { expect, type Locator, type Page } from "@playwright/test";
+import { test } from "./support/test";
 import { MANAGE_UNLOCK_TITLE, PASSWORD, expectStatus, subdomain, unlockManage } from "./helpers";
 import { demoLogin } from "./helpers";
 import { watchHydration } from "./support/hydration";

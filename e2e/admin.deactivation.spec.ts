@@ -1,4 +1,5 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, type Page } from "@playwright/test";
+import { test } from "./support/test";
 import { emailLogin, subdomain } from "./helpers";
 import { adminSignIn, tenantRows } from "./admin-support";
 import { reactivateRunTenant, untilDone } from "./support/billing";

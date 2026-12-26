@@ -41,6 +41,14 @@ create function pg_temp.bill(p_tenant uuid) returns text language sql security d
      from public.tenants where id = p_tenant $$;
 create function pg_temp.ta() returns uuid language sql as $$ select 'aaaaaaaa-0000-0000-0026-000000000001'::uuid $$;
 create function pg_temp.tb() returns uuid language sql as $$ select 'bbbbbbbb-0000-0000-0026-000000000001'::uuid $$;
+create function pg_temp.err(p_sql text) returns text language plpgsql as $$
+declare s text; d text;
+begin
+  execute p_sql; return 'ok';
+exception when others then
+  get stacked diagnostics d = pg_exception_detail; get stacked diagnostics s = returned_sqlstate;
+  return s || '/' || d;
+end $$;
 
 -- ================================================================== defaults (AC 1)
 select is(pg_temp.bill(pg_temp.ta()), '-|-|-|false', 'a new restaurant is "Billing not set": no period, date or anchor, not complimentary');
@@ -172,6 +180,10 @@ select is(pg_temp.audits(pg_temp.ta(), 'set_tenant_billing'), 1, 'and writes no 
 -- validation
 select pg_temp.act('00000000-0000-0000-0000-0000000000f1');
 select throws_ok($$select public.admin_set_tenant_billing(pg_temp.who(), pg_temp.ta(), 'monthly', null, false)$$, '22023', null, 'a period without a date is refused');
+select is(pg_temp.err($$select public.admin_set_tenant_billing(pg_temp.who(), pg_temp.ta(), 'monthly', '9999-12-31', false)$$), '22023/next_billing_on', 'a date beyond 2100 is refused (detail next_billing_on)');
+select is(pg_temp.err($$select public.admin_set_tenant_billing(pg_temp.who(), pg_temp.ta(), 'monthly', '1999-12-31', false)$$), '22023/next_billing_on', 'and one before 2000');
+select is(pg_temp.err($$select public.admin_set_tenant_billing(pg_temp.who(), pg_temp.ta(), 'monthly', '2101-01-01', false)$$), '22023/next_billing_on', 'the first day of 2101 is refused too');
+select throws_ok($$update public.tenants set next_billing_on = '2201-01-01' where slug = 'bill-a'$$, '23514', null, 'the column itself refuses a date beyond 2200');
 select throws_ok($$select public.admin_set_tenant_billing(pg_temp.who(), pg_temp.ta(), null, '2027-02-01', false)$$, '22023', null, 'a date without a period is refused');
 select throws_ok($$select public.admin_set_tenant_billing(pg_temp.who(), pg_temp.ta(), 'weekly', '2027-02-01', false)$$, '22023', null, 'an unknown period is refused');
 select throws_ok($$select public.admin_set_tenant_billing(pg_temp.who(), pg_temp.ta(), 'monthly', '2027-02-01', true)$$, '22023', null, 'complimentary with a period and date is refused');
@@ -188,7 +200,7 @@ select pg_temp.act('00000000-0000-0000-0000-0000000000f1');
 select is((select next_billing_on::text from public.admin_mark_tenant_paid(pg_temp.who(), pg_temp.ta(), '2027-01-31')), '2027-02-28', 'press 1: 31 Jan goes to 28 Feb');
 select is((select billing_anchor_day from public.tenants where id = pg_temp.ta()), 31, 'anchor drift: after 31 Jan -> 28 Feb the stored anchor is still 31, not 28');
 select throws_ok($$select public.admin_mark_tenant_paid(pg_temp.who(), pg_temp.ta(), '2027-01-31')$$, 'AD012', null, 'a second click with the old date is stale_billing (AD012)');
-select is((date '2027-01-31' + interval '1 month' + interval '1 month')::date::text, '2027-03-28', 'anchor drift: plain date + a month, twice from 31 Jan, gives 28 Mar, which the anchor prevents');
+-- (without the anchor, plain date + one month twice from 31 Jan would give 28 Mar: the cases below pin 31 Mar)
 select is((select next_billing_on::text from public.admin_mark_tenant_paid(pg_temp.who(), pg_temp.ta(), '2027-02-28')), '2027-03-31', 'press 2: 28 Feb goes to 31 Mar');
 select is((select next_billing_on::text from public.admin_mark_tenant_paid(pg_temp.who(), pg_temp.ta(), '2027-03-31')), '2027-04-30', 'press 3: 31 Mar goes to 30 Apr');
 select throws_ok($$select public.admin_mark_tenant_paid(pg_temp.who(), pg_temp.ta(), null)$$, '22023', null, 'a null expected date is refused');
@@ -229,14 +241,6 @@ reset role;
 select is(pg_temp.audits(pg_temp.tb(), 'set_tenant_billing'), 6, 'tenant B: every real write is one audit row and the repeated one is none');
 
 -- the error detail
-create function pg_temp.err(p_sql text) returns text language plpgsql as $$
-declare s text; d text;
-begin
-  execute p_sql; return 'ok';
-exception when others then
-  get stacked diagnostics d = pg_exception_detail; get stacked diagnostics s = returned_sqlstate;
-  return s || '/' || d;
-end $$;
 select pg_temp.act('00000000-0000-0000-0000-0000000000f1');
 select is(pg_temp.err($$select public.admin_mark_tenant_paid(pg_temp.who(), pg_temp.tb(), '2027-01-31')$$), '22023/billing', 'invalid_input carries the detail billing');
 select is(pg_temp.err($$select public.admin_set_tenant_billing(pg_temp.who(), pg_temp.tb(), 'monthly', null, false)$$), '22023/billing', 'a partly set billing: detail billing');

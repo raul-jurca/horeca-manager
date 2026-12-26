@@ -465,6 +465,20 @@ describe("amendment 3: billing, deactivation and usage schemas", () => {
       ok({ billing_period: "monthly", next_billing_on: "2027-02-30", complimentary: false }),
     ).toBe(false);
   });
+  it("set billing: the date is between 2000 and 2100", () => {
+    const ok = (d: string) =>
+      adminSetTenantBillingInputSchema.safeParse({
+        tenant_id: tid,
+        billing_period: "monthly",
+        next_billing_on: d,
+        complimentary: false,
+      }).success;
+    expect(ok("2000-01-01")).toBe(true);
+    expect(ok("2100-12-31")).toBe(true);
+    expect(ok("1999-12-31")).toBe(false);
+    expect(ok("2101-01-01")).toBe(false);
+    expect(ok("9999-12-31")).toBe(false);
+  });
   it("mark as paid carries the date the admin saw", () => {
     expect(
       adminMarkTenantPaidInputSchema.safeParse({

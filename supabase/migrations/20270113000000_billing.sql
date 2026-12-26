@@ -24,6 +24,8 @@ alter table public.tenants
 alter table public.tenants
   add constraint tenants_billing_period_check check (billing_period in ('monthly', 'yearly')),
   add constraint tenants_billing_anchor_day_check check (billing_anchor_day between 1 and 31),
+  -- a sane range: make_date and the month-end rule never see a year they cannot handle
+  add constraint tenants_next_billing_on_range check (next_billing_on between date '2000-01-01' and date '2200-12-31'),
   -- the three are all set or all null
   add constraint tenants_billing_all_or_none check (
     (billing_period is null) = (next_billing_on is null) and (billing_period is null) = (billing_anchor_day is null)),
@@ -139,9 +141,11 @@ begin
     perform private.admin_raise('invalid_input', 'billing_period');
   elsif p_billing_anchor_day not between 1 and 31 then
     perform private.admin_raise('invalid_input', 'billing_anchor_day');
+  elsif p_next_billing_on not between date '2000-01-01' and date '2200-12-31' then
+    perform private.admin_raise('invalid_input', 'next_billing_on');  -- also what a Mark as paid past 2200 gets
   end if;
 
-  select * into v_old from public.tenants t where t.id = p_tenant_id for update;
+  select * into v_old from public.tenants t where t.id = p_tenant_id for no key update;
   if not found then perform private.admin_raise('not_found'); end if;
 
   if (v_old.billing_period, v_old.next_billing_on, v_old.billing_anchor_day, v_old.complimentary)
@@ -178,6 +182,10 @@ begin
   if not private.is_platform_admin(p_admin_user_id) then perform private.admin_raise('forbidden'); end if;
   if p_tenant_id is null then perform private.admin_raise('invalid_input', 'tenant_id'); end if;
   if p_complimentary is null then perform private.admin_raise('invalid_input', 'complimentary'); end if;
+  -- the admin types a date within a century of today; the column allows more so that Mark as paid can keep advancing it
+  if p_next_billing_on is not null and p_next_billing_on not between date '2000-01-01' and date '2100-12-31' then
+    perform private.admin_raise('invalid_input', 'next_billing_on');
+  end if;
   perform private.tenant_billing_apply(
     p_tenant_id, p_billing_period, p_next_billing_on,
     case when p_next_billing_on is null then null else extract(day from p_next_billing_on)::int end,
@@ -198,7 +206,7 @@ declare v_t public.tenants;
 begin
   if not private.is_platform_admin(p_admin_user_id) then perform private.admin_raise('forbidden'); end if;
   if p_tenant_id is null then perform private.admin_raise('invalid_input', 'tenant_id'); end if;
-  select * into v_t from public.tenants t where t.id = p_tenant_id for update;
+  select * into v_t from public.tenants t where t.id = p_tenant_id for no key update;
   if not found then perform private.admin_raise('not_found'); end if;
   if v_t.complimentary or v_t.next_billing_on is null then perform private.admin_raise('invalid_input', 'billing'); end if;
   if p_expected_next_billing_on is null then perform private.admin_raise('invalid_input', 'expected_next_billing_on'); end if;
@@ -224,7 +232,7 @@ begin
   if p_plan_code is null or not exists (select 1 from public.plans p where p.code = p_plan_code) then
     perform private.admin_raise('invalid_input', 'plan_code');
   end if;
-  select t.plan_code into v_old from public.tenants t where t.id = p_tenant_id for update;
+  select t.plan_code into v_old from public.tenants t where t.id = p_tenant_id for no key update;
   if not found then perform private.admin_raise('not_found'); end if;
   if v_old = p_plan_code then return false; end if;  -- the same plan again: no write, no broadcast, no audit row
 

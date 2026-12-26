@@ -32,6 +32,7 @@ insert into public.areas (id, tenant_id, name) values
   ('bbbbbbbb-0000-0000-0027-0000000000a1', 'bbbbbbbb-0000-0000-0027-000000000001', 'Hall B');
 insert into public.dining_tables (id, tenant_id, area_id, label, seats) values
   ('aaaaaaaa-0000-0000-0027-0000000000d1', 'aaaaaaaa-0000-0000-0027-000000000001', 'aaaaaaaa-0000-0000-0027-0000000000a1', 'T1', 4),
+  ('aaaaaaaa-0000-0000-0027-0000000000d2', 'aaaaaaaa-0000-0000-0027-000000000001', 'aaaaaaaa-0000-0000-0027-0000000000a1', 'T2', 4),
   ('bbbbbbbb-0000-0000-0027-0000000000d1', 'bbbbbbbb-0000-0000-0027-000000000001', 'bbbbbbbb-0000-0000-0027-0000000000a1', 'T1', 4);
 -- A's invites: one sent (for accept_invite), one not sent yet (for admin_send_invite)
 insert into public.tenant_invites (id, tenant_id, email, role, sent_at, expires_at) values
@@ -139,7 +140,6 @@ select is((select concat_ws('|', open_orders, upcoming_bookings, waiting_queue, 
   '0|0|0|1', 'impact: tenant B has only its owner (the counts are per tenant)');
 select throws_ok($$select public.admin_tenant_deactivation_impact(pg_temp.who(), '99999999-9999-9999-9999-999999999999')$$, 'AD001', null, 'impact: an unknown tenant is not_found');
 select throws_ok($$select public.admin_tenant_deactivation_impact(pg_temp.who(), null)$$, '22023', null, 'impact: a null tenant is refused');
-select is((select array_agg(a.attname::text order by a.attnum) from pg_attribute a where a.attrelid = 'pg_proc'::regclass and false), null, 'noop');
 reset role;
 select is((select pg_get_function_result('public.admin_tenant_deactivation_impact(uuid,uuid)'::regprocedure)), 'TABLE(open_orders bigint, upcoming_bookings bigint, waiting_queue bigint, active_staff bigint)', 'impact returns the four counts and nothing else');
 
@@ -217,6 +217,8 @@ select is(pg_temp.msgs('tenant:' || pg_temp.ta() || ':plan'), 1, 'and no second 
 
 -- ================================================================== staff lose access at once (AC 9)
 select pg_temp.act_auth('00000000-0000-0000-0000-0000000000c1');
+select set_config('realtime.topic', 'tenant:' || pg_temp.ta() || ':plan', true);
+select is((select count(*)::int from realtime.messages), 0, 'Realtime: the owner of a deactivated tenant reads nothing on tenant:<id>:plan');
 select is(private.is_member(pg_temp.ta()), false, 'deactivated: the active owner is not a member');
 select is(private.has_role(pg_temp.ta(), array['owner', 'manager']::public.tenant_role[]), false, 'has_role is false');
 select is((select count(*)::int from public.member_context(pg_temp.ta())), 0, 'member_context returns no row');
@@ -310,16 +312,19 @@ reset role;
 select is(pg_temp.audits(pg_temp.ta(), 'reactivate_tenant'), 1, 'is a no-op: no second audit row');
 select is(pg_temp.msgs('tenant:' || pg_temp.ta() || ':plan'), 2, 'and no broadcast');
 select pg_temp.act_auth('00000000-0000-0000-0000-0000000000c1');
+select set_config('realtime.topic', 'tenant:' || pg_temp.ta() || ':plan', true);
+select cmp_ok((select count(*)::int from realtime.messages), '>=', 2, 'Realtime: and reads the plan channel again (the deactivation and the reactivation broadcasts)');
 select is(private.is_member(pg_temp.ta()), true, 'access is back: the owner is a member');
 select is((select count(*)::int from public.member_context(pg_temp.ta())), 1, 'member_context answers');
 reset role;
 select pg_temp.act_auth('00000000-0000-0000-0000-0000000000a2');
-select is(pg_temp.err($$select public.pos_open_order('aaaaaaaa-0000-0000-0027-000000000001', 'aaaaaaaa-0000-0000-0027-0000000000d1', 2)$$) like '42501|%', false, 'and the waiter passes the POS gate again (the table is taken: another error, not forbidden)');
+select is((select count(*)::int from public.orders where table_id = 'aaaaaaaa-0000-0000-0027-0000000000d1' and status = 'open'), 1, 'the table of the first order is still taken (an open order was kept)');
+select is(pg_temp.err($$select public.pos_open_order('aaaaaaaa-0000-0000-0027-000000000001', 'aaaaaaaa-0000-0000-0027-0000000000d2', 2)$$), 'ok', 'and the waiter opens an order again: the POS gate is open');
 select is(pg_temp.err($$select public.touch_member_seen('aaaaaaaa-0000-0000-0027-000000000001')$$), 'ok', 'touch_member_seen');
 reset role;
 select isnt(pg_temp.seen('00000000-0000-0000-0000-0000000000a2'), null, 'and records again');
 select pg_temp.act('00000000-0000-0000-0000-0000000000f1');
-select is(pg_temp.err($$select public.admin_invite_owner(pg_temp.who(), 'aaaaaaaa-0000-0000-0027-000000000001', 'new.owner@deact.test')$$), 'ok', 'invites work again');
+select is(pg_temp.err($$select public.admin_invite_owner(pg_temp.who(), 'aaaaaaaa-0000-0000-0027-000000000001', 'new.owner2@deact.test')$$), 'ok', 'invites work again');
 reset role;
 select pg_temp.act_anon();
 select is(split_part(pg_temp.err($$select * from public.queue_status('deact-a')$$), '|', 1) not in ('QU010', 'RS011'), true, 'the public queue answers again');
@@ -380,7 +385,7 @@ create function public.zz_probe_reader(p_t uuid) returns boolean language sql se
 select is((select r.fn from pg_temp.readers() r where r.fn = 'public.zz_probe_reader' and not r.gated), 'public.zz_probe_reader', 'the scan catches a reader with an unusual alias (zz.active)');
 drop function public.zz_probe_reader(uuid);
 -- the realtime policy decides through is_member
-select is((select count(*)::int from pg_policies where schemaname = 'realtime' and tablename = 'messages' and (qual ~ 'is_member' or with_check ~ 'is_member' or qual ~ 'has_role')), (select count(*)::int from pg_policies where schemaname = 'realtime' and tablename = 'messages' and (qual ~ 'is_member|has_role' or with_check ~ 'is_member|has_role')), 'the realtime.messages policies use is_member or has_role');
+select is((select count(*)::int from pg_policies where schemaname = 'realtime' and tablename = 'messages' and not (coalesce(qual, '') ~ 'is_member|has_role' or coalesce(with_check, '') ~ 'is_member|has_role')), 0, 'every realtime.messages policy decides through is_member or has_role (so it follows tenant_is_active)');
 select isnt((select count(*)::int from pg_policies where schemaname = 'realtime' and tablename = 'messages' and (qual ~ 'is_member|has_role' or with_check ~ 'is_member|has_role')), 0, 'and there is at least one');
 
 select * from finish();

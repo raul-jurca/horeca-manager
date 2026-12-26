@@ -302,6 +302,10 @@ begin
   if v_uid is null or v_sid is null or not private.auth_session_alive(v_uid, v_sid) then
     perform private.manage_raise('forbidden', 'session');
   end if;
+  -- A deactivation commits first (then this finds no active tenant) or waits for this transaction (then its session
+  -- revoke sees the row inserted below): the tenant row is share-locked before the membership, then the session row.
+  perform 1 from public.tenants t where t.id = p_tenant_id and t.deactivated_at is null for share;
+  if not found then perform private.manage_raise('forbidden'); end if;
   -- Lock the membership (shared) so a turn-off or demotion cannot slip between this check and the insert below:
   -- its trigger then runs after this transaction and revokes the new row too. Same order as the trigger (member, session).
   perform 1 from public.tenant_members m
@@ -645,6 +649,9 @@ begin
 end $$;
 
 -- ================================================================== F. deactivate and reactivate
+-- The tenant row is locked FOR NO KEY UPDATE: it does not block the foreign-key checks of inserts into the tenant's
+-- other tables (a /manage write holding its manage_sessions row cannot deadlock with this function), and it still
+-- conflicts with the FOR SHARE locks of the invite functions and manage_open_session.
 -- One audit row per change (deactivate_tenant or reactivate_tenant, details: the optional reason, up to 200
 -- characters); setting the current state again is a no-op with no row and no broadcast. Deactivating keeps every
 -- row, revokes every live /manage session of the tenant in the same transaction (a reactivation does not bring them
@@ -663,7 +670,7 @@ begin
   if p_active is null then perform private.admin_raise('invalid_input', 'active'); end if;
   if v_reason is not null and length(v_reason) > 200 then perform private.admin_raise('invalid_input', 'reason'); end if;
 
-  select * into v_t from public.tenants t where t.id = p_tenant_id for update;
+  select * into v_t from public.tenants t where t.id = p_tenant_id for no key update;
   if not found then perform private.admin_raise('not_found'); end if;
   if v_t.is_demo then perform private.admin_raise('tenant_is_demo'); end if;
 

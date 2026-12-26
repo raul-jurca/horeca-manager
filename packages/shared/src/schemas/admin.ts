@@ -50,6 +50,15 @@ export type SetTenantCurrencyInput = z.infer<typeof setTenantCurrencyInputSchema
 /** A calendar date as Postgres prints it: `YYYY-MM-DD`. Dates are strings end to end (spec 009 amendment 3, AC 3). */
 export const isoDateSchema = z.iso.date();
 
+/**
+ * The date an admin types as the next billing date: ISO, from 2000-01-01 to 2100-12-31 (the database refuses others
+ * with `invalid_input`, detail `next_billing_on`). Strings compare in date order, so no `Date` is built.
+ */
+export const billingDateInputSchema = isoDateSchema.refine(
+  (d) => d >= "2000-01-01" && d <= "2100-12-31",
+  "Pick a date between 2000 and 2100",
+);
+
 /** The derived billing state (`private.billing_state`): never stored. */
 export const billingStateSchema = z.enum(BILLING_STATES);
 export const billingPeriodSchema = z.enum(BILLING_PERIODS);
@@ -294,7 +303,7 @@ export const adminSetTenantBillingInputSchema = z
   .object({
     tenant_id: idSchema,
     billing_period: billingPeriodSchema.nullable(),
-    next_billing_on: isoDateSchema.nullable(),
+    next_billing_on: billingDateInputSchema.nullable(),
     complimentary: z.boolean(),
   })
   .refine(

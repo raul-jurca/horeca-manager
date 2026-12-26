@@ -103,7 +103,7 @@ test("an action started before the refresh is refused (not just hidden), and Ful
   try {
     const { waiter, orderId } = await addLineAfterDowngrade(browser, baseURL, table);
     // Refused: an error shows, no line was added.
-    await expect(waiter.locator("p[role=alert]")).toBeVisible();
+    await expect(waiter.getByRole("alert").filter({ hasText: "Not in your plan" })).toBeVisible();
     await expect(lineRow(waiter, ITEMS.bistro.b.name)).toHaveCount(0);
     expect(await orderLines(orderId)).toEqual([ITEMS.bistro.a.name]);
     // Downgrades never delete data: the order is still open, and Full brings it back as it was.
@@ -123,9 +123,9 @@ test("the refused action says 'Not in your plan (Service)'", async ({ browser, b
   await cleanTables([table]);
   try {
     const { waiter } = await addLineAfterDowngrade(browser, baseURL, table);
-    await expect(waiter.locator("p[role=alert]")).toContainText("Not in your plan (Service)", {
-      timeout: 5_000,
-    });
+    await expect(
+      waiter.getByRole("alert").filter({ hasText: "Not in your plan (Service)" }),
+    ).toBeVisible({ timeout: 5_000 });
   } finally {
     await setBistroPlan("full");
     await cleanTables([table]);
@@ -137,7 +137,10 @@ test("a second switch inside 5 seconds shows the rate-limit error", async ({ pag
   await pickPlan(page, "Menu");
   // Right after a success: refused.
   await page.getByLabel("Demo plan").selectOption({ label: "Service" });
-  await expect(page.getByRole("status")).toContainText(`Error: ${STATUS_RATE_LIMITED}`);
+  // (The unlock notice of the manager page is a `status` too, so pick the plan switch's by its text.)
+  await expect(
+    page.getByRole("status").filter({ hasText: `Error: ${STATUS_RATE_LIMITED}` }),
+  ).toBeVisible();
   expect(await bistroPlan()).toBe("menu");
   // The select goes back to the real plan.
   await expect(page.getByLabel("Demo plan")).toHaveValue("menu");

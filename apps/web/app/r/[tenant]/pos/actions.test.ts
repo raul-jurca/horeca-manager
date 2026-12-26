@@ -4,7 +4,7 @@ import { POS_ERROR_CODES } from "@repo/shared";
 const m = vi.hoisted(() => ({
   requireMember: vi.fn(),
   rpc: vi.fn(),
-  getPosSnapshot: vi.fn(),
+  loadPosSnapshot: vi.fn(),
   getOrderDetail: vi.fn(),
 }));
 
@@ -12,7 +12,7 @@ vi.mock("server-only", () => ({}));
 vi.mock("next/navigation", () => ({ unstable_rethrow: vi.fn() }));
 vi.mock("@/lib/auth/require-member", () => ({ requireMember: m.requireMember }));
 vi.mock("@/lib/supabase/server", () => ({ createClient: async () => ({ rpc: m.rpc }) }));
-vi.mock("@/lib/pos/get-pos-snapshot", () => ({ getPosSnapshot: m.getPosSnapshot }));
+vi.mock("@/lib/pos/get-pos-snapshot", () => ({ loadPosSnapshot: m.loadPosSnapshot }));
 vi.mock("@/lib/pos/get-order-detail", () => ({ getOrderDetail: m.getOrderDetail }));
 
 import {
@@ -336,7 +336,7 @@ describe("a locked plan, seen by an action in flight", () => {
       ok: false,
       error: { code: "feature_not_in_plan" },
     });
-    expect(m.getPosSnapshot).not.toHaveBeenCalled();
+    expect(m.loadPosSnapshot).not.toHaveBeenCalled();
     expect(m.getOrderDetail).not.toHaveBeenCalled();
   });
 
@@ -395,14 +395,14 @@ describe("setLineStatus roles (spec 006 AC 28)", () => {
 describe("reload actions", () => {
   it("returns the snapshot of the route tenant", async () => {
     const snap = { tenantId: TENANT, serverTime: ts, areas: [] };
-    m.getPosSnapshot.mockResolvedValue(snap);
+    m.loadPosSnapshot.mockResolvedValue(snap);
     await expect(getPosSnapshotAction("bistro")).resolves.toEqual({ ok: true, data: snap });
-    expect(m.getPosSnapshot).toHaveBeenCalledWith("bistro");
+    expect(m.loadPosSnapshot).toHaveBeenCalledWith(TENANT); // the id the one gate resolved
   });
 
   it("rejects a malformed slug", async () => {
     await expect(getPosSnapshotAction("A B")).resolves.toMatchObject({ ok: false });
-    expect(m.getPosSnapshot).not.toHaveBeenCalled();
+    expect(m.loadPosSnapshot).not.toHaveBeenCalled();
   });
 
   it("returns null data for an unknown table and rejects a non-uuid", async () => {
@@ -428,7 +428,7 @@ describe("failure handling", () => {
 
   it("returns internal when a reload loader fails, without the database text", async () => {
     vi.spyOn(console, "error").mockImplementation(() => {});
-    m.getPosSnapshot.mockRejectedValue(new Error("Failed to load: relation secret"));
+    m.loadPosSnapshot.mockRejectedValue(new Error("Failed to load: relation secret"));
     const res = await getPosSnapshotAction("bistro");
     expect(res).toMatchObject({ ok: false, error: { code: "internal" } });
     expect(JSON.stringify(res)).not.toContain("secret");

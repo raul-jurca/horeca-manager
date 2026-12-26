@@ -91,6 +91,11 @@ describe("featuresForPath", () => {
     ["/manage", ["menu_admin"]],
     ["/manage/qr", ["menu_admin"]],
     ["/manage/qr/svg", ["menu_admin"]],
+    // spec 008 AC 4: the print view and the downloads of the table codes need the plan feature of their own
+    ["/manage/table-codes", ["guest_requests"]],
+    ["/manage/table-codes/", ["guest_requests"]],
+    ["/manage/table-codes/22222222-2222-4222-8222-222222222222/svg", ["guest_requests"]],
+    ["/manage/%74able-codes", ["guest_requests", "menu_admin"]], // every reading counts
     ["/manage/activity", ["pos"]],
     ["/manage/activity/orders/0b1a", ["pos"]],
   ])("%s needs %j", (path, features) => expect(featuresForPath(path)).toEqual(features));

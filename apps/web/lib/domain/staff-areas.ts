@@ -27,7 +27,13 @@ export const STAFF_AREAS = {
   manage: {
     roles: ["owner", "manager"],
     feature: "menu_admin",
-    routes: { qr: "menu_admin", tables: "tables_admin", activity: "pos" },
+    // `table-codes`: the print view and the downloads of the table codes (spec 008 AC 4), a plan feature of their own.
+    routes: {
+      qr: "menu_admin",
+      tables: "tables_admin",
+      activity: "pos",
+      "table-codes": "guest_requests",
+    },
   },
   pos: {
     roles: null,

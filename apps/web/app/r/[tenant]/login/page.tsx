@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { LoginForm } from "@/components/auth/LoginForm";
 import { isDemoTenant } from "@/lib/auth/demo";
+import { getDemoGuestTable } from "@/lib/guest-request/demo-table";
 import { normalizeNext } from "@/lib/auth/safe-next";
 import { tenantHref } from "@/lib/routing/tenant-path.server";
 import { getTenantBySlug } from "@/lib/tenant/get-tenant";
@@ -21,6 +22,7 @@ export default async function LoginPage({ params, searchParams }: PageProps<"/r/
   const sp = await searchParams;
   const tenant = await getTenantBySlug(slug);
   const next = normalizeNext(sp.next) ?? undefined;
+  const demoGuest = await getDemoGuestTable(tenant);
 
   return (
     <div className="flex flex-1 flex-col lg:flex-row">
@@ -65,6 +67,7 @@ export default async function LoginPage({ params, searchParams }: PageProps<"/r/
             tenantName={tenant.name}
             next={next}
             demo={isDemoTenant(tenant)}
+            demoGuest={demoGuest}
             forgotHref={await tenantHref(tenant.slug, "/forgot-password")}
           />
         </div>

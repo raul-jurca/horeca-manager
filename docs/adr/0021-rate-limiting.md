@@ -112,13 +112,28 @@ API directly skipped every limit in this record, the honeypots too. That is clos
 Specs 004 and 005 each got an amendment 1 for this (`docs/specs/004-reservations-amendment-1.md`,
 `docs/specs/005-queue-amendment-1.md`).
 
+## Two more guest writes: guest requests (spec 008, issue #261)
+
+`guest_request_create` and `guest_request_cancel` join the list, so `GUEST_WRITE_FUNCTIONS` holds seven names and
+pgTAP `031` counts seven writes. Spec 008 is the review and amendment the comment in `lib/guest/guest-rpc.ts` asks for.
+The Server Actions in `app/r/[tenant]/t/actions.ts` parse the slug and the table code with their Zod schemas, take
+the limits, and only then call `guestRpc`. Three buckets: `guest-request.ip-tenant` (30 per hour per IP and
+restaurant, since guests share the Wi-Fi), `guest-request.ip` (60 per hour) and `guest-request-cancel.ip` (30 per hour).
+
+Past the per-IP limits, `guest_request_create` refuses a restaurant's 301st new request within an hour
+(`GR006 limit_reached`). That cap is shared by every table of the restaurant, so one photographed code can use it
+up and lock the other tables out for the rest of the hour. The remedy is **Replace code** in `/manage/qr`: the
+abused table's old code stops working at once, and the cap frees as the hour passes. The requests the abuser made are
+cheap to close from the inbox.
+
 ## Known gaps
 
-- **The nine public reads are still callable with the anon key at any rate.** They stay on `anon` so the cached
-  public pages and the live queue page need no server hop: `public_page_menu_section`, `queue_areas`,
-  `queue_eta_inputs`, `queue_live`, `queue_screen`, `queue_status`, `reservation_availability`,
-  `reservation_lookup` and `reservation_public_config`. They are all STABLE and write nothing, so the harm is load
-  and enumeration, not data. `reservation_availability` is the heaviest of them. Revisit with the phase 15 CAPTCHA
+- **The ten public reads are still callable with the anon key at any rate.** They stay on `anon` so the cached
+  public pages and the live queue and table pages need no server hop: `guest_request_status`,
+  `public_page_menu_section`, `queue_areas`, `queue_eta_inputs`, `queue_live`, `queue_screen`, `queue_status`,
+  `reservation_availability`, `reservation_lookup` and `reservation_public_config`. They are all STABLE and write
+  nothing, so the harm is load and enumeration, not data. `guest_request_status` (spec 008) takes a table code of
+  128 random bits, so it cannot be enumerated; an unknown code and another restaurant's code give the same answer. `reservation_availability` is the heaviest of them. Revisit with the phase 15 CAPTCHA
   and edge limits.
 - **Supabase Auth's sign-in endpoint** skips the per-email buckets when called directly (Auth's own per-IP limit
   does see the caller's real address there). It relies on Supabase's built-in limits, plus the CAPTCHA that phase

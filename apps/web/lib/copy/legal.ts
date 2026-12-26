@@ -81,6 +81,7 @@ export function privacyDocument(cfg: LegalConfig): LegalDocument {
         items: [
           "When you book: your name, your phone number, an optional email address, an optional note, the party size and the time.",
           "When you join the queue: your name, an optional phone number and the party size. If you turn on notifications, your browser's push subscription.",
+          "Requests from the table code store only the table, the time and what was asked.",
           "For restaurant staff: email address, display name, and the activity on orders and tables.",
         ],
       },
@@ -108,6 +109,7 @@ export function privacyDocument(cfg: LegalConfig): LegalDocument {
         heading: "How long it is kept",
         items: [
           `Guest contact details are erased automatically ${ERASE_PROMISE}, or after the booking is cancelled, declined or a no-show. Only your initials remain, with the time and the party size, for the restaurant's statistics.`,
+          "Requests from a table code (a call, a bill or small items) carry no personal data and are deleted 30 days after they are closed.",
           "Staff activity on orders and tables is kept for 12 months.",
           "To limit abuse, the platform keeps a one-way hash of the IP address or email address used on a form. It is pseudonymous personal data. It is deleted at most 24 hours after the window it counts in.",
           "Staff accounts are kept until they are deleted.",

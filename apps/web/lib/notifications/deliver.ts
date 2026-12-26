@@ -10,6 +10,7 @@ import {
   type NotifyChannel,
 } from "@repo/shared";
 import { z } from "zod";
+import { siteUrl } from "@/lib/site-url";
 import { createServiceClient } from "@/lib/supabase/service";
 import { ADAPTERS } from "./adapters";
 import { pushAdapter } from "./adapters/push";
@@ -235,6 +236,15 @@ export async function deliver(
       return fail(error.slice(0, 500));
     };
 
+    // Read once, outside the per-row catch: a bad NEXT_PUBLIC_SITE_URL is a configuration error to log in full
+    // (the message names no guest), not a row failure to hide behind a generic code.
+    let privacyUrl: string | null = null;
+    try {
+      privacyUrl = `${siteUrl()}/privacy`;
+    } catch (e) {
+      console.error("[notifications] no privacy link:", e instanceof Error ? e.message : "unknown");
+    }
+
     for (const row of claimed) {
       const tenant = tenantById.get(row.tenant_id);
       try {
@@ -261,12 +271,18 @@ export async function deliver(
           await finish(row.id, { status: "held" });
           continue;
         }
+        if (row.channel === "email" && !privacyUrl) {
+          summary.failed += 1;
+          await finish(row.id, { status: "failed", last_error: "site_url_not_configured" });
+          continue;
+        }
         const rendered = renderMessage({
           template: row.template as NotificationTemplate,
           params: row.params,
           reservation,
           tenant,
           link: opts.links?.[row.id] ?? null,
+          privacyUrl: privacyUrl ?? "",
         });
         const result = await ADAPTERS[row.channel as NotifyChannel]({
           channel: row.channel as NotifyChannel,
@@ -287,8 +303,9 @@ export async function deliver(
         }
       } catch (e) {
         summary.failed += 1;
-        const message = e instanceof Error ? e.message : "unexpected error";
-        await finish(row.id, { status: "failed", last_error: message.slice(0, 500) });
+        // a code, not the exception's text: it can come from a library or a provider (spec 007 AC 18)
+        console.error("[notifications] delivery threw", e instanceof Error ? e.name : "unknown");
+        await finish(row.id, { status: "failed", last_error: "delivery_error" });
       }
     }
   } catch (e) {

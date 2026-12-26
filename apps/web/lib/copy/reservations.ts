@@ -302,4 +302,7 @@ export const messageCopy = {
   reasonLine: (reason: string) => `Reason: ${reason}`,
   callUs: (phone: string) => `Questions? Call us on ${phone}.`,
   linkLine: "See, add to your calendar or cancel your booking here:",
+  /** The last line of every booking message (spec 007 AC 20); the one promise of AC 2. */
+  privacyLine: "Your contact details are erased automatically within 24 hours after your visit.",
+  privacyLabel: "Privacy:",
 } as const;

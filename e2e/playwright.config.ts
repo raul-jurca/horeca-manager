@@ -153,7 +153,9 @@ export default defineConfig({
     cwd: "..",
     // Tenant subdomains (bistro.localhost:<port>) only resolve when ROOT_DOMAIN
     // matches the port the server really listens on.
-    env: { ROOT_DOMAIN: `localhost:${PORT}` },
+    // MAILPIT_URL turns on the Mailpit branch of the email adapter (spec 007 AC 18): booking emails of real tenants
+    // go to the local mail catcher that Supabase starts, so legal.spec.ts can read one. The demo stays held.
+    env: { ROOT_DOMAIN: `localhost:${PORT}`, MAILPIT_URL: "http://127.0.0.1:54324" },
     timeout: process.env.CI ? 300_000 : 120_000,
   },
 });

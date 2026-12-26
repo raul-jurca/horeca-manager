@@ -124,7 +124,7 @@ export type NewBooking = {
   party?: number;
   name: string;
   table: string | null;
-  status?: "booked" | "requested" | "seated";
+  status?: "booked" | "requested" | "seated" | "cancelled";
   channel?: "email" | "phone";
   email?: string | null;
   phone?: string;

@@ -23,6 +23,7 @@ export function makeRow(
     status: "booked",
     table_id: "t1",
     source: "staff",
+    erased_at: null,
     ...rest,
   };
 }
@@ -36,6 +37,7 @@ export function makeMessage(over: Partial<MessageRow> = {}): MessageRow {
     status: "held",
     attempts: 0,
     last_error: null,
+    redacted_at: null,
     created_at: new Date(Date.now() - 10 * MIN).toISOString(),
     reservation: {
       name: "Ionescu",

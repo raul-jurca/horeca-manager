@@ -19,6 +19,21 @@ export function staffActionsFor(status: ReservationStatus): readonly StaffAction
   return ACTIONS_BY_STATUS[status];
 }
 
+/**
+ * "Erase guest details" is offered for a booking that has ended or is cancelled, declined or no-show, and not yet
+ * erased (spec 007 AC 6). The database decides again (RS012). A booking ends at `ends_at`.
+ */
+export function canEraseGuest(
+  row: { status: ReservationStatus; ends_at: string; erased_at: string | null },
+  nowMs: number,
+): boolean {
+  if (row.erased_at) return false;
+  if (row.status === "cancelled" || row.status === "declined" || row.status === "no_show") {
+    return true;
+  }
+  return new Date(row.ends_at).getTime() <= nowMs;
+}
+
 /** Statuses that still hold the guests' attention (the others are history, shown muted). */
 export function isActiveStatus(status: ReservationStatus): boolean {
   return status === "requested" || status === "booked" || status === "seated";

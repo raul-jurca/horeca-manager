@@ -1,4 +1,5 @@
 import type { SlotReason } from "@repo/shared";
+import { ERASE_PROMISE } from "./legal";
 
 /**
  * English copy for reservations (spec 004): the guest booking page and link page, the staff screen, the
@@ -119,6 +120,8 @@ export const reservationsCopy = {
     changeTime: "Change time",
     reasonLabel: "Reason (sent to the guest)",
     messageFailedShown: "Failed",
+    /** Messages view: a redacted row has no address left (spec 007 AC 4). */
+    addressErased: "Address erased",
     reservedBadge: (hhmm: string) => `Reserved ${hhmm}`,
     party: (n: number) => plural(n, "guest"),
     /** Shown on the success screen when the server knows the message will be held. */
@@ -161,6 +164,10 @@ export const reservationsCopy = {
       seatedNoOrder: (table: string) =>
         `Seated at table ${table}. A waiter opens the order at the table.`,
       openTable: "Open the table",
+      /** Spec 007 AC 6. */
+      eraseGuest: "Erase guest details",
+      erased: "Erased",
+      guestErased: "This guest's details were erased.",
     },
     dialog: {
       cancel: "Back",
@@ -183,6 +190,9 @@ export const reservationsCopy = {
       tableSeats: (seats: number) => `${plural(seats, "seat")}`,
       tablesLoading: "Loading free tables…",
       noFreeTables: "No table is free for this time and party. Change the time or call the guest.",
+      eraseTitle: "Erase guest details",
+      eraseBody: "Erase this guest's name, phone and email now? This can't be undone.",
+      eraseSubmit: "Erase guest details",
       changeTitle: "Change time or party",
       changeSubmit: "Save change",
       changeNothing: "Change the time or the party first.",
@@ -301,6 +311,6 @@ export const messageCopy = {
   callUs: (phone: string) => `Questions? Call us on ${phone}.`,
   linkLine: "See, add to your calendar or cancel your booking here:",
   /** The last line of every booking message (spec 007 AC 20); the one promise of AC 2. */
-  privacyLine: "Your contact details are erased automatically within 24 hours after your visit.",
+  privacyLine: `Your contact details are erased automatically ${ERASE_PROMISE}.`,
   privacyLabel: "Privacy:",
 } as const;

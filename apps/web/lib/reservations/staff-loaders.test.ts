@@ -112,6 +112,7 @@ describe("getStaffDay", () => {
           status: "queued",
           attempts: 1,
           last_error: null,
+          redacted_at: null,
           created_at: ago(6),
           updated_at: ago(6),
         },
@@ -123,6 +124,7 @@ describe("getStaffDay", () => {
           status: "queued",
           attempts: 1,
           last_error: null,
+          redacted_at: null,
           created_at: ago(1),
           updated_at: ago(1),
         },
@@ -134,6 +136,7 @@ describe("getStaffDay", () => {
           status: "held",
           attempts: 1,
           last_error: null,
+          redacted_at: "2027-01-11T00:00:00Z",
           created_at: ago(1000),
           updated_at: ago(1000),
         },
@@ -142,6 +145,8 @@ describe("getStaffDay", () => {
     h.results.reservations = { error: null, data: [] };
     const snap = await getStaffDay("bistro");
     expect(snap.messages.map((x) => x.status)).toEqual(["failed", "queued", "held"]);
+    // a redacted row is flagged, so the list says "Address erased" (spec 007 AC 4)
+    expect(snap.messages.map((x) => x.redacted_at !== null)).toEqual([false, false, true]);
     const outbox = h.calls.find((c) => c.table === "notifications")!;
     expect(outbox.ops).toContainEqual(["in", "status", ["queued", "sending", "held", "failed"]]);
     expect(outbox.ops).toContainEqual(["order", "created_at"]);

@@ -1,3 +1,4 @@
+import { LegalFooter } from "@/components/legal/LegalFooter";
 import { getTenantBySlug } from "@/lib/tenant/get-tenant";
 
 export default async function PublicLayout({ children, params }: LayoutProps<"/r/[tenant]">) {
@@ -11,6 +12,7 @@ export default async function PublicLayout({ children, params }: LayoutProps<"/r
         </p>
       </header>
       {children}
+      <LegalFooter />
     </>
   );
 }

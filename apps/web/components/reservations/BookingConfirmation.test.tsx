@@ -41,6 +41,31 @@ function show(b: ReservationLookup, closed = false) {
   );
 }
 
+describe("BookingConfirmation of an erased booking (spec 007 AC 5)", () => {
+  const ended = () =>
+    booking({ status: "ended", first_name: null, starts_at: "2026-12-20T18:30:00Z" });
+
+  it("says the booking has ended, with the restaurant's name and phone and nothing else", () => {
+    show(ended());
+    expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("This booking has ended.");
+    expect(screen.getByText("Bistro Central")).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Call the restaurant: +40 21 555 0101" })).toBeTruthy();
+    // no details, no cancel, no calendar file
+    expect(screen.queryByText("Guests")).toBeNull();
+    expect(screen.queryByText("When")).toBeNull();
+    expect(screen.queryByText("Name")).toBeNull();
+    expect(screen.queryByRole("link", { name: "Add to calendar" })).toBeNull();
+    expect(screen.queryByText("cancel-slot")).toBeNull();
+    expect(screen.queryByRole("link", { name: "Book another table" })).toBeNull();
+  });
+
+  it("leaves the name row out of any view whose first name is null", () => {
+    show(booking({ first_name: null }));
+    expect(screen.queryByText("Name")).toBeNull();
+    expect(screen.getByText("Guests")).toBeTruthy();
+  });
+});
+
 describe("BookingConfirmation of a deactivated restaurant (spec 009 amendment 3, AC 11)", () => {
   it("shows the closed notice with the phone of reservation_lookup, and keeps calendar and cancel", () => {
     show(booking(), true);

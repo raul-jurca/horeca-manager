@@ -112,6 +112,31 @@ export function ReasonDialog({
   );
 }
 
+/** "Erase guest details" (spec 007 AC 6): a plain confirmation, no reason. It can't be undone. */
+export function EraseDialog({
+  onClose,
+  onSubmit,
+}: {
+  onClose: () => void;
+  onSubmit: () => SubmitResult;
+}) {
+  const { busy, error, submit } = useSubmit(onSubmit);
+  return (
+    <Modal open onClose={busy ? () => {} : onClose} title={copy.dialog.eraseTitle}>
+      <form onSubmit={submit} className="flex flex-col gap-3">
+        <p className="text-body text-ink">{copy.dialog.eraseBody}</p>
+        <Problem>{error}</Problem>
+        <Footer
+          submitLabel={copy.dialog.eraseSubmit}
+          busy={busy}
+          variant="danger"
+          onClose={onClose}
+        />
+      </form>
+    </Modal>
+  );
+}
+
 /** Confirm a request or assign / change a table: only the free tables that fit are offered. */
 export function TableDialog({
   slug,

@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { getDemoTenant } from "@/lib/tenant/get-demo-tenant";
+import { legalCopy } from "@/lib/copy/legal";
 import { Card, ChefIcon, GridIcon, QueueIcon, CalendarIcon, ReceiptIcon } from "@/components/ui";
 
 export const metadata: Metadata = {
@@ -77,6 +78,23 @@ export default async function Home() {
           </Link>
         </section>
       ) : null}
+
+      <footer className="border-t border-line pt-4">
+        <nav aria-label={legalCopy.navLabel} className="flex flex-wrap gap-x-4">
+          <Link
+            href="/privacy"
+            className={`inline-flex min-h-11 items-center font-medium text-brand-ink underline underline-offset-4 ${focus}`}
+          >
+            {legalCopy.privacyLink}
+          </Link>
+          <Link
+            href="/terms"
+            className={`inline-flex min-h-11 items-center font-medium text-brand-ink underline underline-offset-4 ${focus}`}
+          >
+            {legalCopy.termsLink}
+          </Link>
+        </nav>
+      </footer>
     </main>
   );
 }

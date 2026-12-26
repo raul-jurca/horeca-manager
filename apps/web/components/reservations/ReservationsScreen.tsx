@@ -11,6 +11,7 @@ import {
   confirmReservation,
   createStaffBooking,
   declineReservation,
+  eraseReservationGuest,
   getStaffDayAction,
   markArrived,
   markNoShow,
@@ -32,6 +33,7 @@ import { reservationsCopy } from "@/lib/copy/reservations";
 import { localDayString } from "@/lib/domain/reservations/day";
 import {
   addDays,
+  canEraseGuest,
   dayTotals,
   dayWindow,
   formatDayLabel,
@@ -48,7 +50,7 @@ import type {
   StaffReservationRow,
   StaffWriteData,
 } from "@/lib/reservations/types";
-import { ChangeDialog, ReasonDialog, TableDialog, type SubmitResult } from "./Dialogs";
+import { ChangeDialog, EraseDialog, ReasonDialog, TableDialog, type SubmitResult } from "./Dialogs";
 import { DetailPanel, type PanelError } from "./DetailPanel";
 import { DayList, MessageList, RequestList } from "./Lists";
 import { NewBookingDialog } from "./NewBookingDialog";
@@ -59,7 +61,7 @@ const copy = reservationsCopy.staff;
 type Dialog =
   | { kind: "new" }
   | { kind: "settings" }
-  | { kind: "confirm" | "assign" | "decline" | "cancel" | "change"; id: string };
+  | { kind: "confirm" | "assign" | "decline" | "cancel" | "change" | "erase"; id: string };
 
 type StaffNotice = { text: string; phone?: string };
 
@@ -418,6 +420,11 @@ export function ReservationsScreen({
               : null
           }
           onAction={(a) => selected && void onAction(a, selected)}
+          onErase={
+            canManage && selected && canEraseGuest(selected, nowMs)
+              ? () => setDialog({ kind: "erase", id: selected.id })
+              : undefined
+          }
           onClose={() => setSelectedId(null)}
         />
       </div>
@@ -504,6 +511,12 @@ export function ReservationsScreen({
                 : cancelReservation(slug, { id: dialogRow.id, reason }),
             )
           }
+        />
+      ) : null}
+      {dialogRow && dialog?.kind === "erase" ? (
+        <EraseDialog
+          onClose={() => setDialog(null)}
+          onSubmit={() => viaDialog(() => eraseReservationGuest(slug, { id: dialogRow.id }))}
         />
       ) : null}
       {dialogRow && dialog?.kind === "change" ? (

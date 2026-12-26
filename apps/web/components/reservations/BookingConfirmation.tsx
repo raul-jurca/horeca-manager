@@ -126,18 +126,28 @@ export function BookingConfirmation({
       <DescriptionList
         layout="inline"
         className="rounded-card border border-line bg-surface px-5 py-1 [&_dd]:font-medium"
-        items={[
-          { key: "where", term: copy.where, details: booking.restaurant_name },
-          {
-            key: "when",
-            term: copy.when,
-            details: (
-              <time dateTime={booking.starts_at}>{formatWhen(booking.starts_at, timeZone)}</time>
-            ),
-          },
-          { key: "party", term: copy.party, details: booking.party },
-          { key: "name", term: copy.name, details: booking.first_name },
-        ]}
+        items={
+          // An ended booking has no details to show (spec 007 AC 5): the restaurant only. The name is null there
+          // and is left out of any other view that has none.
+          view.variant === "ended"
+            ? [{ key: "where", term: copy.where, details: booking.restaurant_name }]
+            : [
+                { key: "where", term: copy.where, details: booking.restaurant_name },
+                {
+                  key: "when",
+                  term: copy.when,
+                  details: (
+                    <time dateTime={booking.starts_at}>
+                      {formatWhen(booking.starts_at, timeZone)}
+                    </time>
+                  ),
+                },
+                { key: "party", term: copy.party, details: booking.party },
+                ...(booking.first_name
+                  ? [{ key: "name", term: copy.name, details: booking.first_name }]
+                  : []),
+              ]
+        }
       />
 
       <div className="flex flex-col gap-2">

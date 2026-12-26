@@ -40,7 +40,7 @@ import type {
  */
 
 const RES_COLUMNS =
-  "id,starts_at,ends_at,party,name,phone,email,notify_channel,note,status,table_id,source";
+  "id,starts_at,ends_at,party,name,phone,email,notify_channel,note,status,table_id,source,erased_at";
 const resRow = reservationSchema.pick({
   id: true,
   starts_at: true,
@@ -54,6 +54,7 @@ const resRow = reservationSchema.pick({
   status: true,
   table_id: true,
   source: true,
+  erased_at: true,
 });
 const tableRow = z.object({
   id: idSchema,
@@ -70,6 +71,7 @@ const messageRow = notificationSchema
     last_error: true,
     created_at: true,
     updated_at: true,
+    redacted_at: true,
   })
   .extend({
     reservation_id: idSchema,
@@ -119,7 +121,9 @@ export async function getStaffDay(slug: string, day?: string): Promise<StaffDayS
       .order("starts_at"),
     supabase
       .from("notifications")
-      .select("id,reservation_id,channel,template,status,attempts,last_error,created_at,updated_at")
+      .select(
+        "id,reservation_id,channel,template,status,attempts,last_error,created_at,updated_at,redacted_at",
+      )
       .eq("tenant_id", tenant.id)
       .not("reservation_id", "is", null)
       .in("status", ["queued", "sending", "held", "failed"])

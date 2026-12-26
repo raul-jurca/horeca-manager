@@ -157,9 +157,9 @@ select is((select count(*)::int from unnest(array['public.reservations', 'public
 select is(has_column_privilege('service_role', 'public.reservations', 'manage_token_hash', 'select'), false, 'service_role cannot read the token hash');
 select is(has_column_privilege('service_role', 'public.reservations', 'name', 'select'), true, 'but reads the rest of the reservation, to render a message');
 -- function grants
-select is((select count(*)::int from pg_proc p where p.pronamespace = 'public'::regnamespace and p.proname like 'reservation\_%' and has_function_privilege('anon', p.oid, 'execute')), 5, 'anon executes exactly the five public functions');
-select is((select count(*)::int from pg_proc p where p.pronamespace = 'public'::regnamespace and p.proname like 'reservation\_%' and has_function_privilege('authenticated', p.oid, 'execute')), 18, 'authenticated executes the five public and thirteen staff functions (erase guest details is the thirteenth)');
-select is((select count(*)::int from pg_proc p where p.pronamespace = 'public'::regnamespace and p.proname like 'reservation\_%' and has_function_privilege('service_role', p.oid, 'execute')), 0, 'service_role executes none of them');
+select is((select count(*)::int from pg_proc p where p.pronamespace = 'public'::regnamespace and p.proname like 'reservation\_%' and has_function_privilege('anon', p.oid, 'execute')), 3, 'anon executes exactly the three public reads (the two guest writes are server-only, #255)');
+select is((select count(*)::int from pg_proc p where p.pronamespace = 'public'::regnamespace and p.proname like 'reservation\_%' and has_function_privilege('authenticated', p.oid, 'execute')), 16, 'authenticated executes the three public reads and thirteen staff functions (erase guest details is the thirteenth)');
+select is((select count(*)::int from pg_proc p where p.pronamespace = 'public'::regnamespace and p.proname like 'reservation\_%' and has_function_privilege('service_role', p.oid, 'execute')), 2, 'service_role executes only the two guest writes (reservation_create_guest, reservation_cancel_guest)');
 select is((select count(*)::int from pg_proc p where p.pronamespace = 'private'::regnamespace and p.proname like 'res\_%'
            and (has_function_privilege('authenticated', p.oid, 'execute') or has_function_privilege('anon', p.oid, 'execute'))), 0, 'no private helper is executable by clients');
 -- the read policies use has_role (not is_member): a role outside the four sees nothing (spec 006's kitchen role)
@@ -375,8 +375,10 @@ select is(split_part(pg_temp.err($$select * from public.reservation_availability
 select is(split_part(pg_temp.err($$select * from public.reservation_public_config('res-m')$$), '|', 1), 'PL001', 'config: not in plan');
 
 -- ================================================================== guest: create
+select pg_temp.act_service();
 with c as (select * from public.reservation_create_guest('res-a', pg_temp.at(3, '19:00'), 2, '  Ana Pop ', '0722 111 222', 'Ana@Example.com', 'email', 'Window please'))
 insert into ctx select 'tok1', token from c union all select 'nid1', notification_ids[1]::text from c union all select 'st1', status from c;
+select pg_temp.act_anon();
 select pg_temp.act_pg();
 select matches((select v from ctx where k = 'tok1'), '^[0-9a-f]{32}$', 'create: a 128-bit hex token');
 select is((select v from ctx where k = 'st1'), 'booked', 'create: a small party is booked on the spot');
@@ -396,13 +398,16 @@ select is((select count(*)::int from realtime.messages where topic = 'tenant:a00
 
 select pg_temp.act_anon();
 -- a larger party is a request: no table, a "request received" message
+select pg_temp.act_service();
 with c as (select * from public.reservation_create_guest('res-a', pg_temp.at(3, '19:00'), 7, 'Group Lead', '+40 722 333 111', 'group@example.com', 'email', null))
 insert into ctx select 'tokR1', token from c union all select 'nidR1', notification_ids[1]::text from c union all select 'stR1', status from c;
+select pg_temp.act_anon();
 select pg_temp.act_pg();
 select is((select v from ctx where k = 'stR1'), 'requested', 'create: a party above auto_confirm_max is requested');
 select is((select r.table_id from public.reservations r where r.id = pg_temp.rid('tokR1')), null, 'create: a request holds no table');
 select is((select n.template from public.notifications n where n.id = (select v::uuid from ctx where k = 'nidR1')), 'reservation_requested', 'create: a request queues "request received"');
 select pg_temp.act_anon();
+select pg_temp.act_service();
 select is(split_part(pg_temp.err($$select * from public.reservation_create_guest('res-a', pg_temp.at(5, '12:00'), 2, 'X', 'abc', 'x@example.com', 'email', null)$$), '|', 1), '22023', 'create: a bad phone is refused');
 select is(pg_temp.err($$select * from public.reservation_create_guest('res-a', pg_temp.at(5, '12:00'), 2, 'X', '0722 000 000', null, 'email', null)$$), '22023|invalid_input|email', 'create: the email channel needs an email (detail names the field)');
 select is(split_part(pg_temp.err($$select * from public.reservation_create_guest('res-a', pg_temp.at(5, '12:00'), 2, '   ', '0722 000 000', 'x@example.com', 'email', null)$$), '|', 1), '22023', 'create: an empty name is refused');
@@ -417,8 +422,10 @@ select is(pg_temp.err($$select * from public.reservation_create_guest('res-a', p
 select is(pg_temp.err($$select * from public.reservation_create_guest('res-a', pg_temp.at(30, '12:00'), 2, 'X', '0722 000 000', 'x@example.com', 'email', null)$$), 'RS003|slot_unavailable|closed', 'create: a time beyond the horizon is refused');
 select is(split_part(pg_temp.err($$select * from public.reservation_create_guest('nope', pg_temp.at(5, '12:00'), 2, 'X', '0722 000 000', 'x@example.com', 'email', null)$$), '|', 1), 'RS001', 'create: unknown slug');
 select is(split_part(pg_temp.err($$select * from public.reservation_create_guest('res-m', pg_temp.at(5, '12:00'), 2, 'X', '0722 000 000', 'x@example.com', 'email', null)$$), '|', 1), 'PL001', 'create: a Menu-plan tenant is not in plan');
+select pg_temp.act_anon();
 
 -- abuse limits: 2 future active bookings per phone and per email
+select pg_temp.act_service();
 select lives_ok($$select * from public.reservation_create_guest('res-a', pg_temp.at(4, '18:00'), 2, 'Limit One', '0722 444 555', 'l1@example.com', 'email', null)$$, 'limit: first booking of a phone');
 select lives_ok($$select * from public.reservation_create_guest('res-a', pg_temp.at(4, '20:00'), 2, 'Limit One', '0722 444 555', 'l2@example.com', 'email', null)$$, 'limit: second booking of the phone');
 select is(pg_temp.err($$select * from public.reservation_create_guest('res-a', pg_temp.at(5, '18:00'), 2, 'Limit One', '0722 444 555', 'l3@example.com', 'email', null)$$), 'RS008|limit_reached|phone', 'limit: a third booking for the phone is refused');
@@ -426,21 +433,26 @@ select is(pg_temp.err($$select * from public.reservation_create_guest('res-a', p
 select lives_ok($$select * from public.reservation_create_guest('res-a', pg_temp.at(5, '18:00'), 2, 'Mail One', '0722 555 001', 'same@example.com', 'email', null)$$, 'limit: first booking of an email');
 select lives_ok($$select * from public.reservation_create_guest('res-a', pg_temp.at(5, '20:00'), 2, 'Mail One', '0722 555 002', 'Same@Example.com', 'email', null)$$, 'limit: second booking of the email');
 select is(pg_temp.err($$select * from public.reservation_create_guest('res-a', pg_temp.at(6, '18:00'), 2, 'Mail One', '0722 555 003', 'same@example.com', 'email', null)$$), 'RS008|limit_reached|email', 'limit: a third booking for the email is refused');
+select pg_temp.act_anon();
 
 -- last table: two creates for it, exactly one succeeds (one 2-seat table in L)
 select pg_temp.act_anon();
+select pg_temp.act_service();
 select lives_ok($$select * from public.reservation_create_guest('res-l', pg_temp.at(3, '19:00'), 2, 'First', '0722 600 001', 'f1@example.com', 'email', null)$$, 'last table: the first create succeeds');
 select is(pg_temp.err($$select * from public.reservation_create_guest('res-l', pg_temp.at(3, '19:00'), 2, 'Second', '0722 600 002', 'f2@example.com', 'email', null)$$), 'RS003|slot_unavailable|full', 'last table: the second create for the same time gets "full"');
 select is(pg_temp.err($$select * from public.reservation_create_guest('res-l', pg_temp.at(3, '19:30'), 2, 'Third', '0722 600 003', 'f3@example.com', 'email', null)$$), 'RS003|slot_unavailable|full', 'last table: an overlapping time is full too');
 select is(pg_temp.err($$select * from public.reservation_create_guest('res-l', pg_temp.at(3, '21:00'), 3, 'Big', '0722 600 004', 'f4@example.com', 'email', null)$$), 'RS003|slot_unavailable|full', 'last table: a party above the biggest table is full');
+select pg_temp.act_anon();
 select pg_temp.act_pg();
 select is((select count(*)::int from public.reservations where tenant_id = '1a000000-0000-0000-0015-000000000004' and status = 'booked'), 1, 'last table: exactly one booking exists');
 
 -- control characters in the name and note are refused
 select pg_temp.act_anon();
+select pg_temp.act_service();
 select is(pg_temp.err($$select * from public.reservation_create_guest('res-a', pg_temp.at(5, '12:00'), 2, E'Evil\nName', '0722 000 000', 'x@example.com', 'email', null)$$), '22023|invalid_input|name', 'create: a line break in the name is refused');
 select is(pg_temp.err($$select * from public.reservation_create_guest('res-a', pg_temp.at(5, '12:00'), 2, 'Bell', '0722 000 000', 'x@example.com', 'email', E'ring\x07')$$), '22023|invalid_input|note', 'create: a control character in the note is refused');
 select is(split_part(pg_temp.err($$select * from public.reservation_create_guest('res-r', pg_temp.at(5, '12:00'), 2, 'Line Breaks', '0722 610 000', 'lb@example.com', 'email', E'line one\nline two\ttabbed')$$), '|', 1), 'ok', 'create: a note may have line breaks and tabs');
+select pg_temp.act_anon();
 select pg_temp.act_pg();
 select is(split_part(pg_temp.err($$insert into public.reservations (tenant_id, starts_at, ends_at, party, name, phone, notify_channel, status, source, manage_token_hash) values ('a0000000-0000-0000-0015-000000000001', now() + interval '30 days', now() + interval '30 days 2 hours', 2, E'Bad\nName', '+40722000009', 'phone', 'requested', 'staff', extensions.digest('y', 'sha256'))$$), '|', 1), '23514', 'a line break in the name is refused by the constraint too');
 
@@ -451,14 +463,18 @@ select 'f0000000-0000-0000-0015-00000000000b', pg_temp.at(20 + (g % 5), '12:00')
   'Flood ' || g, '+4072200' || lpad(g::text, 4, '0'), 'flood' || g || '@example.com', 'email', 'requested', null, 'online', extensions.digest('flood' || g, 'sha256')
 from generate_series(1, 20) g;
 select pg_temp.act_anon();
+select pg_temp.act_service();
 select is(pg_temp.err($$select * from public.reservation_create_guest('res-r', pg_temp.at(3, '19:00'), 8, 'One More', '0722 620 001', 'more@example.com', 'email', null)$$), 'RS008|limit_reached|requests', 'cap: 20 open online requests is the limit for requests');
 select is(split_part(pg_temp.err($$select * from public.reservation_create_guest('res-r', pg_temp.at(3, '19:00'), 2, 'Booked Fine', '0722 620 002', 'fine@example.com', 'email', null)$$), '|', 1), 'ok', 'cap: a small party is still booked');
+select pg_temp.act_anon();
 select pg_temp.act_pg();
 insert into public.reservations (tenant_id, starts_at, ends_at, party, name, phone, email, notify_channel, status, table_id, source, manage_token_hash)
 select 'f0000000-0000-0000-0015-00000000000b', pg_temp.at(40, '12:00'), pg_temp.at(40, '12:00') + interval '2 hours', 2, 'Cancelled ' || g, '+4072300' || lpad(g::text, 4, '0'), 'c' || g || '@example.com', 'email', 'cancelled', null, 'online', extensions.digest('c' || g, 'sha256')
 from generate_series(1, 40) g;
 select pg_temp.act_anon();
+select pg_temp.act_service();
 select is(pg_temp.err($$select * from public.reservation_create_guest('res-r', pg_temp.at(3, '21:00'), 2, 'Too Many', '0722 620 003', 'many@example.com', 'email', null)$$), 'RS008|limit_reached|rate', 'cap: 60 online creates in an hour is the limit, cancelled ones included');
+select pg_temp.act_anon();
 
 -- ================================================================== guest: lookup and cancel by link
 select pg_temp.act_anon();
@@ -470,37 +486,49 @@ select is(pg_temp.err(format($q$select * from public.reservation_lookup('res-a',
 select is(pg_temp.err(format($q$select * from public.reservation_lookup('res-b', %L)$q$, (select v from ctx where k = 'tok1'))), 'RS001|not_found|', 'lookup: another tenant''s token gives the same not_found');
 select is(pg_temp.err($$select * from public.reservation_lookup('res-a', 'not-a-token')$$), 'RS001|not_found|', 'lookup: a malformed token gives the same not_found');
 select is(pg_temp.err(format($q$select * from public.reservation_lookup('nope', %L)$q$, (select v from ctx where k = 'tok1'))), 'RS001|not_found|', 'lookup: an unknown slug gives the same not_found');
+select pg_temp.act_service();
 select is(pg_temp.err(format($q$select * from public.reservation_cancel_guest('res-b', %L)$q$, (select v from ctx where k = 'tok1'))), 'RS001|not_found|', 'cancel: another tenant''s token is not_found');
+select pg_temp.act_anon();
 -- the link outlives a downgrade
 select pg_temp.act_pg();
 update public.tenants set plan_code = 'menu' where id = 'a0000000-0000-0000-0015-000000000001';
 select pg_temp.act_anon();
 select is((select l.status from public.reservation_lookup('res-a', (select v from ctx where k = 'tok1')) l), 'booked', 'lookup still works after a downgrade');
+select pg_temp.act_service();
 select is(split_part(pg_temp.err($$select * from public.reservation_create_guest('res-a', pg_temp.at(5, '12:00'), 2, 'X', '0722 000 000', 'x@example.com', 'email', null)$$), '|', 1), 'PL001', 'but booking needs the plan');
 select is(public.reservation_cancel_guest('res-a', (select v from ctx where k = 'tok1')), 'cancelled', 'cancel by link works after a downgrade');
+select pg_temp.act_anon();
 select pg_temp.act_pg();
 update public.tenants set plan_code = 'full' where id = 'a0000000-0000-0000-0015-000000000001';
 select pg_temp.act_anon();
+select pg_temp.act_service();
 select is(public.reservation_cancel_guest('res-a', (select v from ctx where k = 'tok1')), 'cancelled', 'cancel is idempotent');
+select pg_temp.act_anon();
 select pg_temp.act_pg();
 select is((select count(*)::int from public.reservation_events where reservation_id = pg_temp.rid('tok1') and action = 'cancelled'), 1, 'cancel: one event, the repeat changed nothing');
 select is((select count(*)::int from public.notifications where reservation_id = pg_temp.rid('tok1')), 1, 'cancel: a guest cancel queues no message');
 select is((select count(*)::int from public.reservations where id = pg_temp.rid('tok1') and status = 'cancelled' and table_id is not null), 1, 'cancel: the booking is cancelled and keeps its table for history');
 select pg_temp.act_anon();
 -- the limit counts active bookings only: the cancelled one frees a slot
+select pg_temp.act_service();
 select lives_ok($$select * from public.reservation_create_guest('res-a', pg_temp.at(3, '19:00'), 2, 'Ana Pop', '0722 111 222', 'ana@example.com', 'email', null)$$, 'limit: a cancelled booking no longer counts, and its table is free again');
+select pg_temp.act_anon();
 -- after the start time: refused. A booking that started an hour ago, with a known token.
 select pg_temp.act_pg();
 insert into ctx values ('tokPast', repeat('b', 32));
 insert into public.reservations (tenant_id, starts_at, ends_at, party, name, phone, email, notify_channel, status, table_id, source, manage_token_hash)
 values ('a0000000-0000-0000-0015-000000000001', now() - interval '1 hour', now() + interval '1 hour', 2, 'Late Guest', '+40722000077', 'late@example.com', 'email', 'booked', 'a0000000-0000-0000-0015-0000000000d3', 'online', extensions.digest(repeat('b', 32), 'sha256'));
 select pg_temp.act_anon();
+select pg_temp.act_service();
 select is(pg_temp.err(format($q$select public.reservation_cancel_guest('res-a', %L)$q$, repeat('b', 32))), 'RS010|already_started|', 'cancel: refused after the start time');
+select pg_temp.act_anon();
 select is((select l.status from public.reservation_lookup('res-a', repeat('b', 32)) l), 'booked', 'cancel: the refused booking is unchanged');
 select pg_temp.act_pg();
 update public.reservations set status = 'seated' where manage_token_hash = extensions.digest(repeat('b', 32), 'sha256');
 select pg_temp.act_anon();
+select pg_temp.act_service();
 select is(pg_temp.err(format($q$select public.reservation_cancel_guest('res-a', %L)$q$, repeat('b', 32))), 'RS007|invalid_transition|seated', 'cancel: a seated booking cannot be cancelled by the guest');
+select pg_temp.act_anon();
 select pg_temp.act_pg();
 delete from public.reservations where manage_token_hash = extensions.digest(repeat('b', 32), 'sha256');
 
@@ -580,7 +608,9 @@ select is((select (n.template, n.status)::text from public.notifications n where
 select pg_temp.act_auth('00000000-0000-0000-0015-0000000000a3');
 select is(pg_temp.err(format($q$select public.reservation_confirm('a0000000-0000-0000-0015-000000000001', %L)$q$, pg_temp.rid('tokR1'))), 'RS007|invalid_transition|booked', 'confirm: only a requested booking');
 select pg_temp.act_anon();
+select pg_temp.act_service();
 with c as (select * from public.reservation_create_guest('res-a', pg_temp.at(7, '19:00'), 7, 'Decline Me', '0722 800 001', 'd1@example.com', 'email', null)) insert into ctx select 'tokR2', token from c;
+select pg_temp.act_anon();
 select pg_temp.act_auth('00000000-0000-0000-0015-0000000000a3');
 select is(pg_temp.err(format($q$select public.reservation_decline('a0000000-0000-0000-0015-000000000001', %L, '  ')$q$, pg_temp.rid('tokR2'))), '22023|invalid_input|reason', 'decline: a reason is required');
 with c as (select * from public.reservation_decline('a0000000-0000-0000-0015-000000000001', pg_temp.rid('tokR2'), 'Fully booked')) insert into ctx select 'dc_n', notification_ids[1]::text from c union all select 'dc_s', status from c;
@@ -671,13 +701,17 @@ select pg_temp.act_auth('00000000-0000-0000-0015-0000000000a1');
 select lives_ok($$select public.reservation_update_settings('a0000000-0000-0000-0015-000000000001', 120, 60, 14, 4, 1, false)$$, 'settings: an owner closes online booking and sets max_party 4, auto_confirm_max 1');
 select pg_temp.act_anon();
 select is(pg_temp.err($$select * from public.reservation_availability('res-a', current_date + 3, 2)$$), 'RS002|booking_closed|', 'accepting off: availability says booking_closed');
+select pg_temp.act_service();
 select is(pg_temp.err($$select * from public.reservation_create_guest('res-a', pg_temp.at(11, '18:00'), 2, 'Closed', '0722 920 001', 'c1@example.com', 'email', null)$$), 'RS002|booking_closed|', 'accepting off: create says booking_closed');
+select pg_temp.act_anon();
 select is((select c.accepting from public.reservation_public_config('res-a') c), false, 'accepting off: the config says so');
 select pg_temp.act_auth('00000000-0000-0000-0015-0000000000a1');
 select lives_ok($$select public.reservation_update_settings('a0000000-0000-0000-0015-000000000001', 120, 60, 14, 4, 1, true)$$, 'settings: back on');
 select pg_temp.act_anon();
 select is(split_part(pg_temp.err($$select * from public.reservation_availability('res-a', current_date + 3, 5)$$), '|', 1), '22023', 'max_party 4: a party of 5 is refused');
+select pg_temp.act_service();
 select is(pg_temp.err($$select * from public.reservation_create_guest('res-a', pg_temp.at(11, '18:00'), 2, 'Req Two', '0722 920 002', 'c2@example.com', 'email', null)$$), 'ok', 'auto_confirm_max 1: a party of 2 is requested');
+select pg_temp.act_anon();
 select pg_temp.act_pg();
 select is((select r.status from public.reservations r where r.name = 'Req Two' and r.tenant_id = 'a0000000-0000-0000-0015-000000000001'), 'requested', 'auto_confirm_max 1: and so it is a request');
 select pg_temp.act_auth('00000000-0000-0000-0015-0000000000a1');

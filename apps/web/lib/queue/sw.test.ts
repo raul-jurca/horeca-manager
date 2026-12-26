@@ -8,6 +8,7 @@ function loadWorker(
   origin = "https://site.test",
   cacheStorage: unknown = undefined,
   fetchMock: unknown = undefined,
+  onLine = true,
 ) {
   const code = readFileSync(
     join(dirname(fileURLToPath(import.meta.url)), "..", "..", "public", "sw.js"),
@@ -23,6 +24,7 @@ function loadWorker(
     clients: { matchAll, openWindow, claim: vi.fn().mockResolvedValue(undefined) },
     skipWaiting: vi.fn().mockResolvedValue(undefined),
     location: { origin },
+    navigator: { onLine },
   };
   const helpers = new Function(
     "self",
@@ -250,22 +252,20 @@ describe("sw.js", () => {
       expect(c.cache.put).not.toHaveBeenCalled();
     });
 
-    it("answers a failed staff navigation with /offline.html, and a working one with the network answer", async () => {
-      const offlinePage = new Response("<h1>offline</h1>");
-      const c = fakeCaches({ "/offline.html": offlinePage });
-      const failing = loadWorker(
-        "https://site.test",
-        c,
-        vi.fn().mockRejectedValue(new TypeError("x")),
-      );
-      const respond = dispatch(failing, "https://site.test/r/bistro/pos", "navigate");
+    it("answers a staff navigation with /offline.html only while the browser is offline, never by re-fetching it", async () => {
+      const c = fakeCaches({ "/offline.html": new Response("<h1>offline</h1>") });
+      const fetchMock = vi.fn();
+      const offline = loadWorker("https://site.test", c, fetchMock, false);
+      const respond = dispatch(offline, "https://site.test/r/bistro/pos", "navigate");
       expect(await (await respond.mock.calls[0]![0]).text()).toBe("<h1>offline</h1>");
 
-      const page = new Response("page", { status: 503 });
-      const working = loadWorker("https://site.test", c, vi.fn().mockResolvedValue(page));
-      const ok = dispatch(working, "https://site.test/r/bistro/pos", "navigate");
-      expect(await ok.mock.calls[0]![0]).toBe(page);
-      // the page is never stored
+      // online: no respondWith at all. A page load the worker re-issued would lose Sec-Fetch-Mode: navigate and
+      // Sec-Fetch-Dest: document, and the proxy would stop revoking the /manage token on a full page load.
+      const online = loadWorker("https://site.test", c, fetchMock, true);
+      for (const path of ["/r/bistro/pos", "/r/bistro/manage", "/r/bistro/pos/tables/x"]) {
+        expect(dispatch(online, `https://site.test${path}`, "navigate")).not.toHaveBeenCalled();
+      }
+      expect(fetchMock).not.toHaveBeenCalled();
       expect(c.cache.put).not.toHaveBeenCalled();
     });
 

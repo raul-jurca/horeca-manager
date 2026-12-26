@@ -25,12 +25,16 @@ import type {
   PublicBookingConfig,
   ReservationActionResult,
 } from "@/lib/reservations/types";
-import { createPublicClient } from "@/lib/supabase/public";
+import { guestRpc } from "@/lib/guest/guest-rpc";
 
 /*
  * Server Actions of the public booking page (spec 004, guests, no login). The tenant is the route slug;
  * the database re-checks the plan feature, the window, capacity and the abuse limits. The create action
  * returns the private token for the redirect to `/book/<token>` and never a reservation or table id.
+ *
+ * The create and cancel functions are executable by the service role only (#255), so they are called through
+ * `guestRpc`, and only after `takeRateLimits` allowed the request. The parsed slug feeds both the limiter key and
+ * `p_slug`: the tenant that is counted is the tenant that is written.
  */
 
 const NULL_TEXT = null as unknown as string;
@@ -74,7 +78,7 @@ export async function createGuestBooking(
   const phone = normalizePhone(parsed.data.phone, config.data.country);
   if (!phone.ok) return { ok: false, error: reservationError("invalid_input", "phone") };
 
-  const { data, error } = await createPublicClient().rpc("reservation_create_guest", {
+  const { data, error } = await guestRpc("reservation_create_guest", {
     p_slug: s.data,
     p_starts_at: parsed.data.starts_at,
     p_party: parsed.data.party,
@@ -124,7 +128,7 @@ export async function cancelGuestBooking(
   const s = tenantSlugSchema.safeParse(slug);
   const t = guestTokenInputSchema.safeParse(input);
   if (!s.success || !t.success) return { ok: false, error: reservationError("invalid_input") };
-  const { error } = await createPublicClient().rpc("reservation_cancel_guest", {
+  const { error } = await guestRpc("reservation_cancel_guest", {
     p_slug: s.data,
     p_token: t.data.token,
   });

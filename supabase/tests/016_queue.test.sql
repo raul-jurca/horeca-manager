@@ -148,9 +148,9 @@ select is((select count(*)::int from unnest(array['public.queue_settings', 'publ
            where has_table_privilege('service_role', t, 'select') or has_table_privilege('service_role', t, 'insert') or has_table_privilege('service_role', t, 'update')
               or has_table_privilege('service_role', t, 'delete')), 0, 'service_role has nothing on the other three tables');
 -- function surface
-select is((select count(*)::int from pg_proc p where p.pronamespace = 'public'::regnamespace and p.proname like 'queue\_%' and has_function_privilege('anon', p.oid, 'execute')), 8, 'anon executes exactly the eight public functions');
-select is((select count(*)::int from pg_proc p where p.pronamespace = 'public'::regnamespace and p.proname like 'queue\_%' and has_function_privilege('authenticated', p.oid, 'execute')), 18, 'authenticated executes the eight public and ten staff functions');
-select is((select array_agg(p.proname order by p.proname)::text from pg_proc p where p.pronamespace = 'public'::regnamespace and p.proname like 'queue\_%' and has_function_privilege('service_role', p.oid, 'execute')), '{queue_clear_push_subscription}', 'service_role executes only queue_clear_push_subscription');
+select is((select count(*)::int from pg_proc p where p.pronamespace = 'public'::regnamespace and p.proname like 'queue\_%' and has_function_privilege('anon', p.oid, 'execute')), 5, 'anon executes exactly the five public reads (join, leave and subscribe are server-only, #255)');
+select is((select count(*)::int from pg_proc p where p.pronamespace = 'public'::regnamespace and p.proname like 'queue\_%' and has_function_privilege('authenticated', p.oid, 'execute')), 15, 'authenticated executes the five public reads and ten staff functions');
+select is((select array_agg(p.proname order by p.proname)::text from pg_proc p where p.pronamespace = 'public'::regnamespace and p.proname like 'queue\_%' and has_function_privilege('service_role', p.oid, 'execute')), '{queue_clear_push_subscription,queue_join,queue_leave,queue_subscribe_push}', 'service_role executes queue_clear_push_subscription and the three guest writes');
 select is((select count(*)::int from pg_proc p where p.pronamespace = 'private'::regnamespace and p.proname like 'qu\_%'
            and (has_function_privilege('authenticated', p.oid, 'execute') or has_function_privilege('anon', p.oid, 'execute'))), 0, 'no private helper is executable by clients');
 select is((select count(*)::int from pg_proc p where p.pronamespace = 'public'::regnamespace and p.proname like 'queue\_%'
@@ -187,9 +187,11 @@ select is((select string_agg(split_part(pg_temp.err(format('select private.qu_ra
 select pg_temp.act_anon();
 select is((select (s.groups, s.accepting, s.max_party, s.open_now)::text from public.queue_status('q-a') s), '(0,t,8,t)', 'status: an empty queue, accepting, max_party 8, open');
 select is((select string_agg(a.name, ',' order by a.name) from public.queue_areas('q-a') a), 'Hall A,Hall B', 'areas: the names of the preference select');
+select pg_temp.act_service();
 with c as (select * from public.queue_join('q-a', 'Ana', 2, '0721 000 001', null)) insert into ctx select 'g1', token from c;
 with c as (select * from public.queue_join('q-a', 'Maximilianopolous Jr', 3, null, 'a0000000-0000-0000-0016-0000000000a2')) insert into ctx select 'g2', token from c;
 with c as (select * from public.queue_join('q-a', 'Ion', 2, '+40 721 000 003', null)) insert into ctx select 'g3', token from c;
+select pg_temp.act_anon();
 select pg_temp.act_pg();
 select is((select count(*)::int from ctx where k in ('g1', 'g2', 'g3') and v ~ '^[0-9a-f]{32}$'), 3, 'join: three 128-bit hex tokens, returned once');
 select is((select count(*)::int from public.queue_entry_secrets s join ctx on s.access_token_hash = extensions.digest(ctx.v, 'sha256') where ctx.k in ('g1', 'g2', 'g3')), 3, 'join: the hash of each token is stored');
@@ -215,6 +217,7 @@ select is((select count(*)::int from (select to_jsonb(s) j from public.queue_scr
                                       union all select to_jsonb(e) from public.queue_eta_inputs('q-a') e union all select to_jsonb(q) from public.queue_status('q-a') q) x
            where j::text ~ '(\+40|721000)'), 0, 'no public result contains a phone number');
 -- refusals
+select pg_temp.act_service();
 select is(pg_temp.err($$select * from public.queue_join('q-a', 'Ana2', 2, '+40721000001', null)$$), 'QU004|limit_reached|phone', 'join: one active entry per phone');
 select is(pg_temp.err($$select * from public.queue_join('q-a', '', 2, null, null)$$), '22023|invalid_input|name', 'join: a name is required');
 select is(pg_temp.err($$select * from public.queue_join('q-a', repeat('x', 31), 2, null, null)$$), '22023|invalid_input|name', 'join: the name is at most 30 characters');
@@ -224,12 +227,15 @@ select is(pg_temp.err($$select * from public.queue_join('q-a', 'Ana', 9, null, n
 select is(pg_temp.err($$select * from public.queue_join('q-a', 'Ana', 2, 'abc', null)$$), '22023|invalid_input|phone', 'join: a bad phone');
 select is(pg_temp.err($$select * from public.queue_join('q-a', 'Ana', 2, null, 'b0000000-0000-0000-0016-0000000000a1')$$), '22023|invalid_input|area_id', 'join: another tenant''s area');
 select is(pg_temp.err($$select * from public.queue_join('nope', 'Ana', 2, null, null)$$), 'QU001|not_found|', 'join: unknown slug');
+select pg_temp.act_anon();
 -- a miss is always the same not_found
 select is(pg_temp.err($$select * from public.queue_live('q-a', 'zz')$$), 'QU001|not_found|', 'live: a malformed token');
 select is(pg_temp.err(format($f$select * from public.queue_live('q-a', %L)$f$, repeat('0', 32))), 'QU001|not_found|', 'live: an unknown token');
 select is(pg_temp.err(format($f$select * from public.queue_live('q-b', %L)$f$, pg_temp.tok('g1'))), 'QU001|not_found|', 'live: a token of another tenant');
 select is(pg_temp.err(format($f$select * from public.queue_live('nope', %L)$f$, pg_temp.tok('g1'))), 'QU001|not_found|', 'live: an unknown slug');
+select pg_temp.act_service();
 select is(pg_temp.err(format($f$select public.queue_leave('q-b', %L)$f$, pg_temp.tok('g1'))), 'QU001|not_found|', 'leave: a token of another tenant');
+select pg_temp.act_anon();
 -- anon cannot reach tables or staff functions
 select is(split_part(pg_temp.err($$select count(*) from public.queue_entries$$), '|', 1), '42501', 'anon: cannot select queue_entries');
 select is(split_part(pg_temp.err($$select count(*) from public.queue_entry_secrets$$), '|', 1), '42501', 'anon: cannot select the secrets');
@@ -268,7 +274,9 @@ select is(pg_temp.err($$select * from public.queue_staff_list('e0000000-0000-000
 select is(split_part(pg_temp.err($$select * from public.queue_add_walk_in('e0000000-0000-0000-0016-000000000003', 'X', 2)$$), '|', 1), 'PL001', 'M: add needs the feature');
 select pg_temp.act_anon();
 select is(pg_temp.err($$select * from public.queue_status('q-m')$$), 'PL001|feature_not_in_plan|queue', 'M: the public status needs the feature');
+select pg_temp.act_service();
 select is(split_part(pg_temp.err($$select * from public.queue_join('q-m', 'Ana', 2, null, null)$$), '|', 1), 'PL001', 'M: join needs the feature');
+select pg_temp.act_anon();
 select is(split_part(pg_temp.err($$select * from public.queue_screen('q-m')$$), '|', 1), 'PL001', 'M: the screen needs the feature');
 select is(split_part(pg_temp.err($$select * from public.queue_eta_inputs('q-m')$$), '|', 1), 'PL001', 'M: the estimate inputs need the feature');
 -- the live page and leave keep working after a downgrade (no feature check)
@@ -276,7 +284,9 @@ select pg_temp.act_pg();
 select pg_temp.ins('e0000000-0000-0000-0016-000000000003', 'Mara', 2, 'waiting', 1, now() - interval '5 minutes', now() + interval '2 hours', 'online', null, repeat('a', 32));
 select pg_temp.act_anon();
 select is((select l.status from public.queue_live('q-m', repeat('a', 32)) l), 'waiting', 'M: an existing live link still works');
+select pg_temp.act_service();
 select is((select public.queue_leave('q-m', repeat('a', 32))), 'left', 'M: and the guest can still leave');
+select pg_temp.act_anon();
 select pg_temp.act_pg();
 -- demoting A takes the staff rows away at once
 update public.tenants set plan_code = 'menu' where id = 'a0000000-0000-0000-0016-000000000001';
@@ -310,6 +320,7 @@ select is((select (p.free)::text from (select count(*)::int as free from public.
 select is((select string_agg(f.label, ',' order by f.seats, f.label) from public.queue_free_tables('a0000000-0000-0000-0016-000000000001', 3) f), 'A2,A4,A3', 'free tables: smallest first');
 -- guests subscribe to Web Push
 select pg_temp.act_anon();
+select pg_temp.act_service();
 select is(pg_temp.err(format($f$select public.queue_subscribe_push('q-a', %L, 'http://fcm.googleapis.com/fcm/send/abc', %L, %L)$f$, pg_temp.tok('g3'), pg_temp.k256(), pg_temp.kauth())), 'QU009|invalid_subscription|endpoint', 'push: http is refused');
 select is(pg_temp.err(format($f$select public.queue_subscribe_push('q-a', %L, 'https://fcm.googleapis.com.evil.test/x', %L, %L)$f$, pg_temp.tok('g3'), pg_temp.k256(), pg_temp.kauth())), 'QU009|invalid_subscription|endpoint', 'push: a lookalike host is refused');
 select is(pg_temp.err(format($f$select public.queue_subscribe_push('q-a', %L, 'https://evil.test/x', %L, %L)$f$, pg_temp.tok('g3'), pg_temp.k256(), pg_temp.kauth())), 'QU009|invalid_subscription|endpoint', 'push: a host off the allowlist is refused');
@@ -321,13 +332,16 @@ select is(pg_temp.err(format($f$select public.queue_subscribe_push('q-a', %L, 'h
 select is(pg_temp.err(format($f$select public.queue_subscribe_push('q-a', %L, 'https://fcm.googleapis.com/x', %L, %L)$f$, pg_temp.tok('g3'), pg_temp.k256(), 'short')), 'QU009|invalid_subscription|auth', 'push: a short auth');
 select is(pg_temp.err(format($f$select public.queue_subscribe_push('q-a', %L, 'https://fcm.googleapis.com/x', %L, %L)$f$, pg_temp.tok('g3'), pg_temp.k256() || '=', pg_temp.kauth())), 'QU009|invalid_subscription|p256dh', 'push: padding is not canonical');
 select is(pg_temp.err(format($f$select public.queue_subscribe_push('q-a', %L, 'https://fcm.googleapis.com/x', %L, %L)$f$, repeat('1', 32), pg_temp.k256(), pg_temp.kauth())), 'QU001|not_found|', 'push: an unknown token');
+select pg_temp.act_anon();
 select pg_temp.act_pg();
 select is((select count(*)::int from public.queue_entry_secrets where push_subscription is not null), 0, 'push: no refused subscription was stored');
 select pg_temp.act_anon();
+select pg_temp.act_service();
 select lives_ok(format($f$select public.queue_subscribe_push('q-a', %L, 'https://fcm.googleapis.com/fcm/send/abc', %L, %L)$f$, pg_temp.tok('g3'), pg_temp.k256(), pg_temp.kauth()), 'push: g3 subscribes (fcm)');
 select lives_ok(format($f$select public.queue_subscribe_push('q-a', %L, 'https://WEB.push.apple.com/abc', %L, %L)$f$, pg_temp.tok('g2'), pg_temp.k256(), pg_temp.kauth()), 'push: g2 subscribes (apple, any case)');
 select lives_ok(format($f$select public.queue_subscribe_push('q-a', %L, 'https://updates.push.services.mozilla.com:443/wpush/v2/x', %L, %L)$f$, pg_temp.tok('g1'), pg_temp.k256(), pg_temp.kauth()), 'push: g1 subscribes (mozilla, port 443)');
 select lives_ok(format($f$select public.queue_subscribe_push('q-a', %L, 'https://wns2-par02p.notify.windows.com/w/?token=x', %L, %L)$f$, pg_temp.tok('w1'), pg_temp.k256(), pg_temp.kauth()), 'push: w1 subscribes (windows)');
+select pg_temp.act_anon();
 -- service_role reads the subscription, never the hash
 select pg_temp.act_service();
 select is((select count(*)::int from public.queue_entry_secrets where push_subscription is not null), 4, 'deliver: service_role reads the four subscriptions');
@@ -446,10 +460,12 @@ select pg_temp.act_pg();
 select is((select details->>'reason' from public.queue_events where entry_id = pg_temp.eid('w2') and action = 'removed'), 'The guest left the door', 'remove: the reason is in the event');
 -- leave
 select pg_temp.act_anon();
+select pg_temp.act_service();
 select is(pg_temp.err(format($f$select public.queue_leave('q-a', %L)$f$, pg_temp.tok('g3'))), 'QU005|invalid_transition|seated', 'leave: a seated guest cannot leave');
 with c as (select * from public.queue_join('q-a', 'Leaver', 1, null, null)) insert into ctx select 'lv', token from c;
 select is((select public.queue_leave('q-a', pg_temp.tok('lv'))), 'left', 'leave: a waiting guest leaves');
 select is((select public.queue_leave('q-a', pg_temp.tok('lv'))), 'left', 'leave: idempotent');
+select pg_temp.act_anon();
 select is((select l.status from public.queue_live('q-a', pg_temp.tok('lv')) l), 'left', 'leave: the live page shows left');
 select is((select (l.status, l.table_label)::text from public.queue_live('q-a', pg_temp.tok('g3')) l), '(seated,A2)', 'live: a seated guest sees seated and the table');
 -- settings
@@ -466,7 +482,9 @@ select is(pg_temp.err($$select public.queue_update_settings('a0000000-0000-0000-
 select is(pg_temp.err($$select public.queue_update_settings('a0000000-0000-0000-0016-000000000001', null, 30, 8, 60, 10)$$), '22023|invalid_input|accepting', 'settings: accepting null');
 select is((select (u.accepting, u.max_waiting, u.max_party, u.avg_turn_minutes, u.call_timeout_minutes)::text from public.queue_update_settings('a0000000-0000-0000-0016-000000000001', false, 25, 6, 45, 12) u), '(f,25,6,45,12)', 'settings: a manager saves them');
 select pg_temp.act_anon();
+select pg_temp.act_service();
 select is(pg_temp.err($$select * from public.queue_join('q-a', 'Late', 2, null, null)$$), 'QU002|queue_closed|not_accepting', 'join: not accepting');
+select pg_temp.act_anon();
 select is((select (s.accepting, s.max_party)::text from public.queue_status('q-a') s), '(f,6)', 'status: accepting false, max_party 6');
 select is((select e.avg_turn_minutes from public.queue_eta_inputs('q-a') e), 45, 'eta inputs: the saved avg turn');
 select pg_temp.act_auth('00000000-0000-0000-0016-0000000000a1');
@@ -479,9 +497,11 @@ select is(split_part(pg_temp.err($$select public.queue_update_settings('f0000000
 select pg_temp.act_pg();
 insert into public.queue_settings (tenant_id, max_waiting) values ('f0000000-0000-0000-0016-000000000007', 2);
 select pg_temp.act_anon();
+select pg_temp.act_service();
 select lives_ok($$select * from public.queue_join('q-r', 'R1', 2, null, null)$$, 'max_waiting: the first joins');
 select lives_ok($$select * from public.queue_join('q-r', 'R2', 2, null, null)$$, 'max_waiting: the second joins');
 select is(pg_temp.err($$select * from public.queue_join('q-r', 'R3', 2, null, null)$$), 'QU003|queue_full|', 'max_waiting: the third is refused (the queue is full)');
+select pg_temp.act_anon();
 select pg_temp.act_pg();
 update public.queue_settings set max_waiting = 200 where tenant_id = 'f0000000-0000-0000-0016-000000000007';
 -- 60 online joins in the last hour count, whatever their status; 2 are already there, so 58 more make 60
@@ -489,17 +509,25 @@ select count(pg_temp.ins('f0000000-0000-0000-0016-000000000007', 'Gone ' || n, 2
                          now() - interval '30 minutes', now() + interval '3 hours', 'online'))
 from generate_series(1, 58) n;
 select pg_temp.act_anon();
+select pg_temp.act_service();
 select is(pg_temp.err($$select * from public.queue_join('q-r', 'Rate', 2, null, null)$$), 'QU004|limit_reached|rate', 'rate: 60 online joins in the hour, left and removed included');
+select pg_temp.act_anon();
 select pg_temp.act_pg();
 update public.queue_entries set joined_at = now() - interval '2 hours', expires_at = now() + interval '1 hour' where tenant_id = 'f0000000-0000-0000-0016-000000000007' and name like 'Gone %' and position < 110;
 select pg_temp.act_anon();
+select pg_temp.act_service();
 select lives_ok($$select * from public.queue_join('q-r', 'Rate', 2, null, null)$$, 'rate: older joins no longer count');
+select pg_temp.act_anon();
 
 -- ================================================================== opening hours and the demo tenant
 select is((select (s.groups, s.open_now)::text from public.queue_status('q-n') s), '(0,f)', 'status: a tenant with no opening-hours row is not open');
+select pg_temp.act_service();
 select is(pg_temp.err($$select * from public.queue_join('q-n', 'Ana', 2, null, null)$$), 'QU002|queue_closed|hours', 'join: refused outside every opening-hours row');
+select pg_temp.act_anon();
 select is((select (s.open_now)::text from public.queue_status('q-d') s), 'true', 'status: a demo tenant can always be joined');
+select pg_temp.act_service();
 with c as (select * from public.queue_join('q-d', 'Demo Visitor', 2, null, null)) insert into ctx select 'dm', token from c;
+select pg_temp.act_anon();
 select pg_temp.act_pg();
 select is((select expires_at - joined_at from public.queue_entries where id = pg_temp.eid('dm')), interval '30 minutes', 'demo: an entry outside the hours expires 30 minutes after joining');
 -- a demo entry inside a row ends at the earlier of the two: tenant D gets a row that ends in 10 minutes (any weekday)
@@ -549,9 +577,13 @@ select is((select count(*)::int from public.queue_entries e join before_read b u
 select is((select string_agg(distinct actor || ':' || action, ',') from public.queue_events where tenant_id = '0e000000-0000-0000-0016-000000000006' and action = 'expired'), 'system:expired', 'expiry: recorded as a system event');
 select pg_temp.act_anon();
 select is((select (l.status)::text from public.queue_live('q-o', repeat('b', 32)) l), 'expired', 'expiry: the live page says expired from now on');
+select pg_temp.act_service();
 select is((select public.queue_leave('q-o', repeat('b', 32))), 'expired', 'expiry: leaving an expired entry answers expired');
+select pg_temp.act_anon();
 -- Q-O is open 18:00-02:00 UTC, so the real clock decides: closed (QU002) or a successful join, never another error.
+select pg_temp.act_service();
 select is(pg_temp.err($$select * from public.queue_join('q-o', 'Late', 2, null, null)$$) ~ '^(ok$|QU002\|queue_closed\|)', true, 'join: O is closed or open depending on the clock, never another error') where true;
+select pg_temp.act_anon();
 
 -- ================================================================== free_at: the semantics of apps/web/lib/domain/queue/cases.ts
 -- parity: free tables are free now (null)
